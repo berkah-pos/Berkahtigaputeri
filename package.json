@@ -1,0 +1,9 @@
+{
+  "name": "berkah-tiga-puteri-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.23.4" },
+  "scripts": { "dev": "astro dev", "build": "astro build", "preview": "astro preview", "check:site": "node scripts/validate-site.mjs" },
+  "dependencies": { "astro": "7.4.13" }
+}
