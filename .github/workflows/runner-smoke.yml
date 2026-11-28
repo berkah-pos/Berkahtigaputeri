@@ -1,4 +1,4 @@
-name: Hosted runner checkout smoke test
+name: Hosted runner Node setup smoke test
 
 on:
   push:
@@ -10,16 +10,22 @@ permissions:
 
 jobs:
   smoke:
-    name: Hosted runner plus checkout
+    name: Hosted runner with Node setup
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout website source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Confirm checkout
+      - name: Set up Node.js
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Confirm Node.js toolchain
         run: |
           set -eu
-          test -f package.json
-          echo "Checkout action completed."
+          node --version
+          npm --version
+          test "$(node --version)" = "v22.23.5"
