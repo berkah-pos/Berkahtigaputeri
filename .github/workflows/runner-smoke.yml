@@ -1,4 +1,4 @@
-name: Hosted runner preinstalled Node inspection
+name: Hosted runner Astro build validation
 
 on:
   push:
@@ -9,29 +9,31 @@ permissions:
   contents: read
 
 jobs:
-  smoke:
-    name: Inspect hosted runner toolchain
+  build:
+    name: Install, build and validate Astro website
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout website source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Inspect Node and npm available on the runner
-        shell: bash
+      - name: Verify preinstalled Node.js and npm
         run: |
           set -eu
-          echo "System Node:"
-          command -v node || true
-          node --version || true
-          echo "System npm:"
-          command -v npm || true
-          npm --version || true
-          echo "Runner tool cache:"
-          echo "${RUNNER_TOOL_CACHE:-unset}"
-          if [ -d "${RUNNER_TOOL_CACHE:-/nonexistent}/node" ]; then
-            find "$RUNNER_TOOL_CACHE/node" -maxdepth 3 -type f -name node -print | sort
-          fi
-          echo "NVMRC target:"
-          cat .nvmrc
+          node --version
+          npm --version
+          node -e '
+            const [major, minor, patch] = process.versions.node.split(".").map(Number);
+            const ok = major > 22 || (major === 22 && (minor > 23 || (minor === 23 && patch >= 4)));
+            if (!ok) {
+              console.error("Astro requires Node.js >= 22.23.4; found " + process.versions.node);
+              process.exit(1);
+            }
+          '
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Astro website
+        run: npm run build
+      - name: Validate static output
+        run: npm run check:site
