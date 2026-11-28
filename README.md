@@ -2,6 +2,8 @@
 
 Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 
+**Tagline resmi BERKAH POS: Kelola Lebih Cerdas. Berkembang Lebih Luas.**
+
 ## Arsitektur
 - Astro 7.4.13 menghasilkan website statis. Metadata halaman memakai canonical, Open Graph, Twitter card, dan structured data JSON-LD untuk organisasi serta website.
 - Node.js 22.23.5 ditetapkan melalui .nvmrc.
