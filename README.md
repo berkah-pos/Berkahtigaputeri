@@ -2,8 +2,6 @@
 
 Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 
-**Tagline resmi BERKAH POS: Kelola Lebih Cerdas. Berkembang Lebih Luas.**
-
 ## Arsitektur
 - Astro 7.4.13 menghasilkan website statis. Metadata halaman memakai canonical, Open Graph, Twitter card, dan structured data JSON-LD untuk organisasi serta website.
 - Node.js 22.23.5 ditetapkan melalui .nvmrc.
@@ -17,7 +15,7 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 | Branch | Isi |
 | --- | --- |
 | main | Source code website Astro |
-| feat/astro-company-website | Branch pengembangan implementasi awal |
+| feat/site-contact-policy | Branch pengembangan implementasi awal |
 | hostinger | Hanya hasil build statis (dist/) untuk deployment Hostinger |
 
 Alur perubahan:
@@ -68,7 +66,7 @@ Ketersediaan menu Git bergantung pada jenis paket dan jenis website di akun Host
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
 - Fitur produk dijelaskan sebagai arah pengembangan, bukan jaminan seluruh fitur telah tersedia.
-- Kebijakan Privasi dan Syarat dan Ketentuan masih merupakan kerangka awal. Sebelum dipakai sebagai dokumen final, cocokkan dengan implementasi backend, aplikasi Android, SDK, vendor, proses pembayaran, praktik retensi, identitas badan hukum, dan kanal kontak sebenarnya.
+- Kebijakan Privasi menjelaskan website informasi dan perilaku aplikasi Android POS lokal yang diperiksa. Syarat dan Ketentuan tetap memerlukan peninjauan pemilik. Perbarui kebijakan sebelum mengaktifkan backend SaaS, analitik, pembayaran, atau pemrosesan data baru.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
 
 ## Keamanan repository publik
@@ -77,4 +75,4 @@ Jangan commit API key, access token, private key, credential, data pelanggan, ko
 
 ## Status implementasi
 
-Fondasi awal website dikerjakan pada branch feat/astro-company-website. Perubahan harus lulus CI melalui pull request sebelum masuk ke main.
+Fondasi awal website dikerjakan pada branch feat/site-contact-policy. Perubahan harus lulus CI melalui pull request sebelum masuk ke main.
