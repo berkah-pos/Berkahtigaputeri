@@ -1,0 +1,70 @@
+name: Website CI and Hostinger publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-validate:
+    name: Build and validate static website
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Astro website
+        run: npm run build
+      - name: Validate production output
+        run: npm run check:site
+      - name: Upload static website artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-hostinger-branch:
+    name: Publish static files to hostinger branch
+    needs: build-and-validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download validated static website
+        uses: actions/download-artifact@v4
+        with:
+          name: website-dist
+          path: ${{ runner.temp }}/hostinger-site
+      - name: Publish generated files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/hostinger-site"
+          git init --initial-branch=hostinger
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "chore(deploy): publish ${SOURCE_SHA}"
+          git remote add origin "https://github.com/${REPOSITORY}.git"
+          AUTH_HEADER="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w 0)"
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH_HEADER}" push --force origin hostinger
