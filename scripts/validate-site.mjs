@@ -7,7 +7,7 @@ const pages = [
   ["tentang-kami/index.html", "Siapa kami"],
   ["berkah-pos/index.html", "Arsitektur dan pendekatan"],
   ["dukungan/index.html", "Pertanyaan umum"],
-  ["kontak/index.html", "Kanal kontak resmi sedang disiapkan"],
+  ["kontak/index.html", "admin@berkahtigaputeri.co.id"],
   ["kebijakan-privasi/index.html", "Kebijakan Privasi"],
   ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
   ["404.html", "Halaman ini tidak tersedia"]
@@ -34,6 +34,9 @@ for (const [relativePath, expectedText] of pages) {
   if (!target) continue;
   htmlFiles.push(relativePath);
   const html = await readFile(target, "utf8");
+  if (relativePath === "kontak/index.html" && !html.includes('href="mailto:admin@berkahtigaputeri.co.id"')) {
+    failures.push("kontak/index.html: tautan email resmi tidak ditemukan.");
+  }
   for (const marker of ['<html lang="id">', 'rel="canonical"', 'name="description"', expectedText]) {
     if (!html.includes(marker)) failures.push(`${relativePath}: elemen wajib tidak ditemukan: ${marker}`);
   }
