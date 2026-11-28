@@ -1,0 +1,103 @@
+---
+import "../styles/global.css";
+const { title = "Berkah Tiga Puteri", description = "Berkah Tiga Puteri — informasi organisasi dan pengembangan solusi digital BERKAH POS.", canonicalPath = Astro.url.pathname } = Astro.props;
+const canonical = new URL(canonicalPath, "https://berkahtigaputeri.co.id").toString();
+const navItems = [
+  { href: "/", label: "Beranda" },
+  { href: "/tentang-kami/", label: "Tentang Kami" },
+  { href: "/berkah-pos/", label: "BERKAH POS" },
+  { href: "/dukungan/", label: "Dukungan" },
+  { href: "/kontak/", label: "Kontak" }
+];
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f8f3" />
+    <meta name="description" content={description} />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Berkah Tiga Puteri" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <title>{title} | Berkah Tiga Puteri</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#konten-utama">Lewati ke konten utama</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/" aria-label="Berkah Tiga Puteri — Beranda">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="27" height="27" fill="none">
+              <path d="M8 25.5 18 8l10 17.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12 25.5h12M15 19h6" stroke="#D6F36B" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-copy"><strong>BERKAH TIGA PUTERI</strong><span>TEKNOLOGI · USAHA · KEMUDAHAN</span></span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Buka menu navigasi" aria-controls="primary-navigation" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav class="primary-nav" id="primary-navigation" aria-label="Navigasi utama">
+          {navItems.map((item) => (
+            <a href={item.href} aria-current={Astro.url.pathname === item.href ? "page" : undefined}>{item.label}</a>
+          ))}
+          <a class="nav-cta" href="/berkah-pos/">Jelajahi BERKAH POS <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+    <main id="konten-utama"><slot /></main>
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="brand" href="/" aria-label="Berkah Tiga Puteri — Beranda">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 36 36" width="27" height="27" fill="none">
+                  <path d="M8 25.5 18 8l10 17.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M12 25.5h12M15 19h6" stroke="#D6F36B" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span class="brand-copy"><strong>BERKAH TIGA PUTERI</strong><span>TEKNOLOGI · USAHA · KEMUDAHAN</span></span>
+            </a>
+            <p>Ruang informasi Berkah Tiga Puteri dan pengembangan BERKAH POS, solusi digital untuk mendukung operasional usaha.</p>
+          </div>
+          <div class="footer-col"><h3>Jelajahi</h3><div class="footer-links">
+            <a href="/tentang-kami/">Tentang Kami</a><a href="/berkah-pos/">BERKAH POS</a><a href="/dukungan/">Pusat Dukungan</a><a href="/kontak/">Kontak</a>
+          </div></div>
+          <div class="footer-col"><h3>Informasi</h3><div class="footer-links">
+            <a href="/kebijakan-privasi/">Kebijakan Privasi</a><a href="/syarat-ketentuan/">Syarat dan Ketentuan</a><a href="https://github.com/berkah-pos/Berkahtigaputeri" target="_blank" rel="noreferrer">Repositori website ↗</a>
+          </div></div>
+        </div>
+        <div class="footer-bottom">
+          <span>© {new Date().getFullYear()} Berkah Tiga Puteri. Hak cipta dilindungi.</span>
+          <span>Website resmi · berkahtigaputeri.co.id</span>
+        </div>
+      </div>
+    </footer>
+    <script>
+      const toggle = document.querySelector("#menu-toggle");
+      const navigation = document.querySelector("#primary-navigation");
+      const closeMenu = () => {
+        navigation?.setAttribute("data-open", "false");
+        toggle?.setAttribute("aria-expanded", "false");
+        toggle?.setAttribute("aria-label", "Buka menu navigasi");
+      };
+      toggle?.addEventListener("click", () => {
+        const isOpen = toggle.getAttribute("aria-expanded") === "true";
+        navigation?.setAttribute("data-open", String(!isOpen));
+        toggle.setAttribute("aria-expanded", String(!isOpen));
+        toggle.setAttribute("aria-label", isOpen ? "Buka menu navigasi" : "Tutup menu navigasi");
+      });
+      navigation?.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeMenu(); });
+    </script>
+  </body>
+</html>
