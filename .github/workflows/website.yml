@@ -2,7 +2,7 @@ name: Website CI and Hostinger publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/astro-company-website]
   workflow_dispatch:
 
 permissions:
