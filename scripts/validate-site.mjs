@@ -1,39 +1,81 @@
-import { access, stat, readFile } from "node:fs/promises";
+import { access, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = path.resolve("dist");
-const requiredFiles = [
-  "index.html", "tentang-kami/index.html", "berkah-pos/index.html",
-  "dukungan/index.html", "kontak/index.html", "kebijakan-privasi/index.html",
-  "syarat-ketentuan/index.html", "robots.txt", "sitemap.xml", "favicon.svg"
+const pages = [
+  ["index.html", "BERKAH POS"],
+  ["tentang-kami/index.html", "Siapa kami"],
+  ["berkah-pos/index.html", "Arsitektur dan pendekatan"],
+  ["dukungan/index.html", "Pertanyaan umum"],
+  ["kontak/index.html", "Kanal kontak resmi sedang disiapkan"],
+  ["kebijakan-privasi/index.html", "Kebijakan Privasi"],
+  ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
+  ["404.html", "Halaman ini tidak tersedia"]
 ];
+const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
 const failures = [];
+const htmlFiles = [];
 
-for (const file of requiredFiles) {
+async function assertFile(relativePath) {
+  const target = path.join(root, relativePath);
   try {
-    const target = path.join(root, file);
     await access(target);
     const info = await stat(target);
-    if (!info.isFile() || info.size === 0) failures.push(`File kosong atau bukan file: ${file}`);
+    if (!info.isFile() || info.size === 0) failures.push(`File kosong atau bukan file: ${relativePath}`);
+    return target;
   } catch {
-    failures.push(`File wajib tidak ditemukan: ${file}`);
+    failures.push(`File wajib tidak ditemukan: ${relativePath}`);
+    return null;
   }
 }
 
-try {
-  const home = await readFile(path.join(root, "index.html"), "utf8");
-  for (const marker of ['<html lang="id">', 'rel="canonical"', 'name="description"', "BERKAH POS", "Berkah Tiga Puteri"]) {
-    if (!home.includes(marker)) failures.push(`Beranda tidak memuat elemen wajib: ${marker}`);
+for (const [relativePath, expectedText] of pages) {
+  const target = await assertFile(relativePath);
+  if (!target) continue;
+  htmlFiles.push(relativePath);
+  const html = await readFile(target, "utf8");
+  for (const marker of ['<html lang="id">', 'rel="canonical"', 'name="description"', expectedText]) {
+    if (!html.includes(marker)) failures.push(`${relativePath}: elemen wajib tidak ditemukan: ${marker}`);
   }
-} catch {
-  failures.push("Beranda tidak dapat dibaca.");
+}
+
+for (const asset of requiredAssets) await assertFile(asset);
+
+const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
+for (const relativePath of htmlFiles) {
+  const html = await readFile(path.join(root, relativePath), "utf8");
+  const references = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
+  for (const reference of references) {
+    if (allowedExternalSchemes.test(reference) || !reference.startsWith("/")) continue;
+    const pathname = decodeURIComponent(reference.split(/[?#]/, 1)[0]);
+    const relativeTarget = pathname.endsWith("/")
+      ? path.join(pathname, "index.html")
+      : pathname;
+    const target = path.join(root, relativeTarget);
+    try {
+      await access(target);
+    } catch {
+      failures.push(`${relativePath}: tautan internal tidak ditemukan: ${reference}`);
+    }
+  }
 }
 
 try {
   const sitemap = await readFile(path.join(root, "sitemap.xml"), "utf8");
-  if (!sitemap.includes("https://berkahtigaputeri.co.id/")) failures.push("Sitemap tidak menggunakan domain kanonis.");
+  const expectedUrls = [
+    "https://berkahtigaputeri.co.id/",
+    "https://berkahtigaputeri.co.id/tentang-kami/",
+    "https://berkahtigaputeri.co.id/berkah-pos/",
+    "https://berkahtigaputeri.co.id/dukungan/",
+    "https://berkahtigaputeri.co.id/kontak/",
+    "https://berkahtigaputeri.co.id/kebijakan-privasi/",
+    "https://berkahtigaputeri.co.id/syarat-ketentuan/"
+  ];
+  for (const url of expectedUrls) {
+    if (!sitemap.includes(url)) failures.push(`Sitemap tidak mencantumkan URL: ${url}`);
+  }
 } catch {
-  // Missing sitemap is reported by the required-files check above.
+  // Missing sitemap is reported in the required-assets check.
 }
 
 if (failures.length) {
@@ -41,5 +83,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Validasi website lulus: ${requiredFiles.length} file wajib ditemukan dan metadata dasar tersedia.`);
+  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, sitemap, dan tautan internal diperiksa.`);
 }
