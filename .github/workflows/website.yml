@@ -3,8 +3,6 @@ name: Website CI and Hostinger publish
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -42,7 +40,7 @@ jobs:
   publish-hostinger-branch:
     name: Publish static files to hostinger branch
     needs: build-and-validate
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
