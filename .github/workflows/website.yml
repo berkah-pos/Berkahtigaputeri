@@ -2,51 +2,67 @@ name: Website CI and Hostinger publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/astro-company-website, feat/site-contact-policy]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: website-production
-  cancel-in-progress: false
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-validate-publish:
-    name: Build, validate and publish static website
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: write
+  build-and-validate:
+    name: Build and validate static website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Verify runtime
-        run: |
-          node --version
-          npm --version
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build Astro website
         run: npm run build
       - name: Validate production output
         run: npm run check:site
-      - name: Publish validated static files to hostinger branch
+      - name: Upload static website artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-hostinger-branch:
+    name: Publish static files to hostinger branch
+    needs: build-and-validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download validated static website
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: website-dist
+          path: ${{ runner.temp }}/hostinger-site
+      - name: Publish generated files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          cd dist
+          cd "${RUNNER_TEMP}/hostinger-site"
           git init --initial-branch=hostinger
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
