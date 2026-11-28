@@ -27,6 +27,24 @@ const navItems = [
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "name": "Berkah Tiga Puteri",
+          "url": "https://berkahtigaputeri.co.id/"
+        },
+        {
+          "@type": "WebSite",
+          "name": "Berkah Tiga Puteri",
+          "url": "https://berkahtigaputeri.co.id/",
+          "inLanguage": "id-ID"
+        }
+      ]
+    })} />
     <title>{title} | Berkah Tiga Puteri</title>
   </head>
   <body>
