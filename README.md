@@ -66,7 +66,7 @@ Ketersediaan menu Git bergantung pada jenis paket dan jenis website di akun Host
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
 - Fitur produk dijelaskan sebagai arah pengembangan, bukan jaminan seluruh fitur telah tersedia.
-- Kebijakan Privasi dan Syarat dan Ketentuan masih merupakan kerangka awal. Sebelum dipakai sebagai dokumen final, cocokkan dengan implementasi backend, aplikasi Android, SDK, vendor, proses pembayaran, praktik retensi, identitas badan hukum, dan kanal kontak sebenarnya.
+- Kebijakan Privasi menjelaskan website informasi dan perilaku aplikasi Android POS lokal yang diperiksa. Syarat dan Ketentuan tetap memerlukan peninjauan pemilik. Perbarui kebijakan sebelum mengaktifkan backend SaaS, analitik, pembayaran, atau pemrosesan data baru.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
 
 ## Keamanan repository publik
