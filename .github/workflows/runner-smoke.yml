@@ -1,0 +1,22 @@
+name: Hosted runner admission smoke test
+
+on:
+  push:
+    branches: [feat/astro-company-website]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Hosted runner admission
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm runner starts
+        run: |
+          set -eu
+          echo "GitHub-hosted runner started."
+          echo "Event: ${GITHUB_EVENT_NAME}"
+          echo "Commit: ${GITHUB_SHA}"
+          node --version
