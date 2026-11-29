@@ -43,7 +43,7 @@ const requiredContent = [
   ]],
   ["kebijakan-privasi/index.html", [
     "Versi:</strong> 1.2",
-    "prediksi omzet",
+    "analisis prediktif Level 2",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal"
