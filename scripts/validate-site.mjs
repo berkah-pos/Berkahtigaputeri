@@ -43,10 +43,20 @@ const requiredContent = [
   ]],
   ["kebijakan-privasi/index.html", [
     "Versi:</strong> 1.2",
-    "prediksi omzet",
+    "analisis prediktif Level 2",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal"
+  ]],
+  ["syarat-ketentuan/index.html", [
+    "Versi:</strong> 1.1",
+    "Tanggal berlaku:</strong> 30 November 2026",
+    "Berkah Tiga Puteri",
+    "File backup JSON tidak dienkripsi oleh aplikasi",
+    "Hukum Republik Indonesia",
+    "hak konsumen",
+    "admin@berkahtigaputeri.co.id",
+    "+6288298980621"
   ]]
 ];
 const forbiddenContent = [
@@ -54,7 +64,11 @@ const forbiddenContent = [
   ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"],
   ["berkah-pos/index.html", "belum menjadi bagian dari branch utama Android"],
   ["berkah-pos/index.html", "masih berada pada tahap pengembangan dan review teknis"],
-  ["dukungan/index.html", "belum merged ke Android main"]
+  ["dukungan/index.html", "belum merged ke Android main"],
+  ["syarat-ketentuan/index.html", "kerangka awal"],
+  ["syarat-ketentuan/index.html", "perlu ditinjau"],
+  ["syarat-ketentuan/index.html", "Perlu peninjauan"],
+  ["syarat-ketentuan/index.html", "Catatan penerapan"]
 ];
 const failures = [];
 const htmlFiles = [];
