@@ -14,29 +14,47 @@ const pages = [
 ];
 const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
 const requiredContent = [
+  ["index.html", [
+    "Sales Growth Candle",
+    "Prediksi omzet",
+    "velocity",
+    "anomali statistik",
+    "offline-first"
+  ]],
   ["berkah-pos/index.html", [
     "Sales Growth Candle",
     "Insight Penjualan",
-    "Harian",
-    "Mingguan",
-    "Bulanan",
+    "Prediksi omzet tujuh hari",
+    "56 hari kalender lengkap",
+    "rolling-origin backtesting",
+    "Sales velocity",
+    "cakupan stok",
+    "kandidat pencilan statistik",
     "offline-first",
-    "belum tersedia bagi pengguna"
+    "tidak mengirim transaksi"
   ]],
   ["dukungan/index.html", [
-    "Insight Penjualan",
-    "aturan analitik deterministik",
+    "Prediksi omzet",
+    "56 hari kalender lengkap",
+    "sales velocity",
+    "kandidat pencilan statistik",
+    "branch utama repository Android",
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.1",
-    "Insight Penjualan",
+    "Versi:</strong> 1.2",
+    "prediksi omzet",
+    "cakupan stok bersyarat",
+    "kandidat pencilan statistik",
     "tidak mengirim data POS lokal"
   ]]
 ];
 const forbiddenContent = [
   ["index.html", "model multi-tenant"],
-  ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"]
+  ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"],
+  ["berkah-pos/index.html", "belum menjadi bagian dari branch utama Android"],
+  ["berkah-pos/index.html", "masih berada pada tahap pengembangan dan review teknis"],
+  ["dukungan/index.html", "belum merged ke Android main"]
 ];
 const failures = [];
 const htmlFiles = [];
@@ -72,7 +90,7 @@ for (const [relativePath, markers] of requiredContent) {
   if (!target) continue;
   const html = await readFile(target, "utf8");
   for (const marker of markers) {
-    if (!html.includes(marker)) failures.push(`${relativePath}: konten produk wajib tidak ditemukan: ${marker}`);
+    if (!html.toLowerCase().includes(marker.toLowerCase())) failures.push(`${relativePath}: konten produk wajib tidak ditemukan: ${marker}`);
   }
 }
 
@@ -127,5 +145,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, konten produk, sitemap, dan tautan internal diperiksa.`);
+  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, fitur Android Level 1 & 2, sitemap, dan tautan internal diperiksa.`);
 }
