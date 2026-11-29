@@ -12,9 +12,9 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 - Server produksi hanya memerlukan HTML/CSS/JavaScript hasil build; tidak memerlukan runtime Node.js.
 
 ### Deployment
-Workflow `.github/workflows/website.yml` saat ini membangun situs dan menyiapkan publikasi output ke branch `hostinger`, sesuai alur Git deployment Hostinger yang didokumentasikan sebelumnya.
+Integrasi **Cloudflare Pages** terdeteksi pada repository melalui check `Cloudflare Pages`. Preview Cloudflare untuk PR #10 berhasil dibangun pada commit `56b65afee61af49a4ff49e14710d6269ef054180` dan menyediakan preview URL per-commit serta per-branch. Domain `berkahtigaputeri.co.id` dan `berkahtigaputeri.pages.dev` juga berhasil dimuat saat audit 30 November 2026, tetapi saat itu masih menampilkan konten sebelum PR #10.
 
-**Catatan penting:** konfigurasi workflow bukan bukti bahwa domain live telah menerima build terbaru atau bahwa layanan hosting tertentu sedang aktif. Pada audit 30 November 2026, branch `hostinger` tidak muncul pada daftar branch GitHub dan dua run website terakhir pada `main` berakhir dengan `startup_failure` serta nol job. Status DNS, penyedia hosting aktif, HTTPS, dan konten live harus diverifikasi terpisah melalui akun DNS/hosting dan browser eksternal. Jangan mengubah target deployment dari bukti source saja.
+Repository masih memiliki workflow `.github/workflows/website.yml` bernama `Website CI and Hostinger publish` yang menyiapkan output ke branch `hostinger`. Ini merupakan jalur otomasi terpisah/legacy dan **bukan bukti bahwa Hostinger adalah hosting produksi yang aktif**. Pada audit 30 November 2026, branch `hostinger` tidak muncul pada daftar branch GitHub dan run workflow tersebut berakhir dengan `startup_failure` serta nol job. Jangan menghubungkan atau mengubah hosting, DNS, maupun target deployment hanya berdasarkan workflow lama. Setelah PR website di-merge, verifikasi custom domain, HTTPS, dan konten live melalui Cloudflare Pages serta browser eksternal.
 
 ## Sumber kebenaran fitur Android
 
