@@ -12,7 +12,7 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 - Server produksi hanya memerlukan HTML/CSS/JavaScript hasil build; tidak memerlukan runtime Node.js.
 
 ### Deployment
-Integrasi **Cloudflare Pages** terdeteksi pada repository melalui check `Cloudflare Pages`. Preview Cloudflare untuk PR #10 berhasil dibangun pada commit `56b65afee61af49a4ff49e14710d6269ef054180` dan menyediakan preview URL per-commit serta per-branch. Domain `berkahtigaputeri.co.id` dan `berkahtigaputeri.pages.dev` juga berhasil dimuat saat audit 30 November 2026, tetapi saat itu masih menampilkan konten sebelum PR #10.
+Integrasi **Cloudflare Pages** terdeteksi pada repository melalui check `Cloudflare Pages`. Preview Cloudflare untuk PR #10 berhasil dibangun pada commit website sebelumnya dan menyediakan preview URL per-commit serta per-branch. Domain `berkahtigaputeri.co.id` dan `berkahtigaputeri.pages.dev` berhasil dimuat pada audit 30 November 2026, tetapi masih menyajikan konten sebelum PR #10.
 
 Repository masih memiliki workflow `.github/workflows/website.yml` bernama `Website CI and Hostinger publish` yang menyiapkan output ke branch `hostinger`. Ini merupakan jalur otomasi terpisah/legacy dan **bukan bukti bahwa Hostinger adalah hosting produksi yang aktif**. Pada audit 30 November 2026, branch `hostinger` tidak muncul pada daftar branch GitHub dan run workflow tersebut berakhir dengan `startup_failure` serta nol job. Jangan menghubungkan atau mengubah hosting, DNS, maupun target deployment hanya berdasarkan workflow lama. Setelah PR website di-merge, verifikasi custom domain, HTTPS, dan konten live melalui Cloudflare Pages serta browser eksternal.
 
@@ -20,23 +20,33 @@ Repository masih memiliki workflow `.github/workflows/website.yml` bernama `Webs
 
 Halaman produk website harus mengikuti fitur yang telah masuk ke branch `main` repository Android `berkah-pos/btp`, bukan semua fitur yang masih berada pada branch pengembangan.
 
-Pada commit Android `4fde84acb5a2fefe8d13806a89064a17b15f4111` (29 November 2026), implementasi utama mencakup:
+Pada merge commit Android `5889ecb6b894511e1fe5ef7ef3ae570f8d8d0517` (29 November 2026), PR Android #5 Level 2 telah merged ke `main`. Source utama kini mencakup:
 - POS Android offline-first dengan katalog produk, kategori, stok, kasir, checkout, transaksi, struk, dan backup/restore JSON lokal.
 - Dashboard penjualan dan ringkasan operasional.
 - **Sales Growth Candle** untuk perbandingan harian, mingguan, dan bulanan dengan Open–Close.
 - **Insight Penjualan** lokal berbasis aturan deterministik yang menginterpretasikan omzet, jumlah transaksi, rata-rata omzet per transaksi, dan arah historis yang tersedia.
-- Analisis omzet menggunakan `subtotalRupiah - discountRupiah` (setelah diskon, sebelum pajak). Angka ini bukan laba dan belum memperhitungkan retur/refund.
+- **Prediksi omzet tujuh hari**: horizon tujuh hari kalender lokal lengkap berikutnya; memerlukan sedikitnya 56 hari kalender lengkap dan berurutan. Kandidat metode dievaluasi melalui rolling-origin backtesting kronologis memakai MAE.
+- **Sales velocity dan estimasi cakupan stok bersyarat**: berdasarkan penjualan item pada 28 hari kalender lokal lengkap. Coverage hanya ditampilkan ketika bukti data mencukupi, produk aktif memiliki stok positif, dan penjualan muncul pada sedikitnya tiga tanggal berbeda. Tidak ada rekomendasi jumlah pembelian atau tanggal reorder.
+- **Kandidat anomali statistik**: omzet dan jumlah transaksi dianalisis terpisah memakai baseline hari dalam minggu yang sama dan modified Z-score. Kandidat merupakan sinyal untuk ditinjau manusia, bukan deteksi fraud atau kesimpulan penyebab.
+- Definisi omzet analitik tetap `subtotalRupiah - discountRupiah` (setelah diskon, sebelum pajak). Nilai ini bukan laba dan belum memperhitungkan retur/refund.
 
-Insight Penjualan yang sudah terintegrasi bukan LLM atau layanan AI cloud. Perhitungan berjalan di perangkat dan tidak mengirim data transaksi ke layanan eksternal pada implementasi utama yang diperiksa.
+## Metode dan batas klaim Level 2
 
-**Fitur yang belum boleh ditampilkan sebagai tersedia:** prediksi omzet, sales velocity/cakupan stok bersyarat, dan kandidat anomali statistik berada pada PR #5 `feat/level2-predictive-intelligence` yang masih open dan belum merged per 30 November 2026. Bila kelak merged atau berubah status, periksa source Android `main` dan hasil CI terbaru sebelum mengubah klaim website.
+Level 2 menggunakan perhitungan statistik Kotlin yang deterministik dan berjalan pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Data yang digunakan berasal dari transaksi dan produk lokal di Room. Aplikasi tidak memerlukan izin `INTERNET`, backend analitik, atau upload data untuk menghitung hasil tersebut.
 
-Status ketersediaan unduhan publik harus diverifikasi terpisah. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan.
+- Prediksi omzet tidak ditampilkan sebelum tersedia 56 hari kalender lengkap berurutan; hari berjalan tidak digunakan sebagai observasi.
+- Kandidat metode prediksi adalah seasonal-naive, median hingga delapan observasi terbaru pada weekday yang sama, dan rata-rata bergerak tujuh hari. Seleksi memakai MAE dari empat jendela validasi mingguan pada data minimum. MAE adalah kesalahan historis Rupiah per hari, bukan persentase akurasi.
+- Estimasi cakupan stok adalah estimasi bersyarat dari penjualan tercatat. Skema saat ini tidak menyimpan stock movement ledger, stok historis, supplier lead-time, status retur/refund, atau tanggal pembuatan produk; karena itu sistem tidak menyimpulkan tanggal stockout, permintaan laten, atau jumlah pembelian.
+- Anomali adalah kandidat pencilan statistik pada omzet atau jumlah transaksi. Nilai tersebut perlu diperiksa manusia dan bukan bukti fraud, pelanggaran, atau penyebab perubahan.
+
+Pada head PR Android #5, Android CI #218 melaporkan 101 JVM unit tests lulus serta build/lint/AAB checks berhasil. Instrumentation #162 melaporkan 27 tes pada emulator API 36 lulus, termasuk tes Room/repository dan Compose. Catatan tersebut adalah bukti pada head PR yang diuji; status CI setelah merge harus dilihat langsung pada workflow commit `main`.
+
+**Status rilis pengguna harus diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
 ## Branch
 - `main`: source code website Astro.
 - Branch `feat/*`: perubahan website melalui pull request.
-- `hostinger`: target output statis yang diharapkan workflow deployment; bukan branch source yang diedit manual.
+- Branch `hostinger`: target output statis yang diharapkan workflow deployment; bukan branch source yang diedit manual.
 
 Alur perubahan source:
 1. Buat branch fitur dari `main`.
@@ -57,7 +67,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
 - Website membedakan fitur yang telah merged ke Android `main` dari fitur yang masih dalam review atau pengembangan.
-- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analisis penjualan di perangkat, berbagi struk yang dimulai pengguna, serta backup JSON yang tidak dienkripsi aplikasi.
+- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, berbagi struk yang dimulai pengguna, serta backup JSON yang tidak dienkripsi aplikasi.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
 - Fitur online, akun, sinkronisasi, backend SaaS, atau layanan AI eksternal membutuhkan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
