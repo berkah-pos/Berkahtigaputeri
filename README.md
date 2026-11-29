@@ -11,10 +11,18 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 - Domain kanonis: https://berkahtigaputeri.co.id
 - Server produksi hanya memerlukan HTML/CSS/JavaScript hasil build; tidak memerlukan runtime Node.js.
 
-### Deployment
-Integrasi **Cloudflare Pages** terdeteksi pada repository melalui check `Cloudflare Pages`. Preview Cloudflare untuk PR #10 berhasil dibangun pada commit website sebelumnya dan menyediakan preview URL per-commit serta per-branch. Domain `berkahtigaputeri.co.id` dan `berkahtigaputeri.pages.dev` berhasil dimuat pada audit 30 November 2026, tetapi masih menyajikan konten sebelum PR #10.
+## Hosting dan deployment
 
-Repository masih memiliki workflow `.github/workflows/website.yml` bernama `Website CI and Hostinger publish` yang menyiapkan output ke branch `hostinger`. Ini merupakan jalur otomasi terpisah/legacy dan **bukan bukti bahwa Hostinger adalah hosting produksi yang aktif**. Pada audit 30 November 2026, branch `hostinger` tidak muncul pada daftar branch GitHub dan run workflow tersebut berakhir dengan `startup_failure` serta nol job. Jangan menghubungkan atau mengubah hosting, DNS, maupun target deployment hanya berdasarkan workflow lama. Setelah PR website di-merge, verifikasi custom domain, HTTPS, dan konten live melalui Cloudflare Pages serta browser eksternal.
+**Cloudflare Pages adalah satu-satunya platform hosting dan deployment website ini.** Repository GitHub `berkah-pos/Berkahtigaputeri` terhubung langsung ke Cloudflare Pages melalui Git integration.
+
+- Branch produksi: `main`.
+- Setiap pembaruan yang masuk ke `main` memicu deployment produksi melalui integrasi Cloudflare Pages.
+- Pull request dan branch non-produksi mendapatkan deployment preview Cloudflare Pages.
+- Domain produksi: https://berkahtigaputeri.co.id
+- Domain Pages: https://berkahtigaputeri.pages.dev
+- Status deployment ditampilkan sebagai check `Cloudflare Pages` pada commit/pull request terkait.
+
+GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, bukan deployment. Workflow `.github/workflows/pull-request-check.yml` memvalidasi perubahan pull request; workflow `.github/workflows/website.yml` memvalidasi push ke `main` dan dapat dijalankan manual. Keduanya membangun Astro, menjalankan `npm run check:site`, dan menyimpan artefak validasi. Tidak ada workflow publikasi ke branch deployment terpisah. Cloudflare Pages mengelola publikasi website secara langsung dari repository.
 
 ## Sumber kebenaran fitur Android
 
@@ -43,16 +51,18 @@ Pada head PR Android #5, Android CI #218 melaporkan 101 JVM unit tests lulus ser
 
 **Status rilis pengguna harus diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
-## Branch
-- `main`: source code website Astro.
-- Branch `feat/*`: perubahan website melalui pull request.
-- Branch `hostinger`: target output statis yang diharapkan workflow deployment; bukan branch source yang diedit manual.
+## Branch dan alur kerja
+
+- `main`: source code website Astro dan branch produksi yang terhubung dengan Cloudflare Pages.
+- Branch `feat/*` atau branch kerja lain: perubahan website melalui pull request.
+- Cloudflare Pages membuat preview untuk pull request/branch dan memublikasikan branch `main` ke domain produksi.
+- GitHub Actions hanya menjalankan build dan validasi; workflow CI tidak memublikasikan atau mendorong hasil build ke branch lain.
 
 Alur perubahan source:
-1. Buat branch fitur dari `main`.
-2. Pull request ke `main` menjalankan build dan validasi website.
-3. Setelah merge, workflow push `main` membangun situs.
-4. Deployment branch/hosting harus diverifikasi setelah workflow berhasil.
+1. Buat branch perubahan dari `main`.
+2. Buka pull request ke `main`; GitHub Actions menjalankan build dan validasi, sementara Cloudflare Pages menyediakan preview.
+3. Setelah pull request di-merge, Cloudflare Pages menangani deployment produksi dari `main`.
+4. Verifikasi check Cloudflare Pages dan halaman produksi setelah deployment.
 
 ## Menjalankan secara lokal
 
