@@ -1,6 +1,8 @@
 ---
 import "../styles/global.css";
-const { title = "Berkah Tiga Puteri", description = "Berkah Tiga Puteri — informasi organisasi dan pengembangan solusi digital BERKAH POS.", canonicalPath = Astro.url.pathname } = Astro.props;
+const tagline = "Kelola Lebih Cerdas. Berkembang Lebih Luas.";
+const { title = "BERKAH POS — Kelola Lebih Cerdas. Berkembang Lebih Luas.", description = "Informasi organisasi dan pengembangan solusi digital BERKAH POS.", canonicalPath = Astro.url.pathname } = Astro.props;
+const pageDescription = description.includes(tagline) ? description : `${tagline} ${description}`;
 const canonical = new URL(canonicalPath, "https://berkahtigaputeri.co.id").toString();
 const navItems = [
   { href: "/", label: "Beranda" },
@@ -16,7 +18,7 @@ const navItems = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f8f8f3" />
-    <meta name="description" content={description} />
+    <meta name="description" content={pageDescription} />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -94,7 +96,7 @@ const navItems = [
               </span>
               <span class="brand-copy"><strong>BERKAH TIGA PUTERI</strong><span>TEKNOLOGI · USAHA · KEMUDAHAN</span></span>
             </a>
-            <p>Ruang informasi Berkah Tiga Puteri dan pengembangan BERKAH POS, solusi digital untuk mendukung operasional usaha.</p>
+            <p><strong>Kelola Lebih Cerdas. Berkembang Lebih Luas.</strong><br />BERKAH POS dikembangkan untuk mendukung pengelolaan dan pertumbuhan bisnis.</p>
             <p class="small">Email: <a href="mailto:admin@berkahtigaputeri.co.id">admin@berkahtigaputeri.co.id</a><br />Telepon: <a href="tel:+6288298980621">+6288298980621</a></p>
           </div>
           <div class="footer-col"><h3>Jelajahi</h3><div class="footer-links">
