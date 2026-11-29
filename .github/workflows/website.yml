@@ -1,15 +1,15 @@
-name: Website CI and Hostinger publish
+name: Website CI
 
 on:
   push:
-    branches: [main, feat/astro-company-website, feat/site-contact-policy]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: website-${{ github.ref }}
+  group: website-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,41 +33,10 @@ jobs:
         run: npm run build
       - name: Validate production output
         run: npm run check:site
-      - name: Upload static website artifact
+      - name: Upload validated static website artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: website-dist
           path: dist/
           if-no-files-found: error
           retention-days: 14
-
-  publish-hostinger-branch:
-    name: Publish static files to hostinger branch
-    needs: build-and-validate
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - name: Download validated static website
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: website-dist
-          path: ${{ runner.temp }}/hostinger-site
-      - name: Publish generated files
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPOSITORY: ${{ github.repository }}
-          SOURCE_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          cd "${RUNNER_TEMP}/hostinger-site"
-          git init --initial-branch=hostinger
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --all
-          git commit -m "chore(deploy): publish ${SOURCE_SHA}"
-          git remote add origin "https://github.com/${REPOSITORY}.git"
-          AUTH_HEADER="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w 0)"
-          git -c http.extraheader="AUTHORIZATION: basic ${AUTH_HEADER}" push --force origin hostinger
