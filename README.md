@@ -4,77 +4,63 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 
 **Tagline resmi BERKAH POS: Kelola Lebih Cerdas. Berkembang Lebih Luas.**
 
-## Arsitektur
+## Arsitektur website
 - Astro 7.4.13 menghasilkan website statis. Metadata halaman memakai canonical, Open Graph, Twitter card, dan structured data JSON-LD untuk organisasi serta website.
 - Node.js 22.23.5 ditetapkan melalui .nvmrc.
 - Konten website menggunakan Bahasa Indonesia.
 - Domain kanonis: https://berkahtigaputeri.co.id
-- Hosting produksi: Hostinger, menggunakan HTML/CSS/JavaScript hasil build.
-- Server produksi tidak memerlukan runtime Node.js.
+- Server produksi hanya memerlukan HTML/CSS/JavaScript hasil build; tidak memerlukan runtime Node.js.
+
+### Deployment
+Workflow `.github/workflows/website.yml` saat ini membangun situs dan menyiapkan publikasi output ke branch `hostinger`, sesuai alur Git deployment Hostinger yang didokumentasikan sebelumnya.
+
+**Catatan penting:** konfigurasi workflow bukan bukti bahwa domain live telah menerima build terbaru atau bahwa layanan hosting tertentu sedang aktif. Pada audit 30 November 2026, branch `hostinger` tidak muncul pada daftar branch GitHub dan dua run website terakhir pada `main` berakhir dengan `startup_failure` serta nol job. Status DNS, penyedia hosting aktif, HTTPS, dan konten live harus diverifikasi terpisah melalui akun DNS/hosting dan browser eksternal. Jangan mengubah target deployment dari bukti source saja.
+
+## Sumber kebenaran fitur Android
+
+Halaman produk website harus mengikuti fitur yang telah masuk ke branch `main` repository Android `berkah-pos/btp`, bukan semua fitur yang masih berada pada branch pengembangan.
+
+Pada commit Android `4fde84acb5a2fefe8d13806a89064a17b15f4111` (29 November 2026), implementasi utama mencakup:
+- POS Android offline-first dengan katalog produk, kategori, stok, kasir, checkout, transaksi, struk, dan backup/restore JSON lokal.
+- Dashboard penjualan dan ringkasan operasional.
+- **Sales Growth Candle** untuk perbandingan harian, mingguan, dan bulanan dengan Open–Close.
+- **Insight Penjualan** lokal berbasis aturan deterministik yang menginterpretasikan omzet, jumlah transaksi, rata-rata omzet per transaksi, dan arah historis yang tersedia.
+- Analisis omzet menggunakan `subtotalRupiah - discountRupiah` (setelah diskon, sebelum pajak). Angka ini bukan laba dan belum memperhitungkan retur/refund.
+
+Insight Penjualan yang sudah terintegrasi bukan LLM atau layanan AI cloud. Perhitungan berjalan di perangkat dan tidak mengirim data transaksi ke layanan eksternal pada implementasi utama yang diperiksa.
+
+**Fitur yang belum boleh ditampilkan sebagai tersedia:** prediksi omzet, sales velocity/cakupan stok bersyarat, dan kandidat anomali statistik berada pada PR #5 `feat/level2-predictive-intelligence` yang masih open dan belum merged per 30 November 2026. Bila kelak merged atau berubah status, periksa source Android `main` dan hasil CI terbaru sebelum mengubah klaim website.
+
+Status ketersediaan unduhan publik harus diverifikasi terpisah. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan.
 
 ## Branch
+- `main`: source code website Astro.
+- Branch `feat/*`: perubahan website melalui pull request.
+- `hostinger`: target output statis yang diharapkan workflow deployment; bukan branch source yang diedit manual.
 
-| Branch | Isi |
-| --- | --- |
-| main | Source code website Astro |
-| feat/site-contact-policy | Branch pengembangan implementasi awal |
-| hostinger | Hanya hasil build statis (dist/) untuk deployment Hostinger |
-
-Alur perubahan:
-1. Perubahan dibuat melalui branch fitur.
-2. Pull request ke main menjalankan build dan validasi.
-3. Setelah perubahan masuk ke main, GitHub Actions membangun situs dan menerbitkan isi folder dist/ ke branch hostinger.
-4. Hostinger dihubungkan ke branch hostinger dan direktori tujuan public_html.
-
-Branch hostinger dibuat atau diperbarui otomatis. Isinya merupakan output build; jangan mengedit branch tersebut secara manual.
+Alur perubahan source:
+1. Buat branch fitur dari `main`.
+2. Pull request ke `main` menjalankan build dan validasi website.
+3. Setelah merge, workflow push `main` membangun situs.
+4. Deployment branch/hosting harus diverifikasi setelah workflow berhasil.
 
 ## Menjalankan secara lokal
 
 Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 
-- Pengembangan: npm install lalu npm run dev.
-- Build: npm run build.
-- Validasi hasil build: npm run check:site.
-- Preview: npm run preview.
-
-## Deployment GitHub Actions
-
-Workflow .github/workflows/website.yml menjalankan instalasi dependency, build Astro, pemeriksaan halaman dan metadata, upload artifact, serta publikasi output tervalidasi ke branch hostinger setelah push ke main.
-
-Workflow menggunakan GITHUB_TOKEN bawaan untuk memperbarui branch hasil build. Tidak perlu menyimpan kredensial Hostinger dalam repository atau GitHub Secrets.
-
-## Menyambungkan Hostinger
-
-Setelah workflow pertama berhasil membuat branch hostinger:
-1. Buka hPanel → Websites → Manage site untuk domain berkahtigaputeri.co.id.
-2. Buka Advanced → Git.
-3. Hubungkan akun GitHub dan pilih repository berkah-pos/Berkahtigaputeri.
-4. Pilih branch hostinger.
-5. Pilih direktori instalasi public_html hanya setelah memastikan direktori tersebut memang disiapkan untuk website ini.
-6. Jalankan deployment awal dan verifikasi domain serta HTTPS.
-
-Ketersediaan menu Git bergantung pada jenis paket dan jenis website di akun Hostinger. Pastikan paket mendukung Git deployment untuk website HTML/PHP.
-
-## Halaman
-- Beranda
-- Tentang Kami
-- BERKAH POS
-- Dukungan
-- Kontak
-- Kebijakan Privasi
-- Syarat dan Ketentuan
+- Pengembangan: `npm install` lalu `npm run dev`.
+- Build: `npm run build`.
+- Validasi hasil build: `npm run check:site`.
+- Preview: `npm run preview`.
 
 ## Kualitas dan batasan konten
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
-- Fitur produk dijelaskan sebagai arah pengembangan, bukan jaminan seluruh fitur telah tersedia.
-- Kebijakan Privasi menjelaskan website informasi dan perilaku aplikasi Android POS lokal yang diperiksa. Syarat dan Ketentuan tetap memerlukan peninjauan pemilik. Perbarui kebijakan sebelum mengaktifkan backend SaaS, analitik, pembayaran, atau pemrosesan data baru.
+- Website membedakan fitur yang telah merged ke Android `main` dari fitur yang masih dalam review atau pengembangan.
+- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analisis penjualan di perangkat, berbagi struk yang dimulai pengguna, serta backup JSON yang tidak dienkripsi aplikasi.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
+- Fitur online, akun, sinkronisasi, backend SaaS, atau layanan AI eksternal membutuhkan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
 ## Keamanan repository publik
 
-Jangan commit API key, access token, private key, credential, data pelanggan, konfigurasi produksi, dump database, atau dokumen internal. Saat ini workflow deployment tidak membutuhkan kredensial Hostinger.
-
-## Status implementasi
-
-Fondasi awal website dikerjakan pada branch feat/site-contact-policy. Perubahan harus lulus CI melalui pull request sebelum masuk ke main.
+Jangan commit API key, access token, private key, credential, data pelanggan, konfigurasi produksi, dump database, atau dokumen internal. Jangan menyimpan data usaha nyata di issue, log, atau commit publik.

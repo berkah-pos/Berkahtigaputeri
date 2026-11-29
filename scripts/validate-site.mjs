@@ -5,7 +5,7 @@ const root = path.resolve("dist");
 const pages = [
   ["index.html", "BERKAH POS"],
   ["tentang-kami/index.html", "Siapa kami"],
-  ["berkah-pos/index.html", "Arsitektur dan pendekatan"],
+  ["berkah-pos/index.html", "Sales Growth Candle"],
   ["dukungan/index.html", "Pertanyaan umum"],
   ["kontak/index.html", "admin@berkahtigaputeri.co.id"],
   ["kebijakan-privasi/index.html", "Kebijakan Privasi"],
@@ -13,6 +13,31 @@ const pages = [
   ["404.html", "Halaman ini tidak tersedia"]
 ];
 const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
+const requiredContent = [
+  ["berkah-pos/index.html", [
+    "Sales Growth Candle",
+    "Insight Penjualan",
+    "Harian",
+    "Mingguan",
+    "Bulanan",
+    "offline-first",
+    "belum tersedia bagi pengguna"
+  ]],
+  ["dukungan/index.html", [
+    "Insight Penjualan",
+    "aturan analitik deterministik",
+    "Google Play"
+  ]],
+  ["kebijakan-privasi/index.html", [
+    "Versi:</strong> 1.1",
+    "Insight Penjualan",
+    "tidak mengirim data POS lokal"
+  ]]
+];
+const forbiddenContent = [
+  ["index.html", "model multi-tenant"],
+  ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"]
+];
 const failures = [];
 const htmlFiles = [];
 
@@ -40,6 +65,22 @@ for (const [relativePath, expectedText] of pages) {
   for (const marker of ['<html lang="id">', 'rel="canonical"', 'name="description"', expectedText]) {
     if (!html.includes(marker)) failures.push(`${relativePath}: elemen wajib tidak ditemukan: ${marker}`);
   }
+}
+
+for (const [relativePath, markers] of requiredContent) {
+  const target = await assertFile(relativePath);
+  if (!target) continue;
+  const html = await readFile(target, "utf8");
+  for (const marker of markers) {
+    if (!html.includes(marker)) failures.push(`${relativePath}: konten produk wajib tidak ditemukan: ${marker}`);
+  }
+}
+
+for (const [relativePath, marker] of forbiddenContent) {
+  const target = await assertFile(relativePath);
+  if (!target) continue;
+  const html = await readFile(target, "utf8");
+  if (html.includes(marker)) failures.push(`${relativePath}: klaim yang tidak sesuai implementasi Android ditemukan: ${marker}`);
 }
 
 for (const asset of requiredAssets) await assertFile(asset);
@@ -86,5 +127,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, sitemap, dan tautan internal diperiksa.`);
+  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, konten produk, sitemap, dan tautan internal diperiksa.`);
 }
