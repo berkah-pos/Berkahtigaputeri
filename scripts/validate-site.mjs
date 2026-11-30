@@ -6,6 +6,7 @@ const pages = [
   ["index.html", "BERKAH POS"],
   ["tentang-kami/index.html", "Siapa kami"],
   ["berkah-pos/index.html", "Sales Growth Candle"],
+  ["ai-insight/index.html", "AI INSIGHT ENGINE"],
   ["dukungan/index.html", "Pertanyaan umum"],
   ["kontak/index.html", "admin@berkahtigaputeri.co.id"],
   ["kebijakan-privasi/index.html", "Kebijakan Privasi"],
@@ -19,7 +20,10 @@ const requiredContent = [
     "Prediksi omzet",
     "velocity",
     "anomali statistik",
-    "offline-first"
+    "offline-first",
+    "AI Insight",
+    "Level 1",
+    "Level 2"
   ]],
   ["berkah-pos/index.html", [
     "Sales Growth Candle",
@@ -31,7 +35,24 @@ const requiredContent = [
     "cakupan stok",
     "kandidat pencilan statistik",
     "offline-first",
-    "tidak mengirim transaksi"
+    "tidak mengirim transaksi",
+    "AI Insight",
+    "Level 1",
+    "Level 2"
+  ]],
+  ["ai-insight/index.html", [
+    "DESCRIPTIVE INTELLIGENCE",
+    "PREDICTIVE INTELLIGENCE",
+    "Sales Growth Candle",
+    "Insight Penjualan",
+    "56 hari kalender lengkap",
+    "rolling-origin backtesting",
+    "28 hari kalender lokal lengkap",
+    "modified Z-score",
+    "bukan model machine learning terlatih",
+    "tidak menggunakan LLM",
+    "tidak mengirim transaksi",
+    "versi rilis resmi"
   ]],
   ["dukungan/index.html", [
     "Prediksi omzet",
@@ -142,6 +163,7 @@ try {
     "https://berkahtigaputeri.co.id/",
     "https://berkahtigaputeri.co.id/tentang-kami/",
     "https://berkahtigaputeri.co.id/berkah-pos/",
+    "https://berkahtigaputeri.co.id/ai-insight/",
     "https://berkahtigaputeri.co.id/dukungan/",
     "https://berkahtigaputeri.co.id/kontak/",
     "https://berkahtigaputeri.co.id/kebijakan-privasi/",
