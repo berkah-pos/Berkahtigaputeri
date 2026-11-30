@@ -8,6 +8,7 @@ const navItems = [
   { href: "/", label: "Beranda" },
   { href: "/tentang-kami/", label: "Tentang Kami" },
   { href: "/berkah-pos/", label: "BERKAH POS" },
+  { href: "/ai-insight/", label: "AI Insight" },
   { href: "/dukungan/", label: "Dukungan" },
   { href: "/kontak/", label: "Kontak" }
 ];
@@ -73,7 +74,7 @@ const navItems = [
           {navItems.map((item) => (
             <a href={item.href} aria-current={Astro.url.pathname === item.href ? "page" : undefined}>{item.label}</a>
           ))}
-          <a class="nav-cta" href="/berkah-pos/">Jelajahi BERKAH POS <span aria-hidden="true">↗</span></a>
+          <a class="nav-cta" href="/ai-insight/">Jelajahi AI Insight <span aria-hidden="true">↗</span></a>
         </nav>
       </div>
     </header>
@@ -90,7 +91,7 @@ const navItems = [
             <p class="small">Email: <a href="mailto:admin@berkahtigaputeri.co.id">admin@berkahtigaputeri.co.id</a><br />Telepon: <a href="tel:+6288298980621">+6288298980621</a></p>
           </div>
           <div class="footer-col"><h3>Jelajahi</h3><div class="footer-links">
-            <a href="/tentang-kami/">Tentang Kami</a><a href="/berkah-pos/">BERKAH POS</a><a href="/dukungan/">Pusat Dukungan</a><a href="/kontak/">Kontak</a>
+            <a href="/tentang-kami/">Tentang Kami</a><a href="/berkah-pos/">BERKAH POS</a><a href="/ai-insight/">AI Insight</a><a href="/dukungan/">Pusat Dukungan</a><a href="/kontak/">Kontak</a>
           </div></div>
           <div class="footer-col"><h3>Informasi</h3><div class="footer-links">
             <a href="/kebijakan-privasi/">Kebijakan Privasi</a><a href="/syarat-ketentuan/">Syarat dan Ketentuan</a><a href="https://github.com/berkah-pos/Berkahtigaputeri" target="_blank" rel="noreferrer">Repositori website ↗</a>
