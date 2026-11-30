@@ -13,7 +13,15 @@ const pages = [
   ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
   ["404.html", "Halaman ini tidak tersedia"]
 ];
-const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
+const requiredAssets = [
+  "robots.txt",
+  "sitemap.xml",
+  "favicon.svg",
+  "assets/ai-insight/level1-sales-growth.webp",
+  "assets/ai-insight/level2-revenue-forecast.webp",
+  "assets/ai-insight/level2-product-velocity.webp",
+  "assets/ai-insight/level2-anomaly-candidate.webp"
+];
 const requiredContent = [
   ["index.html", [
     "Sales Growth Candle",
@@ -52,7 +60,15 @@ const requiredContent = [
     "bukan model machine learning terlatih",
     "tidak menggunakan LLM",
     "tidak mengirim transaksi",
-    "versi rilis resmi"
+    "versi rilis resmi",
+    "TAMPILAN APLIKASI",
+    "Sales Growth",
+    "Revenue Forecast",
+    "Product Velocity",
+    "Anomaly Candidate",
+    "emulator API 36",
+    "data sintetis",
+    "database uji terisolasi"
   ]],
   ["dukungan/index.html", [
     "Prediksi omzet",
