@@ -131,6 +131,43 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     </div>
   </section>
 
+  <section id="demo-visual" class="section ai-gallery">
+    <div class="container">
+      <div class="ai-section-heading">
+        <span class="eyebrow">TAMPILAN APLIKASI · BUKTI VISUAL</span>
+        <h2>Lihat bagaimana insight hadir di dalam BERKAH POS.</h2>
+        <p>Berikut tangkapan layar langsung dari UI Android BERKAH POS yang diuji pada emulator. Bukan dashboard web tiruan dan bukan ilustrasi antarmuka.</p>
+      </div>
+      <div class="ai-gallery__grid">
+        <figure class="ai-gallery__item">
+          <a href="/assets/ai-insight/level1-sales-growth.webp" target="_blank" rel="noreferrer">
+            <img src="/assets/ai-insight/level1-sales-growth.webp" alt="Screenshot aplikasi BERKAH POS yang menampilkan Sales Growth Candle dan Insight Penjualan Level 1" loading="lazy" width="540" height="960" />
+          </a>
+          <figcaption><strong>Level 1 · Sales Growth</strong><span>Sales Growth Candle pada dashboard Android.</span></figcaption>
+        </figure>
+        <figure class="ai-gallery__item">
+          <a href="/assets/ai-insight/level2-revenue-forecast.webp" target="_blank" rel="noreferrer">
+            <img src="/assets/ai-insight/level2-revenue-forecast.webp" alt="Screenshot aplikasi BERKAH POS yang menampilkan prediksi omzet tujuh hari Level 2" loading="lazy" width="540" height="960" />
+          </a>
+          <figcaption><strong>Level 2 · Revenue Forecast</strong><span>Estimasi omzet tujuh hari dari riwayat yang memenuhi syarat.</span></figcaption>
+        </figure>
+        <figure class="ai-gallery__item">
+          <a href="/assets/ai-insight/level2-product-velocity.webp" target="_blank" rel="noreferrer">
+            <img src="/assets/ai-insight/level2-product-velocity.webp" alt="Screenshot aplikasi BERKAH POS yang menampilkan sales velocity dan estimasi cakupan stok produk" loading="lazy" width="540" height="960" />
+          </a>
+          <figcaption><strong>Level 2 · Product Velocity</strong><span>Laju penjualan tercatat dan estimasi cakupan bersyarat.</span></figcaption>
+        </figure>
+        <figure class="ai-gallery__item">
+          <a href="/assets/ai-insight/level2-anomaly-candidate.webp" target="_blank" rel="noreferrer">
+            <img src="/assets/ai-insight/level2-anomaly-candidate.webp" alt="Screenshot aplikasi BERKAH POS yang menampilkan kandidat anomali statistik untuk ditinjau" loading="lazy" width="540" height="960" />
+          </a>
+          <figcaption><strong>Level 2 · Anomaly Candidate</strong><span>Deviasi statistik dengan nilai teramati dan baseline historis.</span></figcaption>
+        </figure>
+      </div>
+      <p class="ai-gallery__disclosure"><strong>Catatan data demo:</strong> screenshot UI berasal dari build pengujian Android pada emulator API 36. Nilai transaksi, forecast, sales velocity, cakupan stok, dan kandidat anomali pada gambar menggunakan data sintetis dalam database uji terisolasi—bukan data pelanggan, bukan hasil operasional usaha nyata, dan bukan jaminan performa. Fitur yang tersedia bagi pengguna mengikuti versi aplikasi yang dirilis secara resmi.</p>
+    </div>
+  </section>
+
   <section id="metodologi" class="section">
     <div class="container">
       <div class="ai-section-heading">
@@ -179,6 +216,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   </section>
 
   <style>
+
+    .ai-gallery{background:#f4f7f1}
+    .ai-gallery__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;align-items:start}
+    .ai-gallery__item{min-width:0;margin:0;padding:12px;border:1px solid var(--line);border-radius:19px;background:#fff;box-shadow:0 16px 40px rgba(25,55,40,.06)}
+    .ai-gallery__item a{display:block;overflow:hidden;border-radius:12px;background:#eef2ed}
+    .ai-gallery__item img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:contain}
+    .ai-gallery__item figcaption{display:grid;gap:5px;padding:12px 3px 3px}
+    .ai-gallery__item figcaption strong{color:var(--ink);font-size:.85rem}
+    .ai-gallery__item figcaption span{color:var(--muted);font-size:.75rem;line-height:1.5}
+    .ai-gallery__disclosure{margin:22px 0 0;padding:17px 19px;border:1px solid #d9e3d6;border-radius:14px;color:#526159;background:#fff;font-size:.82rem}
+    .ai-gallery__disclosure strong{color:#176b4b}
+    @media(max-width:900px){.ai-gallery__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){.ai-gallery__grid{grid-template-columns:1fr 1fr;gap:9px}.ai-gallery__item{padding:7px;border-radius:14px}.ai-gallery__item figcaption strong{font-size:.72rem}.ai-gallery__item figcaption span{font-size:.68rem}.ai-gallery__disclosure{font-size:.76rem}}
     .ai-hero{position:relative;overflow:hidden;padding:78px 0 72px;color:#fff;background:radial-gradient(circle at 88% 12%,rgba(214,243,107,.18),transparent 28%),radial-gradient(circle at 8% 100%,rgba(74,164,116,.18),transparent 29%),#102f24}
     .ai-hero__grid{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:48px}
     .ai-hero .eyebrow{color:#d6f36b}
