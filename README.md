@@ -84,3 +84,11 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 ## Keamanan repository publik
 
 Jangan commit API key, access token, private key, credential, data pelanggan, konfigurasi produksi, dump database, atau dokumen internal. Jangan menyimpan data usaha nyata di issue, log, atau commit publik.
+
+## Halaman AI Insight website
+
+Website menyediakan halaman khusus `/ai-insight/` sebagai pusat penjelasan kemampuan analitik BERKAH POS:
+- Level 1 / Descriptive Intelligence: Sales Growth Candle dan Insight Penjualan.
+- Level 2 / Predictive Intelligence: forecast omzet tujuh hari, sales velocity/cakupan stok bersyarat, dan kandidat anomali statistik.
+- Halaman harus menjelaskan batas metodologi, kebutuhan data minimum, pemrosesan on-device, dan status distribusi aplikasi secara transparan.
+- Istilah AI Insight adalah nama pengalaman analitik produk; implementasi yang menjadi sumber kebenaran memakai aturan deterministik dan metode statistik Kotlin lokal, bukan LLM atau model ML terlatih.
