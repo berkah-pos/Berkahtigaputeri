@@ -1,0 +1,264 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout
+  title="BERKAH POS AI Insight — Analisis Penjualan dan Prediksi Lokal"
+  description="AI Insight BERKAH POS menggabungkan analisis deskriptif Level 1 dan prediksi statistik Level 2: Sales Growth Candle, Insight Penjualan, forecast omzet tujuh hari, sales velocity, dan kandidat anomali yang dihitung lokal di perangkat."
+>
+  <section class="ai-hero">
+    <div class="container ai-hero__grid">
+      <div class="ai-hero__copy">
+        <span class="eyebrow">AI INSIGHT ENGINE · LEVEL 1 + LEVEL 2</span>
+        <h1>Ubah transaksi menjadi <em>kejelasan keputusan.</em></h1>
+        <p>BERKAH POS tidak berhenti pada pencatatan. AI Insight membantu pemilik usaha memahami performa historis, memperkirakan arah omzet, memantau laju produk, dan menemukan sinyal statistik yang layak diperiksa.</p>
+        <div class="actions">
+          <a class="button button--primary" href="/berkah-pos/">Jelajahi BERKAH POS ↗</a>
+          <a class="button ai-hero__secondary" href="#metodologi">Lihat cara kerja</a>
+        </div>
+        <div class="ai-hero__trust">
+          <span class="ai-hero__dot" aria-hidden="true"></span>
+          <span>Analisis berjalan lokal di perangkat. Tidak menggunakan LLM atau layanan AI cloud untuk menghitung insight.</span>
+        </div>
+      </div>
+      <div class="ai-visual" role="img" aria-label="Ilustrasi konseptual alur AI Insight dari analisis deskriptif menuju analisis prediktif">
+        <div class="ai-visual__top"><strong>BERKAH POS <span>/</span> AI INSIGHT</strong><span class="ai-visual__tag">CONCEPT VIEW</span></div>
+        <div class="ai-visual__stack">
+          <div class="ai-visual__layer">
+            <div class="ai-visual__layer-head"><span>LEVEL 1 / DESCRIPTIVE</span><b>01</b></div>
+            <h2>Memahami riwayat</h2>
+            <div class="ai-visual__spark">
+              <svg viewBox="0 0 340 82" aria-hidden="true">
+                <path d="M0 67 L38 55 L73 61 L111 33 L148 45 L185 24 L221 35 L260 12 L300 25 L340 8" fill="none" stroke="#8fd3a9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M0 67 L38 55 L73 61 L111 33 L148 45 L185 24 L221 35 L260 12 L300 25 L340 8 L340 82 L0 82 Z" fill="url(#ai-area)"/>
+                <defs><linearGradient id="ai-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3a9" stop-opacity=".28"/><stop offset="1" stop-color="#8fd3a9" stop-opacity="0"/></linearGradient></defs>
+              </svg>
+              <div class="ai-visual__labels"><span>Sales Growth Candle</span><span>Insight Penjualan</span></div>
+            </div>
+          </div>
+          <div class="ai-visual__connector"><span></span><small>DATA + METODE TERUKUR</small><span></span></div>
+          <div class="ai-visual__layer ai-visual__layer--predictive">
+            <div class="ai-visual__layer-head"><span>LEVEL 2 / PREDICTIVE</span><b>02</b></div>
+            <h2>Membaca kemungkinan</h2>
+            <div class="ai-visual__bars" aria-hidden="true"><i style="height:28%"></i><i style="height:43%"></i><i style="height:38%"></i><i style="height:57%"></i><i style="height:49%"></i><i style="height:73%"></i><i style="height:68%"></i><i style="height:88%"></i></div>
+            <div class="ai-visual__labels"><span>Forecast · 7 hari</span><span>Velocity · Anomali</span></div>
+          </div>
+        </div>
+        <div class="ai-visual__foot"><span>LOCAL DATA PROCESSING</span><span>ILUSTRASI · BUKAN DATA PRODUKSI</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ai-metrics" aria-label="Ringkasan batas metodologi AI Insight">
+    <div class="container ai-metrics__grid">
+      <article><strong>7 hari</strong><span>horizon prediksi omzet</span></article>
+      <article><strong>56 hari</strong><span>minimum riwayat lengkap untuk forecast</span></article>
+      <article><strong>28 hari</strong><span>jendela sales velocity produk</span></article>
+      <article><strong>3,5</strong><span>ambang modified Z-score untuk kandidat anomali</span></article>
+    </div>
+  </section>
+
+  <section id="level-1" class="section ai-level">
+    <div class="container">
+      <div class="ai-section-heading">
+        <span class="ai-kicker">LEVEL 1 · DESCRIPTIVE INTELLIGENCE</span>
+        <h2>Pahami apa yang sudah terjadi pada bisnis.</h2>
+        <p>Level 1 menyusun gambaran historis dari transaksi tercatat. Pemilik usaha dapat membaca perubahan performa tanpa harus menafsirkan angka mentah satu per satu.</p>
+      </div>
+      <div class="ai-cards ai-cards--two">
+        <article class="ai-card">
+          <span class="ai-card__index">01</span>
+          <div class="ai-card__eyebrow">VISUALISASI PERTUMBUHAN</div>
+          <h3>Sales Growth Candle</h3>
+          <p>Bandingkan omzet harian, mingguan, atau bulanan. Open menunjukkan omzet periode pembanding sebelumnya; Close menunjukkan omzet periode terpilih. Selisih dan persentase pertumbuhan dihitung dari dua nilai tersebut.</p>
+          <div class="ai-card__note">Definisi omzet: subtotal transaksi setelah diskon dan sebelum pajak. Bukan laba atau laba bersih.</div>
+        </article>
+        <article class="ai-card">
+          <span class="ai-card__index">02</span>
+          <div class="ai-card__eyebrow">INTERPRETASI BERBASIS ATURAN</div>
+          <h3>Insight Penjualan</h3>
+          <p>Mesin aturan deterministik membaca perubahan omzet, jumlah transaksi, rata-rata omzet per transaksi, serta arah historis yang tersedia untuk menyusun interpretasi atau rekomendasi ketika bukti data mendukungnya.</p>
+          <div class="ai-card__note">Insight tidak dipaksakan ketika data belum cukup untuk mendukung suatu kesimpulan.</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="level-2" class="section ai-level ai-level--dark">
+    <div class="container">
+      <div class="ai-section-heading">
+        <span class="ai-kicker">LEVEL 2 · PREDICTIVE INTELLIGENCE</span>
+        <h2>Baca kemungkinan berikutnya—dengan syarat yang terukur.</h2>
+        <p>Level 2 menambahkan forecast dan pemantauan statistik. Sistem hanya mengeluarkan hasil ketika syarat riwayat serta bukti data yang diperlukan terpenuhi.</p>
+      </div>
+      <div class="ai-cards ai-cards--three">
+        <article class="ai-card ai-card--dark">
+          <span class="ai-card__index">01</span>
+          <div class="ai-card__eyebrow">SALES FORECAST</div>
+          <h3>Prediksi omzet tujuh hari</h3>
+          <p>Memproyeksikan tujuh hari kalender lokal lengkap berikutnya. Hari berjalan tidak masuk ke riwayat observasi.</p>
+          <ul>
+            <li>Minimum 56 hari kalender lengkap dan berurutan.</li>
+            <li>Membandingkan seasonal-naive, median hingga delapan observasi weekday yang sama, dan moving average tujuh hari.</li>
+            <li>Memilih kandidat melalui rolling-origin backtesting kronologis dan MAE pada empat jendela validasi mingguan.</li>
+          </ul>
+          <div class="ai-card__note">MAE mengukur kesalahan historis dalam Rupiah per hari, bukan persentase akurasi atau jaminan omzet.</div>
+        </article>
+        <article class="ai-card ai-card--dark">
+          <span class="ai-card__index">02</span>
+          <div class="ai-card__eyebrow">PRODUCT SALES VELOCITY</div>
+          <h3>Laju produk dan cakupan stok</h3>
+          <p>Menghitung unit produk yang tercatat terjual pada 28 hari kalender lokal lengkap.</p>
+          <ul>
+            <li>Cakupan hanya untuk produk aktif dengan stok saat ini positif.</li>
+            <li>Memerlukan bukti penjualan valid pada sedikitnya tiga tanggal berbeda.</li>
+            <li>Estimasi memakai stok saat ini dan laju penjualan yang tercatat.</li>
+          </ul>
+          <div class="ai-card__note">Bukan tanggal pasti stockout, jumlah pembelian, atau rekomendasi reorder.</div>
+        </article>
+        <article class="ai-card ai-card--dark">
+          <span class="ai-card__index">03</span>
+          <div class="ai-card__eyebrow">STATISTICAL ANOMALY CANDIDATES</div>
+          <h3>Kandidat anomali statistik</h3>
+          <p>Menilai omzet harian dan jumlah transaksi secara terpisah terhadap baseline historis hari dalam minggu yang sama.</p>
+          <ul>
+            <li>Baseline memakai hingga 120 hari kalender sebelumnya.</li>
+            <li>Minimal delapan observasi historis diperlukan.</li>
+            <li>Kandidat ditandai ketika nilai absolut modified Z-score lebih besar dari 3,5.</li>
+          </ul>
+          <div class="ai-card__note">Sinyal untuk ditinjau manusia, bukan bukti fraud, pelanggaran, atau penyebab perubahan.</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="metodologi" class="section">
+    <div class="container">
+      <div class="ai-section-heading">
+        <span class="eyebrow">METODOLOGI YANG DAPAT DIJELASKAN</span>
+        <h2>Setiap insight memiliki asal data dan batas interpretasi.</h2>
+        <p>Alur Level 1 dan Level 2 dibuat agar pemilik usaha memahami bagaimana angka dihasilkan, kapan hasil ditahan, dan apa yang tetap memerlukan penilaian manusia.</p>
+      </div>
+      <div class="ai-method-grid">
+        <article><span>01</span><h3>Data lokal</h3><p>Analisis membaca transaksi dan produk yang tersimpan pada database Room/SQLite di perangkat Android.</p></article>
+        <article><span>02</span><h3>Perhitungan deterministik</h3><p>Aturan bisnis, agregasi kalender lokal, metode statistik, dan evaluasi error digunakan sesuai kebutuhan analisis.</p></article>
+        <article><span>03</span><h3>Ambang kelayakan</h3><p>Hasil tidak dipaksakan ketika jumlah observasi, urutan tanggal, atau kondisi produk belum memenuhi persyaratan.</p></article>
+        <article><span>04</span><h3>Tinjau dan putuskan</h3><p>Forecast adalah estimasi; anomali adalah kandidat. Keputusan operasional tetap memerlukan konteks dan penilaian manusia.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ai-trust">
+    <div class="container">
+      <div class="ai-trust__intro">
+        <span class="eyebrow">DIBANGUN DENGAN TRANSPARANSI</span>
+        <h2>Analitik cerdas tanpa harus mengirim transaksi ke AI cloud.</h2>
+        <p>Seluruh perhitungan AI Insight pada implementasi Android saat ini berlangsung di perangkat dari data lokal. POS dirancang offline-first sehingga analisis tidak bergantung pada layanan LLM atau koneksi ke backend analitik.</p>
+      </div>
+      <div class="ai-trust__grid">
+        <article><strong>Privasi lokal</strong><span>Transaksi tidak dikirim ke layanan AI eksternal untuk menghasilkan insight.</span></article>
+        <article><strong>Metode terbuka</strong><span>Jendela data, ambang, metode kandidat, dan batas interpretasi dijelaskan.</span></article>
+        <article><strong>Hasil bersyarat</strong><span>Data yang tidak mencukupi menghasilkan status belum tersedia, bukan angka rekaan.</span></article>
+      </div>
+      <p class="ai-disclosure"><strong>Transparansi istilah AI:</strong> AI Insight adalah nama pengalaman analitik cerdas BERKAH POS. Mesin yang telah diimplementasikan memakai aturan deterministik dan metode statistik Kotlin on-device; bukan model machine learning terlatih, deep learning, atau LLM generatif.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="ai-availability">
+        <span class="eyebrow">STATUS IMPLEMENTASI DAN DISTRIBUSI</span>
+        <h2>Fitur telah masuk ke source Android utama.</h2>
+        <p>Level 1 dan Level 2 telah di-merge ke branch utama repository Android BERKAH POS. Hal itu tidak otomatis berarti seluruh versi aplikasi yang sudah beredar memuat fitur terbaru. Ketersediaan pengguna mengikuti versi rilis resmi; tautan Google Play hanya akan ditambahkan setelah listing publik dapat diverifikasi.</p>
+        <div class="actions">
+          <a class="button button--primary" href="/berkah-pos/">Lihat detail produk ↗</a>
+          <a class="button button--secondary" href="/kebijakan-privasi/">Baca kebijakan privasi</a>
+          <a class="button button--secondary" href="/dukungan/">Pusat dukungan</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    .ai-hero{position:relative;overflow:hidden;padding:78px 0 72px;color:#fff;background:radial-gradient(circle at 88% 12%,rgba(214,243,107,.18),transparent 28%),radial-gradient(circle at 8% 100%,rgba(74,164,116,.18),transparent 29%),#102f24}
+    .ai-hero__grid{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:48px}
+    .ai-hero .eyebrow{color:#d6f36b}
+    .ai-hero h1{max-width:690px;margin:20px 0;font-size:clamp(2.8rem,5.5vw,5rem);line-height:.99;letter-spacing:-.065em}
+    .ai-hero h1 em{color:#d6f36b;font-style:normal}
+    .ai-hero__copy>p{max-width:590px;color:rgba(255,255,255,.72);font-size:1.1rem}
+    .ai-hero__secondary{border-color:rgba(255,255,255,.28);color:#fff;background:rgba(255,255,255,.06)}
+    .ai-hero__secondary:hover{color:#fff;border-color:rgba(255,255,255,.55)}
+    .ai-hero__trust{display:flex;gap:11px;align-items:flex-start;max-width:550px;margin-top:24px;color:rgba(255,255,255,.68);font-size:.8rem}
+    .ai-hero__dot{width:9px;height:9px;flex:0 0 9px;margin-top:6px;border-radius:50%;background:#d6f36b;box-shadow:0 0 0 5px rgba(214,243,107,.12)}
+    .ai-visual{padding:21px;border:1px solid rgba(255,255,255,.15);border-radius:28px;background:rgba(255,255,255,.075);box-shadow:0 28px 80px rgba(0,0,0,.2);backdrop-filter:blur(12px)}
+    .ai-visual__top,.ai-visual__foot{display:flex;justify-content:space-between;gap:12px;color:rgba(255,255,255,.6);font-size:.62rem;font-weight:800;letter-spacing:.1em}
+    .ai-visual__top strong{color:#fff}
+    .ai-visual__top strong span{color:#d6f36b}
+    .ai-visual__tag{padding:5px 8px;border-radius:8px;color:#d6f36b;background:rgba(214,243,107,.1)}
+    .ai-visual__stack{display:grid;gap:9px;margin:20px 0}
+    .ai-visual__layer{padding:17px;border:1px solid rgba(255,255,255,.13);border-radius:17px;background:rgba(255,255,255,.06)}
+    .ai-visual__layer--predictive{border-color:rgba(214,243,107,.27);background:rgba(214,243,107,.07)}
+    .ai-visual__layer-head{display:flex;justify-content:space-between;gap:12px;color:#a7d6b8;font-size:.64rem;font-weight:850;letter-spacing:.1em}
+    .ai-visual__layer--predictive .ai-visual__layer-head{color:#d6f36b}
+    .ai-visual__layer-head b{font-size:.75rem}
+    .ai-visual__layer h2{margin:9px 0 7px;color:#fff;font-size:1.12rem}
+    .ai-visual__spark svg{display:block;width:100%;height:74px}
+    .ai-visual__labels{display:flex;justify-content:space-between;gap:8px;color:rgba(255,255,255,.62);font-size:.65rem}
+    .ai-visual__bars{height:59px;display:flex;align-items:end;gap:8px;padding:0 1px;margin:12px 0 9px}
+    .ai-visual__bars i{flex:1;min-height:5px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#d6f36b,#6eae86)}
+    .ai-visual__connector{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.45);font-size:.55rem;font-weight:850;letter-spacing:.12em}
+    .ai-visual__connector span{height:1px;flex:1;background:rgba(255,255,255,.16)}
+    .ai-visual__foot{padding-top:14px;border-top:1px solid rgba(255,255,255,.12);font-size:.55rem}
+    .ai-metrics{padding:24px 0;background:#f0f5ec}
+    .ai-metrics__grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .ai-metrics article{display:grid;gap:3px;padding:17px 18px;border:1px solid #dfe8dc;border-radius:15px;background:#fff}
+    .ai-metrics strong{color:#176b4b;font-size:1.45rem;letter-spacing:-.04em}
+    .ai-metrics span{color:#68776e;font-size:.75rem}
+    .ai-level{scroll-margin-top:95px}
+    .ai-section-heading{max-width:780px;margin-bottom:30px}
+    .ai-section-heading h2,.ai-trust h2,.ai-availability h2{margin:13px 0;font-size:clamp(2rem,4vw,3.25rem);line-height:1.07;letter-spacing:-.05em}
+    .ai-section-heading p{max-width:720px;color:var(--muted);font-size:1.03rem}
+    .ai-kicker{color:#176b4b;font-size:.72rem;font-weight:900;letter-spacing:.13em}
+    .ai-cards{display:grid;gap:15px}
+    .ai-cards--two{grid-template-columns:repeat(2,1fr)}
+    .ai-cards--three{grid-template-columns:repeat(3,1fr)}
+    .ai-card{position:relative;padding:27px;border:1px solid var(--line);border-radius:21px;background:#fff}
+    .ai-card__index{display:grid;width:38px;height:38px;place-items:center;border-radius:12px;color:#176b4b;background:#e8f2e9;font-size:.82rem;font-weight:900}
+    .ai-card__eyebrow{margin-top:21px;color:#648072;font-size:.63rem;font-weight:900;letter-spacing:.12em}
+    .ai-card h3{margin:8px 0 10px;font-size:1.33rem;letter-spacing:-.035em}
+    .ai-card p,.ai-card li{color:#65736b;font-size:.88rem}
+    .ai-card ul{padding-left:19px;margin:14px 0}
+    .ai-card li{margin:7px 0}
+    .ai-card__note{margin-top:17px;padding-top:13px;border-top:1px solid var(--line);color:#176b4b;font-size:.76rem;font-weight:700}
+    .ai-level--dark{background:#102f24}
+    .ai-level--dark .ai-section-heading h2{color:#fff}
+    .ai-level--dark .ai-section-heading p{color:rgba(255,255,255,.68)}
+    .ai-level--dark .ai-kicker{color:#d6f36b}
+    .ai-card--dark{border-color:rgba(255,255,255,.14);background:#173b2d}
+    .ai-card--dark .ai-card__index{color:#102f24;background:#d6f36b}
+    .ai-card--dark .ai-card__eyebrow{color:#a7d6b8}
+    .ai-card--dark h3{color:#fff}
+    .ai-card--dark p,.ai-card--dark li{color:rgba(255,255,255,.7)}
+    .ai-card--dark .ai-card__note{border-color:rgba(255,255,255,.15);color:#d6f36b}
+    .ai-method-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+    .ai-method-grid article{padding:22px;border:1px solid var(--line);border-radius:18px;background:#fff}
+    .ai-method-grid article>span{color:#176b4b;font-size:.75rem;font-weight:900;letter-spacing:.12em}
+    .ai-method-grid h3{margin:13px 0 7px;font-size:1.05rem}
+    .ai-method-grid p{margin:0;color:var(--muted);font-size:.84rem}
+    .ai-trust{color:#fff;background:#176b4b}
+    .ai-trust__intro{max-width:800px}
+    .ai-trust .eyebrow{color:#d6f36b}
+    .ai-trust h2{max-width:760px}
+    .ai-trust__intro p{max-width:700px;color:rgba(255,255,255,.72)}
+    .ai-trust__grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:28px}
+    .ai-trust__grid article{display:grid;gap:6px;padding:21px;border:1px solid rgba(255,255,255,.18);border-radius:17px;background:rgba(255,255,255,.07)}
+    .ai-trust__grid strong{color:#fff}
+    .ai-trust__grid span{color:rgba(255,255,255,.68);font-size:.84rem}
+    .ai-disclosure{margin:24px 0 0;padding:17px 20px;border:1px solid rgba(214,243,107,.32);border-radius:14px;color:rgba(255,255,255,.82);background:rgba(0,0,0,.12);font-size:.85rem}
+    .ai-disclosure strong{color:#d6f36b}
+    .ai-availability{padding:42px;border:1px solid var(--line);border-radius:27px;background:linear-gradient(120deg,#f0f5ec,#fff)}
+    .ai-availability>p{max-width:800px;color:var(--muted)}
+    @media(max-width:900px){.ai-hero__grid{grid-template-columns:1fr;gap:32px}.ai-visual{width:min(640px,100%);margin-inline:auto}.ai-cards--three{grid-template-columns:1fr 1fr}.ai-method-grid{grid-template-columns:1fr 1fr}}
+    @media(max-width:700px){.ai-hero{padding:57px 0 52px}.ai-hero h1{font-size:clamp(2.65rem,12vw,4rem)}.ai-visual{padding:14px}.ai-metrics__grid{grid-template-columns:1fr 1fr}.ai-cards--two,.ai-cards--three,.ai-trust__grid,.ai-method-grid{grid-template-columns:1fr}.ai-card{padding:23px}.ai-availability{padding:27px 22px}.ai-visual__top,.ai-visual__foot{font-size:.5rem}}
+    @media(prefers-reduced-motion:reduce){.ai-hero *, .ai-card{transition:none!important}}
+  </style>
+</BaseLayout>
