@@ -92,3 +92,13 @@ Website menyediakan halaman khusus `/ai-insight/` sebagai pusat penjelasan kemam
 - Level 2 / Predictive Intelligence: forecast omzet tujuh hari, sales velocity/cakupan stok bersyarat, dan kandidat anomali statistik.
 - Halaman harus menjelaskan batas metodologi, kebutuhan data minimum, pemrosesan on-device, dan status distribusi aplikasi secara transparan.
 - Istilah AI Insight adalah nama pengalaman analitik produk; implementasi yang menjadi sumber kebenaran memakai aturan deterministik dan metode statistik Kotlin lokal, bukan LLM atau model ML terlatih.
+
+## Materi visual AI Insight
+
+Halaman `/ai-insight/` memuat galeri tangkapan layar aktual dari build Android yang diuji pada emulator API 36:
+- Sales Growth Candle (Level 1)
+- Prediksi omzet tujuh hari (Level 2)
+- Sales velocity dan estimasi cakupan stok bersyarat (Level 2)
+- Kandidat anomali statistik (Level 2)
+
+Screenshot Level 2 dibuat oleh instrumentation screenshot test dari aplikasi Android yang berjalan. Seluruh nilai pada materi visual berasal dari fixture sintetis pada database uji terisolasi, bukan data pelanggan atau produksi; materi wajib mempertahankan disclosure ini. Jangan menampilkan hasil ilustratif sebagai metrik performa pelanggan atau bukti rilis publik. Ketersediaan fitur mengikuti versi aplikasi yang dirilis secara resmi.
