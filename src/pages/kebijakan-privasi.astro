@@ -27,6 +27,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </ul>
 <p>Data yang dimasukkan pengguna dapat memuat informasi pribadi milik pemilik toko, pemasok, atau pelanggan. Pengguna bertanggung jawab memastikan dasar pemrosesan dan pemberitahuan yang diperlukan sebelum memasukkannya.</p>
 <p>Dashboard dan fitur Insight membaca data transaksi, produk, persediaan, pembelian, retur, dan beban yang relevan untuk menghasilkan ringkasan penjualan, pertumbuhan, prediksi omzet, kecepatan penjualan produk, estimasi cakupan stok, dan kandidat anomali. Perhitungan analitik dijalankan di perangkat; hasilnya merupakan informasi bantu dan bukan jaminan atau nasihat profesional.</p>
+<p>Secara lebih khusus, analisis prediktif pada perangkat dapat:</p>
+<ul>
+<li>Memperkirakan omzet untuk tujuh hari kalender lokal lengkap berikutnya setelah tersedia sekurang-kurangnya 56 hari kalender lengkap dan berurutan sebagai riwayat.</li>
+<li>Menghitung unit penjualan tercatat selama 28 hari kalender lengkap dan estimasi cakupan stok bersyarat untuk produk aktif yang memenuhi syarat bukti penjualan.</li>
+<li>Menandai kandidat pencilan statistik secara terpisah untuk omzet dan jumlah transaksi harian berdasarkan baseline historis pada hari yang sama dalam minggu.</li>
+</ul>
+<p>Perhitungan prediktif menggunakan metode statistik deterministik lokal, bukan layanan AI generatif atau model machine learning terlatih eksternal. Hasil analisis tidak menjamin omzet, waktu kehabisan stok, atau hasil usaha.</p>
 <h2>5. Pengiriman dan pembagian data</h2>
 <p>Fungsi POS inti dan analisis lokal pada implementasi Android utama saat ini tidak memerlukan akun, sinkronisasi, server aplikasi, atau koneksi ke model AI eksternal. Pada source dan konfigurasi build yang diperiksa, aplikasi tidak mendeklarasikan izin Android <code>INTERNET</code> dan tidak menyertakan layanan LLM/AI cloud, SDK iklan, analitik, Firebase, atau pelaporan crash pihak ketiga.</p>
 <p>Aplikasi tidak mengirim data POS lokal maupun hasil analisisnya ke server Berkah Tiga Puteri. Insight Penjualan dan analitik Level 2 menggunakan aturan atau perhitungan statistik deterministik yang berjalan di perangkat; fitur ini bukan percakapan dengan model AI generatif dan bukan model machine learning terlatih. Jika pengguna memilih fitur berbagi struk, konten struk diteruskan ke aplikasi penerima yang dipilih pengguna. Aplikasi penerima dan penyedia layanannya memiliki kebijakan privasi sendiri. Pengelola hanya menerima informasi yang secara sukarela dikirimkan pengguna melalui email atau kanal komunikasi lain.</p>
