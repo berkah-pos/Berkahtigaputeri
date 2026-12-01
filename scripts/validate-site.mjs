@@ -63,16 +63,23 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.3",
+    "Versi:</strong> 1.4",
     "Terakhir diperbarui:</strong> 1 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "tidak mengirim data POS lokal"
+    "tidak mengirim data POS lokal",
+    "file <code>.btpbackup</code>",
+    "AES-256-GCM",
+    "PBKDF2-HMAC-SHA256 dengan 600.000 iterasi",
+    "File JSON cadangan dari versi lama tetap dapat dipulihkan"
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.2",
+    "Versi:</strong> 1.3",
     "Tanggal berlaku:</strong> 1 Desember 2026",
+    "AES-256-GCM",
+    "PBKDF2-HMAC-SHA256 dengan 600.000 iterasi",
+    "File JSON cadangan dari versi lama tetap dapat dipulihkan",
     "tidak sama dengan penjualan bersih pada laporan laba-rugi",
     "tidak memproses pembayaran atau transfer dana secara otomatis",
     "Berkah Tiga Puteri",
