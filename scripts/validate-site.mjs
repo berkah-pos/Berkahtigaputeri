@@ -138,6 +138,51 @@ for (const [relativePath, marker] of forbiddenContent) {
 
 for (const asset of requiredAssets) await assertFile(asset);
 
+const cssSource = await readFile(path.resolve("src/styles/global.css"), "utf8");
+
+function cssRuleColor(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\for (const asset of requiredAssets) await assertFile(asset);
+");
+  const rule = cssSource.match(new RegExp(`${escaped}\\\\s*\\\\{([^}]*)\\\\}`));
+  const match = rule?.[1].match(/(?:^|;)\\s*color:\\s*(#[0-9a-f]{6})/i);
+  return match?.[1] ?? null;
+}
+
+function luminance(hex) {
+  const rgb = [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset + 1, offset + 3), 16) / 255);
+  const linear = rgb.map((channel) => channel <= 0.04045
+    ? channel / 12.92
+    : ((channel + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(foreground, background) {
+  const [lighter, darker] = [luminance(foreground), luminance(background)]
+    .sort((left, right) => right - left);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const paperSurface = cssSource.match(/--paper:\\s*(#[0-9a-f]{6})/i)?.[1] ?? "#f8f8f3";
+const contrastChecks = [
+  [".hero-note", [paperSurface, "#e9f0ec"]],
+  [".dashboard-foot", ["#ffffff"]],
+  [".illustration-note", [paperSurface, "#f5f8e8"]]
+];
+
+for (const [selector, backgrounds] of contrastChecks) {
+  const foreground = cssRuleColor(selector);
+  if (!foreground) {
+    failures.push(`global.css: warna teks tidak ditemukan untuk ${selector}`);
+    continue;
+  }
+  for (const background of backgrounds) {
+    const ratio = contrastRatio(foreground, background);
+    if (ratio < 4.5) {
+      failures.push(`global.css: kontras ${selector} ${ratio.toFixed(2)}:1 di bawah WCAG AA 4.5:1 (latar ${background})`);
+    }
+  }
+}
+
 const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
 for (const relativePath of htmlFiles) {
   const html = await readFile(path.join(root, relativePath), "utf8");
