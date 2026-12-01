@@ -141,10 +141,11 @@ for (const asset of requiredAssets) await assertFile(asset);
 const cssSource = await readFile(path.resolve("src/styles/global.css"), "utf8");
 
 function cssRuleColor(selector) {
-  const escaped = selector.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\for (const asset of requiredAssets) await assertFile(asset);
-");
-  const rule = cssSource.match(new RegExp(`${escaped}\\\\s*\\\\{([^}]*)\\\\}`));
-  const match = rule?.[1].match(/(?:^|;)\\s*color:\\s*(#[0-9a-f]{6})/i);
+  const ruleStart = cssSource.indexOf(selector + "{");
+  const ruleEnd = cssSource.indexOf("}", ruleStart);
+  if (ruleStart < 0 || ruleEnd < 0) return null;
+  const rule = cssSource.slice(ruleStart, ruleEnd);
+  const match = rule.match(/(?:^|;)\s*color:\s*(#[0-9a-f]{6})/i);
   return match?.[1] ?? null;
 }
 
@@ -162,7 +163,7 @@ function contrastRatio(foreground, background) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const paperSurface = cssSource.match(/--paper:\\s*(#[0-9a-f]{6})/i)?.[1] ?? "#f8f8f3";
+const paperSurface = cssSource.match(/--paper:\s*(#[0-9a-f]{6})/i)?.[1] ?? "#f8f8f3";
 const contrastChecks = [
   [".hero-note", [paperSurface, "#e9f0ec"]],
   [".dashboard-foot", ["#ffffff"]],
@@ -172,13 +173,16 @@ const contrastChecks = [
 for (const [selector, backgrounds] of contrastChecks) {
   const foreground = cssRuleColor(selector);
   if (!foreground) {
-    failures.push(`global.css: warna teks tidak ditemukan untuk ${selector}`);
+    failures.push("global.css: warna teks tidak ditemukan untuk " + selector);
     continue;
   }
   for (const background of backgrounds) {
     const ratio = contrastRatio(foreground, background);
     if (ratio < 4.5) {
-      failures.push(`global.css: kontras ${selector} ${ratio.toFixed(2)}:1 di bawah WCAG AA 4.5:1 (latar ${background})`);
+      failures.push(
+        "global.css: kontras " + selector + " " + ratio.toFixed(2) +
+        ":1 di bawah WCAG AA 4.5:1 (latar " + background + ")"
+      );
     }
   }
 }
