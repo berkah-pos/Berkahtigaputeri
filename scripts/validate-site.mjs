@@ -65,7 +65,7 @@ const requiredContent = [
   ["kebijakan-privasi/index.html", [
     "Versi:</strong> 1.3",
     "Terakhir diperbarui:</strong> 1 Desember 2026",
-    "analisis prediktif Level 2",
+    "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal"
