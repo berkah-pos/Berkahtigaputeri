@@ -38,7 +38,11 @@ const requiredContent = [
     "tidak mengirim transaksi",
     "AI Insight",
     "Level 1",
-    "Level 2"
+    "Level 2",
+    "Retur penjualan dan pengembalian dana",
+    "penjualan bersih setelah diskon dan retur",
+    "belum mengurangi kuantitas pada ledger retur",
+    "payment gateway"
   ]],
   ["ai-insight/index.html", [
     "DESCRIPTIVE INTELLIGENCE",
@@ -86,6 +90,7 @@ const forbiddenContent = [
   ["berkah-pos/index.html", "belum menjadi bagian dari branch utama Android"],
   ["berkah-pos/index.html", "masih berada pada tahap pengembangan dan review teknis"],
   ["dukungan/index.html", "belum merged ke Android main"],
+  ["berkah-pos/index.html", "belum memiliki pencatatan status retur/refund"],
   ["syarat-ketentuan/index.html", "kerangka awal"],
   ["syarat-ketentuan/index.html", "perlu ditinjau"],
   ["syarat-ketentuan/index.html", "Perlu peninjauan"],
