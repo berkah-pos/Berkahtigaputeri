@@ -63,7 +63,7 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.2",
+    "Versi:</strong> 1.3",
     "analisis prediktif Level 2",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
