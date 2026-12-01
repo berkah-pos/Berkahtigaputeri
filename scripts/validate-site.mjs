@@ -63,15 +63,18 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.2",
+    "Versi:</strong> 1.3",
+    "Terakhir diperbarui:</strong> 1 Desember 2026",
     "analisis prediktif Level 2",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal"
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.1",
-    "Tanggal berlaku:</strong> 30 November 2026",
+    "Versi:</strong> 1.2",
+    "Tanggal berlaku:</strong> 1 Desember 2026",
+    "tidak sama dengan penjualan bersih pada laporan laba-rugi",
+    "tidak memproses pembayaran atau transfer dana secara otomatis",
     "Berkah Tiga Puteri",
     "File backup JSON tidak dienkripsi oleh aplikasi",
     "Hukum Republik Indonesia",
