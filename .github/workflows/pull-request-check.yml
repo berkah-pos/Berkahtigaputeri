@@ -48,6 +48,12 @@ jobs:
           path: package-lock.json
           if-no-files-found: error
           retention-days: 7
+      - name: Emit package lock for repository commit
+        shell: bash
+        run: |
+          printf '%s\\n' 'BEGIN_PACKAGE_LOCK_BASE64'
+          base64 -w 76 package-lock.json
+          printf '%s\\n' 'END_PACKAGE_LOCK_BASE64'
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Audit dependency tree
