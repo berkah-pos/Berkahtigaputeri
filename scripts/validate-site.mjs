@@ -83,7 +83,7 @@ const requiredContent = [
     "tidak sama dengan penjualan bersih pada laporan laba-rugi",
     "tidak memproses pembayaran atau transfer dana secara otomatis",
     "Berkah Tiga Puteri",
-    "File backup JSON tidak dienkripsi oleh aplikasi",
+    "File JSON cadangan dari versi lama tetap dapat dipulihkan",
     "Hukum Republik Indonesia",
     "hak konsumen",
     "admin@berkahtigaputeri.co.id",
