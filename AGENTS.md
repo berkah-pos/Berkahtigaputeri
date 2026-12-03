@@ -179,3 +179,16 @@ Re-check these official GitHub documents before changing platform configuration 
 - Rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
 - Available ruleset rules: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 - Artifact/log retention: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts
+
+
+## 11. Prohibition on browser automation — mandatory
+
+**Browser automation is prohibited for all repository work.** No human or AI agent may use a browser-control/automation system, browser agent, headless browser, Playwright, Puppeteer, Selenium, CDP, or GUI automation to inspect, edit, test, deploy, or administer either repository or its GitHub/Cloudflare settings.
+
+Use non-browser interfaces only: the authorized GitHub connector/API, Git CLI, official command-line tools, and documented service APIs. Do not substitute a browser agent when an API operation is unavailable. If the required operation cannot be performed through an authorized non-browser interface, stop and report the exact limitation; do not bypass this prohibition.
+
+This rule does not prohibit normal browser use by the owner outside agent-executed repository work. It prohibits agents from automating or controlling a browser to perform repository work.
+
+## 12. Historical artifact cleanup policy
+
+When the owner authorizes historical artifact cleanup, inventory all pages of the repository's Actions artifacts and classify each artifact by workflow, run, creation time, branch/commit, name, size, expiration, and consumer. Delete only historical, redundant, expired, audit-only, duplicate, or obsolete artifacts. Preserve the latest useful QA APK, release candidate/AAB, and current successful test evidence needed for active validation or release. Do not delete artifacts from active/in-progress runs or artifacts with an identified current consumer. Never delete workflow runs, source code, releases, or functional test/deployment configuration as part of artifact cleanup. Verify the remaining inventory and report deleted count and reclaimed bytes. Routine future uploads must follow the retention policy in this document.
