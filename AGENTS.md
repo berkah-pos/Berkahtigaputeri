@@ -188,7 +188,7 @@ The following platform settings are the required baseline for each repository, i
 - Repository default workflow token permissions: read-only (default_workflow_permissions = read); disable the ability for Actions to approve pull requests.
 - Actions policy: selected Actions only; require every Action to be pinned to a full-length 40-character commit SHA.
 - Selected Actions: allow only the exact repositories listed in .github/allowed-actions.txt. Do not enable blanket GitHub-owned or Marketplace-verified publisher switches.
-- Fork workflow approval policy: first_time_contributors (all first-time contributors to the repository, not only newly created GitHub accounts).
+- Fork workflow approval policy: all_external_contributors. Require manual approval before any workflow from an external fork PR runs, including repeat contributors; an external contributor's previous merged PR must not bypass this gate.
 - Fork pull requests must use pull_request, remain read-only, and receive no repository/environment secrets or write-capable token. Never use pull_request_target to run untrusted source.
 - Every workflow must have an explicitly read-only top-level permissions block. Any write scope must be declared at job level and match the small documented allowlist in .github/scripts/check-actions-security.py.
 - Checkout steps must set persist-credentials: false, except the two Android baseline-commit jobs that perform authenticated pushes to the same repository; those steps must explicitly set it to true.
