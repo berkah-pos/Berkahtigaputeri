@@ -252,12 +252,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         return;
       }
 
-      const inputsValid = inputs.every((value) => Number.isFinite(value) && value >= 0 && value <= 1000000000000)
+      const inputsValid = inputs.every((value) => Number.isSafeInteger(value) && value >= 0 && value <= 1000000000000)
         && Number.isInteger(months) && months >= 1 && months <= 120;
       if (!inputsValid) {
         resultBuyout.textContent = "Periksa input";
         resultSaas.textContent = "Periksa input";
-        resultVerdict.innerHTML = '<span class="savings-verdict__eyebrow">Input tidak valid</span><strong>Periksa kembali angka yang dimasukkan.</strong><p>Gunakan nominal Rupiah non-negatif dan angka yang masih dalam batas kalkulator.</p>';
+        resultVerdict.innerHTML = '<span class="savings-verdict__eyebrow">Input tidak valid</span><strong>Periksa kembali angka yang dimasukkan.</strong><p>Gunakan nominal Rupiah bilangan bulat, non-negatif, dan dalam batas kalkulator.</p>';
         resultBreakEven.textContent = "Belum tersedia";
         setWhatsappMessage(defaultMessage);
         return;
