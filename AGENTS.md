@@ -179,3 +179,18 @@ Re-check these official GitHub documents before changing platform configuration 
 - Rulesets: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
 - Available ruleset rules: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 - Artifact/log retention: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts
+
+
+## 13. GitHub Actions least-privilege policy — mandatory
+
+The following platform settings are the required baseline for each repository, in addition to the source-controlled checks:
+
+- Repository default workflow token permissions: read-only (default_workflow_permissions = read); disable the ability for Actions to approve pull requests.
+- Actions policy: selected Actions only; require every Action to be pinned to a full-length 40-character commit SHA.
+- Selected Actions: allow only the exact repositories listed in .github/allowed-actions.txt. Do not enable blanket GitHub-owned or Marketplace-verified publisher switches.
+- Fork workflow approval policy: first_time_contributors (all first-time contributors to the repository, not only newly created GitHub accounts).
+- Fork pull requests must use pull_request, remain read-only, and receive no repository/environment secrets or write-capable token. Never use pull_request_target to run untrusted source.
+- Every workflow must have an explicitly read-only top-level permissions block. Any write scope must be declared at job level and match the small documented allowlist in .github/scripts/check-actions-security.py.
+- Checkout steps must set persist-credentials: false, except the two Android baseline-commit jobs that perform authenticated pushes to the same repository; those steps must explicitly set it to true.
+
+The exact currently approved Actions are maintained in .github/allowed-actions.txt. The stdlib-only .github/scripts/check-actions-security.py is executed by CI to reject unapproved publishers, mutable tags/branches, broad workflow permissions, unapproved job-level writes, unsafe fork-PR gates, and unintended checkout credential persistence. A CI check is a source-control guard; it does not prove that the repository-level GitHub settings above have been enabled. Always verify those settings in GitHub itself.
