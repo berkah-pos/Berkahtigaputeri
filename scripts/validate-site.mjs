@@ -130,6 +130,18 @@ for (const [relativePath, expectedText] of pages) {
   if (relativePath === "kontak/index.html" && !html.includes('href="mailto:admin@berkahtigaputeri.co.id"')) {
     failures.push("kontak/index.html: tautan email resmi tidak ditemukan.");
   }
+  if (relativePath === "kontak/index.html") {
+    const contactMarkers = [
+      'href="https://wa.me/6288298980621?text=',
+      'aria-label="Hubungi Berkah Tiga Puteri melalui WhatsApp Business"',
+      "Kanal kontak resmi",
+      "Kontak alternatif",
+      'href="tel:+6288298980621"'
+    ];
+    for (const marker of contactMarkers) {
+      if (!html.includes(marker)) failures.push("kontak/index.html: elemen kontak wajib tidak ditemukan: " + marker);
+    }
+  }
   for (const marker of ['<html lang="id">', 'rel="canonical"', 'name="description"', expectedText]) {
     if (!html.includes(marker)) failures.push(`${relativePath}: elemen wajib tidak ditemukan: ${marker}`);
   }
