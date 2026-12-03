@@ -47,6 +47,8 @@ jobs:
               groups.setdefault(family, []).append(a)
           keep=set()
           for family, items in groups.items():
+              if family.endswith("-pr"):
+                  continue
               main=[a for a in items if (a.get("workflow_run") or {}).get("head_branch")=="main"]
               candidates=main or items
               latest=max(candidates, key=lambda a:(a.get("created_at") or "", int(a.get("id",0))))
