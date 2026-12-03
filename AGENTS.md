@@ -188,9 +188,20 @@ The following platform settings are the required baseline for each repository, i
 - Repository default workflow token permissions: read-only (default_workflow_permissions = read); disable the ability for Actions to approve pull requests.
 - Actions policy: selected Actions only; require every Action to be pinned to a full-length 40-character commit SHA.
 - Selected Actions: allow only the exact repositories listed in .github/allowed-actions.txt. Do not enable blanket GitHub-owned or Marketplace-verified publisher switches.
-- Fork workflow approval policy: first_time_contributors (all first-time contributors to the repository, not only newly created GitHub accounts).
+- Fork workflow approval policy: all_external_contributors. Require manual approval before any workflow from an external fork PR runs, including repeat contributors; an external contributor's previous merged PR must not bypass this gate.
 - Fork pull requests must use pull_request, remain read-only, and receive no repository/environment secrets or write-capable token. Never use pull_request_target to run untrusted source.
 - Every workflow must have an explicitly read-only top-level permissions block. Any write scope must be declared at job level and match the small documented allowlist in .github/scripts/check-actions-security.py.
 - Checkout steps must set persist-credentials: false, except the two Android baseline-commit jobs that perform authenticated pushes to the same repository; those steps must explicitly set it to true.
 
 The exact currently approved Actions are maintained in .github/allowed-actions.txt. The stdlib-only .github/scripts/check-actions-security.py is executed by CI to reject unapproved publishers, mutable tags/branches, broad workflow permissions, unapproved job-level writes, unsafe fork-PR gates, and unintended checkout credential persistence. A CI check is a source-control guard; it does not prove that the repository-level GitHub settings above have been enabled. Always verify those settings in GitHub itself.
+
+
+### Public-repository fork boundary
+
+- Public GitHub repositories can be forked by anyone. GitHub's repository-level allow/disallow forking control applies to private organization repositories, not public repositories. Do not change either BERKAH POS repository to private merely to try to disable forks.
+- Existing public forks remain public and are detached into a separate network if the upstream repository later becomes private. A visibility change is therefore not a reliable way to retract copies and would sacrifice the public-runner cost model.
+- For public repositories, set "Approval for running fork pull request workflows from contributors" to **Require approval for all external contributors**. This must apply even to contributors with earlier merged pull requests.
+- Keep Actions enabled. External fork PR workflows must use the pull_request event, stay read-only, receive no secrets, and require approval before execution. Never use pull_request_target to execute untrusted pull-request content.
+- The approval gate affects execution of external fork PR workflows only; it does not disable normal workflow runs for internal branches, pushes to main, or owner-authorized workflow_dispatch events. External PR checks can remain pending until a maintainer approves the run.
+- Keep the repositories public to retain free, unlimited standard GitHub-hosted runner usage. Private-repository standard hosted-runner usage draws from the account's included compute allowance and may incur additional charges.
+- Official references: https://docs.github.com/en/pull-requests/reference/forks ; https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-forking-policy-for-your-repository ; https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository ; https://docs.github.com/en/actions/concepts/billing-and-usage .
