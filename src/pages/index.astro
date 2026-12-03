@@ -1,11 +1,96 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
-<BaseLayout title="BERKAH POS — AI Insight untuk Bisnis yang Lebih Cerdas" description="Kenali AI Insight BERKAH POS: analisis penjualan Level 1, prediksi omzet tujuh hari, sales velocity, dan kandidat anomali statistik Level 2 yang dihitung lokal di perangkat Android.">
+<BaseLayout title="BERKAH POS — Simulasi Biaya dan AI Insight untuk Usaha" description="Bandingkan biaya lisensi beli putus dan SaaS bulanan melalui kalkulator simulasi BERKAH POS. Konsultasikan ketersediaan paket dan harga resmi melalui WhatsApp bisnis.">
 <section class="hero"><div class="container hero-grid">
-<div><span class="eyebrow">Berkah Tiga Puteri</span><h1>Kelola Lebih Cerdas. <em>Berkembang Lebih Luas.</em></h1><p class="hero-copy">BERKAH POS menggabungkan fondasi kasir Android offline-first dengan AI Insight dua level. Level 1 membantu membaca performa melalui Sales Growth Candle dan Insight Penjualan; Level 2 menambahkan prediksi omzet tujuh hari, sales velocity, serta kandidat anomali statistik—langsung dari data lokal di perangkat.</p><div class="actions"><a class="button button--primary" href="/ai-insight/">Jelajahi AI Insight ↗</a><a class="button button--secondary" href="/berkah-pos/">Lihat seluruh fitur POS</a></div><p class="hero-note">AI Insight menggunakan aturan deterministik dan metode statistik lokal, bukan LLM atau model machine learning terlatih. Implementasi fitur mengikuti source Android utama; ketersediaan pengguna tetap mengikuti versi aplikasi yang dirilis secara resmi.</p></div>
+<div><span class="eyebrow">Berkah Tiga Puteri</span><h1>Kelola Lebih Cerdas. <em>Berkembang Lebih Luas.</em></h1><p class="hero-copy">BERKAH POS menggabungkan fondasi kasir Android offline-first dengan AI Insight dua level. Level 1 membantu membaca performa melalui Sales Growth Candle dan Insight Penjualan; Level 2 menambahkan prediksi omzet tujuh hari, sales velocity, serta kandidat anomali statistik—langsung dari data lokal di perangkat.</p><div class="actions"><a class="button button--primary" href="#simulasi-biaya">Hitung perbandingan biaya ↗</a><a class="button button--secondary" href="https://wa.me/6288298980621?text=Halo%20BERKAH%20TIGA%20PUTERI%2C%20saya%20ingin%20bertanya%20tentang%20BERKAH%20POS." target="_blank" rel="noopener noreferrer">Tanya melalui WhatsApp</a></div><p class="hero-note">AI Insight menggunakan aturan deterministik dan metode statistik lokal, bukan LLM atau model machine learning terlatih. Implementasi fitur mengikuti source Android utama; ketersediaan pengguna tetap mengikuti versi aplikasi yang dirilis secara resmi.</p></div>
 <div class="visual-wrap" aria-label="Ilustrasi konsep antarmuka sistem kasir"><div class="visual-glow"></div><div class="dashboard"><div class="dashboard-top"><div class="dashboard-brand"><span class="dashboard-brand-mark" aria-hidden="true"><img src="/btp-monogram.svg" alt="" width="25" height="28" /></span><span>BERKAH POS</span></div><span class="status-pill">Ilustrasi konsep</span></div><h2 class="dashboard-title">Ringkasan operasional</h2><p class="dashboard-caption">Contoh elemen yang dapat ditampilkan pada sistem POS</p><div class="dashboard-cards"><div class="mini-card"><span>Penjualan</span><strong>Transaksi</strong><small>Pencatatan aktivitas</small></div><div class="mini-card"><span>Produk</span><strong>Katalog</strong><small>Data barang usaha</small></div></div><div class="dashboard-chart"><div class="chart-head"><span>Aktivitas usaha</span><span>Contoh visual</span></div><div class="chart-bars" aria-hidden="true"><i style="height:32%"></i><i style="height:57%"></i><i style="height:44%"></i><i style="height:76%"></i><i style="height:51%"></i><i style="height:88%"></i><i style="height:68%"></i><i style="height:96%"></i></div><div class="dashboard-foot"><span>Data ilustratif</span><span>Bukan data produksi</span></div></div></div><p class="illustration-note">Visual konseptual, bukan tangkapan layar aplikasi yang telah dirilis.</p></div>
 </div></section>
+
+<section class="section savings-section" id="simulasi-biaya" aria-labelledby="savings-title">
+  <div class="container">
+    <div class="savings-heading">
+      <span class="eyebrow">Kalkulator biaya · Simulasi netral</span>
+      <h2 id="savings-title">Bandingkan biaya beli putus dan SaaS bulanan.</h2>
+      <p>Masukkan nilai penawaran yang ingin dibandingkan. Lihat bagaimana total biaya berubah dalam periode penggunaan yang sama sebelum menentukan pilihan.</p>
+    </div>
+    <div class="savings-layout">
+      <form class="savings-form" id="savings-form">
+        <div class="savings-form__intro">
+          <strong>Masukkan asumsi biaya</strong>
+          <span>Semua angka dalam Rupiah (IDR)</span>
+        </div>
+        <label class="savings-field" for="buyout-price">
+          <span>Lisensi beli putus <em>Wajib</em></span>
+          <div class="savings-input-wrap"><span>Rp</span><input id="buyout-price" name="buyoutPrice" type="number" min="0" max="1000000000000" step="1000" inputmode="numeric" placeholder="Contoh: 3.000.000" required /></div>
+          <small>Biaya pembelian/lisensi satu kali.</small>
+        </label>
+        <label class="savings-field" for="buyout-maintenance">
+          <span>Perawatan tahunan <em>Opsional</em></span>
+          <div class="savings-input-wrap"><span>Rp</span><input id="buyout-maintenance" name="buyoutMaintenance" type="number" min="0" max="1000000000000" step="1000" inputmode="numeric" placeholder="0" /></div>
+          <small>Masukkan 0 bila tidak ada biaya perawatan tahunan.</small>
+        </label>
+        <label class="savings-field" for="saas-monthly">
+          <span>Langganan SaaS per bulan <em>Wajib</em></span>
+          <div class="savings-input-wrap"><span>Rp</span><input id="saas-monthly" name="saasMonthly" type="number" min="0" max="1000000000000" step="1000" inputmode="numeric" placeholder="Contoh: 150.000" required /></div>
+          <small>Biaya langganan bulanan pembanding.</small>
+        </label>
+        <label class="savings-field" for="saas-setup">
+          <span>Biaya setup SaaS <em>Opsional</em></span>
+          <div class="savings-input-wrap"><span>Rp</span><input id="saas-setup" name="saasSetup" type="number" min="0" max="1000000000000" step="1000" inputmode="numeric" placeholder="0" /></div>
+          <small>Biaya awal atau migrasi satu kali, bila ada.</small>
+        </label>
+        <label class="savings-field savings-field--period" for="savings-months">
+          <span>Periode perbandingan</span>
+          <select id="savings-months" name="months">
+            <option value="12">12 bulan</option>
+            <option value="24">24 bulan</option>
+            <option value="36" selected>36 bulan</option>
+            <option value="48">48 bulan</option>
+            <option value="60">60 bulan</option>
+          </select>
+        </label>
+        <p class="savings-form__hint">Gunakan harga dengan cakupan fitur, jumlah pengguna/perangkat, dukungan, dan update yang sebanding.</p>
+      </form>
+      <div class="savings-results" aria-live="polite" aria-atomic="true">
+        <div class="savings-results__top">
+          <span class="savings-results__label">Ringkasan simulasi</span>
+          <span class="savings-results__period" id="result-period">36 bulan</span>
+        </div>
+        <div class="savings-cost-grid">
+          <article class="savings-cost-card">
+            <span>Total beli putus</span>
+            <strong id="result-buyout">—</strong>
+            <small>Lisensi + perawatan proporsional</small>
+          </article>
+          <article class="savings-cost-card savings-cost-card--saas">
+            <span>Total SaaS</span>
+            <strong id="result-saas">—</strong>
+            <small>Setup + biaya bulanan</small>
+          </article>
+        </div>
+        <div class="savings-verdict" id="result-verdict">
+          <span class="savings-verdict__eyebrow">Hasil perbandingan</span>
+          <strong>Masukkan dua biaya utama untuk mulai menghitung.</strong>
+          <p>Hasil akan dihitung otomatis berdasarkan periode yang dipilih.</p>
+        </div>
+        <div class="savings-break-even">
+          <span>Titik impas beli putus</span>
+          <strong id="result-break-even">Belum dihitung</strong>
+        </div>
+        <a class="button button--whatsapp savings-wa" id="savings-whatsapp" href="https://wa.me/6288298980621?text=Halo%20BERKAH%20TIGA%20PUTERI%2C%20saya%20ingin%20bertanya%20tentang%20paket%20dan%20harga%20BERKAH%20POS." target="_blank" rel="noopener noreferrer">
+          <span aria-hidden="true">◉</span> Konsultasi melalui WhatsApp
+        </a>
+        <p class="savings-disclaimer">Ini simulasi perbandingan struktur biaya, bukan daftar harga atau penawaran resmi. Hasil tidak menilai perbedaan fitur, kualitas layanan, pajak, inflasi, perubahan harga, maupun biaya lain yang tidak dimasukkan.</p>
+      </div>
+    </div>
+    <div class="savings-product-note">
+      <span class="savings-product-note__mark" aria-hidden="true">i</span>
+      <p><strong>Catatan ketersediaan produk:</strong> aplikasi Android BERKAH POS saat ini berfokus pada POS offline-first di perangkat. Kalkulator ini tidak menyatakan bahwa paket SaaS multi-tenant atau kedua model lisensi sudah tersedia sebagai penawaran resmi. Hubungi tim BERKAH TIGA PUTERI untuk mengonfirmasi skema produk dan harga yang benar-benar tersedia.</p>
+    </div>
+  </div>
+</section>
+
 <section class="home-ai section">
   <div class="container">
     <div class="home-ai__heading">
@@ -67,4 +152,178 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 .home-ai__foot a{color:var(--green);font-size:.82rem;font-weight:800}
 @media(max-width:700px){.home-ai__grid{grid-template-columns:1fr}.home-ai__card{min-height:0;padding:25px}.home-ai__foot{align-items:flex-start;flex-direction:column;gap:7px}}
 </style>
+
+<style>
+.savings-section{padding-top:74px;padding-bottom:82px;background:linear-gradient(180deg,#edf4e9 0%,#f8f8f3 100%)}
+.savings-heading{max-width:790px;margin:0 auto 34px;text-align:center}
+.savings-heading h2{margin:13px 0 14px;font-size:clamp(2rem,4.2vw,3.35rem);line-height:1.06;letter-spacing:-.05em}
+.savings-heading p{max-width:700px;margin-inline:auto;color:var(--muted);font-size:1.03rem}
+.savings-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:20px;align-items:start}
+.savings-form,.savings-results{padding:27px;border:1px solid var(--line);border-radius:24px;background:#fff;box-shadow:0 16px 45px rgba(25,55,40,.06)}
+.savings-form{display:grid;grid-template-columns:1fr 1fr;gap:17px 14px}
+.savings-form__intro{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:5px}
+.savings-form__intro strong{font-size:1.05rem}
+.savings-form__intro span{color:var(--muted);font-size:.73rem}
+.savings-field{display:grid;gap:7px;min-width:0}
+.savings-field>span{font-size:.83rem;font-weight:780}
+.savings-field em{margin-left:4px;color:var(--muted);font-size:.66rem;font-style:normal;font-weight:600}
+.savings-input-wrap{display:flex;align-items:center;min-height:48px;border:1px solid #dce5dc;border-radius:12px;background:#fbfcf9}
+.savings-input-wrap>span{padding-left:13px;color:var(--muted);font-size:.82rem;font-weight:750}
+.savings-input-wrap input{width:100%;min-width:0;padding:11px 12px;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:.9rem}
+.savings-input-wrap:focus-within,.savings-field select:focus{border-color:var(--green);outline:3px solid rgba(23,107,75,.12)}
+.savings-field small{color:var(--muted);font-size:.69rem;line-height:1.4}
+.savings-field select{width:100%;min-height:48px;padding:10px 12px;border:1px solid #dce5dc;border-radius:12px;background:#fbfcf9;color:var(--ink);font:inherit;font-size:.9rem}
+.savings-field--period{grid-column:1/-1}
+.savings-form__hint{grid-column:1/-1;margin:0;padding-top:4px;color:var(--muted);font-size:.73rem}
+.savings-results{color:#fff;border-color:#174a38;background:radial-gradient(circle at 92% 0,rgba(214,243,107,.2),transparent 33%),#123c2d}
+.savings-results__top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.savings-results__label{color:var(--lime);font-size:.72rem;font-weight:850;letter-spacing:.11em;text-transform:uppercase}
+.savings-results__period{padding:5px 10px;border:1px solid rgba(255,255,255,.2);border-radius:999px;color:rgba(255,255,255,.78);font-size:.73rem}
+.savings-cost-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.savings-cost-card{padding:17px 14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.07)}
+.savings-cost-card span{display:block;color:rgba(255,255,255,.7);font-size:.72rem}
+.savings-cost-card strong{display:block;margin-top:8px;font-size:clamp(1rem,2vw,1.35rem);letter-spacing:-.04em;overflow-wrap:anywhere}
+.savings-cost-card small{display:block;margin-top:6px;color:rgba(255,255,255,.53);font-size:.65rem;line-height:1.4}
+.savings-cost-card--saas{border-color:rgba(214,243,107,.35)}
+.savings-verdict{margin-top:13px;padding:19px;border-radius:16px;color:var(--ink);background:var(--lime)}
+.savings-verdict__eyebrow{display:block;margin-bottom:5px;color:#405222;font-size:.66rem;font-weight:850;letter-spacing:.1em;text-transform:uppercase}
+.savings-verdict strong{display:block;font-size:1.12rem;line-height:1.3}
+.savings-verdict p{margin:7px 0 0;color:#405222;font-size:.76rem}
+.savings-break-even{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:15px 0 18px;padding-bottom:13px;border-bottom:1px solid rgba(255,255,255,.17)}
+.savings-break-even span{color:rgba(255,255,255,.68);font-size:.77rem}
+.savings-break-even strong{text-align:right;font-size:.82rem}
+.button--whatsapp{color:#fff;background:#16834a}
+.button--whatsapp:hover{color:#fff;background:#116d3d}
+.savings-wa{display:flex;width:100%;min-height:50px}
+.savings-wa span{font-size:1.05rem}
+.savings-disclaimer{margin:13px 0 0;color:rgba(255,255,255,.58);font-size:.68rem;line-height:1.5}
+.savings-product-note{display:flex;gap:13px;align-items:flex-start;margin-top:17px;padding:18px 20px;border:1px solid #e2e8d5;border-radius:16px;background:#fbfdf6}
+.savings-product-note__mark{width:23px;height:23px;flex:0 0 23px;display:grid;place-items:center;border-radius:50%;color:#fff;background:var(--green);font-size:.75rem;font-weight:900}
+.savings-product-note p{margin:0;color:#536159;font-size:.78rem;line-height:1.55}
+.savings-product-note strong{color:var(--ink)}
+@media(max-width:900px){.savings-layout{grid-template-columns:1fr}.savings-form,.savings-results{max-width:none}}
+@media(max-width:700px){.savings-section{padding:60px 0}.savings-form,.savings-results{padding:21px;border-radius:20px}.savings-form{grid-template-columns:1fr;gap:15px}.savings-form__intro,.savings-field--period,.savings-form__hint{grid-column:auto}.savings-form__intro{align-items:flex-start;flex-direction:column;gap:2px}.savings-cost-grid{gap:8px}.savings-cost-card{padding:14px 11px}.savings-product-note{padding:15px}}
+</style>
+
+<script>
+  const savingsForm = document.querySelector("#savings-form");
+  if (savingsForm) {
+    const getInput = (id) => document.getElementById(id);
+    const buyoutInput = getInput("buyout-price");
+    const maintenanceInput = getInput("buyout-maintenance");
+    const monthlyInput = getInput("saas-monthly");
+    const setupInput = getInput("saas-setup");
+    const monthsInput = getInput("savings-months");
+    const resultBuyout = getInput("result-buyout");
+    const resultSaas = getInput("result-saas");
+    const resultVerdict = getInput("result-verdict");
+    const resultBreakEven = getInput("result-break-even");
+    const resultPeriod = getInput("result-period");
+    const whatsappLink = getInput("savings-whatsapp");
+    const rupiah = new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0
+    });
+    const formatMoney = (value) => rupiah.format(Math.round(value));
+    const baseWhatsappUrl = "https://wa.me/6288298980621";
+    const defaultMessage = "Halo BERKAH TIGA PUTERI, saya ingin bertanya tentang paket dan harga BERKAH POS.";
+    const setWhatsappMessage = (message) => {
+      whatsappLink.href = baseWhatsappUrl + "?text=" + encodeURIComponent(message);
+    };
+    setWhatsappMessage(defaultMessage);
+
+    const updateSavings = () => {
+      const requiredAreFilled = buyoutInput.value.trim() !== "" && monthlyInput.value.trim() !== "";
+      const buyout = buyoutInput.valueAsNumber;
+      const maintenance = maintenanceInput.value.trim() === "" ? 0 : maintenanceInput.valueAsNumber;
+      const monthly = monthlyInput.valueAsNumber;
+      const setup = setupInput.value.trim() === "" ? 0 : setupInput.valueAsNumber;
+      const months = Number(monthsInput.value);
+      const inputs = [buyout, maintenance, monthly, setup];
+
+      resultPeriod.textContent = months + " bulan";
+      if (!requiredAreFilled) {
+        resultBuyout.textContent = "—";
+        resultSaas.textContent = "—";
+        resultVerdict.innerHTML = '<span class="savings-verdict__eyebrow">Hasil perbandingan</span><strong>Masukkan dua biaya utama untuk mulai menghitung.</strong><p>Hasil akan dihitung otomatis berdasarkan periode yang dipilih.</p>';
+        resultBreakEven.textContent = "Belum dihitung";
+        setWhatsappMessage(defaultMessage);
+        return;
+      }
+
+      const inputsValid = inputs.every((value) => Number.isSafeInteger(value) && value >= 0 && value <= 1000000000000)
+        && Number.isInteger(months) && months >= 1 && months <= 120;
+      if (!inputsValid) {
+        resultBuyout.textContent = "Periksa input";
+        resultSaas.textContent = "Periksa input";
+        resultVerdict.innerHTML = '<span class="savings-verdict__eyebrow">Input tidak valid</span><strong>Periksa kembali angka yang dimasukkan.</strong><p>Gunakan nominal Rupiah bilangan bulat, non-negatif, dan dalam batas kalkulator.</p>';
+        resultBreakEven.textContent = "Belum tersedia";
+        setWhatsappMessage(defaultMessage);
+        return;
+      }
+
+      const buyoutTotal = buyout + (maintenance * months / 12);
+      const saasTotal = setup + (monthly * months);
+      if (![buyoutTotal, saasTotal].every((value) => Number.isSafeInteger(Math.round(value)))) {
+        resultBuyout.textContent = "Di luar batas";
+        resultSaas.textContent = "Di luar batas";
+        resultVerdict.innerHTML = '<span class="savings-verdict__eyebrow">Nilai terlalu besar</span><strong>Kurangi nominal agar hasil tetap akurat.</strong><p>Kalkulator ini membatasi hasil pada rentang angka yang aman.</p>';
+        resultBreakEven.textContent = "Belum tersedia";
+        setWhatsappMessage(defaultMessage);
+        return;
+      }
+
+      resultBuyout.textContent = formatMoney(buyoutTotal);
+      resultSaas.textContent = formatMoney(saasTotal);
+
+      const difference = Math.abs(saasTotal - buyoutTotal);
+      let verdictTitle = "";
+      let verdictCopy = "";
+      if (difference < 1) {
+        verdictTitle = "Total biaya kedua skema setara.";
+        verdictCopy = "Dengan angka yang dimasukkan, belum ada selisih biaya pada periode ini.";
+      } else if (buyoutTotal < saasTotal) {
+        verdictTitle = "Beli putus lebih hemat " + formatMoney(difference) + ".";
+        verdictCopy = "Pada periode " + months + " bulan, total biaya beli putus lebih rendah dibanding biaya SaaS.";
+      } else {
+        verdictTitle = "SaaS lebih hemat " + formatMoney(difference) + ".";
+        verdictCopy = "Pada periode " + months + " bulan, total biaya SaaS lebih rendah dibanding beli putus.";
+      }
+      resultVerdict.innerHTML = '<span class="savings-verdict__eyebrow">Hasil perbandingan</span><strong></strong><p></p>';
+      resultVerdict.querySelector("strong").textContent = verdictTitle;
+      resultVerdict.querySelector("p").textContent = verdictCopy;
+
+      const netMonthlySaving = monthly - (maintenance / 12);
+      const initialGap = buyout - setup;
+      if (initialGap <= 0) {
+        resultBreakEven.textContent = "Sejak awal periode";
+      } else if (netMonthlySaving > 0) {
+        const monthToBreakEven = Math.ceil(initialGap / netMonthlySaving);
+        resultBreakEven.textContent = monthToBreakEven <= months
+          ? "Sekitar bulan ke-" + monthToBreakEven
+          : "Lebih dari " + months + " bulan";
+      } else {
+        resultBreakEven.textContent = "Tidak tercapai dari input ini";
+      }
+
+      const message = [
+        "Halo BERKAH TIGA PUTERI, saya ingin konsultasi tentang pilihan paket BERKAH POS.",
+        "Simulasi " + months + " bulan:",
+        "Beli putus: " + formatMoney(buyout) + " + perawatan/tahun " + formatMoney(maintenance),
+        "SaaS: " + formatMoney(monthly) + "/bulan + setup " + formatMoney(setup),
+        "Total beli putus: " + formatMoney(buyoutTotal),
+        "Total SaaS: " + formatMoney(saasTotal),
+        verdictTitle,
+        "Mohon informasi mengenai model lisensi, fitur, dan harga resmi yang tersedia."
+      ].join("\n");
+      setWhatsappMessage(message);
+    };
+
+    savingsForm.addEventListener("input", updateSavings);
+    savingsForm.addEventListener("change", updateSavings);
+    updateSavings();
+  }
+</script>
+
 </BaseLayout>

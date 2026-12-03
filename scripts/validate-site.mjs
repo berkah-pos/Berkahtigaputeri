@@ -23,7 +23,11 @@ const requiredContent = [
     "offline-first",
     "AI Insight",
     "Level 1",
-    "Level 2"
+    "Level 2",
+    "Kalkulator biaya",
+    "Lisensi beli putus",
+    "Langganan SaaS per bulan",
+    "https://wa.me/6288298980621"
   ]],
   ["berkah-pos/index.html", [
     "Sales Growth Candle",
@@ -122,6 +126,7 @@ for (const [relativePath, expectedText] of pages) {
   if (!target) continue;
   htmlFiles.push(relativePath);
   const html = await readFile(target, "utf8");
+  if (!html.includes('href="https://wa.me/6288298980621')) failures.push(relativePath + ": tautan WhatsApp bisnis tidak ditemukan.");
   if (relativePath === "kontak/index.html" && !html.includes('href="mailto:admin@berkahtigaputeri.co.id"')) {
     failures.push("kontak/index.html: tautan email resmi tidak ditemukan.");
   }
