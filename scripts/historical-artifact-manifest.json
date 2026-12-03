@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "repository": "berkah-pos/Berkahtigaputeri",
+  "snapshot_at": "2026-12-03T19:00:21.510Z",
+  "total_count": 35,
+  "active_count": 35,
+  "total_active_bytes": 1456343,
+  "retained": [
+    {
+      "id": 15760412933,
+      "name": "website-dist",
+      "digest": "sha256:114b9895b7e1e35f61bc542fec4d20686e961d2b14416551cbf130864cb40d6d",
+      "created_at": "2026-12-03T18:38:26Z",
+      "size_in_bytes": 50362,
+      "head_branch": "main",
+      "head_sha": "e8746d702385a1a394c6dce9c893211c7144dfd8"
+    },
+    {
+      "id": 15492666070,
+      "name": "website-dist-pr-16",
+      "digest": "sha256:bd706a075af0002a1b05d4013ab8268a45206aa37cfefd113f7774f5ab0a71c8",
+      "created_at": "2026-12-01T13:29:13Z",
+      "size_in_bytes": 44350,
+      "head_branch": "fix/privacy-policy-data-disclosure",
+      "head_sha": "818c871912f4b0e49cda4c98c1a6133a8a7df929"
+    },
+    {
+      "id": 15492916023,
+      "name": "website-dist-pr-17",
+      "digest": "sha256:53d40f257f1342ace60b15682d8578a82d2299fda1f0937fbed3d9c68e887cee",
+      "created_at": "2026-12-01T13:32:36Z",
+      "size_in_bytes": 44269,
+      "head_branch": "fix/returns-refunds-product-claims",
+      "head_sha": "3dc9973fa0158b2fdef82eb4bd6caae67d911c91"
+    },
+    {
+      "id": 15493266107,
+      "name": "website-dist-pr-18",
+      "digest": "sha256:8c81c294221f6989a3cefa2eb6e2f26a6c1e5fadf097b4670b1949332c4922e6",
+      "created_at": "2026-12-01T13:35:00Z",
+      "size_in_bytes": 43687,
+      "head_branch": "fix/homepage-wcag-text-contrast",
+      "head_sha": "f5779df2298821d603e90fd71c95f569efda7013"
+    },
+    {
+      "id": 15494795824,
+      "name": "website-dist-pr-19",
+      "digest": "sha256:074aeadbd5bef95f648408c86c5def5ce1f1d16ad0fba9e8bbc140dea0febf2d",
+      "created_at": "2026-12-01T13:37:59Z",
+      "size_in_bytes": 43732,
+      "head_branch": "fix/ai-insight-backtesting-methodology",
+      "head_sha": "888e1a932e6ee35d9d3a94cc37f482490e25b1f9"
+    }
+  ],
+  "delete": [
+    {
+      "id": 15761785176,
+      "name": "website-dist-pr-25",
+      "digest": "sha256:d018bb8d2e043656d65d93c26191658c13c4b8a1d62ec89ab214cc5f3ce34bcf",
+      "created_at": "2026-12-03T18:36:36Z",
+      "size_in_bytes": 50362,
+      "head_branch": "chore/permanent-agent-security-standard",
+      "head_sha": "56fa5a2373c3098da2532a827fe362b6af49bd23"
+    },
+    {
+      "id": 15757940286,
+      "name": "website-dist",
+      "digest": "sha256:07ddb62b7690cc4c0d194966690047548293df902cad8db1db3f234d3f3fcec6",
+      "created_at": "2026-12-03T17:59:21Z",
+      "size_in_bytes": 50362,
+      "head_branch": "main",
+      "head_sha": "65ab50229dfabb71eb3fe748d90b9fe4dc4bdb36"
+    },
+    {
+      "id": 15756313841,
+      "name": "website-dist-pr-24",
+      "digest": "sha256:0df8d7e65f2ef344144c3ab92b0e543c9051de8458a7898b27f4cf15ed5277cf",
+      "created_at": "2026-12-03T17:55:31Z",
+      "size_in_bytes": 50362,
+      "head_branch": "feat/contact-whatsapp-ux",
+      "head_sha": "7ae9b1e217cedc1ff712c14e9f229a81dcfc4fd7"
+    },
+    {
+      "id": 15723877609,
+      "name": "website-dist",
+      "digest": "sha256:dae6f8c79cb661779c6b42c57d4c3b4bd72920e0639518fcc23ce86221cb353a",
+      "created_at": "2026-12-03T13:19:11Z",
+      "size_in_bytes": 49871,
+      "head_branch": "main",
+      "head_sha": "81a631121a88fc03c84091e83f514fcbb2be17e3"
+    },
+    {
+      "id": 15723582795,
+      "name": "website-dist-pr-23",
+      "digest": "sha256:946529f19dbb1c1bb07a44f62c33df0c1267821bbe15e0e3995b907b784c7a5a",
+      "created_at": "2026-12-03T13:16:54Z",
+      "size_in_bytes": 49871,
+      "head_branch": "feat/savings-calculator-whatsapp-cta",
+      "head_sha": "b3f0073cf7b614e649cbe81b4fe589042c88ddc1"
+    },
+    {
+      "id": 15723403589,
+      "name": "website-dist-pr-23",
+      "digest": "sha256:29a4822d344bae1b848db10a16d3ccc9ff930a507102e12a17f6219cdf378042",
+      "created_at": "2026-12-03T13:18:25Z",
+      "size_in_bytes": 49871,
+      "head_branch": "feat/savings-calculator-whatsapp-cta",
+      "head_sha": "0e94b171e0a6e5ed36d054039010c8a06af759b4"
+    },
+    {
+      "id": 15545605521,
+      "name": "website-dist",
+      "digest": "sha256:0585277f958a349dfd512b846ffc7448b2bce8b086d4cd6d67cc3a5d9f79556b",
+      "created_at": "2026-12-01T22:04:59Z",
+      "size_in_bytes": 44823,
+      "head_branch": "main",
+      "head_sha": "5506d09850c19c36bcdfefb917f1c19ab4d2079c"
+    },
+    {
+      "id": 15500306449,
+      "name": "website-dist-pr-21",
+      "digest": "sha256:ddbe7ea0a463016eca3549c0ed04ee92f62a92cb3963111d9a1ee111ae99b5dd",
+      "created_at": "2026-12-01T14:36:46Z",
+      "size_in_bytes": 44817,
+      "head_branch": "fix/privacy-policy-data-inventory-2026-12-01",
+      "head_sha": "1c2411c2f966253003c57be4301701775f461a44"
+    },
+    {
+      "id": 15496487914,
+      "name": "website-dist-pr-21",
+      "digest": "sha256:652b61ee33d3865be15b7cb47231451e0f339de7c12973d25a81e28df1e85b36",
+      "created_at": "2026-12-01T14:18:45Z",
+      "size_in_bytes": 44425,
+      "head_branch": "fix/privacy-policy-data-inventory-2026-12-01",
+      "head_sha": "202c9d2d64b99ce5e86a0faff903acd3b5be8a5c"
+    },
+    {
+      "id": 15490883907,
+      "name": "website-dist",
+      "digest": "sha256:f12d6973e55a05d9d6de9ab5c7b44d74a03c9a328ed70b999dc93394420d3321",
+      "created_at": "2026-12-01T13:29:06Z",
+      "size_in_bytes": 44350,
+      "head_branch": "fix/privacy-policy-data-disclosure",
+      "head_sha": "818c871912f4b0e49cda4c98c1a6133a8a7df929"
+    },
+    {
+      "id": 15496702373,
+      "name": "website-dist-pr-22",
+      "digest": "sha256:42e13839c270f0bdbcab82d00822fdf9eeb8d28687d86e5758fd2b32fae66e3f",
+      "created_at": "2026-12-01T14:18:49Z",
+      "size_in_bytes": 43683,
+      "head_branch": "fix/accessibility-contrast-wcag-aa-2026-12-01",
+      "head_sha": "c1d9d24e0f60a3f49076a70e0a6c6187c2b519fe"
+    },
+    {
+      "id": 15494646172,
+      "name": "website-dist-pr-20",
+      "digest": "sha256:6c707e3db16ede2cec522bc79decc9c5078d90bbc48251bfd61333b3e63af09f",
+      "created_at": "2026-12-01T13:47:00Z",
+      "size_in_bytes": 43677,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "f44afccb946ff1ffb058745ea7da619914c4e876"
+    },
+    {
+      "id": 15493607780,
+      "name": "website-dist-pr-20",
+      "digest": "sha256:96a92c8c7272adc5d617a61c68ef3d5aebee3822cbd0a02401f1d219fe7a767e",
+      "created_at": "2026-12-01T13:45:24Z",
+      "size_in_bytes": 43677,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "d74ed16cb01a8ea0a3368e1c6eaac215ce2f8f6b"
+    },
+    {
+      "id": 15493037532,
+      "name": "website-dist-pr-20",
+      "digest": "sha256:6d1850ffeffad1ccacfe612cbfac72cbf79458bba984a1717278ca3b61bffc97",
+      "created_at": "2026-12-01T13:41:49Z",
+      "size_in_bytes": 43677,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "5977aca0f1cedcee0dad5ceaad265c2288c53ee4"
+    },
+    {
+      "id": 15493013779,
+      "name": "website-dist-pr-20",
+      "digest": "sha256:d922135ba59eb5bddf4c3387a5b473c10729190fa4218f82c53a088e38ffb62e",
+      "created_at": "2026-12-01T13:46:34Z",
+      "size_in_bytes": 43677,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "a642b74f52fe4c64cabba22bcd3d85e39d00e586"
+    },
+    {
+      "id": 15492633747,
+      "name": "website-dist-pr-20",
+      "digest": "sha256:2de934dfd32f6941cd45f865a2b8758666f776dd21eee7c09ee0ac47fbe06099",
+      "created_at": "2026-12-01T13:44:21Z",
+      "size_in_bytes": 43677,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "9947b9a9fa15c9c8429127cefb956c0edca8c184"
+    },
+    {
+      "id": 15490878098,
+      "name": "website-dist",
+      "digest": "sha256:b57b5007fb2c7b1589c56b9d1c2086a0b9cb6224fe7cb2214c137c7bad280975",
+      "created_at": "2026-12-01T13:24:10Z",
+      "size_in_bytes": 43677,
+      "head_branch": "main",
+      "head_sha": "3ffb6228c36db132072068419d371ce1edf52ef7"
+    },
+    {
+      "id": 15352278396,
+      "name": "website-dist",
+      "digest": "sha256:9f0f44ba5ac822c5c762e82ef4bfe8d14005c55294c78895785ce2c18aaf7d0d",
+      "created_at": "2026-11-30T06:29:08Z",
+      "size_in_bytes": 43677,
+      "head_branch": "main",
+      "head_sha": "3ffb6228c36db132072068419d371ce1edf52ef7"
+    },
+    {
+      "id": 15351594471,
+      "name": "website-dist-pr-15",
+      "digest": "sha256:439aa0b15a7db6bea6a4366d6414edaab20b9c5843755cd5b0568fd6450ce950",
+      "created_at": "2026-11-30T06:26:33Z",
+      "size_in_bytes": 43677,
+      "head_branch": "feat/ai-insight-level-1-2",
+      "head_sha": "b637061421c9c0d62e52d49d4e4f20040fab0542"
+    },
+    {
+      "id": 15351199801,
+      "name": "website-dist",
+      "digest": "sha256:7065a09717ac3e6c8af2d70d70bea9bb1fcdd54a4e12f358ff31447efedc26c7",
+      "created_at": "2026-11-30T06:12:04Z",
+      "size_in_bytes": 33995,
+      "head_branch": "main",
+      "head_sha": "b2958b17f094238fd3a462c2ab8844087a8e8aa9"
+    },
+    {
+      "id": 15350989380,
+      "name": "website-dist-pr-14",
+      "digest": "sha256:bcc6e918df42659d9f319eb88d55c502f584b02c45aa3df44e7940176a4a9651",
+      "created_at": "2026-11-30T06:06:05Z",
+      "size_in_bytes": 33995,
+      "head_branch": "branding/btp-monogram-standardization",
+      "head_sha": "481c7a9686fa062c22bd7c96446693a20a250054"
+    },
+    {
+      "id": 15329301307,
+      "name": "website-dist",
+      "digest": "sha256:73bb1f27c6f4b250be1b193a7e6aa8560cdd1cfcad0c6cd8a696c37bebefb5d7",
+      "created_at": "2026-11-29T20:54:57Z",
+      "size_in_bytes": 33427,
+      "head_branch": "main",
+      "head_sha": "45abde25dabf96cb215d0310238122d95003c387"
+    },
+    {
+      "id": 15329146379,
+      "name": "website-dist-pr-12",
+      "digest": "sha256:b675dcf457a3126865679fbaed8f703605fd50bb51edc0f36d102931d23bb8c6",
+      "created_at": "2026-11-29T20:51:03Z",
+      "size_in_bytes": 33427,
+      "head_branch": "legal/finalize-terms-v1-1",
+      "head_sha": "1e3f9c88b47877b155cc448d8bd86bc6ac18e0f6"
+    },
+    {
+      "id": 15328892935,
+      "name": "website-dist-pr-13",
+      "digest": "sha256:7cb279ca5bb68feb5cc16c8ebbaccf1eb18935a67d1d8716f1a0a6b8c53a5a71",
+      "created_at": "2026-11-29T20:54:00Z",
+      "size_in_bytes": 33427,
+      "head_branch": "chore/remove-obsolete-runner-smoke",
+      "head_sha": "73cca81513aaa05577011fb0123b859e260107bc"
+    },
+    {
+      "id": 15328298889,
+      "name": "website-dist",
+      "digest": "sha256:4fd3aaa9af52ed477de645854984405af5188dd11171e995c4fa7178cffddc87",
+      "created_at": "2026-11-29T20:51:50Z",
+      "size_in_bytes": 33427,
+      "head_branch": "main",
+      "head_sha": "86a235ec2f77b5e1aa59dcd21dac81a614f0a3eb"
+    },
+    {
+      "id": 15493657126,
+      "name": "website-package-lock-pr-20",
+      "digest": "sha256:be360e6e6d6ea13e86432b65700228120abd0ff879c4477fe5f3f0a8920d1a06",
+      "created_at": "2026-12-01T13:44:14Z",
+      "size_in_bytes": 32489,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "9947b9a9fa15c9c8429127cefb956c0edca8c184"
+    },
+    {
+      "id": 15493372642,
+      "name": "website-package-lock-pr-20",
+      "digest": "sha256:a428acdb3721c78345c8f8fe5988ddfd52e1fcfb1a2f029c9ebdcdf0fabe3403",
+      "created_at": "2026-12-01T13:41:43Z",
+      "size_in_bytes": 32489,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "5977aca0f1cedcee0dad5ceaad265c2288c53ee4"
+    },
+    {
+      "id": 15493098449,
+      "name": "website-package-lock-pr-20",
+      "digest": "sha256:dfd16877c7e2b0016b76c12db7e6f2dfd4be432b25e07a51797d70a7e71012e1",
+      "created_at": "2026-12-01T13:46:26Z",
+      "size_in_bytes": 32489,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "a642b74f52fe4c64cabba22bcd3d85e39d00e586"
+    },
+    {
+      "id": 15492998143,
+      "name": "website-package-lock-pr-20",
+      "digest": "sha256:7f29a4c7294e887c37f95ec6026b123ab6d95a78ebdc02ed19834ab423222687",
+      "created_at": "2026-12-01T13:45:18Z",
+      "size_in_bytes": 32489,
+      "head_branch": "fix/website-npm-lock-and-audit",
+      "head_sha": "d74ed16cb01a8ea0a3368e1c6eaac215ce2f8f6b"
+    },
+    {
+      "id": 15255693069,
+      "name": "website-dist-smoke-test",
+      "digest": "sha256:2e72f00c55f2e4bbf5885df539f8bf8836ee9afd65c676575ba8fe78d6d5704f",
+      "created_at": "2026-11-28T08:36:47Z",
+      "size_in_bytes": 26076,
+      "head_branch": "feat/astro-company-website",
+      "head_sha": "de7de798c035d1c5f960a3f99f7989bf8a209d34"
+    }
+  ],
+  "retained_bytes": 226400,
+  "delete_bytes": 1229943
+}

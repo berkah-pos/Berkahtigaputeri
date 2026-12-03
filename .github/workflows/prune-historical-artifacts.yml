@@ -1,0 +1,57 @@
+name: Owner-approved historical artifact cleanup
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/prune-historical-artifacts.yml"
+      - "scripts/prune_historical_artifacts.py"
+      - "scripts/historical-artifact-manifest.json"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/prune-historical-artifacts.yml"
+      - "scripts/prune_historical_artifacts.py"
+      - "scripts/historical-artifact-manifest.json"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-manifest:
+    name: Validate cleanup script and exact artifact manifest
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout pull request source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Python syntax
+        run: python3 -m py_compile scripts/prune_historical_artifacts.py
+      - name: Validate the manifest against the public artifact inventory without deleting
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/prune_historical_artifacts.py
+
+  prune-historical-artifacts:
+    name: Delete manifest-listed historical artifacts
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.actor == 'Andisatriawan' && contains(github.event.head_commit.message, '[OWNER-APPROVED-ARTIFACT-CLEANUP]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout approved main revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Delete only owner-manifested historical artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prune_historical_artifacts.py --apply
