@@ -22,6 +22,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate GitHub Actions security policy
+        run: python3 .github/scripts/check-actions-security.py
       - name: Verify preinstalled Node.js and npm
         run: |
           set -euo pipefail
