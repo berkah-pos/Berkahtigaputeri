@@ -1,0 +1,68 @@
+name: Historical artifact cleanup (owner-authorized one-time)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cleanup-historical-artifacts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: contains(github.event.head_commit.message, '[run-historical-artifact-cleanup]')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - name: Inventory and remove superseded historical artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          inventory="$(mktemp)"
+          : > "$inventory"
+          page=1
+          while true; do
+            response="$(gh api "repos/$GH_REPO/actions/artifacts?per_page=100&page=$page")"
+            count="$(jq '.artifacts | length' <<< "$response")"
+            jq -c '.artifacts[]' <<< "$response" >> "$inventory"
+            (( count < 100 )) && break
+            ((page+=1))
+          done
+
+          python3 - "$inventory" <<'PY' > "$RUNNER_TEMP/cleanup-plan.json"
+          import json, re, sys
+          rows=[json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+          active=[a for a in rows if not a.get("expired", False)]
+          groups={}
+          for a in active:
+              name=a.get("name") or "(unnamed)"
+              family=re.sub(r"-\d+$", "", name)
+              groups.setdefault(family, []).append(a)
+          keep=set()
+          for family, items in groups.items():
+              main=[a for a in items if (a.get("workflow_run") or {}).get("head_branch")=="main"]
+              candidates=main or items
+              latest=max(candidates, key=lambda a:(a.get("created_at") or "", int(a.get("id",0))))
+              keep.add(int(latest["id"]))
+          delete=[{"id":int(a["id"]),"name":a.get("name"),"size_in_bytes":int(a.get("size_in_bytes",0)),"created_at":a.get("created_at")} for a in active if int(a["id"]) not in keep]
+          print(json.dumps({"total_active":len(active),"keep_ids":sorted(keep),"delete":delete}))
+          PY
+
+          echo "Cleanup plan:"
+          jq '{total_active, keep_count:(.keep_ids|length), delete_count:(.delete|length), delete_bytes:(.delete|map(.size_in_bytes)|add // 0), delete:(.delete|map({id,name,size_in_bytes,created_at}))}' "$RUNNER_TEMP/cleanup-plan.json"
+
+          while IFS= read -r id; do
+            [ -z "$id" ] && continue
+            gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$id"
+            echo "Deleted artifact $id"
+          done < <(jq -r '.delete[].id' "$RUNNER_TEMP/cleanup-plan.json")
+
+          echo "Remaining inventory:"
+          gh api "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '{total_count, artifacts:[.artifacts[] | {id,name,size_in_bytes,created_at,expires_at}]}'
