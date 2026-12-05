@@ -88,7 +88,7 @@ const pathways = [
   {
     title: "Menyelesaikan penjualan",
     steps: "Kasir → checkout → Riwayat → Riwayat transaksi → Bagikan struk",
-    href: "#kasir"
+    href: "#alur-kasir"
   },
   {
     title: "Memahami hasil usaha",
@@ -311,6 +311,133 @@ const pathways = [
   </section>
 
 
+
+  <section class="section section--white" aria-labelledby="panduan-kasir-transaksi">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Topik 05–06 · Penjualan dan bukti transaksi</span>
+        <h2 id="panduan-kasir-transaksi">Kasir, pembayaran, transaksi, dan struk</h2>
+        <p>Ikuti alur dari memilih produk sampai transaksi tersimpan. Periksa pembayaran sebelum menyelesaikan checkout, khususnya saat menggunakan QRIS Statis.</p>
+      </div>
+
+      <div class="content-grid">
+        <article class="prose">
+          <div class="notice" role="note">
+            <strong>Catatan versi:</strong> Langkah dan label pada bagian ini dicocokkan dengan source Android <code>main</code>. Versi aplikasi yang lebih lama dapat memiliki susunan atau label berbeda.
+          </div>
+
+          <h3 id="alur-kasir">A. Memilih produk dan membangun keranjang</h3>
+          <p><strong>Tujuan:</strong> Menambahkan produk yang benar dengan jumlah yang sesuai stok sebelum pembayaran.</p>
+          <p><strong>Sebelum mulai:</strong> Pastikan produk sudah dibuat pada menu <strong>Produk</strong>, memiliki harga jual, dan stoknya tersedia. Barcode harus sudah tercatat pada data produk jika ingin dipindai.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Pilih <strong>Kasir</strong> pada navigasi bawah. Di bagian <strong>Pilih produk</strong>, temukan produk menggunakan kolom <strong>Cari nama, SKU, atau barcode</strong>.</li>
+            <li>Periksa nama, harga, dan keterangan <strong>Stok: ...</strong> pada kartu produk. Pilih <strong>Tambah</strong> untuk memasukkan satu unit ke keranjang.</li>
+            <li>Untuk pemindaian, pilih <strong>Scan barcode</strong>. Berikan izin kamera bila diminta, lalu arahkan barcode produk ke tampilan kamera sampai kode terbaca. Pemindaian diproses langsung di perangkat dan satu hasil diterima per sesi pemindaian.</li>
+            <li>Jika barcode belum tercatat atau tidak dapat dipindai, cari produk melalui nama atau SKU. Periksa atau lengkapi barcode produk melalui menu <strong>Produk</strong>; pemindaian tidak dapat menemukan kode yang belum didaftarkan.</li>
+            <li>Pada bagian <strong>Keranjang</strong>, gunakan tombol <strong>+</strong> dan <strong>−</strong> untuk mengubah jumlah. Pilih <strong>Hapus</strong> untuk mengeluarkan satu baris produk.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Produk yang sama digabung menjadi satu baris keranjang dengan kuantitas yang bertambah. Menambahkan produk yang sama lagi—termasuk melalui pemindaian berulang—menambah kuantitas pada baris tersebut, bukan membuat beberapa baris terpisah.</p>
+          <p><strong>Pemeriksaan stok:</strong> Tombol <strong>Tambah</strong> tidak aktif ketika stok produk nol. Aplikasi menolak penambahan atau perubahan jumlah yang melebihi stok terkini. Sebelum checkout, stok diperiksa kembali pada repository; jangan mencoba melewati validasi ini.</p>
+
+          <h3>B. Memahami subtotal, diskon, pajak, dan total</h3>
+          <p><strong>Subtotal</strong> adalah penjumlahan harga jual tiap produk dikalikan kuantitasnya di keranjang.</p>
+          <p>Kolom <strong>Diskon (Rupiah, opsional)</strong> dan <strong>Pajak (Rupiah, opsional)</strong> menerima angka nominal Rupiah, bukan persentase. Masukkan nilai rupiah utuh tanpa tanda persen.</p>
+          <p>Perhitungan checkout yang digunakan aplikasi adalah:</p>
+          <p><strong>Total = Subtotal − Diskon + Pajak.</strong></p>
+          <ul>
+            <li><strong>Diskon</strong> mengurangi subtotal dan tidak boleh melebihi subtotal.</li>
+            <li><strong>Pajak</strong> ditambahkan sebagai nominal yang dimasukkan kasir. Aplikasi tidak menghitung tarif pajak secara otomatis.</li>
+            <li><strong>Total</strong> adalah jumlah yang harus diterima untuk menyelesaikan transaksi.</li>
+          </ul>
+          <p><strong>Batas fungsi:</strong> Kolom Pajak bukan mesin perhitungan atau pelaporan pajak. BERKAH POS tidak membuat pernyataan pajak, menghitung kewajiban fiskal, atau menerbitkan struk fiskal bersertifikasi. Pastikan nominal yang Anda masukkan memang sesuai kebijakan pencatatan usaha.</p>
+
+          <h3>C. Menerima pembayaran tunai</h3>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Pada bagian <strong>Metode pembayaran</strong>, pilih <strong>Tunai</strong>.</li>
+            <li>Isi kolom <strong>Uang diterima</strong> dengan nominal uang tunai yang benar-benar diterima dari pelanggan.</li>
+            <li>Periksa baris <strong>Total</strong> dan <strong>Kembalian</strong>. Checkout hanya dapat dilanjutkan bila uang diterima sekurang-kurangnya sama dengan total tagihan.</li>
+            <li>Serahkan kembalian sesuai nilai yang ditampilkan. Setelah semua detail benar, tekan tombol checkout untuk menyimpan transaksi.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Aplikasi mencatat nilai pembayaran tunai dan menghitung <strong>Kembalian = Uang diterima − Total</strong>. Bila uang yang dimasukkan kurang, transaksi tidak dapat disimpan.</p>
+          <p><strong>Catatan:</strong> Pembayaran <strong>Tunai</strong> dicatat di aplikasi; fungsi ini bukan koneksi ke bank dan tidak memproses transfer elektronik.</p>
+
+          <h3 id="qris-statis">D. QRIS Statis — pemeriksaan dana oleh kasir wajib dilakukan</h3>
+          <div class="notice" role="note">
+            <strong>PERHATIAN — BERKAH POS tidak memverifikasi pembayaran QRIS secara otomatis.</strong>
+            <p>Centang konfirmasi hanya setelah kasir melihat dana masuk pada aplikasi atau kanal resmi merchant BRI. Screenshot dari pelanggan bukan bukti penerimaan dana atau settlement.</p>
+          </div>
+          <p><strong>Menyiapkan QRIS merchant:</strong></p>
+          <ol>
+            <li>Buka <strong>Pengaturan</strong> → <strong>Pembayaran QRIS Statis</strong>.</li>
+            <li>Isi <strong>Nama merchant sesuai registrasi BRI</strong>. Cocokkan nama tersebut dengan identitas merchant yang terdaftar.</li>
+            <li>Pilih <strong>Unggah QRIS resmi merchant</strong>. Unggah gambar QRIS MPM Statis resmi yang diperoleh melalui kanal BRI yang berwenang. Format yang diterima adalah <strong>PNG, JPEG, atau WebP</strong>; ukuran maksimum <strong>8 MB</strong>. Gambar harus memiliki dimensi yang didukung, yaitu 96 sampai 4.096 piksel pada lebar dan tinggi.</li>
+            <li>Periksa pratinjau gambar. Pastikan QR yang ditampilkan adalah QR merchant yang benar dan nama/identitas penerima cocok dengan data resmi BRI. Nama yang diketik di aplikasi tidak membuktikan keaslian QR.</li>
+            <li>Aktifkan <strong>Aktifkan QRIS di Kasir</strong> hanya sesudah pemeriksaan selesai. Gambar yang baru diunggah disimpan dalam keadaan nonaktif sampai merchant mengaktifkannya.</li>
+          </ol>
+          <p><strong>Menerima pembayaran QRIS:</strong></p>
+          <ol>
+            <li>Di <strong>Kasir</strong>, tambahkan produk dan periksa total tagihan seperti biasa. Pilih metode <strong>QRIS Statis</strong> bila konfigurasi merchant sudah aktif.</li>
+            <li>Tunjukkan QR yang ditampilkan BERKAH POS kepada pelanggan. Minta pelanggan memindai QR dan memasukkan nominal yang <strong>persis sama</strong> dengan total tagihan pada layar kasir.</li>
+            <li>Kasir memeriksa transaksi/dana masuk melalui aplikasi atau kanal resmi merchant BRI. Periksa kecocokan nominal dan penerimaan dana pada kanal merchant; jangan menggunakan screenshot pelanggan sebagai dasar konfirmasi.</li>
+            <li>Hanya setelah dana dengan nominal yang benar terlihat pada kanal resmi merchant, centang kotak <strong>Saya sudah memeriksa kanal merchant BRI dan memastikan dana dengan nominal ini diterima.</strong></li>
+            <li>Nomor referensi BRI dapat dicatat pada kolom <strong>Nomor referensi BRI (opsional)</strong> bila tersedia. Kolom ini hanya menyimpan teks referensi yang dimasukkan kasir; bukan pemeriksaan pembayaran.</li>
+            <li>Tekan checkout setelah konfirmasi diberikan. Untuk QRIS, nilai pembayaran yang dicatat harus sama persis dengan total tagihan dan lebih dari nol; pembayaran kurang atau lebih tidak diterima sebagai transaksi QRIS.</li>
+          </ol>
+          <p><strong>Yang sebenarnya dilakukan aplikasi:</strong> BERKAH POS menyimpan dan menampilkan gambar QR lokal. Aplikasi tidak menghubungi BRI, tidak membaca atau memverifikasi payload QR, tidak menerima callback pembayaran, dan tidak memeriksa settlement secara otomatis. Kotak centang adalah <strong>konfirmasi manual kasir</strong>, bukan status settlement yang diverifikasi bank.</p>
+          <p><strong>Perangkat offline:</strong> QR lokal mungkin tetap dapat ditampilkan saat perangkat POS offline. Namun kasir tidak boleh menganggap pembayaran berhasil atau menyelesaikan checkout sampai dana dapat diperiksa melalui kanal resmi merchant. Bila kanal tersebut belum dapat diakses atau transaksi belum terlihat, jangan centang konfirmasi.</p>
+          <p><strong>Penyimpanan QR:</strong> Gambar QR disimpan pada perangkat ini dan tidak disertakan dalam backup POS. Saat menggunakan perangkat baru atau setelah instalasi baru, merchant perlu mengunggah ulang QR resmi dan memeriksa identitas merchant sebelum mengaktifkannya kembali.</p>
+          <p><strong>Pengaman transaksi:</strong> Jika konfirmasi QRIS belum diberikan atau nominal tidak tepat, repository menolak checkout. Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi. Jangan melewati pemeriksaan pembayaran dengan memilih Tunai atau metode lain kecuali pelanggan benar-benar membayar menggunakan metode tersebut.</p>
+
+          <h3>E. Setelah checkout berhasil</h3>
+          <p>Setelah transaksi disimpan, kasir menampilkan dialog <strong>Transaksi tersimpan</strong>. Periksa nomor transaksi, daftar produk, total, metode pembayaran, jumlah dibayar, dan kembalian. Untuk QRIS, referensi BRI dan waktu konfirmasi kasir dapat muncul bila tersedia. Pilih <strong>Selesai</strong> untuk menutup dialog dan kembali ke halaman Kasir.</p>
+          <p>Transaksi yang berhasil disimpan akan tercatat di Riwayat, dan stok produk diperbarui dalam transaksi penyimpanan yang sama. Dialog sukses ini tidak memiliki tombol berbagi struk; gunakan menu <strong>Riwayat</strong> untuk membuka rincian lengkap dan membagikan struk.</p>
+
+          <h3 id="riwayat-struk">F. Mencari transaksi, membuka, dan membagikan struk</h3>
+          <ol>
+            <li>Pilih <strong>Riwayat</strong> pada navigasi bawah. Layar menampilkan judul <strong>Riwayat transaksi</strong>.</li>
+            <li>Gunakan kolom <strong>Cari nomor transaksi</strong> untuk menemukan transaksi. Daftar menampilkan nomor transaksi, metode pembayaran, referensi bila ada, tanggal/waktu, total, jumlah dibayar, dan kembalian.</li>
+            <li>Pilih baris transaksi untuk membuka dialog <strong>Struk transaksi</strong>.</li>
+            <li>Periksa identitas toko, nomor transaksi, tanggal dan waktu, metode pembayaran, referensi BRI bila ada, waktu <strong>Dikonfirmasi kasir</strong> untuk QRIS, rincian produk, Subtotal, Diskon, Pajak, Total, Dibayar, Kembalian, dan catatan bawah struk bila tersedia.</li>
+            <li>Pilih <strong>Bagikan</strong>. Android akan membuka pemilih aplikasi berbagi sistem dengan teks struk. Pilih aplikasi tujuan yang tersedia, lalu lanjutkan pengiriman melalui aplikasi tersebut.</li>
+            <li>Pilih <strong>Tutup</strong> untuk menutup rincian. Tombol <strong>Retur barang</strong> adalah alur terpisah untuk mencatat barang yang dikembalikan.</li>
+          </ol>
+          <p><strong>Catatan berbagi:</strong> BERKAH POS mengirim teks struk melalui Android share chooser. Tampilan, pemenggalan baris, atau cara mencetaknya dapat berbeda pada tiap aplikasi tujuan; aplikasi tujuan bertanggung jawab atas pemformatan dan pengiriman berikutnya.</p>
+
+          <h3>G. Mengapa struk lama tetap sama</h3>
+          <p>Saat checkout, aplikasi menyimpan snapshot nama toko dan informasi profil struk, serta snapshot nama produk, SKU, harga satuan, dan jumlah item. Perubahan nama/alamat toko atau perubahan data produk sesudah transaksi tidak menulis ulang snapshot transaksi yang sudah tersimpan. Karena itu, struk historis tetap menggambarkan informasi pada saat transaksi dicatat.</p>
+
+          <h3>H. Masalah umum dan tindakan aman</h3>
+          <ul>
+            <li><strong>Produk tidak ditemukan:</strong> periksa ejaan nama, SKU, atau barcode pada kolom pencarian. Pastikan produk sudah dibuat dan tersimpan pada menu <strong>Produk</strong>.</li>
+            <li><strong>Barcode tidak terdaftar atau tidak terbaca:</strong> periksa kolom Barcode pada data produk dan daftarkan kode yang benar melalui menu <strong>Produk</strong>. Anda juga dapat mencari produk dengan nama atau SKU. Bila izin kamera tidak diberikan, berikan izin untuk pemindaian atau gunakan pencarian manual.</li>
+            <li><strong>Stok tidak mencukupi:</strong> kurangi kuantitas ke jumlah stok yang tersedia atau catat pembelian/penerimaan stok melalui alur persediaan yang benar. Jangan memaksa checkout dengan jumlah melebihi stok.</li>
+            <li><strong>QRIS tidak muncul di Kasir:</strong> periksa <strong>Pengaturan</strong> → <strong>Pembayaran QRIS Statis</strong>. Pastikan nama merchant dan gambar resmi sudah disimpan serta QRIS diaktifkan. QRIS nyata dinonaktifkan selama mode demonstrasi; keluar dari mode demo untuk mengatur QR merchant utama.</li>
+            <li><strong>Nominal QRIS berbeda dari tagihan:</strong> minta pelanggan memperbaiki nominal menjadi tepat sama dengan total kasir. Jangan centang konfirmasi dan jangan menyimpan transaksi dengan nominal kurang atau lebih.</li>
+            <li><strong>Pembayaran belum terlihat di kanal merchant:</strong> jangan centang konfirmasi, jangan menyelesaikan checkout, dan jangan mengurangi stok secara manual. Periksa kembali melalui kanal resmi merchant BRI. Screenshot pelanggan tidak menggantikan bukti dana masuk.</li>
+          </ul>
+        </article>
+
+        <aside class="side-note">
+          <h3>Rangkaian aman QRIS Statis</h3>
+          <ol>
+            <li>Unggah QR MPM Statis resmi dan cocokkan identitas merchant.</li>
+            <li>Aktifkan QR hanya sesudah QR dan merchant diperiksa.</li>
+            <li>Pelanggan membayar nominal yang sama persis dengan tagihan.</li>
+            <li>Kasir memeriksa dana masuk di kanal resmi merchant BRI.</li>
+            <li>Kasir mencentang konfirmasi manual, lalu menyimpan transaksi.</li>
+          </ol>
+          <p><strong>Jangan menyelesaikan transaksi QRIS</strong> sebelum dana benar-benar terlihat. BERKAH POS tidak menerima callback bank dan tidak memverifikasi settlement otomatis.</p>
+          <h3>Jalur menu</h3>
+          <p><strong>Pengaturan</strong> → Pembayaran QRIS Statis</p>
+          <p><strong>Kasir</strong> → Keranjang → Pembayaran</p>
+          <p><strong>Riwayat</strong> → Riwayat transaksi → Struk transaksi</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="topik-panduan">
     <div class="container">
       <div class="section-heading">
@@ -327,6 +454,10 @@ const pathways = [
             <p class="small muted"><strong>Lokasi di aplikasi:</strong> {category.path}</p>
             {category.id === "mulai" ? (
               <a class="text-link" href="#panduan-awal-detail">Baca panduan awal →</a>
+            ) : category.id === "kasir" ? (
+              <a class="text-link" href="#alur-kasir">Baca langkah penggunaan Kasir →</a>
+            ) : category.id === "transaksi" ? (
+              <a class="text-link" href="#riwayat-struk">Baca panduan Riwayat dan struk →</a>
             ) : category.id === "analisis" ? (
               <a class="text-link" href="#ringkasan-dashboard">Pelajari Ringkasan usaha →</a>
             ) : null}
