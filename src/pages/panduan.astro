@@ -78,7 +78,7 @@ const pathways = [
   {
     title: "Pertama kali menggunakan aplikasi",
     steps: "Pengaturan → Profil usaha → Produk → Tambah produk → Kasir",
-    href: "#mulai"
+    href: "#panduan-awal-detail"
   },
   {
     title: "Mengisi kembali persediaan",
@@ -145,6 +145,172 @@ const pathways = [
     </div>
   </section>
 
+
+  <section class="section section--white" aria-labelledby="panduan-awal-detail">
+    <div class="container">
+      <div class="content-grid">
+        <article class="prose">
+          <span class="eyebrow">Topik 01 · Pengguna baru</span>
+          <h2 id="panduan-awal-detail">Mulai menggunakan BERKAH POS</h2>
+          <p class="lead">Ikuti urutan ini untuk memeriksa profil usaha, menyiapkan produk, dan memahami layar Ringkasan sebelum mencatat penjualan pertama.</p>
+
+          <div class="notice" role="note">
+            <strong>Catatan versi:</strong> Panduan ini mengikuti struktur aplikasi Android pada source <code>main</code> yang diperiksa. Pada versi aplikasi yang lebih lama, beberapa bagian mungkin belum tersedia.
+          </div>
+
+          <h3 id="sebelum-mulai">A. Sebelum mulai</h3>
+          <p><strong>Tujuan:</strong> Mengetahui hal yang perlu disiapkan sebelum memakai fungsi POS.</p>
+          <p><strong>Sebelum mulai:</strong> Buka aplikasi BERKAH POS pada perangkat. Siapkan nama toko dan informasi produk yang ingin dicatat. Fungsi POS Android pada source saat ini berjalan secara lokal di perangkat dan tidak mensyaratkan pembuatan akun online.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Buka BERKAH POS. Menu navigasi bawah menyediakan <strong>Ringkasan</strong>, <strong>Produk</strong>, <strong>Kasir</strong>, <strong>Riwayat</strong>, dan <strong>Pengaturan</strong>.</li>
+            <li>Gunakan pemindai hanya saat memang ingin membaca barcode. Saat dialog <strong>Pindai barcode</strong> dibuka, aplikasi meminta izin kamera. Pilih <strong>Izinkan kamera</strong> untuk melakukan pemindaian.</li>
+            <li>Apabila tidak memberikan izin kamera atau ingin memasukkan kode tanpa memindai, isi kode secara manual pada kolom <strong>Barcode</strong>.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Anda dapat melanjutkan pengaturan profil, katalog produk, dan kasir tanpa harus memberikan izin kamera. Izin tersebut hanya diperlukan untuk fungsi pemindaian barcode.</p>
+          <p><strong>Catatan:</strong> Pemindaian barcode diproses langsung di perangkat. Izin kamera bukan syarat untuk membuka menu Ringkasan, mengelola produk secara manual, atau menggunakan fungsi POS lainnya.</p>
+          <p><strong>Masalah umum:</strong> Jika izin kamera tidak diberikan, pemindai tidak dapat membaca barcode. Masukkan kode secara manual pada kolom <strong>Barcode</strong>.</p>
+
+          <h3 id="profil-usaha">B. Periksa dan simpan profil usaha</h3>
+          <p><strong>Tujuan:</strong> Memastikan identitas toko yang digunakan pada data toko dan struk transaksi sudah benar.</p>
+          <p><strong>Sebelum mulai:</strong> Siapkan nama toko. Hanya <strong>Nama toko</strong> yang wajib diisi; kolom profil lainnya bersifat opsional.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Pilih <strong>Pengaturan</strong> pada navigasi bawah.</li>
+            <li>Gulir ke bagian <strong>Profil usaha</strong>.</li>
+            <li>Isi atau periksa field yang tersedia:
+              <ul>
+                <li><strong>Nama toko *</strong> — wajib diisi.</li>
+                <li><strong>Nama pemilik (opsional)</strong>.</li>
+                <li><strong>Alamat (opsional)</strong>.</li>
+                <li><strong>Nomor telepon (opsional)</strong>.</li>
+                <li><strong>Catatan bawah struk (opsional)</strong>.</li>
+              </ul>
+            </li>
+            <li>Pilih <strong>Simpan profil toko</strong>.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Aplikasi menampilkan pesan <strong>“Profil toko berhasil disimpan.”</strong> setelah penyimpanan berhasil.</p>
+          <p><strong>Catatan:</strong> Informasi profil digunakan pada data toko dan struk transaksi. Saat checkout, profil toko disimpan sebagai snapshot pada transaksi tersebut. Perubahan profil di kemudian hari tidak menulis ulang informasi profil pada struk transaksi yang sudah tersimpan.</p>
+          <p><strong>Masalah umum:</strong> Jika <strong>Nama toko *</strong> kosong, aplikasi menampilkan pesan <strong>“Nama toko wajib diisi.”</strong> Isi nama toko sebelum menyimpan. Nama pemilik, alamat, nomor telepon, dan catatan bawah struk tidak wajib.</p>
+
+          <h3 id="alur-pertama">C. Jalur penggunaan pertama</h3>
+          <p><strong>Tujuan:</strong> Menyiapkan katalog dan kasir sebelum mencatat penjualan yang benar-benar terjadi.</p>
+          <p><strong>Sebelum mulai:</strong> Periksa profil usaha dan pastikan setidaknya satu produk yang akan dijual sudah tersedia di katalog.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Periksa kembali profil di <strong>Pengaturan</strong> → <strong>Profil usaha</strong>.</li>
+            <li>Buka <strong>Produk</strong>. Tambahkan produk pertama atau periksa data produk yang sudah ada. Rincian pengelolaan produk tersedia pada <a href="#produk">panduan Produk dan Kategori</a>.</li>
+            <li>Buka <strong>Kasir</strong>, lalu pilih produk yang akan dijual. Langkah pemilihan produk dan checkout dijelaskan pada <a href="#kasir">panduan Kasir dan Pembayaran</a>.</li>
+            <li>Lanjutkan checkout hanya ketika Anda memang sedang mencatat penjualan. Jangan membuat transaksi palsu hanya untuk menyelesaikan proses pengenalan aplikasi.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Produk tersedia di katalog dan dapat dipilih di Kasir. Transaksi yang benar-benar disimpan akan muncul pada bagian <strong>Transaksi terbaru</strong> di Ringkasan.</p>
+          <p><strong>Catatan:</strong> Pada layar Produk yang masih kosong, tombol <strong>Coba dengan data contoh</strong> dapat menambahkan tiga produk dengan awalan <code>[CONTOH]</code>. Fitur tersebut hanya menambahkan produk; fitur itu tidak membuat transaksi atau penjualan contoh. Produk contoh dapat diedit atau dihapus.</p>
+          <p><strong>Masalah umum:</strong> Jika katalog belum memiliki produk, Ringkasan menyediakan tombol <strong>Tambah produk pertama</strong>. Jika produk sudah tersedia tetapi belum ada transaksi, Ringkasan menyediakan tombol <strong>Buka kasir</strong>.</p>
+        </article>
+
+        <aside class="side-note">
+          <h3>Urutan yang disarankan</h3>
+          <ol>
+            <li><a href="#sebelum-mulai">Persiapan penggunaan</a></li>
+            <li><a href="#profil-usaha">Profil usaha</a></li>
+            <li><a href="#alur-pertama">Produk dan penjualan pertama</a></li>
+            <li><a href="#ringkasan-dashboard">Memahami Ringkasan</a></li>
+          </ol>
+          <h3>Topik lanjutan</h3>
+          <p><a href="#produk">Produk dan Kategori</a></p>
+          <p><a href="#kasir">Kasir dan Pembayaran</a></p>
+          <p><a href="#pengaturan">Pengaturan dan Backup</a></p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="ringkasan-dashboard">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Layar utama</span>
+        <h2 id="ringkasan-dashboard">Memahami Ringkasan usaha</h2>
+        <p>Ringkasan membantu membaca aktivitas hari ini, kondisi stok, transaksi terbaru, dan hasil analisis. Angka pada kartu ringkasan operasional tidak sama dengan omzet analitik atau laba.</p>
+      </div>
+
+      <div class="content-grid">
+        <article class="prose">
+          <h3>A. Membaca kartu ringkasan</h3>
+          <p><strong>Tujuan:</strong> Memahami arti setiap angka utama yang ditampilkan pada layar pertama.</p>
+          <p><strong>Sebelum mulai:</strong> Buka menu <strong>Ringkasan</strong>. Jika data sedang dibaca dari penyimpanan lokal, aplikasi menampilkan indikator pemuatan.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Pastikan judul layar adalah <strong>Ringkasan usaha</strong> dan bagian waktu menampilkan <strong>Hari ini</strong>.</li>
+            <li>Baca empat kartu berikut:
+              <ul>
+                <li><strong>Total nilai transaksi hari ini (termasuk pajak)</strong> — jumlah nilai transaksi hari ini berdasarkan total transaksi yang sudah mencakup pajak.</li>
+                <li><strong>Transaksi hari ini</strong> — jumlah transaksi yang tersimpan pada hari lokal berjalan.</li>
+                <li><strong>Total produk</strong> — jumlah produk pada katalog.</li>
+                <li><strong>Stok rendah</strong> — jumlah produk yang stoknya sama dengan atau di bawah ambang stok rendah yang diatur.</li>
+              </ul>
+            </li>
+            <li>Gulir untuk melihat bagian <strong>Keuangan usaha</strong>, <strong>Analisis Pertumbuhan Penjualan</strong>, <strong>Prediksi &amp; Pemantauan</strong>, <strong>Produk dengan stok rendah</strong>, dan <strong>Transaksi terbaru</strong>.</li>
+            <li>Pada daftar <strong>Produk dengan stok rendah</strong>, periksa nama produk serta jumlah unitnya. Ambang stok dapat diperiksa atau diubah melalui <strong>Pengaturan</strong> → <strong>Pengaturan stok</strong>.</li>
+            <li>Pada <strong>Transaksi terbaru</strong>, periksa nomor transaksi, tanggal dan waktu, serta nilai transaksi yang tersimpan.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Anda dapat membedakan nilai transaksi harian, jumlah transaksi, jumlah produk, dan jumlah produk yang perlu diperiksa stoknya.</p>
+          <p><strong>Catatan:</strong> Kartu nilai transaksi menggunakan jumlah <code>totalRupiah</code>, termasuk pajak. Kartu tersebut bukan laba dan bukan definisi omzet yang dipakai pada analisis pertumbuhan penjualan.</p>
+          <p><strong>Masalah umum:</strong> Jika belum ada produk atau transaksi, bagian Ringkasan menampilkan keadaan kosong yang sesuai. Pesan kosong tersebut tidak dengan sendirinya berarti pemuatan data gagal.</p>
+
+          <h3>B. Memahami Analisis Pertumbuhan Penjualan</h3>
+          <p><strong>Tujuan:</strong> Membaca perbandingan omzet pada dua periode yang berurutan.</p>
+          <p><strong>Sebelum mulai:</strong> Buka bagian <strong>Analisis Pertumbuhan Penjualan</strong> di Ringkasan. Hasil analisis menggunakan transaksi yang tersimpan pada perangkat.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Pilih periode <strong>Harian</strong>, <strong>Mingguan</strong>, atau <strong>Bulanan</strong>.</li>
+            <li>Baca keterangan <strong>Omzet setelah diskon (sebelum pajak)</strong>.</li>
+            <li>Pahami label <strong>Open — Periode pembanding</strong> sebagai periode sebelumnya dan <strong>Close — Periode terpilih</strong> sebagai periode yang sedang dilihat.</li>
+            <li>Pilih candle/periode pada grafik untuk melihat rincian nilai, selisih, pertumbuhan, dan jumlah transaksi pembanding maupun terpilih.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Perbandingan menunjukkan perubahan omzet antara periode pembanding dan periode terpilih, bukan perubahan laba.</p>
+          <p><strong>Catatan:</strong> Omzet analitik dihitung dengan rumus <code>subtotalRupiah - discountRupiah</code>, yaitu setelah diskon dan sebelum pajak. Sumber data ditampilkan sebagai <strong>“Berdasarkan transaksi yang tersimpan di perangkat.”</strong> Nilai ini tidak boleh disamakan dengan total transaksi termasuk pajak.</p>
+          <p><strong>Masalah umum:</strong> Jika belum ada penjualan yang tercatat, analisis dapat berada pada keadaan kosong atau belum memiliki perbandingan yang tersedia. Itu berbeda dari pesan kegagalan pemuatan analisis.</p>
+
+          <h3>C. Membaca Prediksi &amp; Pemantauan</h3>
+          <p><strong>Tujuan:</strong> Mengetahui bagian analisis lanjutan yang tersedia dan kebutuhan data sebelum membaca hasilnya.</p>
+          <p><strong>Sebelum mulai:</strong> Data yang dianalisis berasal dari transaksi dan produk tersimpan di perangkat. Bagian ini tidak menjanjikan hasil ketika riwayat belum memenuhi syarat.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Pada <strong>Prediksi omzet</strong>, periksa estimasi tujuh hari berikutnya bila riwayat sudah mencakup minimal 56 hari kalender lengkap dan berurutan.</li>
+            <li>Pada <strong>Pemantauan stok</strong>, baca estimasi cakupan hanya ketika periode penjualan 28 hari kalender lengkap dan bukti penjualan produk memenuhi syarat yang digunakan aplikasi.</li>
+            <li>Pada <strong>Pola penjualan tidak biasa</strong>, perlakukan hasil sebagai kandidat yang perlu ditinjau, bukan bukti penyebab atau pelanggaran. Pembanding memerlukan minimal delapan observasi pada hari lokal yang sama.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Anda dapat memahami mengapa estimasi mungkin belum ditampilkan pada usaha yang baru mulai mencatat transaksi.</p>
+          <p><strong>Catatan:</strong> Tidak tersedianya prediksi atau estimasi cakupan pada riwayat yang belum cukup adalah batas data, bukan bukti bahwa penjualan atau permintaan pelanggan bernilai nol. Hasil analisis merupakan estimasi dan bukan jaminan.</p>
+          <p><strong>Masalah umum:</strong> Pesan bahwa riwayat belum cukup merupakan keadaan kesiapan data. Jangan menganggapnya sebagai kegagalan aplikasi atau membuat transaksi fiktif untuk memenuhi jumlah hari.</p>
+        </article>
+
+        <aside class="side-note">
+          <h3>Dua definisi nilai yang berbeda</h3>
+          <p><strong>Total nilai transaksi harian</strong> memakai <code>totalRupiah</code>, termasuk pajak.</p>
+          <p><strong>Omzet analitik</strong> memakai <code>subtotalRupiah - discountRupiah</code>, setelah diskon dan sebelum pajak.</p>
+          <p>Keduanya bukan laba. Untuk membaca laporan laba dan biaya usaha, lihat topik <a href="#profit">Keuangan dan Profit Intelligence</a>.</p>
+          <h3>Bagian lain di Ringkasan</h3>
+          <p><a href="#analisis">Ringkasan dan Analisis Penjualan</a></p>
+          <p><a href="#prediksi">Prediksi dan Pemantauan</a></p>
+          <p><a href="#profit">Keuangan dan Profit Intelligence</a></p>
+        </aside>
+      </div>
+
+      <div class="notice" role="note">
+        <strong>Keadaan kosong saat pertama kali menggunakan:</strong>
+        <ul>
+          <li>Jika belum ada produk, kartu <strong>Mulai gunakan BERKAH POS</strong> menampilkan tombol <strong>Tambah produk pertama</strong>.</li>
+          <li>Jika produk sudah ada tetapi belum ada transaksi, kartu <strong>Siap melayani transaksi</strong> menampilkan tombol <strong>Buka kasir</strong>.</li>
+          <li>Jika daftar stok rendah kosong, aplikasi menampilkan pesan <strong>“Belum ada produk dengan stok … unit atau kurang.”</strong> sesuai ambang stok.</li>
+          <li>Jika belum ada transaksi, bagian <strong>Transaksi terbaru</strong> menampilkan <strong>“Belum ada transaksi. Transaksi yang disimpan akan muncul di sini.”</strong></li>
+        </ul>
+        Keadaan tersebut merupakan tampilan awal yang sah ketika data belum dicatat; bukan transaksi yang hilang dan bukan alasan untuk membuat penjualan contoh.
+      </div>
+    </div>
+  </section>
+
+
   <section class="section" aria-labelledby="topik-panduan">
     <div class="container">
       <div class="section-heading">
@@ -159,6 +325,11 @@ const pathways = [
             <h3>{category.title}</h3>
             <p>{category.description}</p>
             <p class="small muted"><strong>Lokasi di aplikasi:</strong> {category.path}</p>
+            {category.id === "mulai" ? (
+              <a class="text-link" href="#panduan-awal-detail">Baca panduan awal →</a>
+            ) : category.id === "analisis" ? (
+              <a class="text-link" href="#ringkasan-dashboard">Pelajari Ringkasan usaha →</a>
+            ) : null}
           </article>
         ))}
       </div>
