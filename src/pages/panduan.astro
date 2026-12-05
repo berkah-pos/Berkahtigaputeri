@@ -354,7 +354,7 @@ const pathways = [
           <ol>
             <li>Pilih <strong>Harian</strong> untuk hari ini, <strong>Mingguan</strong> untuk minggu ini, atau <strong>Bulanan</strong> untuk bulan ini.</li>
             <li>Untuk tanggal lain, pilih <strong>Pilih periode kustom</strong>.</li>
-            <li>Isi <strong>Tanggal awal</strong> dan <strong>Tanggal akhir</strong> dengan format <code>YYYY-MM-DD</code>, misalnya <code>2026-12-01</code>.</li>
+            <li>Isi <strong>Tanggal awal (YYYY-MM-DD)</strong> dan <strong>Tanggal akhir (YYYY-MM-DD)</strong>, misalnya <code>2026-12-01</code>.</li>
             <li>Pilih <strong>Terapkan periode</strong>. Tanggal akhir termasuk dalam rentang laporan. Jika format atau urutannya tidak valid, periksa kembali tanggal yang dimasukkan.</li>
           </ol>
           <p><strong>Cara membaca baris laporan:</strong></p>
@@ -478,7 +478,15 @@ const pathways = [
           </ol>
           <p><strong>Peringatan penggantian:</strong> Restore bukan penggabungan data dan bukan sinkronisasi cloud. Jangan memilih file backup yang salah atau membuat restore sebelum menyimpan data terbaru. Periksa kembali database aktif setelah pemulihan. Unggah QRIS Statis dan atur tema secara terpisah pada perangkat tujuan.</p>
 
-          <h3 id="demo-mode">F. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
+          <h3>F. Informasi hukum dan privasi</h3>
+          <p>Pada bagian <strong>Informasi hukum</strong> di Pengaturan, buka <strong>Kebijakan Privasi</strong> dan <strong>Syarat dan Ketentuan</strong>. Versi lengkap tersedia pada website resmi:</p>
+          <ul>
+            <li><a href="/kebijakan-privasi/">Baca Kebijakan Privasi lengkap di website</a>.</li>
+            <li><a href="/syarat-ketentuan/">Baca Syarat dan Ketentuan</a>.</li>
+          </ul>
+          <p>Data inti POS seperti profil toko, produk, stok, transaksi, biaya, pembelian, retur, dan hasil analisis disimpan atau dihitung secara lokal pada perangkat menurut implementasi Android saat ini. Fitur POS inti tidak memerlukan akun atau backend POS, dan aplikasi tidak mengirim data POS lokal atau hasil analisis ke server Berkah Tiga Puteri. Jika Anda memilih membagikan struk, konten diteruskan ke aplikasi penerima yang Anda pilih; kebijakan aplikasi penerima berlaku untuk pemrosesan setelah dibagikan. Pernyataan ini menjelaskan versi yang saat ini diperiksa dan bukan janji tentang fitur online yang mungkin dikembangkan kelak.</p>
+
+          <h3 id="demo-mode">G. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
 
           <p><strong>Tujuan:</strong> Menjelajahi fitur BERKAH POS menggunakan dataset demonstrasi yang terpisah dari data usaha utama.</p>
           <p><strong>Sebelum mulai:</strong> Pastikan Anda berada pada database usaha utama. Mode Demo tidak memindahkan, menggabungkan, atau menghapus data usaha utama.</p>
@@ -492,7 +500,7 @@ const pathways = [
           </ol>
           <p><strong>Hasil yang diharapkan:</strong> Anda dapat mencoba layar POS, dashboard, dan analisis Level 1–2 dengan dataset contoh. Setelah keluar, aplikasi kembali memakai database usaha utama; data demo tetap tersimpan lokal agar dapat digunakan lagi.</p>
 
-          <h3>G. Isi dataset demonstrasi</h3>
+          <h3>H. Isi dataset demonstrasi</h3>
           <p>Seed demo saat ini dibuat secara lokal dan deterministik. Dokumentasi serta implementasi seeder saat ini menetapkan:</p>
           <ul>
             <li><strong>24 produk</strong> yang dikelompokkan dalam <strong>enam kategori</strong>.</li>
@@ -503,7 +511,7 @@ const pathways = [
           </ul>
           <p><strong>Cara membaca hasil demo:</strong> Dataset sengaja memiliki histori yang cukup untuk memperlihatkan status prediksi tujuh hari, contoh estimasi cakupan stok pada produk yang memenuhi syarat, serta kandidat pola tidak biasa. Hasilnya menggambarkan perilaku mesin terhadap data sintetis tersebut, bukan pembuktian akurasi untuk toko nyata.</p>
 
-          <h3>H. Pemisahan database, preferensi, dan backup</h3>
+          <h3>I. Pemisahan database, preferensi, dan backup</h3>
           <p>Mode Demo memakai database Room, preferensi DataStore, repository, dan layanan backup yang terpisah. Identitas file lokal yang digunakan antara lain:</p>
           <ul>
             <li><strong>Usaha utama:</strong> database <code>berkah-pos.db</code> dan preferensi <code>berkah_pos_settings</code>.</li>
@@ -511,7 +519,7 @@ const pathways = [
           </ul>
           <p>Proses seeding dan reset berjalan pada transaksi database demo saja. Keluar dari Mode Demo tidak menyalin, menggabungkan, atau menghapus record usaha utama. Memilih backup ketika banner demo terlihat akan menghasilkan backup dari data demo yang sedang aktif; setelah keluar dari Mode Demo, backup berikutnya memakai data usaha utama. Periksa banner dan database aktif sebelum mengekspor file.</p>
 
-          <h3>I. Reset hanya data demonstrasi</h3>
+          <h3>J. Reset hanya data demonstrasi</h3>
           <ol>
             <li>Pastikan banner <strong>MODE DEMO • DATA SINTETIS</strong> sedang terlihat.</li>
             <li>Buka <strong>Pengaturan</strong> → kartu <strong>Mode demonstrasi AI Insight</strong>.</li>
