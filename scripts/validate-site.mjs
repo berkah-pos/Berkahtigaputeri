@@ -76,7 +76,7 @@ const requiredContent = [
     "konfirmasi manual kasir",
     "tidak menerima callback pembayaran",
     "Nomor referensi BRI (opsional)",
-    "transaksi tidak tersimpan dan stok tidak dikurangi",
+    "Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi.",
     "Transaksi tersimpan",
     "Riwayat transaksi",
     "Cari nomor transaksi",
