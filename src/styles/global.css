@@ -14,3 +14,8 @@
 @media(max-width:700px){.container{width:min(100% - 34px,580px)}.section{padding:66px 0}.hero{padding:56px 0 65px}.hero h1{font-size:clamp(2.7rem,13vw,4.2rem)}.visual-wrap{padding:4px}.dashboard{padding:17px;transform:none}.contact-primary{align-items:flex-start;flex-direction:column;padding:25px 22px}.contact-alternatives{margin-top:38px}.feature-grid,.info-grid{grid-template-columns:1fr}.feature-card{min-height:0}.split-panel{padding:30px 23px;border-radius:24px}.page-hero{padding:58px 0 42px}.cta-band{align-items:flex-start;flex-direction:column;padding:28px 23px}.footer-grid{grid-template-columns:1fr 1fr;gap:32px 22px}.footer-brand{grid-column:1/-1}.footer-bottom{flex-direction:column;gap:8px}}
 @media(max-width:390px){.brand-copy strong{font-size:.82rem}.brand-mark{width:38px;height:38px}.dashboard-cards{gap:8px}.mini-card{padding:12px}.footer-grid{grid-template-columns:1fr}.footer-brand{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #176b4b;outline-offset:3px}
+:where(.site-footer a,.ai-level--dark a,.ai-trust a):focus-visible{outline-color:#d6f36b}
+:where(h2[id],h3[id]){scroll-margin-top:110px}
+.prose code,.side-note code{white-space:normal;overflow-wrap:anywhere;word-break:break-word}

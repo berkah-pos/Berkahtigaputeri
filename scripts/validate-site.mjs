@@ -196,9 +196,32 @@ const requiredContent = [
     "Baca Syarat dan Ketentuan",
     "tidak mengirim data POS lokal atau hasil analisis ke server Berkah Tiga Puteri",
     "tidak memerlukan akun atau backend POS",
-    "Syarat dan Ketentuan"
+    "Syarat dan Ketentuan",
+    'id="produk"',
+    'id="barcode"',
+    'id="pembelian"',
+    "Nama kategori",
+    "Harga Pokok (HPP)",
+    "Kosong berarti HPP",
+    "EAN-13",
+    "Pindai barcode",
+    "CameraX",
+    "Pembelian &amp; persediaan",
+    "Harga beli/unit",
+    "Biaya perolehan tambahan (Rupiah)",
+    "Simpan pembelian &amp; perbarui persediaan",
+    "Modal stok lama belum diketahui",
+    "Kehilangan persediaan",
+    "Jumlah hilang/rusak",
+    "Alasan wajib diisi",
+    "Catat kehilangan stok",
+    "nilai kerugian yang belum diketahui",
+    "Nilai tidak diketahui bukan nol",
+    'href="#panduan-awal-detail"',
+    'href="/panduan/"'
   ]],
   ["berkah-pos/index.html", [
+    'href="/panduan/"',
     "Sales Growth Candle",
     "Insight Penjualan",
     "Prediksi omzet tujuh hari",
@@ -228,6 +251,7 @@ const requiredContent = [
     "versi rilis resmi"
   ]],
   ["dukungan/index.html", [
+    'href="/panduan/"',
     "Prediksi omzet",
     "56 hari kalender lengkap",
     "sales velocity",
@@ -378,6 +402,85 @@ try {
 } catch {
   // Missing sitemap is reported in the required-assets check.
 }
+
+
+const guideOutputPath = path.join(root, "panduan/index.html");
+try {
+  const guideHtml = await readFile(guideOutputPath, "utf8");
+  const ids = [...guideHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+  const duplicatedIds = ids.filter((id, index) => ids.indexOf(id) !== index);
+  for (const id of [...new Set(duplicatedIds)]) {
+    failures.push("panduan/index.html: ID elemen duplikat: " + id);
+  }
+
+  const fragments = [...guideHtml.matchAll(/\bhref="#([^"]+)"/g)].map((match) => match[1]);
+  for (const fragment of fragments) {
+    if (!ids.includes(fragment)) {
+      failures.push("panduan/index.html: anchor tidak memiliki target: #" + fragment);
+    }
+  }
+
+  const headingLevels = [...guideHtml.matchAll(/<h([1-6])\b[^>]*>/gi)].map((match) => Number(match[1]));
+  const h1Count = headingLevels.filter((level) => level === 1).length;
+  if (h1Count !== 1) failures.push("panduan/index.html: harus memiliki tepat satu H1; ditemukan " + h1Count);
+  for (let index = 1; index < headingLevels.length; index += 1) {
+    if (headingLevels[index] > headingLevels[index - 1] + 1) {
+      failures.push("panduan/index.html: urutan heading melompat dari H" +
+        headingLevels[index - 1] + " ke H" + headingLevels[index]);
+      break;
+    }
+  }
+
+  const topicCards = [...guideHtml.matchAll(/<article class="feature-card">([\s\S]*?)<\/article>/g)];
+  if (topicCards.length !== 10) {
+    failures.push("panduan/index.html: indeks topik harus memiliki tepat 10 kartu; ditemukan " + topicCards.length);
+  }
+  for (const [index, card] of topicCards.entries()) {
+    if (!/<a\b[^>]*href="#[^"]+"[^>]*>[^<]+<\/a>/.test(card[1])) {
+      failures.push("panduan/index.html: kartu topik nomor " + (index + 1) + " tidak memiliki link ke bagian panduan.");
+    }
+  }
+
+  const nav = guideHtml.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/i)?.[1] ?? "";
+  const navGuideLinks = [...nav.matchAll(/<a\b[^>]*href="\/panduan\/"[^>]*>\s*Panduan Pengguna\s*<\/a>/gi)].length;
+  if (navGuideLinks !== 1) failures.push("panduan/index.html: navigasi utama harus memiliki tepat satu link Panduan Pengguna.");
+
+  const footer = guideHtml.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/i)?.[1] ?? "";
+  const footerGuideLinks = [...footer.matchAll(/<a\b[^>]*href="\/panduan\/"[^>]*>\s*Panduan Pengguna\s*<\/a>/gi)].length;
+  if (footerGuideLinks !== 1) failures.push("panduan/index.html: footer harus memiliki tepat satu link Panduan Pengguna.");
+
+  const seoMarkers = [
+    '<link rel="canonical" href="https://berkahtigaputeri.co.id/panduan/"',
+    '<meta name="description"',
+    '<meta property="og:title"',
+    '<meta property="og:description"',
+    '<meta property="og:url" content="https://berkahtigaputeri.co.id/panduan/"',
+    '<html lang="id">'
+  ];
+  for (const marker of seoMarkers) {
+    if (!guideHtml.includes(marker)) failures.push("panduan/index.html: metadata SEO wajib tidak ditemukan: " + marker);
+  }
+  for (const marker of [
+    'href="mailto:admin@berkahtigaputeri.co.id',
+    'href="https://wa.me/6288298980621',
+    "Berdasarkan transaksi yang tersimpan di perangkat.",
+    "tidak dienkripsi oleh aplikasi",
+    "konfirmasi manual kasir",
+    "tidak memverifikasi pembayaran QRIS secara otomatis",
+    "nilai kerugian yang belum diketahui",
+    "bukan tanggal pasti"
+  ]) {
+    if (!guideHtml.toLowerCase().includes(marker.toLowerCase())) {
+      failures.push("panduan/index.html: disclosure/kontak penting tidak ditemukan: " + marker);
+    }
+  }
+} catch {
+  failures.push("panduan/index.html: tidak dapat dibaca untuk pemeriksaan struktur, anchor, dan SEO.");
+}
+
+const guideStyle = await readFile(path.resolve("src/styles/global.css"), "utf8").catch(() => "");
+if (!guideStyle.includes(":focus-visible")) failures.push("global.css: gaya keyboard focus-visible tidak ditemukan.");
+if (!guideStyle.includes("prefers-reduced-motion:reduce")) failures.push("global.css: preferensi reduced motion tidak ditemukan.");
 
 if (failures.length) {
   console.error("Validasi website gagal:");
