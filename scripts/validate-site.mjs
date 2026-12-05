@@ -4,6 +4,7 @@ import path from "node:path";
 const root = path.resolve("dist");
 const pages = [
   ["index.html", "BERKAH POS"],
+  ["panduan/index.html", "Panduan Pengguna"],
   ["tentang-kami/index.html", "Siapa kami"],
   ["berkah-pos/index.html", "Sales Growth Candle"],
   ["ai-insight/index.html", "AI INSIGHT ENGINE"],
@@ -27,6 +28,30 @@ const requiredContent = [
     "Kalkulator biaya",
     "Lisensi beli putus",
     "Langganan SaaS per bulan",
+    "https://wa.me/6288298980621",
+    "href=\"/panduan/\"",
+    "href=\"/#simulasi-biaya\""
+  ]],
+  ["panduan/index.html", [
+    "Panduan Pengguna",
+    "Mulai dari Sini",
+    "Mulai Menggunakan BERKAH POS",
+    "Produk dan Kategori",
+    "Barcode dan Persediaan",
+    "Pembelian Stok dan Kehilangan Persediaan",
+    "Kasir dan Pembayaran",
+    "Transaksi dan Struk",
+    "Ringkasan dan Analisis Penjualan",
+    "Prediksi dan Pemantauan",
+    "Keuangan dan Profit Intelligence",
+    "Pengaturan, Mode Demo, dan Backup",
+    "Pertama kali menggunakan aplikasi",
+    "Mengisi kembali persediaan",
+    "Menyelesaikan penjualan",
+    "Memahami hasil usaha",
+    "Mencoba aplikasi dengan data demo",
+    "Mencadangkan atau memulihkan data",
+    "admin@berkahtigaputeri.co.id",
     "https://wa.me/6288298980621"
   ]],
   ["berkah-pos/index.html", [
@@ -190,6 +215,7 @@ try {
     "https://berkahtigaputeri.co.id/",
     "https://berkahtigaputeri.co.id/tentang-kami/",
     "https://berkahtigaputeri.co.id/berkah-pos/",
+    "https://berkahtigaputeri.co.id/panduan/",
     "https://berkahtigaputeri.co.id/ai-insight/",
     "https://berkahtigaputeri.co.id/dukungan/",
     "https://berkahtigaputeri.co.id/kontak/",
