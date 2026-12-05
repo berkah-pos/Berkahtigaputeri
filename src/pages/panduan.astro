@@ -336,17 +336,150 @@ const pathways = [
   </section>
 
 
-  <section class="section section--white" aria-labelledby="pengaturan">
+
+  <section class="section section--white" aria-labelledby="profit">
     <div class="container">
       <div class="section-heading">
-        <span class="eyebrow">Topik 10 · Data sintetis yang terisolasi</span>
-        <h2 id="pengaturan">Pengaturan, Mode Demo, dan Backup</h2>
-        <p>Mode Demo memungkinkan Anda mencoba alur POS dan membaca AI Insight menggunakan data contoh sintetis tanpa mencampurkannya ke database usaha utama.</p>
+        <span class="eyebrow">Topik 09 · Laporan dan estimasi usaha</span>
+        <h2 id="profit">Keuangan dan Profit Intelligence</h2>
+        <p>Gunakan Laporan laba-rugi untuk mencatat biaya dan membaca hasil periode. Gunakan Profit Intelligence untuk melihat kelengkapan HPP, kerugian persediaan, tren, perbandingan periode, serta profitabilitas produk.</p>
       </div>
 
       <div class="content-grid">
         <article class="prose">
-          <h3 id="demo-mode">A. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
+          <h3 id="laporan-laba-rugi">A. Membaca Laporan laba-rugi</h3>
+          <p><strong>Tujuan:</strong> Memahami penjualan bersih, nilai HPP, laba kotor, biaya operasional, kerugian persediaan, dan hasil operasional pada rentang yang dipilih.</p>
+          <p><strong>Jalur menu:</strong> Buka bagian <strong>Keuangan usaha</strong> dari Ringkasan untuk masuk ke layar <strong>Laporan laba-rugi</strong>.</p>
+          <p><strong>Langkah memilih periode:</strong></p>
+          <ol>
+            <li>Pilih <strong>Harian</strong> untuk hari ini, <strong>Mingguan</strong> untuk minggu ini, atau <strong>Bulanan</strong> untuk bulan ini.</li>
+            <li>Untuk tanggal lain, pilih <strong>Pilih periode kustom</strong>.</li>
+            <li>Isi <strong>Tanggal awal</strong> dan <strong>Tanggal akhir</strong> dengan format <code>YYYY-MM-DD</code>, misalnya <code>2026-12-01</code>.</li>
+            <li>Pilih <strong>Terapkan periode</strong>. Tanggal akhir termasuk dalam rentang laporan. Jika format atau urutannya tidak valid, periksa kembali tanggal yang dimasukkan.</li>
+          </ol>
+          <p><strong>Cara membaca baris laporan:</strong></p>
+          <ul>
+            <li><strong>Penjualan kotor</strong> adalah subtotal penjualan sebelum diskon dan retur.</li>
+            <li><strong>Diskon penjualan</strong> dan <strong>Retur penjualan</strong> mengurangi penjualan.</li>
+            <li><strong>Penjualan bersih</strong> adalah penjualan setelah diskon dan retur, sebelum pajak. Pajak yang dipungut dari pelanggan bukan pendapatan usaha.</li>
+            <li><strong>HPP bersih</strong> memakai biaya historis item yang terjual dan pembalikan HPP yang memenuhi syarat.</li>
+            <li><strong>Laba kotor</strong> adalah penjualan bersih dikurangi HPP bersih.</li>
+            <li><strong>Biaya operasional</strong> merupakan biaya usaha yang dicatat terpisah.</li>
+            <li><strong>Kerugian persediaan</strong> berasal dari catatan kehilangan stok yang memiliki nilai kerugian Rupiah.</li>
+            <li><strong>Laba bersih operasional</strong> atau <strong>Laba operasional sementara</strong> memperhitungkan biaya dan kerugian persediaan yang tercatat sesuai kelengkapan datanya.</li>
+          </ul>
+          <p><strong>Pembelian stok berbeda dari biaya operasional:</strong> Pembelian barang untuk persediaan menambah aset persediaan dan nilainya masuk ke HPP ketika barang terkait terjual. Pembayaran pembelian stok tidak dicatat sekali lagi sebagai biaya operasional. Pengambilan atau pengeluaran pribadi, angsuran pokok pinjaman, dan pembelian aset juga berada di luar ringkasan biaya operasional.</p>
+          <p><strong>Bagaimana HPP dihitung:</strong> Aplikasi menggunakan snapshot biaya historis pada rincian transaksi, bukan harga modal produk saat ini untuk menulis ulang transaksi lama. Ketika retur dikembalikan ke stok, HPP yang memenuhi syarat dibalik sesuai snapshot biaya asal. Retur yang tidak direstock membalik penjualan, tetapi tidak membalik HPP barang. Transaksi lama yang tidak memiliki bukti HPP tetap tidak diketahui; aplikasi tidak menebak atau mengisinya secara otomatis.</p>
+          <p><strong>Peringatan kelengkapan:</strong> Jika HPP atau nilai kerugian persediaan belum diketahui, angka laba operasional dapat ditandai sementara atau tidak tersedia. Nilai yang tidak diketahui tidak boleh dibaca sebagai Rp0. Lengkapi pencatatan biaya dan nilai persediaan yang relevan untuk transaksi berikutnya; mengisi HPP produk sekarang tidak mengubah snapshot biaya historis yang memang tidak tersimpan.</p>
+
+          <h3 id="biaya-operasional">B. Menambah dan mengelola Biaya Operasional</h3>
+          <p><strong>Tujuan:</strong> Mencatat pengeluaran operasional agar dapat diperhitungkan pada periode terjadinya.</p>
+          <p><strong>Langkah menambah biaya:</strong></p>
+          <ol>
+            <li>Pada layar <strong>Laporan laba-rugi</strong>, gulir ke bagian <strong>Biaya Operasional</strong> lalu pilih <strong>Tambah Biaya</strong>.</li>
+            <li>Pilih satu kategori: <strong>Sewa</strong>, <strong>Listrik &amp; Air</strong>, <strong>Gaji</strong>, <strong>Transportasi</strong>, <strong>Pemasaran</strong>, <strong>Pemeliharaan</strong>, atau <strong>Lainnya</strong>.</li>
+            <li>Pilih <strong>Tanggal</strong> biaya melalui pemilih tanggal. Tanggal bawaan adalah tanggal lokal saat ini.</li>
+            <li>Isi <strong>Jumlah (Rupiah)</strong> dengan angka bulat lebih besar dari nol. Kolom ini hanya menerima digit.</li>
+            <li>Isi <strong>Keterangan (opsional)</strong> untuk menjelaskan biaya, maksimal 500 karakter.</li>
+            <li>Pilih <strong>Simpan</strong>. Periksa pesan hasil penyimpanan dan daftar biaya pada periode aktif.</li>
+          </ol>
+          <p><strong>Mengubah catatan:</strong> Pada baris biaya yang belum dihapus, pilih <strong>Ubah</strong>, koreksi kategori, tanggal, nominal, atau keterangan, kemudian simpan perubahan.</p>
+          <p><strong>Menghapus dari perhitungan:</strong> Pilih <strong>Hapus</strong> pada catatan yang belum dihapus, lalu konfirmasi. Tindakan ini melakukan void: biaya dikeluarkan dari perhitungan laba-rugi, tetapi catatan tetap disimpan sebagai jejak audit dan ditandai <strong>DIHAPUS</strong>. Ini bukan penghapusan fisik catatan.</p>
+          <p><strong>Validasi:</strong> Kategori wajib dipilih, nominal wajib berupa angka Rupiah positif, dan keterangan opsional tidak boleh lebih dari 500 karakter. Jika validasi gagal, perbaiki kolom yang ditandai sebelum menyimpan.</p>
+          <p><strong>Batas fungsi:</strong> Catatan biaya dimasukkan secara manual. Jangan menganggap aplikasi mengimpor mutasi bank, membuat biaya berulang, mengatur anggaran, menghitung SPT, atau otomatis mengenali pengeluaran yang belum dicatat.</p>
+
+          <h3 id="profit-intelligence">C. Memahami Profit Intelligence</h3>
+          <p><strong>Tujuan:</strong> Membaca gambaran keuntungan usaha beserta bukti dan batas kelengkapan yang mendasarinya.</p>
+          <p><strong>Jalur menu:</strong> Dari Ringkasan, pilih <strong>Buka Profit Intelligence</strong>. Pilih periode <strong>Harian</strong>, <strong>Mingguan</strong>, atau <strong>Bulanan</strong> pada bagian atas layar. Sumber analisis ditampilkan sebagai <strong>“Berdasarkan transaksi yang tersimpan di perangkat.”</strong></p>
+          <p><strong>Bagian yang ditampilkan:</strong></p>
+          <ul>
+            <li><strong>Kinerja keuangan</strong> — omzet setelah diskon dan sebelum pajak, HPP, laba kotor, biaya operasional, kerugian persediaan, estimasi laba operasional, dan margin yang tersedia.</li>
+            <li><strong>HPP lengkap / sebagian / belum tersedia</strong> — status cakupan snapshot HPP historis. Cakupan dapat ditampilkan sebagai persentase jika dapat dihitung.</li>
+            <li><strong>Kerugian persediaan belum lengkap</strong> — peringatan terpisah ketika sebagian nilai kerugian stok belum diketahui atau fakta kerugian belum tersedia.</li>
+            <li><strong>Perbandingan periode setara</strong> — membandingkan omzet, laba kotor, dan estimasi laba operasional antara periode terpilih dan periode pembanding.</li>
+            <li><strong>Tren omzet dan laba kotor</strong> — grafik tren; laba kotor tidak digambar pada hari ketika HPP belum lengkap.</li>
+            <li><strong>Insight profitabilitas produk</strong> — kontribusi laba kotor tertinggi, margin laba kotor terendah, produk dengan HPP belum lengkap, dan produk dengan laba kotor negatif.</li>
+            <li><strong>Profitabilitas produk</strong> — omzet, HPP diketahui, laba kotor, margin, atau hasil sementara menurut status HPP setiap produk.</li>
+            <li><strong>Biaya operasional</strong> — total, jumlah catatan, rincian kategori, dan tautan untuk mengelola biaya.</li>
+            <li><strong>Tentang estimasi keuntungan</strong> — penjelasan batas estimasi dan item yang tidak otomatis diperhitungkan.</li>
+          </ul>
+          <p><strong>Rumus utama:</strong></p>
+          <ul>
+            <li><strong>Penjualan bersih</strong> = penjualan setelah diskon − pembalikan penjualan dari retur yang dicatat dalam periode.</li>
+            <li><strong>HPP bersih</strong> = snapshot HPP historis item terjual − pembalikan HPP dari retur yang direstock dan memenuhi aturan biaya historis.</li>
+            <li><strong>Laba kotor</strong> = penjualan bersih − HPP bersih.</li>
+            <li><strong>Estimasi laba operasional</strong> = laba kotor − biaya operasional yang belum di-void − nilai kerugian persediaan yang diketahui.</li>
+          </ul>
+          <p><strong>Dua pemeriksaan kelengkapan yang terpisah:</strong> Laba kotor memerlukan bukti HPP dan pembalikan HPP retur yang relevan. Estimasi laba operasional serta margin operasional memerlukan HPP yang lengkap <em>dan</em> data kerugian persediaan yang lengkap. Kekurangan data kerugian persediaan tidak otomatis menghapus laba kotor yang HPP-nya sudah lengkap; sebaliknya, laba operasional tetap ditahan sampai kedua syarat terpenuhi.</p>
+          <p><strong>Nilai nol dan nilai tidak diketahui:</strong> HPP nol yang benar-benar tercatat berbeda dari HPP yang tidak memiliki snapshot. Demikian juga kerugian persediaan yang diketahui bernilai Rp0 berbeda dari catatan yang belum memiliki nilai Rupiah. Aplikasi tidak mengganti data tidak diketahui dengan nol.</p>
+          <p><strong>Periode tanpa penjualan:</strong> Periode tanpa penjualan tetap dapat memiliki biaya operasional atau kerugian persediaan yang dicatat. Karena itu, “tidak ada penjualan” tidak berarti tidak ada pengurang. Jika nilai kerugian belum lengkap, estimasi laba operasional tetap tidak ditampilkan sebagai angka final.</p>
+          <p><strong>Omzet bukan laba:</strong> Omzet pada Profit Intelligence mengikuti metrik Sales Growth, yaitu subtotal dikurangi diskon, sebelum retur dan sebelum pajak. Penjualan bersih untuk laba-rugi juga mengurangi retur sesuai tanggal retur dicatat. Kenaikan omzet tidak otomatis berarti laba kotor atau laba operasional meningkat.</p>
+          <p><strong>Batasan:</strong> Hasil adalah estimasi operasional untuk membantu membaca pencatatan usaha, bukan laporan akuntansi/statutori lengkap, laporan pajak, atau jaminan laba. Pajak, bunga, penyusutan, kewajiban pajak, dan pengeluaran lain yang tidak dicatat atau tidak didukung data aplikasi mungkin tidak termasuk. Aplikasi tidak memprediksi laba masa depan.</p>
+        </article>
+
+        <aside class="side-note">
+          <h3>Jangan samakan tiga angka</h3>
+          <p><strong>Total transaksi</strong> pada ringkasan operasional menggunakan total pembayaran termasuk pajak.</p>
+          <p><strong>Omzet Sales Growth</strong> menggunakan subtotal dikurangi diskon, sebelum retur dan pajak.</p>
+          <p><strong>Penjualan bersih laba-rugi</strong> juga mengurangi retur yang dicatat pada periode.</p>
+          <h3>Jalur menu</h3>
+          <p><a href="#laporan-laba-rugi">Laporan laba-rugi</a></p>
+          <p><a href="#biaya-operasional">Biaya Operasional</a></p>
+          <p><a href="#profit-intelligence">Profit Intelligence</a></p>
+          <p><a href="#pengaturan">Pengaturan, Mode Demo, dan Backup</a></p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--white" aria-labelledby="pengaturan">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Topik 10 · Pengaturan operasional dan data lokal</span>
+        <h2 id="pengaturan">Pengaturan, Mode Demo, dan Backup</h2>
+        <p>Pengaturan menyimpan preferensi tampilan, profil usaha, ambang stok, konfigurasi QRIS Statis, serta file backup lokal. Mode Demo memakai database terpisah agar transaksi contoh tidak bercampur dengan data usaha utama.</p>
+      </div>
+
+      <div class="content-grid">
+        <article class="prose">
+
+          <h3>A. Tampilan aplikasi</h3>
+          <p>Pada kartu <strong>Tampilan aplikasi</strong>, pilih <strong>Terang</strong> atau <strong>Gelap</strong>. Pilihan disimpan secara lokal dan berlaku untuk seluruh menu BERKAH POS. Status tema aktif ditampilkan di bawah pilihan.</p>
+
+          <h3>B. Profil usaha</h3>
+          <p>Pada bagian <strong>Profil usaha</strong>, isi <strong>Nama toko</strong> (wajib). <strong>Nama pemilik</strong>, <strong>Alamat</strong>, <strong>Nomor telepon</strong>, dan <strong>Catatan bawah struk</strong> bersifat opsional. Pilih <strong>Simpan profil toko</strong> setelah memeriksa ejaan dan kontak. Profil ini digunakan sebagai identitas usaha dan informasi pada struk.</p>
+
+          <h3>C. Pengaturan stok</h3>
+          <p>Di bagian <strong>Pengaturan stok</strong>, isi <strong>Ambang stok rendah (unit)</strong> dengan bilangan bulat dari <strong>0 sampai 1.000.000</strong>, lalu pilih <strong>Simpan pengaturan stok</strong>. Produk dengan stok sama dengan atau di bawah ambang ini akan ditandai sebagai stok rendah pada Ringkasan. Nilai bawaan aplikasi adalah 5 unit.</p>
+
+          <h3>D. Pembayaran QRIS Statis</h3>
+          <p>Pengaturan ini digunakan untuk menyimpan dan menampilkan satu gambar QRIS MPM Statis merchant pada Kasir. Isi <strong>Nama merchant sesuai registrasi BRI</strong>, lalu unggah gambar QRIS resmi merchant dalam format PNG, JPEG, atau WebP. Periksa nama merchant dan gambar sebelum mengaktifkannya. Setelah unggahan disimpan, QRIS dinonaktifkan sementara sampai Anda mengaktifkannya melalui sakelar <strong>Aktifkan QRIS di Kasir</strong> dan mengonfirmasi pemeriksaan.</p>
+          <p><strong>Penting:</strong> BERKAH POS hanya menyimpan serta menampilkan gambar QRIS. Aplikasi tidak menghubungi BRI, tidak membaca atau memverifikasi identitas QR, dan tidak memverifikasi pembayaran secara otomatis. Periksa dana masuk melalui kanal resmi merchant BRI sebelum mengonfirmasi pembayaran di Kasir. Screenshot dari pelanggan bukan bukti dana telah diterima. QRIS nyata dinonaktifkan selama Mode Demo.</p>
+
+          <h3>E. Backup dan pemulihan data</h3>
+          <p><strong>Tujuan:</strong> Membuat file cadangan yang dapat disimpan sendiri dan memulihkan catatan lokal ketika memindahkan perangkat atau setelah menyiapkan perangkat pengganti.</p>
+          <p><strong>Ekspor backup:</strong></p>
+          <ol>
+            <li>Pastikan database aktif benar. Jika banner <strong>MODE DEMO • DATA SINTETIS</strong> terlihat, ekspor akan mengambil data demo, bukan data usaha utama.</li>
+            <li>Buka <strong>Pengaturan</strong> → <strong>Backup dan pemulihan</strong>, lalu pilih <strong>Ekspor backup JSON</strong>.</li>
+            <li>Pilih lokasi dan nama file pada pemilih dokumen Android. Nama awal yang disarankan aplikasi adalah <code>berkah-pos-backup.json</code>.</li>
+            <li>Setelah aplikasi menampilkan pesan backup berhasil, pastikan file tersimpan di lokasi yang Anda pilih. Batas ukuran file backup saat ini adalah 25 MB.</li>
+          </ol>
+          <p><strong>Isi cadangan:</strong> File JSON dapat berisi profil toko, kategori, produk, stok dan nilai persediaan, transaksi dan rincian item/struk, data pembelian dan rincian pembelian, biaya operasional, penyesuaian persediaan, retur dan rincian retur, serta preferensi ambang stok rendah. Data tersebut dapat memuat informasi usaha dan pelanggan yang sensitif.</p>
+          <p><strong>Keamanan file:</strong> File JSON backup yang diekspor saat ini <strong>tidak dienkripsi oleh aplikasi</strong> dan tidak dilindungi kata sandi oleh fitur backup. Siapa pun yang memperoleh akses ke file dapat membaca isinya dengan perangkat lunak yang sesuai. Simpan di lokasi pribadi yang aksesnya dibatasi. Jangan mengunggahnya ke repositori, forum, atau percakapan publik. Jaga file terpisah dari data yang tidak perlu dibagikan.</p>
+          <p><strong>Hal yang tidak ikut dipindahkan:</strong> Gambar dan konfigurasi QRIS Statis disimpan terpisah pada perangkat ini, sehingga harus diunggah dan dikonfigurasi kembali pada perangkat tujuan. Payload backup menyertakan ambang stok rendah; pilihan tema dan konfigurasi QRIS Statis tidak ikut dalam file cadangan.</p>
+          <p><strong>Pemulihan/restore:</strong></p>
+          <ol>
+            <li>Salin atau buat backup terbaru dari perangkat yang akan diganti sebelum memulai restore.</li>
+            <li>Di perangkat tujuan, buka <strong>Pengaturan</strong> → <strong>Backup dan pemulihan</strong> → <strong>Pulihkan dari file JSON</strong>.</li>
+            <li>Baca peringatan <strong>Ganti data POS lokal?</strong>. Pemulihan akan mengganti seluruh data POS lokal yang aktif dengan isi file cadangan.</li>
+            <li>Setelah memilih <strong>Pilih file backup</strong>, pilih file JSON dari pemilih dokumen Android. Aplikasi akan memeriksa format, versi yang didukung, batas data, nilai, ID, dan hubungan antarcatatan sebelum mengganti data.</li>
+            <li>Jika validasi berhasil, proses restore mengganti data lokal dan menampilkan ringkasan jumlah produk, kategori, transaksi, serta ambang stok. Jika file tidak valid atau versinya tidak didukung, pemulihan gagal dan data tidak diganti oleh payload tersebut.</li>
+          </ol>
+          <p><strong>Peringatan penggantian:</strong> Restore bukan penggabungan data dan bukan sinkronisasi cloud. Jangan memilih file backup yang salah atau membuat restore sebelum menyimpan data terbaru. Periksa kembali database aktif setelah pemulihan. Unggah QRIS Statis dan atur tema secara terpisah pada perangkat tujuan.</p>
+
+          <h3>F. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
+
           <p><strong>Tujuan:</strong> Menjelajahi fitur BERKAH POS menggunakan dataset demonstrasi yang terpisah dari data usaha utama.</p>
           <p><strong>Sebelum mulai:</strong> Pastikan Anda berada pada database usaha utama. Mode Demo tidak memindahkan, menggabungkan, atau menghapus data usaha utama.</p>
           <p><strong>Langkah:</strong></p>
@@ -359,7 +492,7 @@ const pathways = [
           </ol>
           <p><strong>Hasil yang diharapkan:</strong> Anda dapat mencoba layar POS, dashboard, dan analisis Level 1–2 dengan dataset contoh. Setelah keluar, aplikasi kembali memakai database usaha utama; data demo tetap tersimpan lokal agar dapat digunakan lagi.</p>
 
-          <h3>B. Isi dataset demonstrasi</h3>
+          <h3>G. Isi dataset demonstrasi</h3>
           <p>Seed demo saat ini dibuat secara lokal dan deterministik. Dokumentasi serta implementasi seeder saat ini menetapkan:</p>
           <ul>
             <li><strong>24 produk</strong> yang dikelompokkan dalam <strong>enam kategori</strong>.</li>
@@ -370,7 +503,7 @@ const pathways = [
           </ul>
           <p><strong>Cara membaca hasil demo:</strong> Dataset sengaja memiliki histori yang cukup untuk memperlihatkan status prediksi tujuh hari, contoh estimasi cakupan stok pada produk yang memenuhi syarat, serta kandidat pola tidak biasa. Hasilnya menggambarkan perilaku mesin terhadap data sintetis tersebut, bukan pembuktian akurasi untuk toko nyata.</p>
 
-          <h3>C. Pemisahan database, preferensi, dan backup</h3>
+          <h3>H. Pemisahan database, preferensi, dan backup</h3>
           <p>Mode Demo memakai database Room, preferensi DataStore, repository, dan layanan backup yang terpisah. Identitas file lokal yang digunakan antara lain:</p>
           <ul>
             <li><strong>Usaha utama:</strong> database <code>berkah-pos.db</code> dan preferensi <code>berkah_pos_settings</code>.</li>
@@ -378,7 +511,7 @@ const pathways = [
           </ul>
           <p>Proses seeding dan reset berjalan pada transaksi database demo saja. Keluar dari Mode Demo tidak menyalin, menggabungkan, atau menghapus record usaha utama. Memilih backup ketika banner demo terlihat akan menghasilkan backup dari data demo yang sedang aktif; setelah keluar dari Mode Demo, backup berikutnya memakai data usaha utama. Periksa banner dan database aktif sebelum mengekspor file.</p>
 
-          <h3>D. Reset hanya data demonstrasi</h3>
+          <h3>I. Reset hanya data demonstrasi</h3>
           <ol>
             <li>Pastikan banner <strong>MODE DEMO • DATA SINTETIS</strong> sedang terlihat.</li>
             <li>Buka <strong>Pengaturan</strong> → kartu <strong>Mode demonstrasi AI Insight</strong>.</li>
@@ -544,7 +677,7 @@ const pathways = [
       </div>
       <div class="feature-grid">
         {categories.map((category) => (
-          <article class="feature-card" id={category.id === "analisis" || category.id === "prediksi" || category.id === "pengaturan" ? undefined : category.id}>
+          <article class="feature-card" id={category.id === "analisis" || category.id === "prediksi" || category.id === "profit" || category.id === "pengaturan" ? undefined : category.id}>
             <span class="feature-icon">{category.number}</span>
             <h3>{category.title}</h3>
             <p>{category.description}</p>
@@ -559,6 +692,8 @@ const pathways = [
               <a class="text-link" href="#analisis">Baca panduan Analisis Penjualan →</a>
             ) : category.id === "prediksi" ? (
               <a class="text-link" href="#prediksi">Baca panduan Prediksi &amp; Pemantauan →</a>
+            ) : category.id === "profit" ? (
+              <a class="text-link" href="#profit">Baca panduan Keuangan dan Profit Intelligence →</a>
             ) : category.id === "pengaturan" ? (
               <a class="text-link" href="#pengaturan">Baca panduan Mode Demo →</a>
             ) : null}
