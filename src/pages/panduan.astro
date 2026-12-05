@@ -2,76 +2,16 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 const categories = [
-  {
-    id: "mulai",
-    number: "01",
-    title: "Mulai Menggunakan BERKAH POS",
-    description: "Kenali alur awal, lengkapi profil usaha, siapkan produk pertama, lalu mulai melayani transaksi.",
-    path: "Pengaturan → Profil usaha · Produk → Tambah produk · Kasir"
-  },
-  {
-    id: "produk",
-    number: "02",
-    title: "Produk dan Kategori",
-    description: "Temukan cara menambah, mengubah, mencari, dan mengelompokkan produk.",
-    path: "Produk → Kategori / Tambah produk"
-  },
-  {
-    id: "barcode",
-    number: "03",
-    title: "Barcode dan Persediaan",
-    description: "Pelajari input atau pemindaian barcode, HPP, stok, dan penanda stok rendah.",
-    path: "Produk → Edit produk / Pembelian & persediaan"
-  },
-  {
-    id: "pembelian",
-    number: "04",
-    title: "Pembelian Stok dan Kehilangan Persediaan",
-    description: "Arahkan pencatatan pembelian, biaya perolehan, serta barang rusak, kedaluwarsa, atau hilang.",
-    path: "Produk → Pembelian & persediaan"
-  },
-  {
-    id: "kasir",
-    number: "05",
-    title: "Kasir dan Pembayaran",
-    description: "Pahami keranjang, diskon dan pajak nominal, pembayaran tunai, QRIS Statis, dan checkout.",
-    path: "Kasir → Keranjang → Pembayaran"
-  },
-  {
-    id: "transaksi",
-    number: "06",
-    title: "Transaksi dan Struk",
-    description: "Cari transaksi, buka struk, bagikan bukti transaksi, dan catat retur barang.",
-    path: "Riwayat → Riwayat transaksi"
-  },
-  {
-    id: "analisis",
-    number: "07",
-    title: "Ringkasan dan Analisis Penjualan",
-    description: "Baca ringkasan usaha, analisis pertumbuhan penjualan, Sales Growth Candle, dan Insight Penjualan.",
-    path: "Ringkasan → Analisis Pertumbuhan Penjualan"
-  },
-  {
-    id: "prediksi",
-    number: "08",
-    title: "Prediksi dan Pemantauan",
-    description: "Kenali prediksi omzet, pemantauan laju penjualan dan cakupan stok, serta kandidat pola tidak biasa.",
-    path: "Ringkasan → Prediksi & Pemantauan"
-  },
-  {
-    id: "profit",
-    number: "09",
-    title: "Keuangan dan Profit Intelligence",
-    description: "Pahami laporan laba-rugi, HPP, biaya operasional, profitabilitas produk, dan kerugian persediaan.",
-    path: "Ringkasan → Keuangan usaha"
-  },
-  {
-    id: "pengaturan",
-    number: "10",
-    title: "Pengaturan, Mode Demo, dan Backup",
-    description: "Atur profil, tampilan, ambang stok, QRIS Statis, mode demonstrasi, dan cadangan data.",
-    path: "Pengaturan → Profil / Mode demo / Backup dan pemulihan"
-  }
+  { id: "mulai", number: "01", title: "Mulai Menggunakan BERKAH POS", description: "Kenali alur awal, lengkapi profil usaha, siapkan produk pertama, lalu mulai melayani transaksi.", path: "Pengaturan → Profil usaha · Produk → Tambah produk · Kasir", href: "#panduan-awal-detail", actionLabel: "Baca panduan awal" },
+  { id: "produk", number: "02", title: "Produk dan Kategori", description: "Temukan cara menambah, mengubah, mencari, dan mengelompokkan produk.", path: "Produk → Kategori / Tambah produk", href: "#produk", actionLabel: "Baca pengelolaan produk" },
+  { id: "barcode", number: "03", title: "Barcode dan Persediaan", description: "Pelajari input atau pemindaian barcode, HPP, stok, dan penanda stok rendah.", path: "Produk → Edit produk / Pembelian & persediaan", href: "#barcode", actionLabel: "Baca barcode, stok, dan HPP" },
+  { id: "pembelian", number: "04", title: "Pembelian Stok dan Kehilangan Persediaan", description: "Arahkan pencatatan pembelian, biaya perolehan, serta barang rusak, kedaluwarsa, atau hilang.", path: "Produk → Pembelian & persediaan", href: "#pembelian", actionLabel: "Baca pencatatan persediaan" },
+  { id: "kasir", number: "05", title: "Kasir dan Pembayaran", description: "Pahami keranjang, diskon dan pajak nominal, pembayaran tunai, QRIS Statis, dan checkout.", path: "Kasir → Keranjang → Pembayaran", href: "#alur-kasir", actionLabel: "Baca alur Kasir" },
+  { id: "transaksi", number: "06", title: "Transaksi dan Struk", description: "Cari transaksi, buka struk, bagikan bukti transaksi, dan catat retur barang.", path: "Riwayat → Riwayat transaksi", href: "#riwayat-struk", actionLabel: "Baca Riwayat dan struk" },
+  { id: "analisis", number: "07", title: "Ringkasan dan Analisis Penjualan", description: "Baca ringkasan usaha, analisis pertumbuhan penjualan, Sales Growth Candle, dan Insight Penjualan.", path: "Ringkasan → Analisis Pertumbuhan Penjualan", href: "#analisis", actionLabel: "Baca analisis penjualan" },
+  { id: "prediksi", number: "08", title: "Prediksi dan Pemantauan", description: "Kenali prediksi omzet, pemantauan laju penjualan dan cakupan stok, serta kandidat pola tidak biasa.", path: "Ringkasan → Prediksi & Pemantauan", href: "#prediksi", actionLabel: "Baca prediksi dan pemantauan" },
+  { id: "profit", number: "09", title: "Keuangan dan Profit Intelligence", description: "Pahami laporan laba-rugi, HPP, biaya operasional, profitabilitas produk, dan kerugian persediaan.", path: "Ringkasan → Keuangan usaha", href: "#profit", actionLabel: "Baca laporan dan Profit Intelligence" },
+  { id: "pengaturan", number: "10", title: "Pengaturan, Mode Demo, dan Backup", description: "Atur profil, tampilan, ambang stok, QRIS Statis, mode demonstrasi, dan cadangan data.", path: "Pengaturan → Profil / Mode demo / Backup dan pemulihan", href: "#pengaturan", actionLabel: "Baca pengaturan dan backup" }
 ];
 
 const pathways = [
@@ -109,8 +49,8 @@ const pathways = [
 ---
 
 <BaseLayout
-  title="Panduan Pengguna BERKAH POS"
-  description="Pusat panduan pengguna BERKAH POS untuk membantu pemilik usaha dan kasir menemukan langkah penggunaan aplikasi."
+  title="Panduan Pengguna BERKAH POS — Produk, Kasir, Persediaan, dan Laporan"
+  description="Langkah penggunaan BERKAH POS untuk pemilik usaha dan kasir: profil, produk, kategori, barcode, HPP, pembelian, persediaan, transaksi, laporan, mode demo, dan backup."
   canonicalPath="/panduan/"
 >
   <section class="page-hero">
@@ -130,7 +70,7 @@ const pathways = [
           <span class="eyebrow">Pengguna baru</span>
           <h2 id="mulai-dari-sini">Mulai dari Sini</h2>
           <p>Siapkan profil usaha, tambahkan produk pertama, lalu buka Kasir untuk memulai transaksi. Panduan ini menjelaskan letak menu di aplikasi Android BERKAH POS.</p>
-          <a class="button button--primary" href="#mulai">Lihat panduan awal ↗</a>
+          <a class="button button--primary" href="#panduan-awal-detail">Lihat panduan awal ↗</a>
         </div>
         <div>
           <p><strong>Alur pertama:</strong></p>
@@ -220,6 +160,157 @@ const pathways = [
           <p><a href="#produk">Produk dan Kategori</a></p>
           <p><a href="#kasir">Kasir dan Pembayaran</a></p>
           <p><a href="#pengaturan">Pengaturan dan Backup</a></p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="section section--white" aria-labelledby="produk">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Topik 02 · Katalog usaha</span>
+        <h2 id="produk">Produk dan Kategori</h2>
+        <p>Bangun katalog yang dapat dicari kasir. Nama, harga jual, stok awal, identitas produk, dan kategorinya perlu diperiksa sebelum transaksi dicatat.</p>
+      </div>
+      <div class="content-grid">
+        <article class="prose">
+          <h3>A. Menambahkan produk</h3>
+          <p><strong>Jalur menu:</strong> Buka <strong>Produk</strong>, lalu pilih tombol <strong>+</strong> yang memiliki nama aksesibilitas <strong>Tambah produk</strong>.</p>
+          <ol>
+            <li>Isi <strong>Nama produk</strong>. Nama produk wajib diisi.</li>
+            <li>Isi <strong>SKU (opsional)</strong> jika usaha menggunakan kode stok internal. SKU berbeda dari barcode.</li>
+            <li>Isi <strong>Harga jual kasir (Rupiah)</strong> dengan nominal Rupiah.</li>
+            <li>Isi <strong>Stok awal</strong> saat produk baru dibuat. Untuk produk yang sudah tersimpan, kolom stok tidak dapat diubah dari dialog edit produk.</li>
+            <li>Pilih kategori yang tersedia atau biarkan <strong>Tanpa kategori</strong>. Pengisian barcode dan HPP dijelaskan pada topik berikutnya.</li>
+            <li>Pilih <strong>Simpan</strong>, lalu periksa produk pada daftar Produk.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Kartu produk menampilkan nama, harga jual kasir, stok, SKU, barcode jika diisi, kategori jika dipilih, dan informasi modal/HPP saat tersedia.</p>
+          <p><strong>Masalah umum:</strong> Jika nama kosong atau harga/stok tidak dapat dibaca sebagai angka, aplikasi menampilkan validasi. Periksa kembali kolom terkait sebelum menyimpan.</p>
+          <h3>B. Membuat dan memilih kategori</h3>
+          <ol>
+            <li>Pada layar <strong>Produk</strong>, pilih tindakan <strong>Kategori</strong> di bagian atas.</li>
+            <li>Masukkan nama pada kolom <strong>Nama kategori</strong>.</li>
+            <li>Pilih <strong>Simpan</strong> untuk menambahkan kategori. Nama kosong tidak disimpan.</li>
+            <li>Saat menambah atau mengedit produk, buka pilihan kategori dan pilih kategori yang sesuai. Pilihan <strong>Tanpa kategori</strong> tetap tersedia.</li>
+          </ol>
+          <p><strong>Batas fungsi:</strong> Bagian ini hanya menjelaskan tindakan yang tersedia pada layar saat ini. Tidak ada klaim impor katalog massal, sinkronisasi katalog daring, atau pengelolaan kategori tambahan yang belum diverifikasi.</p>
+          <h3>C. Mencari dan mengelola produk</h3>
+          <ol>
+            <li>Gunakan kolom <strong>Cari nama, SKU, atau barcode</strong> untuk menyaring daftar.</li>
+            <li>Pilih <strong>Edit</strong> pada kartu untuk membuka data produk.</li>
+            <li>Pilih <strong>Hapus</strong> bila produk tidak lagi diperlukan, lalu periksa dialog konfirmasi.</li>
+          </ol>
+          <p><strong>Catatan historis:</strong> Dialog penghapusan menyatakan bahwa produk dihapus dari daftar produk, sedangkan riwayat struk lama tetap disimpan. Jangan menghapus produk untuk memperbaiki angka transaksi historis.</p>
+        </article>
+        <aside class="side-note">
+          <h3>Periksa sebelum dipakai di Kasir</h3>
+          <ol>
+            <li>Nama produk benar dan mudah dikenali.</li>
+            <li>Harga jual kasir sudah sesuai.</li>
+            <li>Stok awal sesuai stok fisik yang dicatat.</li>
+            <li>Kategori dipilih bila memang digunakan.</li>
+            <li>HPP dan barcode diperiksa pada data produk bila relevan.</li>
+          </ol>
+          <p>Untuk perubahan stok setelah pembuatan produk, gunakan alur <a href="#pembelian">Pembelian &amp; persediaan</a>, bukan mengedit stok pada formulir produk.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="barcode">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Topik 03 · Identitas dan modal persediaan</span>
+        <h2 id="barcode">Barcode, Stok, dan Harga Pokok (HPP)</h2>
+        <p>Barcode membantu menemukan produk yang sudah terdaftar. HPP mencatat nilai modal persediaan yang diketahui; nilai yang belum diketahui tidak boleh dianggap nol.</p>
+      </div>
+      <div class="content-grid">
+        <article class="prose">
+          <h3>A. Memasukkan atau memindai barcode</h3>
+          <ol>
+            <li>Buka <strong>Produk</strong> → pilih <strong>Tambah produk</strong> atau <strong>Edit</strong>.</li>
+            <li>Isi kolom <strong>Barcode (opsional)</strong> secara manual, atau pilih <strong>Scan</strong> di sebelah kolom tersebut.</li>
+            <li>Ketika dialog <strong>Pindai barcode</strong> muncul, berikan izin kamera melalui tombol <strong>Izinkan kamera</strong> bila diminta.</li>
+            <li>Arahkan barcode ke dalam bingkai kamera sampai kode terbaca. Pemrosesan frame kamera dan pembacaan kode berlangsung langsung di perangkat.</li>
+            <li>Periksa kembali nilai barcode pada formulir, lalu pilih <strong>Simpan</strong>.</li>
+          </ol>
+          <p>Pemindai mendukung format <strong>EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, dan ITF</strong>. Kamera hanya diminta saat dialog pemindai dibuka. Bila izin tidak diberikan, masukkan kode secara manual pada kolom Barcode.</p>
+          <p><strong>Barcode yang belum dikenal:</strong> Pemindai tidak mencari nama atau harga produk melalui database produk publik. Daftarkan produk dan barcode yang benar terlebih dahulu. Di Kasir, tombol <strong>Scan barcode</strong> dapat menambahkan satu unit produk yang barcode-nya sudah terdaftar ke keranjang aktif.</p>
+          <p><strong>Masalah umum:</strong> Jika barcode tidak terbaca, pastikan kode terdaftar pada produk yang tepat atau gunakan pencarian berdasarkan nama/SKU. Pencahayaan, kualitas cetak, jarak, dan kondisi kamera dapat memengaruhi pembacaan; aplikasi tidak menjanjikan waktu pemindaian tertentu.</p>
+          <h3>B. Memahami stok produk</h3>
+          <p>Kartu produk menampilkan <strong>Stok: ... unit</strong>. Nilai stok pada produk yang sudah ada bukan kolom bebas-edit di formulir produk. Pencatatan penambahan stok dan kehilangan persediaan dilakukan melalui <strong>Produk</strong> → <strong>Pembelian &amp; persediaan</strong>.</p>
+          <p>Ringkasan menampilkan daftar <strong>Produk dengan stok rendah</strong> sesuai nilai <strong>Ambang stok rendah (unit)</strong> pada <strong>Pengaturan</strong> → <strong>Pengaturan stok</strong>. Angka tersebut adalah kondisi stok menurut data yang tercatat, bukan perhitungan permintaan.</p>
+          <h3>C. Mengisi dan membaca HPP</h3>
+          <ol>
+            <li>Pada formulir <strong>Tambah produk</strong> atau <strong>Edit produk</strong>, cari kolom <strong>Harga Pokok (HPP)</strong>.</li>
+            <li>Isi nominal biaya per unit dalam Rupiah jika nilainya diketahui dan stok tersedia.</li>
+            <li>Kolom kosong berarti HPP <strong>belum diketahui</strong>. Jika biaya memang benar-benar nol, masukkan angka <strong>0</strong> secara eksplisit. Dua keadaan ini tidak sama.</li>
+            <li>Untuk produk yang belum memiliki stok, HPP baru dapat ditetapkan setelah stok tersedia.</li>
+            <li>Pada produk lama, perubahan HPP berlaku untuk nilai persediaan yang masih ada saat ini. Nilai tersebut tidak menulis ulang snapshot HPP pada transaksi penjualan terdahulu.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Kartu produk menampilkan <strong>Modal rata-rata</strong> bila nilai tersedia. Jika stok ada tetapi HPP belum diketahui, aplikasi menampilkan <strong>HPP: Belum diisi. Laporan laba belum lengkap untuk produk ini.</strong></p>
+          <p><strong>Catatan penting:</strong> Jangan mengisi angka nol hanya untuk menghilangkan status belum diketahui. HPP yang kosong membatasi kelengkapan laporan laba-rugi dan Profit Intelligence; angka yang tidak diketahui tidak boleh disamarkan sebagai Rp0.</p>
+        </article>
+        <aside class="side-note">
+          <h3>Privasi pemindaian</h3>
+          <p>CameraX menyediakan frame kamera dan ZXing membaca barcode di perangkat. Tidak ada pencarian katalog produk jarak jauh pada alur pemindaian ini.</p>
+          <h3>HPP: kosong berbeda dari nol</h3>
+          <p><strong>Kosong</strong> = modal belum diketahui.</p>
+          <p><strong>Rp0</strong> = modal diketahui bernilai nol.</p>
+          <p>Untuk barang masuk, lanjutkan ke <a href="#pembelian">pencatatan pembelian stok</a>.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--white" aria-labelledby="pembelian">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Topik 04 · Pencatatan persediaan</span>
+        <h2 id="pembelian">Pembelian Stok dan Kehilangan Persediaan</h2>
+        <p>Gunakan satu alur untuk mencatat barang masuk dan satu alur terpisah untuk mencatat barang rusak, hilang, atau kedaluwarsa. Keduanya memengaruhi kuantitas dan nilai persediaan.</p>
+      </div>
+      <div class="content-grid">
+        <article class="prose">
+          <h3>A. Mencatat pembelian stok</h3>
+          <p><strong>Jalur menu:</strong> Buka <strong>Produk</strong> → <strong>Pembelian &amp; persediaan</strong> → bagian <strong>Catat pembelian stok</strong>.</p>
+          <ol>
+            <li>Isi <strong>Pemasok (opsional)</strong> jika ingin menyimpan nama pemasok.</li>
+            <li>Pilih produk pada tombol <strong>Pilih produk</strong>.</li>
+            <li>Isi <strong>Jumlah</strong> dengan kuantitas unit dan <strong>Harga beli/unit</strong> dengan nominal Rupiah.</li>
+            <li>Pilih <strong>Tambahkan item pembelian</strong>. Ulangi untuk produk lain. Produk yang sama hanya dapat dimasukkan sekali dalam satu dokumen pembelian.</li>
+            <li>Masukkan <strong>Biaya perolehan tambahan (Rupiah)</strong> bila ada biaya yang menjadi bagian biaya perolehan, misalnya ongkos angkut atau handling. Nilai ini dibagi ke item secara proporsional terhadap subtotal baris; jika semua harga barang nol, pembagian menggunakan jumlah unit.</li>
+            <li>Gunakan <strong>Catatan pembelian (opsional)</strong>, lalu periksa <strong>Subtotal barang</strong> dan <strong>Total biaya perolehan</strong>.</li>
+            <li>Pilih <strong>Simpan pembelian &amp; perbarui persediaan</strong>. Periksa hasil penyimpanan dan daftar <strong>Riwayat pembelian</strong>.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Kuantitas stok dan nilai persediaan produk bertambah, sementara catatan pembelian tersimpan. Alokasi biaya tambahan mempertahankan jumlah total biaya perolehan.</p>
+          <p><strong>Perlakuan biaya:</strong> Pembelian barang untuk dijual kembali menambah nilai persediaan, bukan langsung menjadi biaya operasional pada laporan laba-rugi. HPP diakui ketika barang terkait terjual. Jangan mencatat pembayaran pembelian stok sekali lagi sebagai biaya operasional.</p>
+          <p><strong>Batas pencatatan:</strong> Kolom biaya tambahan ditujukan untuk ongkos seperti pengangkutan/handling. Pajak masukan yang dapat dikreditkan tidak dimasukkan sebagai biaya tambahan tersebut. Aplikasi ini adalah alat pencatatan manajemen usaha, bukan mesin penghitungan pajak.</p>
+          <h3>B. Periksa modal stok lama sebelum pembelian</h3>
+          <p>Jika produk sudah memiliki stok tetapi nilai modal stok lama belum diketahui, aplikasi menahan penambahan item pembelian dan menampilkan peringatan <strong>Modal stok lama belum diketahui</strong>. Buka <strong>Produk</strong> → <strong>Edit</strong> produk tersebut dan tetapkan HPP rata-rata baseline yang benar berdasarkan catatan usaha sebelum kembali ke pembelian. Jangan mengarang baseline atau menggunakan harga jual sebagai pengganti biaya modal.</p>
+          <p>Jika HPP historis transaksi terdahulu memang tidak tersimpan, mengisi HPP produk saat ini tidak mengubah snapshot transaksi lama. Lihat juga penjelasan kelengkapan HPP pada <a href="#profit">Keuangan dan Profit Intelligence</a>.</p>
+          <h3>C. Mencatat kehilangan persediaan</h3>
+          <ol>
+            <li>Pada layar <strong>Pembelian &amp; persediaan</strong>, gulir ke bagian <strong>Kehilangan persediaan</strong>.</li>
+            <li>Pilih produk yang stoknya positif melalui tombol <strong>Pilih produk</strong>.</li>
+            <li>Isi <strong>Jumlah hilang/rusak</strong> dengan bilangan unit lebih besar dari nol dan tidak melebihi stok tersedia.</li>
+            <li>Isi <strong>Alasan wajib diisi</strong> dengan keterangan kehilangan, kerusakan, atau kedaluwarsa yang benar-benar terjadi.</li>
+            <li>Pilih <strong>Catat kehilangan stok</strong>, periksa dialog <strong>Konfirmasi kehilangan stok</strong>, lalu pilih <strong>Konfirmasi</strong> setelah data benar.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Stok berkurang sesuai jumlah yang dicatat dan penyesuaian kehilangan disimpan pada tanggal pencatatan. Nilai kerugian persediaan menggunakan bagian nilai tercatat yang dilepas secara proporsional bila nilai persediaan diketahui.</p>
+          <p><strong>Jika nilai modal tidak diketahui:</strong> Aplikasi tidak membuat nilai kerugian Rupiah berdasarkan tebakan. Kuantitas dengan nilai kerugian yang belum diketahui tetap menjadi informasi tidak lengkap pada laporan. Nilai tidak diketahui bukan nol.</p>
+          <p><strong>Pemisahan laporan:</strong> <strong>Kerugian persediaan</strong> merupakan baris pengurang terpisah dari <strong>Biaya operasional</strong>. Jangan mencatat kehilangan stok yang sama lagi sebagai biaya operasional karena dapat menggandakan pengurangannya.</p>
+        </article>
+        <aside class="side-note">
+          <h3>Kontrol sebelum konfirmasi</h3>
+          <ul>
+            <li>Pastikan produk dan kuantitas pembelian cocok dengan dokumen barang masuk.</li>
+            <li>Periksa harga beli per unit dan biaya perolehan tambahan.</li>
+            <li>Untuk kehilangan stok, pastikan kuantitas tidak melebihi stok tersedia.</li>
+            <li>Alasan kehilangan wajib diisi dan catatan hanya disimpan setelah konfirmasi.</li>
+          </ul>
+          <p>Nilai HPP dan kehilangan yang belum diketahui harus tetap ditandai belum lengkap, bukan dibuat menjadi nol.</p>
         </aside>
       </div>
     </div>
@@ -685,26 +776,12 @@ const pathways = [
       </div>
       <div class="feature-grid">
         {categories.map((category) => (
-          <article class="feature-card" id={category.id === "analisis" || category.id === "prediksi" || category.id === "profit" || category.id === "pengaturan" ? undefined : category.id}>
-            <span class="feature-icon">{category.number}</span>
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">{category.number}</span>
             <h3>{category.title}</h3>
             <p>{category.description}</p>
             <p class="small muted"><strong>Lokasi di aplikasi:</strong> {category.path}</p>
-            {category.id === "mulai" ? (
-              <a class="text-link" href="#panduan-awal-detail">Baca panduan awal →</a>
-            ) : category.id === "kasir" ? (
-              <a class="text-link" href="#alur-kasir">Baca langkah penggunaan Kasir →</a>
-            ) : category.id === "transaksi" ? (
-              <a class="text-link" href="#riwayat-struk">Baca panduan Riwayat dan struk →</a>
-            ) : category.id === "analisis" ? (
-              <a class="text-link" href="#analisis">Baca panduan Analisis Penjualan →</a>
-            ) : category.id === "prediksi" ? (
-              <a class="text-link" href="#prediksi">Baca panduan Prediksi &amp; Pemantauan →</a>
-            ) : category.id === "profit" ? (
-              <a class="text-link" href="#profit">Baca panduan Keuangan dan Profit Intelligence →</a>
-            ) : category.id === "pengaturan" ? (
-              <a class="text-link" href="#pengaturan">Baca panduan Mode Demo →</a>
-            ) : null}
+            <a class="text-link" href={category.href}>{category.actionLabel} →</a>
           </article>
         ))}
       </div>
