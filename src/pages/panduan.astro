@@ -413,7 +413,7 @@ const pathways = [
           <p><strong>Dua pemeriksaan kelengkapan yang terpisah:</strong> Laba kotor memerlukan bukti HPP dan pembalikan HPP retur yang relevan. Estimasi laba operasional serta margin operasional memerlukan HPP yang lengkap <em>dan</em> data kerugian persediaan yang lengkap. Kekurangan data kerugian persediaan tidak otomatis menghapus laba kotor yang HPP-nya sudah lengkap; sebaliknya, laba operasional tetap ditahan sampai kedua syarat terpenuhi.</p>
           <p><strong>Nilai nol dan nilai tidak diketahui:</strong> HPP nol yang benar-benar tercatat berbeda dari HPP yang tidak memiliki snapshot. Demikian juga kerugian persediaan yang diketahui bernilai Rp0 berbeda dari catatan yang belum memiliki nilai Rupiah. Aplikasi tidak mengganti data tidak diketahui dengan nol.</p>
           <p><strong>Periode tanpa penjualan:</strong> Periode tanpa penjualan tetap dapat memiliki biaya operasional atau kerugian persediaan yang dicatat. Karena itu, “tidak ada penjualan” tidak berarti tidak ada pengurang. Jika nilai kerugian belum lengkap, estimasi laba operasional tetap tidak ditampilkan sebagai angka final.</p>
-          <p><strong>Omzet bukan laba:</strong> Omzet pada Profit Intelligence mengikuti metrik Sales Growth, yaitu subtotal dikurangi diskon, sebelum retur dan sebelum pajak. Penjualan bersih untuk laba-rugi juga mengurangi retur sesuai tanggal retur dicatat. Kenaikan omzet tidak otomatis berarti laba kotor atau laba operasional meningkat.</p>
+          <p><strong>Perhatikan perbedaan label Omzet:</strong> Pada kartu <strong>Kinerja keuangan</strong>, angka Omzet berasal dari penjualan bersih setelah diskon dan retur yang dicatat pada periode, sebelum pajak. Pada bagian <strong>Perbandingan periode setara</strong>, label metriknya secara eksplisit adalah <strong>Omzet setelah diskon (sebelum retur)</strong>, yaitu metrik Sales Growth yang menghitung subtotal dikurangi diskon. Kedua nilai ini dapat berbeda ketika terdapat retur. Keduanya bukan laba; kenaikan omzet tidak otomatis berarti laba kotor atau laba operasional meningkat.</p>
           <p><strong>Batasan:</strong> Hasil adalah estimasi operasional untuk membantu membaca pencatatan usaha, bukan laporan akuntansi/statutori lengkap, laporan pajak, atau jaminan laba. Pajak, bunga, penyusutan, kewajiban pajak, dan pengeluaran lain yang tidak dicatat atau tidak didukung data aplikasi mungkin tidak termasuk. Aplikasi tidak memprediksi laba masa depan.</p>
         </article>
 
@@ -478,7 +478,7 @@ const pathways = [
           </ol>
           <p><strong>Peringatan penggantian:</strong> Restore bukan penggabungan data dan bukan sinkronisasi cloud. Jangan memilih file backup yang salah atau membuat restore sebelum menyimpan data terbaru. Periksa kembali database aktif setelah pemulihan. Unggah QRIS Statis dan atur tema secara terpisah pada perangkat tujuan.</p>
 
-          <h3>F. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
+          <h3 id="demo-mode">F. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
 
           <p><strong>Tujuan:</strong> Menjelajahi fitur BERKAH POS menggunakan dataset demonstrasi yang terpisah dari data usaha utama.</p>
           <p><strong>Sebelum mulai:</strong> Pastikan Anda berada pada database usaha utama. Mode Demo tidak memindahkan, menggabungkan, atau menghapus data usaha utama.</p>
