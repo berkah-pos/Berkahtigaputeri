@@ -215,7 +215,7 @@ const requiredContent = [
     "Jumlah hilang/rusak",
     "Alasan wajib diisi",
     "Catat kehilangan stok",
-    "nilai kerugian Rupiah yang belum diketahui",
+    "nilai kerugian yang belum diketahui",
     "Nilai tidak diketahui bukan nol",
     'href="#panduan-awal-detail"',
     'href="/panduan/"'
@@ -467,7 +467,7 @@ try {
     "tidak dienkripsi oleh aplikasi",
     "konfirmasi manual kasir",
     "tidak memverifikasi pembayaran QRIS secara otomatis",
-    "nilai kerugian Rupiah yang belum diketahui",
+    "nilai kerugian yang belum diketahui",
     "bukan tanggal pasti"
   ]) {
     if (!guideHtml.toLowerCase().includes(marker.toLowerCase())) {
