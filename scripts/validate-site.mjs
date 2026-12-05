@@ -55,7 +55,7 @@ const requiredContent = [
     "Tambah produk pertama",
     "Buka kasir",
     "Coba dengan data contoh",
-    "56 hari kalender lengkap dan berurutan"
+    "56 hari kalender lengkap dan berurutan",
     "Keuangan dan Profit Intelligence",
     "Pengaturan, Mode Demo, dan Backup",
     "Pertama kali menggunakan aplikasi",
