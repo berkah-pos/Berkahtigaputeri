@@ -225,7 +225,6 @@ const requiredContent = [
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal",
     "File JSON tidak dienkripsi oleh aplikasi",
-    "File JSON tidak dienkripsi oleh aplikasi",
     "cadangan versi lama",
     "pemilih dokumen Android",
     "Konfigurasi QRIS Statis disimpan terpisah pada perangkat"
@@ -239,7 +238,7 @@ const requiredContent = [
     "tidak sama dengan penjualan bersih pada laporan laba-rugi",
     "tidak memproses pembayaran atau transfer dana secara otomatis",
     "Berkah Tiga Puteri",
-    "File JSON cadangan dari versi lama tetap dapat dipulihkan",
+    "format JSON cadangan versi lama yang masih didukung",
     "Hukum Republik Indonesia",
     "hak konsumen",
     "admin@berkahtigaputeri.co.id",
