@@ -163,7 +163,7 @@ const requiredContent = [
     "Tanggal:",
     "Jumlah (Rupiah)",
     "maksimal 500 karakter",
-    "Pilih kategori",
+    "Kategori Biaya",
     "Ubah",
     "Hapus",
     "jejak audit",
