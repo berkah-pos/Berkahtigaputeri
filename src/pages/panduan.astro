@@ -257,33 +257,58 @@ const pathways = [
           <p><strong>Catatan:</strong> Kartu nilai transaksi menggunakan jumlah <code>totalRupiah</code>, termasuk pajak. Kartu tersebut bukan laba dan bukan definisi omzet yang dipakai pada analisis pertumbuhan penjualan.</p>
           <p><strong>Masalah umum:</strong> Jika belum ada produk atau transaksi, bagian Ringkasan menampilkan keadaan kosong yang sesuai. Pesan kosong tersebut tidak dengan sendirinya berarti pemuatan data gagal.</p>
 
-          <h3>B. Memahami Analisis Pertumbuhan Penjualan</h3>
-          <p><strong>Tujuan:</strong> Membaca perbandingan omzet pada dua periode yang berurutan.</p>
-          <p><strong>Sebelum mulai:</strong> Buka bagian <strong>Analisis Pertumbuhan Penjualan</strong> di Ringkasan. Hasil analisis menggunakan transaksi yang tersimpan pada perangkat.</p>
+          <h3 id="analisis">B. Memahami Analisis Pertumbuhan Penjualan</h3>
+          <p><strong>Tujuan:</strong> Membaca perbandingan omzet yang tercatat pada periode terpilih dan periode pembanding yang sepadan.</p>
+          <p><strong>Sebelum mulai:</strong> Buka <strong>Ringkasan</strong> → <strong>Analisis Pertumbuhan Penjualan</strong>. Analisis dihitung secara lokal dari transaksi yang tersimpan di perangkat.</p>
           <p><strong>Langkah:</strong></p>
           <ol>
-            <li>Pilih periode <strong>Harian</strong>, <strong>Mingguan</strong>, atau <strong>Bulanan</strong>.</li>
-            <li>Baca keterangan <strong>Omzet setelah diskon (sebelum pajak)</strong>.</li>
-            <li>Pahami label <strong>Open — Periode pembanding</strong> sebagai periode sebelumnya dan <strong>Close — Periode terpilih</strong> sebagai periode yang sedang dilihat.</li>
-            <li>Pilih candle/periode pada grafik untuk melihat rincian nilai, selisih, pertumbuhan, dan jumlah transaksi pembanding maupun terpilih.</li>
+            <li>Pilih <strong>Harian</strong>, <strong>Mingguan</strong>, atau <strong>Bulanan</strong>. Tampilan riwayat menyediakan hingga tujuh perbandingan harian, delapan perbandingan mingguan, atau dua belas perbandingan bulanan.</li>
+            <li>Perhatikan definisi yang ditampilkan: <strong>Omzet setelah diskon (sebelum pajak)</strong>.</li>
+            <li>Pada setiap candle, baca <strong>Open — Periode pembanding</strong> sebagai nilai omzet periode sebelumnya yang sepadan, dan <strong>Close — Periode terpilih</strong> sebagai nilai omzet pada periode yang sedang dilihat.</li>
+            <li>Pilih candle pada grafik untuk membuka detail periode. Periksa nilai Open, Close, selisih, persentase perubahan bila dapat dihitung, jumlah transaksi pembanding dan terpilih, serta rata-rata omzet per transaksi.</li>
+            <li>Baca bagian <strong>Insight Penjualan</strong>, arah historis bila tersedia, dan <strong>Rekomendasi</strong>. Semua keterangan tersebut dihasilkan oleh aturan deterministik dari data yang tercatat.</li>
           </ol>
-          <p><strong>Hasil yang diharapkan:</strong> Perbandingan menunjukkan perubahan omzet antara periode pembanding dan periode terpilih, bukan perubahan laba.</p>
-          <p><strong>Catatan:</strong> Omzet analitik dihitung dengan rumus <code>subtotalRupiah - discountRupiah</code>, yaitu setelah diskon dan sebelum pajak. Sumber data ditampilkan sebagai <strong>“Berdasarkan transaksi yang tersimpan di perangkat.”</strong> Nilai ini tidak boleh disamakan dengan total transaksi termasuk pajak.</p>
-          <p><strong>Masalah umum:</strong> Jika belum ada penjualan yang tercatat, analisis dapat berada pada keadaan kosong atau belum memiliki perbandingan yang tersedia. Itu berbeda dari pesan kegagalan pemuatan analisis.</p>
+          <p><strong>Cara membaca hasil:</strong> Jika Close lebih tinggi daripada Open, omzet pada periode terpilih meningkat dibandingkan periode pembanding; jika lebih rendah, omzet menurun. Periksa jumlah transaksi dan rata-rata omzet per transaksi untuk memahami apakah perubahan jumlah transaksi bergerak searah dengan perubahan omzet.</p>
+          <p><strong>Catatan periode:</strong> Mingguan menggunakan kalender lokal dengan awal minggu pada <strong>Senin</strong> dan akhir pada <strong>Minggu</strong> (ISO Monday–Sunday). Batas harian, mingguan, dan bulanan mengikuti zona waktu kalender lokal perangkat. Saat periode yang sedang berjalan belum lengkap, sistem menyamakan batas waktu pembanding sejauh yang tersedia; rincian dapat menampilkan keterangan cutoff setara. Bulan yang tidak memiliki tanggal kalender pembanding yang sama menggunakan batas hari lengkap yang sama-sama tersedia.</p>
+          <p><strong>Catatan visual:</strong> Candle ini hanya membandingkan nilai <strong>Open</strong> dan <strong>Close</strong>. Visualnya bukan grafik harga saham dan tidak memiliki data <strong>High</strong>/<strong>Low</strong> atau wick yang mewakili rentang harga.</p>
+          <p><strong>Definisi omzet analitik:</strong> <code>omzet = subtotalRupiah - discountRupiah</code>. Nilai dihitung setelah diskon dan sebelum pajak. Karena itu, omzet analitik bukan laba dan tidak selalu sama dengan KPI <strong>Total nilai transaksi hari ini (termasuk pajak)</strong> pada ringkasan operasional. KPI tersebut menggunakan <code>totalRupiah</code>, sedangkan analitik memakai subtotal setelah diskon sebelum pajak. Keduanya tidak boleh dipertukarkan.</p>
+          <p><strong>Contoh membaca insight:</strong> Jika omzet naik sementara jumlah transaksi turun, mesin dapat menjelaskan bahwa rata-rata omzet per transaksi meningkat. Jika omzet dan transaksi sama-sama turun, interpretasi akan menyebut kedua penurunan tersebut. Ini adalah pembacaan pola angka tersimpan, bukan penjelasan penyebabnya.</p>
+          <p><strong>Batas data:</strong> Bila kedua periode belum memiliki penjualan, insight menyatakan data belum cukup. Jika Open bernilai nol sedangkan Close sudah memiliki omzet, persentase pertumbuhan tidak dihitung karena tidak ada nilai pembagi yang valid. Arah historis hanya ditampilkan ketika tersedia sedikitnya tiga perbandingan sebelumnya yang memiliki transaksi atau omzet. Riwayat singkat atau kosong dapat membatasi interpretasi.</p>
+          <p><strong>Sumber:</strong> <strong>“Berdasarkan transaksi yang tersimpan di perangkat.”</strong> Jangan menambahkan transaksi fiktif hanya untuk mengubah hasil analisis.</p>
 
-          <h3>C. Membaca Prediksi &amp; Pemantauan</h3>
-          <p><strong>Tujuan:</strong> Mengetahui bagian analisis lanjutan yang tersedia dan kebutuhan data sebelum membaca hasilnya.</p>
-          <p><strong>Sebelum mulai:</strong> Data yang dianalisis berasal dari transaksi dan produk tersimpan di perangkat. Bagian ini tidak menjanjikan hasil ketika riwayat belum memenuhi syarat.</p>
-          <p><strong>Langkah:</strong></p>
+          <h3 id="prediksi">C. Membaca Prediksi &amp; Pemantauan</h3>
+          <p><strong>Tujuan:</strong> Memahami tiga keluaran Level 2 dan syarat data yang harus dipenuhi sebelum angka atau kandidatnya ditampilkan.</p>
+          <p><strong>Sebelum mulai:</strong> Buka bagian <strong>Prediksi &amp; Pemantauan</strong> pada layar Ringkasan. Data analisis berasal dari transaksi dan produk lokal. Keluaran merupakan estimasi atau sinyal statistik, bukan keputusan otomatis.</p>
+
+          <h4>1. Prediksi omzet tujuh hari</h4>
           <ol>
-            <li>Pada <strong>Prediksi omzet</strong>, periksa estimasi tujuh hari berikutnya bila riwayat sudah mencakup minimal 56 hari kalender lengkap dan berurutan.</li>
-            <li>Pada <strong>Pemantauan stok</strong>, baca estimasi cakupan hanya ketika periode penjualan 28 hari kalender lengkap dan bukti penjualan produk memenuhi syarat yang digunakan aplikasi.</li>
-            <li>Pada <strong>Pola penjualan tidak biasa</strong>, perlakukan hasil sebagai kandidat yang perlu ditinjau, bukan bukti penyebab atau pelanggaran. Pembanding memerlukan minimal delapan observasi pada hari lokal yang sama.</li>
+            <li>Periksa status kesiapan riwayat. Prediksi memerlukan minimal <strong>56 hari kalender lengkap dan berurutan</strong> pada kalender lokal, yang berakhir pada hari kemarin. Hari berjalan yang belum lengkap tidak digunakan untuk pelatihan atau pengujian.</li>
+            <li>Jika syarat terpenuhi, baca total estimasi untuk tujuh hari kalender lokal lengkap berikutnya beserta nilai harian, metode terpilih, rentang riwayat yang dianalisis, dan MAE pengujian historis bila tersedia.</li>
+            <li>Perhatikan bahwa kandidat metode terdiri dari <strong>seasonal-naive</strong> (menggunakan observasi lengkap sebelumnya pada hari dalam minggu yang sama), <strong>median weekday</strong> (median hingga delapan observasi pelatihan terbaru pada weekday yang sama), dan <strong>rata-rata bergerak tujuh hari</strong> (rata-rata tujuh hari kalender lengkap terakhir).</li>
           </ol>
-          <p><strong>Hasil yang diharapkan:</strong> Anda dapat memahami mengapa estimasi mungkin belum ditampilkan pada usaha yang baru mulai mencatat transaksi.</p>
-          <p><strong>Catatan:</strong> Tidak tersedianya prediksi atau estimasi cakupan pada riwayat yang belum cukup adalah batas data, bukan bukti bahwa penjualan atau permintaan pelanggan bernilai nol. Hasil analisis merupakan estimasi dan bukan jaminan.</p>
-          <p><strong>Masalah umum:</strong> Pesan bahwa riwayat belum cukup merupakan keadaan kesiapan data. Jangan menganggapnya sebagai kegagalan aplikasi atau membuat transaksi fiktif untuk memenuhi jumlah hari.</p>
-        </article>
+          <p><strong>Cara membaca hasil:</strong> Kandidat metode dibandingkan melalui <em>rolling-origin backtesting</em> kronologis. Pelatihan awal menggunakan 28 hari, lalu empat jendela validasi mingguan masing-masing tujuh hari diuji secara berurutan. Setiap pengujian hanya menggunakan data yang tersedia sebelum jendela validasi tersebut. Metode dengan MAE historis terendah dipilih; bila skornya sama, urutan deterministik mempertahankan seasonal-naive sebagai benchmark.</p>
+          <p><strong>Arti MAE:</strong> MAE adalah rata-rata nilai absolut selisih antara omzet aktual dan prediksi pada hari-hari validasi, ditampilkan sebagai <strong>kesalahan historis dalam Rupiah per hari</strong>. MAE bukan persentase akurasi, bukan tingkat keyakinan, dan bukan jaminan bahwa hasil mendatang akan sama dengan prediksi.</p>
+          <p><strong>Batas data:</strong> Jika riwayat belum mencapai 56 hari lengkap berurutan, aplikasi menahan prediksi dan menampilkan status riwayat belum cukup. Jika riwayat lengkap yang dianalisis tidak memiliki transaksi atau omzet tercatat, prediksi juga tidak dibuat. Jangan mengisi data buatan atau menganggap hasil sebagai prediksi laba, kepastian permintaan, atau jaminan pendapatan.</p>
+
+          <h4>2. Kecepatan penjualan dan estimasi cakupan stok</h4>
+          <p>Bagian <strong>Pemantauan stok</strong> mengamati penjualan item pada <strong>28 hari kalender lokal yang lengkap</strong>, berakhir sebelum hari berjalan dimulai. Rata-rata unit per hari menggunakan unit terjual selama jendela tersebut dibagi 28.</p>
+          <p>Estimasi cakupan hanya diberikan jika seluruh bukti minimum terpenuhi: produk masih aktif, stok saat ini positif, riwayat transaksi 28 hari memadai, kuantitas terjual valid, dan produk memiliki penjualan pada sedikitnya <strong>tiga tanggal berbeda</strong>. Rumus tampilan adalah:</p>
+          <ul>
+            <li><strong>Rata-rata unit/hari</strong> = unit terjual selama 28 hari ÷ 28.</li>
+            <li><strong>Estimasi cakupan hari</strong> = stok saat ini × 28 ÷ unit terjual selama 28 hari.</li>
+          </ul>
+          <p><strong>Cara membaca hasil:</strong> Angka cakupan menggambarkan berapa lama stok saat ini dapat bertahan bila laju penjualan tercatat pada jendela itu berlanjut. Angka tersebut dibulatkan satu desimal dan bukan tanggal pasti stok akan habis.</p>
+          <p><strong>Batas data:</strong> Tidak ada penjualan tercatat bukan berarti permintaan pelanggan nol. Estimasi tidak memperhitungkan penerimaan stok, pergerakan atau penyesuaian stok, perubahan ketersediaan, waktu tunggu pemasok, pembatalan, atau retur. Sistem juga tidak memiliki tanggal pembuatan produk; produk yang baru ditambahkan pada jendela 28 hari tetap menggunakan pembagi 28 hari sehingga rata-rata dapat lebih rendah daripada laju saat produk tersedia. Karena itu hasil bukan purchase order, rekomendasi jumlah pembelian, tanggal reorder, perhitungan lead time, atau jaminan tanggal stockout. Produk dengan stok nol tidak memperoleh estimasi durasi cakupan.</p>
+
+          <h4>3. Kandidat pola penjualan tidak biasa</h4>
+          <p>Sistem mengevaluasi <strong>omzet harian</strong> dan <strong>jumlah transaksi harian</strong> secara terpisah. Untuk setiap hari kandidat dalam 28 hari lengkap terbaru, pembanding menggunakan hingga 120 hari observasi sebelumnya pada weekday lokal yang sama.</p>
+          <p>Suatu metrik hanya diuji jika tersedia sedikitnya <strong>delapan observasi baseline</strong>. Perhitungan menggunakan median dan <em>median absolute deviation</em> (MAD). Kandidat ditandai ketika nilai absolut modified Z-score <strong>lebih besar dari 3,5</strong> (strictly greater than 3.5); nilai tepat 3,5 tidak ditandai. Jika MAD bernilai nol, skor tidak dihitung.</p>
+          <p><strong>Cara membaca hasil:</strong> Periksa tanggal, jenis metrik, nilai teramati, median pembanding, skor statistik, dan jumlah observasi baseline. Label yang tepat adalah <strong>kandidat pola tidak biasa</strong> atau <strong>kandidat pencilan statistik</strong>. Tinjau konteks operasional sebelum menarik kesimpulan.</p>
+          <p><strong>Batas interpretasi:</strong> Kandidat bukan peringatan fraud, deteksi pencurian, bukti ketidakjujuran kasir, bukti pelanggaran, atau penjelasan penyebab perubahan. Kandidat tidak otomatis menjelaskan apakah perubahan berkaitan dengan promosi, hari libur, toko tutup, gangguan pasokan, atau keadaan lain. Tidak munculnya kandidat juga bukan jaminan bahwa semua pola penjualan normal.</p>
+          <p><strong>Catatan umum Level 2:</strong> Seluruh hasil merupakan analisis statistik deterministik di perangkat berdasarkan data yang tersimpan. Tidak ada prediksi profit, skor keyakinan buatan, jaminan omzet, atau keputusan bisnis otomatis. Untuk menafsirkan laba, HPP, dan biaya usaha, lanjutkan ke topik <a href="#profit">Keuangan dan Profit Intelligence</a>.</p>
+          <p><strong>Pendalaman metode:</strong> Baca <a href="/ai-insight/#level-1">metodologi Descriptive Intelligence</a> dan <a href="/ai-insight/#level-2">metodologi Predictive Intelligence</a> untuk melihat penjelasan metode serta batas teknologi AI Insight.</p>
+
+          </article>
 
         <aside class="side-note">
           <h3>Dua definisi nilai yang berbeda</h3>
@@ -311,6 +336,78 @@ const pathways = [
   </section>
 
 
+  <section class="section section--white" aria-labelledby="pengaturan">
+    <div class="container">
+      <div class="section-heading">
+        <span class="eyebrow">Topik 10 · Data sintetis yang terisolasi</span>
+        <h2 id="pengaturan">Pengaturan, Mode Demo, dan Backup</h2>
+        <p>Mode Demo memungkinkan Anda mencoba alur POS dan membaca AI Insight menggunakan data contoh sintetis tanpa mencampurkannya ke database usaha utama.</p>
+      </div>
+
+      <div class="content-grid">
+        <article class="prose">
+          <h3 id="demo-mode">A. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
+          <p><strong>Tujuan:</strong> Menjelajahi fitur BERKAH POS menggunakan dataset demonstrasi yang terpisah dari data usaha utama.</p>
+          <p><strong>Sebelum mulai:</strong> Pastikan Anda berada pada database usaha utama. Mode Demo tidak memindahkan, menggabungkan, atau menghapus data usaha utama.</p>
+          <p><strong>Langkah:</strong></p>
+          <ol>
+            <li>Buka <strong>Pengaturan</strong> pada navigasi bawah.</li>
+            <li>Temukan kartu <strong>Mode demonstrasi AI Insight</strong>, lalu pilih <strong>Mulai demonstrasi AI Insight</strong>.</li>
+            <li>Aplikasi menyiapkan atau menggunakan kembali database demo lokal dan membuka alur POS dengan produk serta transaksi sintetis.</li>
+            <li>Selama Mode Demo aktif, perhatikan banner persisten <strong>MODE DEMO • DATA SINTETIS</strong>. Banner menandai bahwa layar dan transaksi yang sedang dilihat berasal dari database demo.</li>
+            <li>Untuk kembali ke usaha utama, buka bagian Mode demonstrasi AI Insight di Pengaturan lalu pilih <strong>Keluar dari mode demo</strong>.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Anda dapat mencoba layar POS, dashboard, dan analisis Level 1–2 dengan dataset contoh. Setelah keluar, aplikasi kembali memakai database usaha utama; data demo tetap tersimpan lokal agar dapat digunakan lagi.</p>
+
+          <h3>B. Isi dataset demonstrasi</h3>
+          <p>Seed demo saat ini dibuat secara lokal dan deterministik. Dokumentasi serta implementasi seeder saat ini menetapkan:</p>
+          <ul>
+            <li><strong>24 produk</strong> yang dikelompokkan dalam <strong>enam kategori</strong>.</li>
+            <li><strong>120 hari kalender lokal lengkap</strong> histori untuk analitik, ditambah tiga transaksi pada hari kalender berjalan yang belum lengkap.</li>
+            <li><strong>Lebih dari 500 transaksi historis</strong> dengan snapshot item, jumlah, subtotal, diskon, total pembayaran, dan kembalian.</li>
+            <li>Contoh produk dengan variasi stok, termasuk stok habis, stok rendah, dan stok yang masih tersedia.</li>
+            <li>Satu hari dengan aktivitas sintetis yang dikendalikan untuk membantu memperlihatkan kandidat pencilan statistik.</li>
+          </ul>
+          <p><strong>Cara membaca hasil demo:</strong> Dataset sengaja memiliki histori yang cukup untuk memperlihatkan status prediksi tujuh hari, contoh estimasi cakupan stok pada produk yang memenuhi syarat, serta kandidat pola tidak biasa. Hasilnya menggambarkan perilaku mesin terhadap data sintetis tersebut, bukan pembuktian akurasi untuk toko nyata.</p>
+
+          <h3>C. Pemisahan database, preferensi, dan backup</h3>
+          <p>Mode Demo memakai database Room, preferensi DataStore, repository, dan layanan backup yang terpisah. Identitas file lokal yang digunakan antara lain:</p>
+          <ul>
+            <li><strong>Usaha utama:</strong> database <code>berkah-pos.db</code> dan preferensi <code>berkah_pos_settings</code>.</li>
+            <li><strong>Mode Demo:</strong> database <code>berkah-pos-demo.db</code> dan preferensi <code>berkah_pos_demo_settings</code>.</li>
+          </ul>
+          <p>Proses seeding dan reset berjalan pada transaksi database demo saja. Keluar dari Mode Demo tidak menyalin, menggabungkan, atau menghapus record usaha utama. Memilih backup ketika banner demo terlihat akan menghasilkan backup dari data demo yang sedang aktif; setelah keluar dari Mode Demo, backup berikutnya memakai data usaha utama. Periksa banner dan database aktif sebelum mengekspor file.</p>
+
+          <h3>D. Reset hanya data demonstrasi</h3>
+          <ol>
+            <li>Pastikan banner <strong>MODE DEMO • DATA SINTETIS</strong> sedang terlihat.</li>
+            <li>Buka <strong>Pengaturan</strong> → kartu <strong>Mode demonstrasi AI Insight</strong>.</li>
+            <li>Pilih <strong>Reset data demonstrasi</strong>, lalu konfirmasi <strong>Reset demo</strong>.</li>
+          </ol>
+          <p><strong>Hasil yang diharapkan:</strong> Perubahan yang dibuat selama sesi demo diganti dengan dataset sintetis awal yang deterministik. Database usaha utama tidak terpengaruh. Reset bukan cara untuk menghapus atau memulihkan transaksi usaha utama.</p>
+
+          <div class="notice" role="note">
+            <strong>Penting — data demo bukan bukti kinerja usaha.</strong>
+            <p>Semua transaksi, produk, profil toko, histori, dan keluaran analitik Mode Demo adalah data sintetis. Data tersebut bukan transaksi pelanggan, bukan kinerja merchant sebenarnya, bukan testimoni, dan bukan bukti bahwa prediksi akan akurat pada usaha nyata. Jangan menampilkan angka demo sebagai hasil aktual toko atau menggunakannya sebagai bukti pendapatan.</p>
+          </div>
+          <p><strong>Masalah umum:</strong> Jika banner Mode Demo tidak terlihat, jangan menganggap layar tersebut memakai dataset demo. Kembali ke Pengaturan dan periksa status Mode demonstrasi AI Insight. Sebelum membuat backup, pastikan banner sesuai dengan database yang ingin dicadangkan.</p>
+        </article>
+
+        <aside class="side-note">
+          <h3>Checklist sebelum demo</h3>
+          <ol>
+            <li>Masuk melalui Pengaturan → Mulai demonstrasi AI Insight.</li>
+            <li>Pastikan banner MODE DEMO • DATA SINTETIS terlihat.</li>
+            <li>Gunakan data hanya untuk mencoba alur dan membaca metodologi.</li>
+            <li>Keluar dari mode demo sebelum kembali mencatat transaksi usaha utama.</li>
+          </ol>
+          <h3>Data usaha dan hasil analisis</h3>
+          <p>Mode Demo terisolasi dari database usaha utama. Untuk penjelasan metodologi analisis, buka <a href="/ai-insight/">halaman AI Insight</a>.</p>
+          <p>Untuk memahami laba, HPP, biaya operasional, dan Profit Intelligence, lanjutkan ke <a href="#profit">Keuangan dan Profit Intelligence</a>.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
 
   <section class="section section--white" aria-labelledby="panduan-kasir-transaksi">
     <div class="container">
@@ -447,7 +544,7 @@ const pathways = [
       </div>
       <div class="feature-grid">
         {categories.map((category) => (
-          <article class="feature-card" id={category.id}>
+          <article class="feature-card" id={category.id === "analisis" || category.id === "prediksi" || category.id === "pengaturan" ? undefined : category.id}>
             <span class="feature-icon">{category.number}</span>
             <h3>{category.title}</h3>
             <p>{category.description}</p>
@@ -459,7 +556,11 @@ const pathways = [
             ) : category.id === "transaksi" ? (
               <a class="text-link" href="#riwayat-struk">Baca panduan Riwayat dan struk →</a>
             ) : category.id === "analisis" ? (
-              <a class="text-link" href="#ringkasan-dashboard">Pelajari Ringkasan usaha →</a>
+              <a class="text-link" href="#analisis">Baca panduan Analisis Penjualan →</a>
+            ) : category.id === "prediksi" ? (
+              <a class="text-link" href="#prediksi">Baca panduan Prediksi &amp; Pemantauan →</a>
+            ) : category.id === "pengaturan" ? (
+              <a class="text-link" href="#pengaturan">Baca panduan Mode Demo →</a>
             ) : null}
           </article>
         ))}
