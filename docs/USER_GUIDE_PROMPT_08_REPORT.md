@@ -7,7 +7,7 @@
 **Website base commit:** \`0f78cb552583911d7dc6113b282b063674c92227\`  
 **Android main inspected:** \`8811c7bfc3e08192826746192d18b45e5fae0422\`  
 **Canonical guide route:** \`/panduan/\`  
-**Status:** Prompt 08 content and static acceptance markers prepared on a feature branch. Pull request CI is pending at the time this report is committed.
+**Status:** Implemented on the Prompt 08 feature branch; PR #33 website build, static validation and Cloudflare Pages preview succeeded on commit `5323fa76d710aed421b645cc5efa67e96a848f2f`. The report-only revision will also be revalidated by the PR workflow.
 
 ## 1. Scope delivered
 
@@ -121,8 +121,9 @@ No Android source, manifest, database, permission, dependency, website route str
 - [x] Links to AI Insight and Finance / Profit Intelligence are present.
 - [x] No cloud AI, LLM, trained-ML or profit-forecast claim is introduced.
 - [x] No browser automation is used.
-- [ ] Website PR build, accessibility/content validator and static checks: pending GitHub Actions execution for the Prompt 08 pull request.
-- [ ] Cloudflare Pages preview check: pending pull request deployment check.
+- [x] Website PR build and static validation: GitHub Actions run #47520176126 succeeded. The workflow completed the Actions security guard, Node version check, locked dependency install, npm audit (0 vulnerabilities), Astro build and static site validation.
+- [x] Cloudflare Pages preview: check succeeded for commit `5323fa7`. Preview URL: https://56841ca5.berkahtigaputeri.pages.dev
+- [x] The first validation attempt exposed a stale exact-string marker for the 56-day readiness statement. The guide sentence was aligned with that existing marker without changing its meaning, and the subsequent build + validation passed.
 
 ## 7. Release and evidence boundary
 
