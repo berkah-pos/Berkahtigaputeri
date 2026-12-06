@@ -987,7 +987,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
           candidate_credential_key_id = ?, candidate_credential_serial = ?,
           candidate_credential_version = ?, candidate_credential_expires_at_epoch_seconds = ?,
           activation_nonce_hash = ?, activation_nonce = ?, activation_issued_at_epoch_ms = ?,
-          updated_at_epoch_ms = ?
+          old_credential_serial = ?, old_credential_version = ?, updated_at_epoch_ms = ?
       WHERE id = ? AND device_id = ? AND rotation_status IN ('OWNER_APPROVED', 'PREPARED')
         AND old_key_fingerprint_sha256 = ?
         AND EXISTS (
@@ -1000,7 +1000,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
         )
     `).bind(
       candidateJws, keyId, serial, nextVersion, expiresAtSeconds,
-      await sha256Url(activationNonce), activationNonce, now, now,
+      await sha256Url(activationNonce), activationNonce, now,
+      device.credential_serial ?? null, device.credential_version ?? 0, now,
       rotationId, deviceId, device.public_key_fingerprint_sha256,
       deviceId, installationId, device.public_key_fingerprint_sha256,
       device.authority_epoch, device.credential_version ?? 0, device.credential_serial ?? null
@@ -1115,6 +1116,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const trustSnapshotJws = await issueTrustSnapshot(env, db, activatedDevice, rotationId, activationNonce);
     return json({
       ok: true, status: "ACTIVATED", rotationId,
+      trustSnapshotIssuedAtEpochMillis: Math.floor(Date.now() / 1000) * 1000,
       credentialJws: rotation.candidate_credential_jws,
       credentialKeyId: rotation.candidate_credential_key_id,
       credentialSerial: rotation.candidate_credential_serial,
