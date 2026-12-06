@@ -1,5 +1,6 @@
 import { canAccessMerchantAction } from "./authorization.mjs";
 import {
+  DEVICE_CREDENTIAL_TTL_SECONDS,
   canReturnIdempotentCredentialRetry,
   createDeviceCredentialClaims,
   createTrustSnapshotClaims,
@@ -838,7 +839,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       credential_version: nextCredentialVersion
     };
     const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
-    const expiresAtEpochSeconds = nowSeconds + 7 * 24 * 60 * 60;
+    const expiresAtEpochSeconds = nowSeconds + DEVICE_CREDENTIAL_TTL_SECONDS;
     let credential: string;
     try {
       credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce, nowSeconds);
