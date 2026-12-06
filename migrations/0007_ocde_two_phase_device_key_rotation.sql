@@ -28,6 +28,7 @@ CREATE TABLE ocde_device_key_rotations (
   candidate_credential_version INTEGER,
   candidate_credential_expires_at_epoch_seconds INTEGER,
   activation_nonce_hash TEXT,
+  activation_nonce TEXT,
   activation_issued_at_epoch_ms INTEGER,
   activated_at_epoch_ms INTEGER,
   old_credential_serial TEXT,
