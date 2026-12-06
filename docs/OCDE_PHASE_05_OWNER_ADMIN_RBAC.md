@@ -1,11 +1,14 @@
 # BERKAH POS OCDE — PHASE 05 REPORT
 
 **Phase:** 05 — Owner Admin Authentication And RBAC  
-**Status:** Implementation prepared; CI and production infrastructure verification pending  
+**Status:** PASS WITH NON-BLOCKING WARNINGS — source implementation and PR CI passed; production infrastructure remains unprovisioned/unverified  
 **Date:** 6 December 2026  
 **Repository:** `berkah-pos/Berkahtigaputeri`  
 **Base:** `main`  
-**Working branch:** `feat/ocde-phase-05-owner-admin-rbac`
+**Working branch:** `feat/ocde-phase-05-owner-admin-rbac`  
+**Website main baseline:** `002164f33d79d597de4639f9f5471c71df1d92b1`  
+**Android main observed head:** `7350d234b76bdcff6acd168f03098c7db918ff68`  
+**Phase 05 branch head / PR #39:** `1e3b9749ab20ff6a6782d3f78ef3f2900a54df33`
 
 ## 1. Scope and architecture boundary
 
@@ -53,12 +56,13 @@ Added `tests/ocde-admin-rbac.test.mjs`, which exercises the actual Pages Functio
 2. Owner cannot approve a device belonging to a different merchant.
 3. Owner cannot issue invitations or transfer authority in another merchant.
 4. Manager can read device status only in its own merchant.
-5. Manager cannot create stores, issue invitations, approve/deny/revoke devices, or transfer authority.
-6. Manager can read administrative audit only inside its own merchant.
-7. Owner can issue an invitation within its own merchant.
-8. Mutating requests without the matching CSRF token fail closed.
-9. Cross-origin login attempts are rejected before password processing.
-10. Platform administrator retains platform-wide merchant access.
+5. Manager cannot issue invitations or approve devices.  
+6. Manager cannot create stores, issue invitations, approve/deny/revoke devices, or transfer authority.
+7. Manager can read administrative audit only inside its own merchant.
+8. Owner can issue an invitation within its own merchant.
+9. Mutating requests without the matching CSRF token fail closed.
+10. Cross-origin login attempts are rejected before password processing.
+11. Platform administrator retains platform-wide merchant access.
 
 The suite is wired into `npm run check:site` through `npm run test:ocde-auth`. CI results must be checked on the pull request before calling the phase green. The D1 double verifies request-path authorization and absence of writes on denied requests; it does not replace a provisioned-D1 concurrency or deployment integration test.
 
@@ -106,7 +110,7 @@ No MFA or password-reset implementation was present in the inspected provider, s
 
 ## 8. Remaining verification and limitations
 
-- Pull-request CI must pass, including dependency installation/audit, Astro build, static validation, contrast validation, and the new authorization tests.
+- Pull-request validation passed on GitHub Actions run [#99](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47600387502) for branch head `1e3b9749ab20ff6a6782d3f78ef3f2900a54df33`.
 - A provisioned Preview D1 environment is still needed for real D1 integration testing. Current repository evidence does not establish that Preview/Production D1 bindings or secrets exist.
 - Concurrent invitation consumption and authority handover remain separate protocol-hardening issues already identified in the Phase 03 contract; this phase does not claim to resolve them.
 - Current admin source does not provide a full Owner/Manager account invitation and password-recovery UI. This phase defines and enforces existing membership roles; it does not invent another authentication provider.
@@ -114,9 +118,20 @@ No MFA or password-reset implementation was present in the inspected provider, s
 
 ## 9. Phase gate
 
-The code-level gate is considered satisfied only when CI passes:
-- Cross-merchant admin IDOR tests return a fail-closed response with no mutation.
-- All Owner-only endpoint guards are enforced in the server handler.
+The code-level gate passed:
+- Cross-merchant admin IDOR tests returned fail-closed responses with no mutation.
+- Owner-only endpoint guards are enforced in the server handler.
 - Manager membership remains read-only for status/audit.
 
-Production enrollment is **not enabled or verified** until D1, bootstrap, and issuer-secret provisioning and non-browser API integration checks are completed. No Phase 06 work is included.
+**Exact CI commands and results (GitHub Actions run #99):**
+
+| Command / step | Result |
+|---|---|
+| `python3 .github/scripts/check-actions-security.py` | PASS |
+| `node --version` | `v22.23.5` |
+| `npm ci --no-audit --no-fund` | PASS |
+| `npm audit --audit-level=high` | PASS — 0 vulnerabilities |
+| `npm run build` | PASS — 11 Astro pages built |
+| `npm run check:site` | PASS — 11/11 OCDE tests; 10 pages and 3 assets validated; all configured text pairs pass WCAG AA contrast |
+
+**Phase 06 permitted: YES** for the next source phase. This is not production enrollment approval: production/Preview enrollment is **not enabled or verified** until D1, bootstrap, and issuer-key provisioning plus non-browser API integration checks are completed. No Phase 06 implementation is included in this report.
