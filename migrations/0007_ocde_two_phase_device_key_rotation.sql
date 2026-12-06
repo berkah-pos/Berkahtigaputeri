@@ -43,7 +43,7 @@ CREATE INDEX index_ocde_key_rotations_device_status
 CREATE UNIQUE INDEX index_ocde_key_rotations_one_open_per_device
   ON ocde_device_key_rotations(device_id)
   WHERE rotation_status IN (
-    'CHALLENGE_ISSUED', 'PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED'
+    'PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED'
   );
 
 -- Activation is a single database state transition. The trigger atomically swaps the current
