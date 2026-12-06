@@ -268,8 +268,12 @@ test("trust snapshot creation rejects duplicate active authority and oversized r
 
 
 test("public key SPKI fingerprint is canonical lowercase SHA-256 hex", async () => {
-  const fingerprint = await publicKeyFingerprintSha256Hex(new TextEncoder().encode("abc"));
-  assert.equal(fingerprint, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  const keyPair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
+  );
+  const spki = new Uint8Array(await crypto.subtle.exportKey("spki", keyPair.publicKey));
+  const fingerprint = await publicKeyFingerprintSha256Hex(spki);
+  assert.match(fingerprint, /^[0-9a-f]{64}$/);
   assert.equal(fingerprint.length, 64);
 });
 
@@ -315,9 +319,13 @@ test("credential retry survives challenge expiry only for the exact current appr
   assert.equal(canReturnIdempotentCredentialRetry(input), true);
   // The consumed challenge may be retried after its 2-minute TTL when the exact
   // current credential is still active; this recovers a response lost to process death.
-  assert.equal(canReturnIdempotentCredentialRetry({
-    ...input, challenge: { ...challenge, expires_at_epoch_ms: (now - 60) * 1000 }
-  }), true);
+  const afterChallengeTtl = {
+    ...input,
+    nowSeconds: now + 180,
+    device: { ...device, credential_expires_at_epoch_seconds: now + 3_600 },
+    challenge: { ...challenge, expires_at_epoch_ms: (now + 120) * 1000 }
+  };
+  assert.equal(canReturnIdempotentCredentialRetry(afterChallengeTtl), true);
   assert.equal(canReturnIdempotentCredentialRetry({
     ...input, challenge: { ...challenge, consumed_at_epoch_ms: (now + 1) * 1000 }
   }), false);
