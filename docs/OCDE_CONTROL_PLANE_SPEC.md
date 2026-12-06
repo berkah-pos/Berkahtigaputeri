@@ -95,7 +95,7 @@ Credential canonicalization and signature format must be shared with Android by 
 
 Astro remains `output: static`; Pages Functions can coexist under `functions/`. D1 is accessed through an explicit `DB` binding. Owner provisioning is required:
 1. Create the dedicated D1 database.
-2. Apply migrations `0001` through `0004` in order.
+2. Apply migrations `0001` through `0005` in order, checking the D1 migration ledger first.
 3. Add D1 `DB` binding to production and preview Pages environments.
 4. Add `OCDE_ISSUER_PRIVATE_JWK_JSON`, `OCDE_ISSUER_KEY_ID` and temporary `OCDE_BOOTSTRAP_SECRET` to the appropriate Pages environment.
 5. Pin matching public-only issuer JWK/key ID into Android build configuration; never expose the private JWK.
