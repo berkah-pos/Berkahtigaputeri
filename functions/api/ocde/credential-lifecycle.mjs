@@ -6,6 +6,14 @@ export const DEVICE_CREDENTIAL_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const DEVICE_CREDENTIAL_RENEWAL_WINDOW_SECONDS = 24 * 60 * 60;
 export const TRUST_SNAPSHOT_TTL_SECONDS = 5 * 60;
 export const MAX_TRUSTED_DEVICES = 128;
+export const REVOCATION_REASON_CODES = new Set([
+  "OWNER_REVOKED_TERMINAL",
+  "DEVICE_LOST",
+  "DEVICE_REPLACED",
+  "SECURITY_COMPROMISE",
+  "POLICY_VIOLATION",
+  "LEGACY_REVOCATION_REASON_UNRECORDED"
+]);
 
 export async function publicKeyFingerprintSha256Hex(spkiBytes) {
   if (!(spkiBytes instanceof Uint8Array) || spkiBytes.length < 64 || spkiBytes.length > 256) {
@@ -177,16 +185,44 @@ export function createTrustSnapshotClaims({
   if (devices.length > MAX_TRUSTED_DEVICES) {
     throw new Error("Store device roster exceeds the supported limit.");
   }
-  const entries = devices.map((row) => ({
-    device_id: row.id,
-    installation_id: row.installation_id,
-    status: effectiveDeviceStatus(row),
-    device_role: row.device_role,
-    authority_epoch: row.authority_epoch,
-    device_key_sha256: row.public_key_fingerprint_sha256,
-    credential_serial: row.credential_serial ?? null,
-    credential_version: row.credential_version ?? 0
-  }));
+  const entries = devices.map((row) => {
+    const status = effectiveDeviceStatus(row);
+    const revoked = status === "REVOKED";
+    const reasonCode = revoked ? row.revocation_reason_code : null;
+    const revocationVersion = revoked ? row.revocation_version : null;
+    const effectiveAtMillis = revoked
+      ? (row.revocation_effective_at_epoch_ms ?? row.revoked_at_epoch_ms)
+      : null;
+    const credentialVersion = row.credential_version ?? 0;
+    if (revoked) {
+      if (!REVOCATION_REASON_CODES.has(reasonCode) ||
+          !Number.isSafeInteger(revocationVersion) || revocationVersion < 1 ||
+          revocationVersion > store.trust_version ||
+          !Number.isSafeInteger(effectiveAtMillis) || effectiveAtMillis < 1 ||
+          Math.floor(effectiveAtMillis / 1000) > nowSeconds + 60 ||
+          !/^[a-f0-9]{64}$/.test(row.public_key_fingerprint_sha256 ?? "") ||
+          (credentialVersion > 0 &&
+            (typeof row.credential_serial !== "string" ||
+              !/^[A-Za-z0-9_-]{32,64}$/.test(row.credential_serial)))) {
+        throw new Error("Revoked device is missing a valid signed revocation binding.");
+      }
+    }
+    return {
+      device_id: row.id,
+      installation_id: row.installation_id,
+      status,
+      device_role: row.device_role,
+      authority_epoch: row.authority_epoch,
+      device_key_sha256: row.public_key_fingerprint_sha256,
+      credential_serial: row.credential_serial ?? null,
+      credential_version: credentialVersion,
+      revocation_reason_code: revoked ? reasonCode : null,
+      revocation_version: revoked ? revocationVersion : null,
+      revocation_effective_at_epoch_seconds: revoked
+        ? Math.floor(effectiveAtMillis / 1000)
+        : null
+    };
+  });
   const activeAuthorities = entries.filter(
     (entry) => entry.status === "APPROVED" && entry.device_role === "INVENTORY_AUTHORITY"
   );
