@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { webcrypto } from "node:crypto";
+import {
+  DEVICE_CREDENTIAL_AUDIENCE,
+  TRUST_SNAPSHOT_AUDIENCE,
+  createDeviceCredentialClaims,
+  createTrustSnapshotClaims,
+  effectiveDeviceStatus,
+  isCredentialAuthorizedBySnapshot,
+  signEs256Jws
+} from "../functions/api/ocde/credential-lifecycle.mjs";
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+const ISSUER = "https://berkahtigaputeri.co.id";
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const decode = (value) => JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+
+async function makeIssuer() {
+  const pair = await webcrypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
+  );
+  const privateJwk = await webcrypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await webcrypto.subtle.exportKey("jwk", pair.publicKey);
+  return { pair, privateJwk, publicJwk };
+}
+
+async function verifyJws(jws, publicKey) {
+  const parts = jws.split(".");
+  assert.equal(parts.length, 3);
+  return webcrypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    publicKey,
+    new Uint8Array(Buffer.from(parts[2], "base64url")),
+    new TextEncoder().encode(parts[0] + "." + parts[1])
+  );
+}
+
+function sampleDevice(overrides = {}) {
+  return {
+    id: "device-00000001",
+    merchant_id: "merchant-0001",
+    store_id: "store-000001",
+    installation_id: "install-0000001",
+    status: "APPROVED",
+    suspended_at_epoch_ms: null,
+    device_role: "POS_REPLICA",
+    authority_epoch: 7,
+    public_key_fingerprint_sha256: "fingerprint-abc123",
+    credential_serial: "serial-0000001",
+    credential_version: 1,
+    ...overrides
+  };
+}
+
+function sampleStore(overrides = {}) {
+  return {
+    authority_device_id: "authority-00001",
+    authority_epoch: 7,
+    trust_version: 12,
+    ...overrides
+  };
+}
+
+test("issued credential is issuer-signed, short-lived, key-bound and role-capability scoped", async () => {
+  const issuer = await makeIssuer();
+  const now = 1_800_000_000;
+  const device = sampleDevice();
+  const claims = await createDeviceCredentialClaims({
+    device,
+    serial: device.credential_serial,
+    challengeId: "challenge-000001",
+    nonceHash: "nonce-hash-000001",
+    nowSeconds: now,
+    credentialVersion: device.credential_version
+  });
+  const jws = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "JWT",
+    claims
+  });
+  assert.equal(await verifyJws(jws, issuer.pair.publicKey), true);
+  const parts = jws.split(".");
+  assert.equal(decode(parts[0]).alg, "ES256");
+  assert.equal(decode(parts[0]).kid, "ocde-issuer-test");
+  const payload = decode(parts[1]);
+  assert.equal(payload.iss, ISSUER);
+  assert.equal(payload.aud, DEVICE_CREDENTIAL_AUDIENCE);
+  assert.equal(payload.sub, device.id);
+  assert.equal(payload.jti, device.credential_serial);
+  assert.equal(payload.store_id, device.store_id);
+  assert.equal(payload.device_key_sha256, device.public_key_fingerprint_sha256);
+  assert.equal(payload.authority_epoch, 7);
+  assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60);
+  assert.deepEqual(payload.capabilities, ["READ_CATALOG", "READ_STOCK_PROJECTION", "SUBMIT_STOCK_COMMAND"]);
+});
+
+test("issuer refuses to issue for pending, suspended, or revoked devices", async () => {
+  const base = sampleDevice();
+  for (const device of [
+    { ...base, status: "PENDING_APPROVAL" },
+    { ...base, suspended_at_epoch_ms: Date.now() },
+    { ...base, status: "REVOKED" }
+  ]) {
+    await assert.rejects(() => createDeviceCredentialClaims({
+      device,
+      serial: "new-serial",
+      challengeId: "challenge-000001",
+      nonceHash: "nonce-hash-000001",
+      nowSeconds: 1_800_000_000,
+      credentialVersion: 2
+    }));
+  }
+});
+
+test("trust snapshot is issuer-signed, scoped and includes only bounded identity metadata", async () => {
+  const issuer = await makeIssuer();
+  const now = 1_800_000_000;
+  const authority = sampleDevice({
+    id: "authority-00001",
+    device_role: "INVENTORY_AUTHORITY",
+    credential_serial: "authority-serial",
+    public_key_fingerprint_sha256: "authority-fingerprint"
+  });
+  const replica = sampleDevice();
+  const claims = createTrustSnapshotClaims({
+    requester: replica,
+    store: sampleStore(),
+    devices: [authority, replica],
+    challengeId: "status-challenge-001",
+    nonceHash: "status-nonce-hash",
+    nowSeconds: now
+  });
+  const jws = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "ocde-trust-snapshot+jwt",
+    claims
+  });
+  assert.equal(await verifyJws(jws, issuer.pair.publicKey), true);
+  const parts = jws.split(".");
+  assert.equal(decode(parts[0]).typ, "ocde-trust-snapshot+jwt");
+  const payload = decode(parts[1]);
+  assert.equal(payload.aud, TRUST_SNAPSHOT_AUDIENCE);
+  assert.equal(payload.trust_version, 12);
+  assert.equal(payload.authority_device_id, authority.id);
+  assert.equal(payload.devices.length, 2);
+  assert.equal(payload.exp - payload.iat, 300);
+  assert.equal("stock" in payload, false);
+  assert.equal("transactions" in payload, false);
+  assert.equal("sales" in payload, false);
+});
+
+test("forged or modified token fails issuer signature verification", async () => {
+  const issuer = await makeIssuer();
+  const token = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "JWT",
+    claims: { iss: ISSUER, sub: "device-00000001", exp: 1_800_000_100 }
+  });
+  assert.equal(await verifyJws(token, issuer.pair.publicKey), true);
+  const parts = token.split(".");
+  const tampered = parts[0] + "." + encode({ iss: ISSUER, sub: "device-forged", exp: 1_800_000_100 }) + "." + parts[2];
+  assert.equal(await verifyJws(tampered, issuer.pair.publicKey), false);
+  assert.equal(await verifyJws(token + "x", issuer.pair.publicKey), false);
+});
+
+test("signed trust state authorizes only matching approved serial, role, store and epoch", () => {
+  const now = 1_800_000_000;
+  const device = sampleDevice();
+  const snapshot = {
+    iss: ISSUER,
+    aud: TRUST_SNAPSHOT_AUDIENCE,
+    merchant_id: device.merchant_id,
+    store_id: device.store_id,
+    authority_epoch: 7,
+    iat: now,
+    nbf: now,
+    exp: now + 300,
+    devices: [{
+      device_id: device.id,
+      installation_id: device.installation_id,
+      status: "APPROVED",
+      device_role: device.device_role,
+      authority_epoch: 7,
+      device_key_sha256: device.public_key_fingerprint_sha256,
+      credential_serial: device.credential_serial,
+      credential_version: device.credential_version
+    }]
+  };
+  const credential = {
+    iss: ISSUER,
+    aud: DEVICE_CREDENTIAL_AUDIENCE,
+    sub: device.id,
+    jti: device.credential_serial,
+    installation_id: device.installation_id,
+    merchant_id: device.merchant_id,
+    store_id: device.store_id,
+    device_role: device.device_role,
+    device_key_sha256: device.public_key_fingerprint_sha256,
+    authority_epoch: 7,
+    credential_version: 1,
+    capabilities: ["READ_CATALOG", "READ_STOCK_PROJECTION", "SUBMIT_STOCK_COMMAND"],
+    iat: now - 1,
+    nbf: now - 1,
+    exp: now + 100
+  };
+  const input = {
+    credential, snapshot, nowSeconds: now,
+    expectedMerchantId: device.merchant_id,
+    expectedStoreId: device.store_id,
+    expectedDeviceId: device.id,
+    expectedInstallationId: device.installation_id,
+    expectedRole: device.device_role,
+    expectedFingerprint: device.public_key_fingerprint_sha256
+  };
+  assert.equal(isCredentialAuthorizedBySnapshot(input), true);
+  assert.equal(isCredentialAuthorizedBySnapshot({ ...input, nowSeconds: now + 301 }), false);
+  assert.equal(isCredentialAuthorizedBySnapshot({ ...input, expectedStoreId: "store-foreign" }), false);
+  assert.equal(isCredentialAuthorizedBySnapshot({ ...input, expectedRole: "INVENTORY_AUTHORITY" }), false);
+  assert.equal(isCredentialAuthorizedBySnapshot({ ...input, expectedFingerprint: "forged" }), false);
+  assert.equal(isCredentialAuthorizedBySnapshot({
+    ...input,
+    snapshot: { ...snapshot, devices: [{ ...snapshot.devices[0], status: "REVOKED" }] }
+  }), false);
+  assert.equal(isCredentialAuthorizedBySnapshot({
+    ...input,
+    snapshot: { ...snapshot, devices: [{ ...snapshot.devices[0], credential_serial: "rotated-serial" }] }
+  }), false);
+  assert.equal(isCredentialAuthorizedBySnapshot({
+    ...input,
+    credential: { ...credential, authority_epoch: 6 }
+  }), false);
+});
+
+test("trust snapshot creation rejects duplicate active authority and oversized rosters", () => {
+  const requester = sampleDevice();
+  const authority = sampleDevice({ id: "authority-00001", device_role: "INVENTORY_AUTHORITY" });
+  assert.throws(() => createTrustSnapshotClaims({
+    requester,
+    store: sampleStore(),
+    devices: [authority, { ...authority, id: "authority-00002" }],
+    challengeId: "challenge-000001",
+    nonceHash: "nonce-hash",
+    nowSeconds: 1_800_000_000
+  }));
+  assert.throws(() => createTrustSnapshotClaims({
+    requester,
+    store: sampleStore(),
+    devices: Array.from({ length: 129 }, (_, index) =>
+      sampleDevice({ id: "device-" + String(index).padStart(8, "0") })
+    ),
+    challengeId: "challenge-000001",
+    nonceHash: "nonce-hash",
+    nowSeconds: 1_800_000_000
+  }));
+});
+
+test("suspension remains a distinct effective state without changing legacy status enum", () => {
+  assert.equal(effectiveDeviceStatus(sampleDevice()), "APPROVED");
+  assert.equal(effectiveDeviceStatus(sampleDevice({ suspended_at_epoch_ms: 10 })), "SUSPENDED");
+  assert.equal(effectiveDeviceStatus(sampleDevice({ status: "REVOKED", suspended_at_epoch_ms: null })), "REVOKED");
+});
