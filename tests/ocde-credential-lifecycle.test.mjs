@@ -305,6 +305,7 @@ test("credential retry is idempotent only for the current approved and unexpired
     device_id: device.id,
     installation_id: device.installation_id,
     purpose: "CREDENTIAL",
+    expires_at_epoch_ms: (now + 120) * 1000,
     consumed_at_epoch_ms: now * 1000 - 1
   };
   const input = {
@@ -332,6 +333,9 @@ test("credential retry is idempotent only for the current approved and unexpired
   }), false);
   assert.equal(canReturnIdempotentCredentialRetry({
     ...input, device: { ...device, credential_expires_at_epoch_seconds: now }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, expires_at_epoch_ms: (now - 1) * 1000 }
   }), false);
 });
 
