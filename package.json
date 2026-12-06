@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.23.4" },
-  "scripts": { "dev": "astro dev", "build": "astro build", "preview": "astro preview", "check:site": "node scripts/validate-site.mjs && node scripts/check-text-contrast.mjs" },
+  "scripts": { "dev": "astro dev", "build": "astro build", "preview": "astro preview", "test:ocde-auth": "node --experimental-strip-types --test tests/ocde-admin-rbac.test.mjs", "check:site": "npm run test:ocde-auth && node scripts/validate-site.mjs && node scripts/check-text-contrast.mjs" },
   "dependencies": { "astro": "7.4.13" }
 }
