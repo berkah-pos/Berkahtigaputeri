@@ -1,4 +1,5 @@
 import { canAccessMerchantAction } from "./authorization.mjs";
+import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 
 interface D1Result<T = unknown> {
   success: boolean;
@@ -266,34 +267,33 @@ async function verifyDeviceProof(
     return false;
   }
 }
-async function issueDeviceCredential(env: Env, device: DeviceRow, keyId: string): Promise<string> {
+async function issueDeviceCredential(
+  env: Env,
+  device: DeviceRow,
+  keyId: string,
+  challengeId: string,
+  challengeNonceSha256: string
+): Promise<{ jws: string; serial: string; credentialVersion: number }> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
     throw new Error("Issuer signing key belum dikonfigurasi.");
   }
-  const jwk = JSON.parse(env.OCDE_ISSUER_PRIVATE_JWK_JSON) as JsonWebKey;
-  const privateKey = await crypto.subtle.importKey(
-    "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+  const signer = new CloudflareEs256DeviceCredentialSigner(
+    env.OCDE_ISSUER_PRIVATE_JWK_JSON,
+    keyId
   );
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64Url(encoder.encode(JSON.stringify({ alg: "ES256", typ: "JWT", kid: keyId })));
-  const payload = base64Url(encoder.encode(JSON.stringify({
-    iss: "https://berkahtigaputeri.co.id",
-    sub: device.id,
-    merchant_id: device.merchant_id,
-    store_id: device.store_id,
-    device_role: device.device_role,
-    authority_epoch: device.authority_epoch,
-    device_key_sha256: device.public_key_fingerprint_sha256,
-    installation_id: device.installation_id,
-    protocol_version: 1,
-    iat: now,
-    exp: now + 60 * 60 * 24 * 30
-  })));
-  const input = `${header}.${payload}`;
-  const signature = new Uint8Array(await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, privateKey, encoder.encode(input)
-  ));
-  return `${input}.${base64Url(signature)}`;
+  return signer.sign({
+    deviceId: device.id,
+    merchantId: device.merchant_id,
+    storeId: device.store_id,
+    installationId: device.installation_id ?? "",
+    deviceRole: device.device_role,
+    publicKeyFingerprintSha256: device.public_key_fingerprint_sha256,
+    authorityEpoch: device.authority_epoch,
+    credentialVersion: 1,
+    challengeId,
+    challengeNonceSha256,
+    issuedAtEpochSeconds: Math.floor(Date.now() / 1000)
+  });
 }
 function publicDevice(row: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -652,13 +652,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
     if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
-    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
-    let credential: string;
+    const keyId = env.OCDE_ISSUER_KEY_ID;
+    if (!keyId) return fail("Issuer key ID belum dikonfigurasi.", 503);
+    let issuedCredential: { jws: string; serial: string; credentialVersion: number };
     try {
-      credential = await issueDeviceCredential(env, device, keyId);
+      issuedCredential = await issueDeviceCredential(env, device, keyId, challengeId, await sha256Url(nonce));
     } catch {
       return fail("Issuer signing key belum dikonfigurasi. Coba kembali setelah control plane siap.", 503);
     }
+    const credential = issuedCredential.jws;
     const saved = await db.prepare(`
       UPDATE ocde_devices SET credential_jws = ?, credential_key_id = ?, updated_at_epoch_ms = ?
       WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
@@ -674,6 +676,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       ok: true,
       credentialJws: credential,
       credentialKeyId: keyId,
+      credentialSerial: issuedCredential.serial,
+      credentialVersion: issuedCredential.credentialVersion,
       deviceKeySha256: device.public_key_fingerprint_sha256,
       trustBundle: (trust.results ?? []).map((entry) => ({
         deviceId: entry.id,
