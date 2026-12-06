@@ -33,14 +33,26 @@ CREATE INDEX index_ocde_devices_store_revocation_version
 -- Revocation is permanent. An Owner may replace/re-enrol the device, but cannot silently
 -- reactivate the same revoked identity or mutate its signed reason/version/effective time.
 CREATE TRIGGER ocde_device_revocation_is_immutable
-BEFORE UPDATE OF status, revocation_reason_code, revocation_version,
-  revocation_effective_at_epoch_ms ON ocde_devices
+BEFORE UPDATE OF id, merchant_id, store_id, installation_id, status, device_role,
+  authority_epoch, credential_serial, credential_version, public_key_fingerprint_sha256,
+  revocation_reason_code, revocation_version, revocation_effective_at_epoch_ms,
+  revoked_at_epoch_ms ON ocde_devices
 FOR EACH ROW
 WHEN OLD.status = 'REVOKED' AND (
-  NEW.status <> 'REVOKED'
+  NEW.id IS NOT OLD.id
+  OR NEW.merchant_id IS NOT OLD.merchant_id
+  OR NEW.store_id IS NOT OLD.store_id
+  OR NEW.installation_id IS NOT OLD.installation_id
+  OR NEW.status <> 'REVOKED'
+  OR NEW.device_role IS NOT OLD.device_role
+  OR NEW.authority_epoch IS NOT OLD.authority_epoch
+  OR NEW.credential_serial IS NOT OLD.credential_serial
+  OR NEW.credential_version IS NOT OLD.credential_version
+  OR NEW.public_key_fingerprint_sha256 IS NOT OLD.public_key_fingerprint_sha256
   OR NEW.revocation_reason_code IS NOT OLD.revocation_reason_code
   OR (OLD.revocation_version IS NOT NULL AND NEW.revocation_version IS NOT OLD.revocation_version)
   OR NEW.revocation_effective_at_epoch_ms IS NOT OLD.revocation_effective_at_epoch_ms
+  OR NEW.revoked_at_epoch_ms IS NOT OLD.revoked_at_epoch_ms
 )
 BEGIN
   SELECT RAISE(ABORT, 'OCDE_DEVICE_REVOCATION_IS_IMMUTABLE');

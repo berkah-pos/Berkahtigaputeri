@@ -23,6 +23,7 @@ function openDatabase({ trustVersion = 0, includeLegacyRevoked = false } = {}) {
       id TEXT NOT NULL PRIMARY KEY,
       merchant_id TEXT NOT NULL,
       store_id TEXT NOT NULL,
+      installation_id TEXT NOT NULL DEFAULT 'installation-default-01',
       status TEXT NOT NULL,
       device_role TEXT NOT NULL,
       authority_epoch INTEGER NOT NULL DEFAULT 0,
@@ -203,6 +204,52 @@ test("a revoked identity cannot be reactivated or have its signed reason/version
     );
     assert.throws(
       () => db.prepare("UPDATE ocde_devices SET revocation_effective_at_epoch_ms = 3000 WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET credential_serial = ? WHERE id = ?")
+        .run("c".repeat(32), "device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET credential_version = credential_version + 1 WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET public_key_fingerprint_sha256 = ? WHERE id = ?")
+        .run("d".repeat(64), "device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET installation_id = 'replacement-installation' WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET authority_epoch = authority_epoch + 1 WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET device_role = 'INVENTORY_AUTHORITY' WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET merchant_id = 'merchant-0002' WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET store_id = 'store-000002' WHERE id = ?")
+        .run("device-immutable-01"),
+      /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
+    );
+    assert.throws(
+      () => db.prepare("UPDATE ocde_devices SET revoked_at_epoch_ms = 3000 WHERE id = ?")
         .run("device-immutable-01"),
       /OCDE_DEVICE_REVOCATION_IS_IMMUTABLE/
     );
