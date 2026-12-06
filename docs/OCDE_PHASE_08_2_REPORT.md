@@ -155,3 +155,54 @@ No Cloudflare secret/variable was changed, no D1 migration was applied, and no p
 - Gate 3: readiness probe and provisioning contract implemented; actual Cloudflare Preview/Production D1 and signer readiness remain **NOT VERIFIED**.
 
 **Part 08.2 remains open.** Keep PR #69 and #43 unmerged. Do not begin Part 08.3 until the latest Android CI passes, the Preview and Production health endpoints return HTTP 200 with all checks true, and one physical terminal completes a full Owner-approved rotation including process-interruption recovery.
+
+
+---
+
+## Follow-up execution addendum — 6 December 2026, 20:10 WIB
+
+This addendum supersedes earlier source and CI status where newer evidence is listed below.
+
+### Strict issuer credential signing integration
+
+- The strict CloudflareEs256DeviceCredentialSigner contract from the Phase 08.1 website work is now included in this Phase 08.2 branch at functions/api/ocde/credential-profile.ts; the branch does not require the separate website PR #42 to be merged first.
+- Both normal issuance/renewal and two-phase rotation preparation now use that signer. The signer validates P-256 JWK shape, allowed fields, 32-byte canonical base64url coordinates, configured key ID, and exact role-derived capabilities.
+- The signer generates the credential serial. The D1 credential_serial, credential response serial, and signed JWS jti are now the same returned value; the previous independently generated serial path was removed.
+- Issuance and trust-snapshot signing now fail closed when OCDE_ISSUER_KEY_ID is missing or invalid. The former fallback key ID is not used for issuance.
+- The health probe instantiates the same strict signer configuration validator, in addition to checking the configured public-only key coordinates against the private key. It returns only booleans, never JWK material.
+- Added the strict credential profile test suite to Website CI.
+
+### Website CI evidence
+
+- Latest validated source head: 2557fe767227ecff11d38ef9918a983a83975079.
+- Website CI #100: [workflow run](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47652936930) — **PASS**.
+- The CI log confirms **32 tests passed, 0 failed** across Owner/RBAC, enrollment, credential lifecycle and strict credential profile suites.
+- Astro build completed with 11 pages; npm audit reported 0 vulnerabilities; GitHub Actions security policy, production site validation, and WCAG text-contrast validation passed.
+
+### Android recovery and instrumentation additions
+
+- The manual Settings action now resumes a persisted ACTIVATION_PROVED rotation directly through the activation recovery path. It no longer resubmits the proof to the initial request endpoint after server activation may already have occurred.
+- Added emulator instrumentation tests for credential issuance journal persistence and full dual-key rotation journal persistence, using ephemeral Android Keystore keys and no private-key export.
+- Added a push trigger for the Part 08.2 branch to the existing hosted API 36 emulator instrumentation workflow. It uses the repository's GitHub-hosted emulator; no browser automation is involved.
+- Android source head after these changes: dc102fba4cc573ef879fd6e1f8056c20385056fb.
+- Android CI #522: [workflow run](https://github.com/berkah-pos/btp/actions/runs/47653340234).
+- POS/Room and journal instrumentation #364: [workflow run](https://github.com/berkah-pos/btp/actions/runs/47653366398).
+- Both Android workflows were still running when this addendum was written. No result is claimed until their latest job conclusions and the emulator test report are inspected.
+
+### Cloudflare runtime gate
+
+- The previously recorded Preview deployment was for the earlier source head ae6e490709723599936b9261a1151ca19d5c6c73. A deployment of the newer strict-signer head is not independently confirmed here.
+- Preview GET /api/ocde/health and Production GET /api/ocde/health were both attempted. DNS resolution was unavailable from this execution environment, so neither HTTP status nor readiness booleans could be observed. This is an execution-environment reachability limitation, not evidence that either service returned an application error.
+- No Cloudflare secret, variable, Pages binding, D1 migration, or Production deployment was changed from this execution.
+- Migrations 0006–0007 remain documented and covered by the previously reported synthetic SQLite smoke check only. Live D1 migration state is still not verified.
+- No physical Android terminal completed the Owner-approved rotation flow in this execution.
+
+### Updated exit decision
+
+| Gate | Current evidence | Status |
+|---|---|---|
+| Owner-approved two-phase key rotation | Android and website source implemented; Android latest CI and emulator run pending; no physical terminal exercise | **INCOMPLETE** |
+| Durable issuance and rotation recovery | DataStore journals, retry rules, manual activation recovery, website 32-test suite; Android CI/emulator run pending | **SOURCE COMPLETE; ANDROID VALIDATION PENDING** |
+| Preview/Production infrastructure | Readiness endpoint implemented; deployed HTTP 200 responses and D1/signer configuration not observed | **BLOCKED / NOT VERIFIED** |
+
+**Overall Part 08.2 remains open.** Keep Android PR #69 and website PR #43 unmerged. Do not start Part 08.3 or Phase 09 in this execution. Closure still requires current-head Android CI and emulator instrumentation PASS, HTTP 200 with all readiness checks true in both Preview and Production, and one physical terminal completing Owner approval, two-phase key rotation, and interruption recovery.
