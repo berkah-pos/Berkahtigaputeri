@@ -58,20 +58,59 @@ function base64Url(bytes) {
   return btoa(raw).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function parsePrivateJwk(value) {
-  const jwk = JSON.parse(value);
-  if (jwk.kty !== "EC" || jwk.crv !== "P-256" || typeof jwk.d !== "string" ||
-      typeof jwk.x !== "string" || typeof jwk.y !== "string") {
+function parsePrivateJwk(value, keyId) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 4096) {
+    throw new Error("Issuer signing key configuration is invalid.");
+  }
+  const parsed = JSON.parse(value);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Issuer signing key configuration is invalid.");
+  }
+  const jwk = parsed;
+  const allowedFields = new Set([
+    "kty", "crv", "x", "y", "d", "key_ops", "ext", "alg", "use", "kid"
+  ]);
+  if (Object.keys(jwk).some((field) => !allowedFields.has(field)) ||
+      jwk.kty !== "EC" || jwk.crv !== "P-256" ||
+      typeof jwk.d !== "string" || typeof jwk.x !== "string" || typeof jwk.y !== "string") {
     throw new Error("Issuer key must be a private P-256 EC JWK.");
+  }
+  for (const coordinate of [jwk.d, jwk.x, jwk.y]) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(coordinate)) {
+      throw new Error("Issuer key material is malformed.");
+    }
+    const binary = atob(coordinate.replace(/-/g, "+").replace(/_/g, "/") + "=");
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    if (bytes.byteLength !== 32 || base64Url(bytes) !== coordinate) {
+      throw new Error("Issuer key material is malformed.");
+    }
+  }
+  if (jwk.kid !== undefined && jwk.kid !== keyId) {
+    throw new Error("Issuer private JWK key ID does not match the configured key ID.");
+  }
+  if (jwk.key_ops !== undefined &&
+      (!Array.isArray(jwk.key_ops) || jwk.key_ops.length !== 1 || jwk.key_ops[0] !== "sign")) {
+    throw new Error("Issuer key operations are invalid.");
+  }
+  if (jwk.ext !== undefined && jwk.ext !== true) {
+    throw new Error("Issuer key extractability metadata is invalid.");
+  }
+  if (jwk.use !== undefined && jwk.use !== "sig") {
+    throw new Error("Issuer key use is invalid.");
+  }
+  if (jwk.alg !== undefined && jwk.alg !== "ES256") {
+    throw new Error("Issuer key algorithm is invalid.");
   }
   return jwk;
 }
 
 export async function signEs256Jws({ privateJwkJson, keyId, typ, claims }) {
-  if (!privateJwkJson || !/^[A-Za-z0-9._-]{1,64}$/.test(keyId)) {
+  if (typeof keyId !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(keyId) ||
+      typeof typ !== "string" || !/^[A-Za-z0-9._+-]{1,64}$/.test(typ) ||
+      !privateJwkJson) {
     throw new Error("Issuer configuration is incomplete.");
   }
-  const jwk = parsePrivateJwk(privateJwkJson);
+  const jwk = parsePrivateJwk(privateJwkJson, keyId);
   const privateKey = await crypto.subtle.importKey(
     "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
   );
