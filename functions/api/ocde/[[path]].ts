@@ -273,7 +273,7 @@ async function issueDeviceCredential(
   keyId: string,
   challengeId: string,
   challengeNonceSha256: string
-): Promise<string> {
+): Promise<{ jws: string; serial: string; credentialVersion: number }> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
     throw new Error("Issuer signing key belum dikonfigurasi.");
   }
