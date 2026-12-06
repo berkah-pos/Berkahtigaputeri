@@ -90,10 +90,6 @@ async function sha256(value: string | Uint8Array): Promise<Uint8Array> {
 async function sha256Url(value: string | Uint8Array): Promise<string> {
   return base64Url(await sha256(value));
 }
-async function sha256Hex(value: string | Uint8Array): Promise<string> {
-  const digest = await sha256(value);
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 function randomToken(byteCount = 32): string {
   const bytes = new Uint8Array(byteCount);
   crypto.getRandomValues(bytes);
@@ -307,12 +303,13 @@ async function issueDeviceCredential(
   device: DeviceRow,
   serial: string,
   challengeId: string,
-  nonce: string
+  nonce: string,
+  issuedAtSeconds?: number
 ): Promise<string> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
     throw new Error("Issuer signing key belum dikonfigurasi.");
   }
-  const now = Math.floor(Date.now() / 1000);
+  const now = issuedAtSeconds ?? Math.floor(Date.now() / 1000);
   const claims = await createDeviceCredentialClaims({
     device,
     serial,
@@ -810,7 +807,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const expiresAtEpochSeconds = nowSeconds + 7 * 24 * 60 * 60;
     let credential: string;
     try {
-      credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce);
+      credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce, nowSeconds);
     } catch {
       return fail("Credential tidak dapat ditandatangani. Credential aktif sebelumnya tidak diubah.", 503);
     }
