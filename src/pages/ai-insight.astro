@@ -99,7 +99,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <ul>
             <li>Minimum 56 hari kalender lengkap dan berurutan.</li>
             <li>Membandingkan seasonal-naive, median hingga delapan observasi weekday yang sama, dan moving average tujuh hari.</li>
-            <li>Memilih kandidat melalui rolling-origin backtesting kronologis dan MAE pada empat jendela validasi mingguan.</li>
+            <li>Memilih kandidat melalui rolling-origin backtesting kronologis dan MAE. Pada ambang minimum 56 hari lengkap terdapat empat jendela validasi tujuh harian; jumlah jendela bertambah satu untuk setiap tambahan tujuh hari riwayat lengkap yang memungkinkan satu jendela validasi berikutnya.</li>
           </ul>
           <div class="ai-card__note">MAE mengukur kesalahan historis dalam Rupiah per hari, bukan persentase akurasi atau jaminan omzet.</div>
         </article>
