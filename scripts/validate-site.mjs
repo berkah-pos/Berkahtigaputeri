@@ -260,12 +260,12 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.5",
-    "Terakhir diperbarui:</strong> 5 Desember 2026",
+    "Versi:</strong> 1.6",
+    "Terakhir diperbarui:</strong> 6 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "tidak mengirim data POS lokal",
+    "Control plane tidak menyimpan data operasional POS",
     "File JSON tidak dienkripsi oleh aplikasi",
     "cadangan versi lama",
     "pemilih dokumen Android",
