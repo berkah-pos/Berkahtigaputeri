@@ -8,6 +8,9 @@ import {
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
   isCredentialAuthorizedBySnapshot,
+  isCredentialRenewalDue,
+  canReturnIdempotentCredentialRetry,
+  publicKeyFingerprintSha256Hex,
   signEs256Jws
 } from "../functions/api/ocde/credential-lifecycle.mjs";
 
@@ -47,7 +50,7 @@ function sampleDevice(overrides = {}) {
     suspended_at_epoch_ms: null,
     device_role: "POS_REPLICA",
     authority_epoch: 7,
-    public_key_fingerprint_sha256: "fingerprint-abc123",
+    public_key_fingerprint_sha256: "a".repeat(64),
     credential_serial: "serial-0000001",
     credential_version: 1,
     ...overrides
@@ -73,7 +76,10 @@ test("issued credential is issuer-signed, short-lived, key-bound and role-capabi
     challengeId: "challenge-000001",
     nonceHash: "nonce-hash-000001",
     nowSeconds: now,
-    credentialVersion: device.credential_version
+    credentialVersion: device.credential_version,
+    // Untrusted caller-supplied role/capabilities must not override the enrollment record.
+    requestedRole: "INVENTORY_AUTHORITY",
+    requestedCapabilities: ["WRITE_CANONICAL_STOCK", "ACCEPT_STOCK_COMMANDS"]
   });
   const jws = await signEs256Jws({
     privateJwkJson: JSON.stringify(issuer.privateJwk),
@@ -95,6 +101,7 @@ test("issued credential is issuer-signed, short-lived, key-bound and role-capabi
   assert.equal(payload.authority_epoch, 7);
   assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60);
   assert.deepEqual(payload.capabilities, ["READ_CATALOG", "READ_STOCK_PROJECTION", "SUBMIT_STOCK_COMMAND"]);
+  assert.equal(payload.device_role, "POS_REPLICA");
 });
 
 test("issuer refuses to issue for pending, suspended, or revoked devices", async () => {
@@ -122,7 +129,7 @@ test("trust snapshot is issuer-signed, scoped and includes only bounded identity
     id: "authority-00001",
     device_role: "INVENTORY_AUTHORITY",
     credential_serial: "authority-serial",
-    public_key_fingerprint_sha256: "authority-fingerprint"
+    public_key_fingerprint_sha256: "b".repeat(64)
   });
   const replica = sampleDevice();
   const claims = createTrustSnapshotClaims({
@@ -257,6 +264,75 @@ test("trust snapshot creation rejects duplicate active authority and oversized r
     nonceHash: "nonce-hash",
     nowSeconds: 1_800_000_000
   }));
+});
+
+
+test("public key SPKI fingerprint is canonical lowercase SHA-256 hex", async () => {
+  const fingerprint = await publicKeyFingerprintSha256Hex(new TextEncoder().encode("abc"));
+  assert.equal(fingerprint, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.equal(fingerprint.length, 64);
+});
+
+test("credential renewal opens only inside the 24-hour expiry window", () => {
+  const now = 1_800_000_000;
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: now + 24 * 60 * 60 + 1,
+    nowSeconds: now
+  }), false);
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: now + 24 * 60 * 60,
+    nowSeconds: now
+  }), true);
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: now - 1,
+    nowSeconds: now
+  }), true);
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: Number.NaN,
+    nowSeconds: now
+  }), true);
+});
+
+test("credential retry is idempotent only for the current approved and unexpired serial", () => {
+  const now = 1_800_000_000;
+  const device = sampleDevice({
+    credential_jws: "issuer.signed.current-credential",
+    credential_challenge_id: "challenge-000001",
+    credential_expires_at_epoch_seconds: now + 3_600
+  });
+  const challenge = {
+    id: "challenge-000001",
+    device_id: device.id,
+    installation_id: device.installation_id,
+    purpose: "CREDENTIAL",
+    consumed_at_epoch_ms: now * 1000 - 1
+  };
+  const input = {
+    device, challenge, challengeId: challenge.id,
+    installationId: device.installation_id, nowSeconds: now
+  };
+  assert.equal(canReturnIdempotentCredentialRetry(input), true);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challengeId: "challenge-foreign"
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, installationId: "install-foreign"
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, status: "REVOKED" }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, suspended_at_epoch_ms: now * 1000 }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, consumed_at_epoch_ms: null }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, credential_challenge_id: "later-challenge" }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, credential_expires_at_epoch_seconds: now }
+  }), false);
 });
 
 test("suspension remains a distinct effective state without changing legacy status enum", () => {
