@@ -13,8 +13,14 @@ export interface DeviceCredentialSigningInput {
 }
 
 /** The only authority allowed to create issuer-signed device credentials. */
+export interface SignedDeviceCredential {
+  jws: string;
+  serial: string;
+  credentialVersion: number;
+}
+
 export interface DeviceCredentialSigner {
-  sign(input: DeviceCredentialSigningInput): Promise<string>;
+  sign(input: DeviceCredentialSigningInput): Promise<SignedDeviceCredential>;
 }
 
 const ISSUER = "https://berkahtigaputeri.co.id";
@@ -173,6 +179,10 @@ export class CloudflareEs256DeviceCredentialSigner implements DeviceCredentialSi
       encoder.encode(signingInput)
     ));
     if (signature.byteLength !== 64) throw new Error("ES256 signer returned an invalid signature length.");
-    return signingInput + "." + encodeBase64Url(signature);
+    return {
+      jws: signingInput + "." + encodeBase64Url(signature),
+      serial,
+      credentialVersion: input.credentialVersion
+    };
   }
 }
