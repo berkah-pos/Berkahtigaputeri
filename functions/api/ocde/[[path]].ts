@@ -1,8 +1,8 @@
 import { canAccessMerchantAction } from "./authorization.mjs";
+import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 import {
   DEVICE_CREDENTIAL_TTL_SECONDS,
   canReturnIdempotentCredentialRetry,
-  createDeviceCredentialClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
   isCredentialRenewalDue,
@@ -300,31 +300,46 @@ async function verifyDeviceProof(
     return false;
   }
 }
+type IssuedDeviceCredential = {
+  jws: string;
+  serial: string;
+  credentialVersion: number;
+};
+
+function configuredIssuerKeyId(env: Env): string {
+  const keyId = env.OCDE_ISSUER_KEY_ID;
+  if (typeof keyId !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(keyId)) {
+    throw new Error("Issuer key ID belum dikonfigurasi atau tidak valid.");
+  }
+  return keyId;
+}
+
 async function issueDeviceCredential(
   env: Env,
   device: DeviceRow,
-  serial: string,
   challengeId: string,
   nonce: string,
   issuedAtSeconds?: number
-): Promise<string> {
+): Promise<IssuedDeviceCredential> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
     throw new Error("Issuer signing key belum dikonfigurasi.");
   }
-  const now = issuedAtSeconds ?? Math.floor(Date.now() / 1000);
-  const claims = await createDeviceCredentialClaims({
-    device,
-    serial,
+  const signer = new CloudflareEs256DeviceCredentialSigner(
+    env.OCDE_ISSUER_PRIVATE_JWK_JSON,
+    configuredIssuerKeyId(env)
+  );
+  return signer.sign({
+    deviceId: device.id,
+    merchantId: device.merchant_id,
+    storeId: device.store_id,
+    installationId: device.installation_id ?? "",
+    deviceRole: device.device_role,
+    publicKeyFingerprintSha256: device.public_key_fingerprint_sha256,
+    authorityEpoch: device.authority_epoch,
+    credentialVersion: device.credential_version ?? 0,
     challengeId,
-    nonceHash: await sha256Url(nonce),
-    nowSeconds: now,
-    credentialVersion: device.credential_version ?? 0
-  });
-  return signEs256Jws({
-    privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-    keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
-    typ: "JWT",
-    claims
+    challengeNonceSha256: await sha256Url(nonce),
+    issuedAtEpochSeconds: issuedAtSeconds ?? Math.floor(Date.now() / 1000)
   });
 }
 
@@ -394,7 +409,7 @@ async function issueTrustSnapshot(
   });
   return signEs256Jws({
     privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-    keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
+    keyId: configuredIssuerKeyId(env),
     typ: "ocde-trust-snapshot+jwt",
     claims
   });
@@ -431,6 +446,11 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       const privateJwk = JSON.parse(env.OCDE_ISSUER_PRIVATE_JWK_JSON!) as JsonWebKey;
       await crypto.subtle.importKey(
         "jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+      );
+      // Reuse the exact runtime signer configuration validator used by credential issuance.
+      new CloudflareEs256DeviceCredentialSigner(
+        env.OCDE_ISSUER_PRIVATE_JWK_JSON!,
+        env.OCDE_ISSUER_KEY_ID ?? ""
       );
       issuerSignerUsable = privateJwk.kty === "EC" && privateJwk.crv === "P-256" &&
         typeof privateJwk.d === "string" && typeof privateJwk.x === "string" &&
@@ -1081,23 +1101,26 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
     const activationNonce = randomToken(24);
     const issuedAtSeconds = Math.floor(now / 1000);
-    const serial = randomToken(24);
     const nextVersion = (device.credential_version ?? 0) + 1;
     const candidateDevice: DeviceRow = {
       ...device,
       public_key_spki_b64: String(rotation.new_public_key_spki_b64),
       public_key_fingerprint_sha256: String(rotation.new_key_fingerprint_sha256),
-      credential_serial: serial,
       credential_version: nextVersion
     };
-    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
-    let candidateJws: string;
+    let keyId: string;
+    let signedCandidate: IssuedDeviceCredential;
     try {
-      candidateJws = await issueDeviceCredential(env, candidateDevice, serial,
-        rotationId, activationNonce, issuedAtSeconds);
+      keyId = configuredIssuerKeyId(env);
+      signedCandidate = await issueDeviceCredential(
+        env, candidateDevice, rotationId, activationNonce, issuedAtSeconds
+      );
     } catch {
       return fail("Issuer tidak dapat menyiapkan credential pengganti. Kunci lama tetap aktif.", 503);
     }
+    // Persist exactly the serial embedded by the signer as the JWS jti.
+    const serial = signedCandidate.serial;
+    const candidateJws = signedCandidate.jws;
     const expiresAtSeconds = issuedAtSeconds + DEVICE_CREDENTIAL_TTL_SECONDS;
     const saved = await db.prepare(`
       UPDATE ocde_device_key_rotations
@@ -1362,21 +1385,24 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return fail("Challenge credential sedang diproses. Ulangi permintaan yang sama untuk mengambil hasilnya.", 409);
     }
 
-    const serial = randomToken(24);
     const nextCredentialVersion = (device.credential_version ?? 0) + 1;
     const candidateDevice: DeviceRow = {
       ...device,
-      credential_serial: serial,
       credential_version: nextCredentialVersion
     };
-    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
     const expiresAtEpochSeconds = nowSeconds + DEVICE_CREDENTIAL_TTL_SECONDS;
-    let credential: string;
+    let issuedCredential: IssuedDeviceCredential;
     try {
-      credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce, nowSeconds);
+      issuedCredential = await issueDeviceCredential(
+        env, candidateDevice, challengeId, nonce, nowSeconds
+      );
     } catch {
       return fail("Credential tidak dapat ditandatangani. Credential aktif sebelumnya tidak diubah.", 503);
     }
+    // The database serial and credential jti must be the same issuer-generated value.
+    const serial = issuedCredential.serial;
+    const credential = issuedCredential.jws;
+    const keyId = env.OCDE_ISSUER_KEY_ID!;
 
     const saved = await db.prepare(`
       UPDATE ocde_devices
