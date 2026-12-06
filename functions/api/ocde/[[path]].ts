@@ -769,9 +769,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const now = Date.now();
     if (!device || !challenge || effectiveDeviceStatus(device) !== "APPROVED" ||
       challenge.purpose !== "CREDENTIAL" || challenge.installation_id !== installationId ||
-      !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash) ||
-      (challenge.consumed_at_epoch_ms === null && challenge.expires_at_epoch_ms <= now)) {
-      return fail("Bukti kepemilikan perangkat tidak valid atau kedaluwarsa.", 403);
+      !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
+      return fail("Bukti kepemilikan perangkat tidak valid.", 403);
+    }
+    if (challenge.consumed_at_epoch_ms === null && challenge.expires_at_epoch_ms <= now) {
+      return json({
+        ok: false,
+        status: "CHALLENGE_EXPIRED",
+        error: "Challenge belum dikonsumsi dan telah kedaluwarsa. Buat challenge baru."
+      }, 410);
     }
     const credentialMessage = `BERKAH-POS-OCDE-CHALLENGE-V1|${deviceId}|${challengeId}|${nonce}`;
     if (!(await verifyDeviceProof(device.public_key_spki_b64, credentialMessage, signature))) {
@@ -786,7 +792,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (!canReturnIdempotentCredentialRetry({
         device, challenge, challengeId, installationId, nowSeconds
       })) {
-        return fail("Challenge credential sudah digunakan atau credential tersebut telah digantikan.", 409);
+        return json({
+          ok: false,
+          status: "ISSUANCE_RETRY_UNAVAILABLE",
+          error: "Receipt issuance tidak lagi menunjuk ke credential aktif. Mulai challenge baru setelah memeriksa status perangkat."
+        }, 409);
       }
       const trustSnapshotJws = await issueTrustSnapshot(env, db, device, challengeId, nonce);
       await audit(
