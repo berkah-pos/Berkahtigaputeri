@@ -99,6 +99,7 @@ test("signer rejects unsupported, malformed, or out-of-range profile fields", as
   await assert.rejects(() => signer.sign({ ...input, deviceId: "bad id" }));
   await assert.rejects(() => signer.sign({ ...input, publicKeyFingerprintSha256: "not-a-fingerprint" }));
   await assert.rejects(() => signer.sign({ ...input, challengeNonceSha256: "not-a-digest" }));
+  await assert.rejects(() => signer.sign({ ...input, challengeNonceSha256: "B".repeat(43) }));
   await assert.rejects(() => signer.sign({ ...input, authorityEpoch: -1 }));
   await assert.rejects(() => signer.sign({ ...input, credentialVersion: 0 }));
   await assert.rejects(() => signer.sign({ ...input, issuedAtEpochSeconds: 1.5 }));
