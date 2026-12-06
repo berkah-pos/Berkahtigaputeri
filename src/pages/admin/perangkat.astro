@@ -87,13 +87,11 @@
       <div id="devices-output" aria-live="polite"></div>
       <p class="small">Akses Manager dibatasi untuk melihat status perangkat dan audit administratif dalam merchant yang menjadi anggotanya. Undangan, persetujuan, penolakan, pencabutan, dan handover hanya dapat dilakukan oleh Owner.</p>
       <div class="grid">
-        <div><label for="action-device-id">Device ID untuk persetujuan / pencabutan</label><input id="action-device-id" maxlength="128" /></div>
         <div><label for="handover-device-id">Device ID tujuan handover</label><input id="handover-device-id" maxlength="128" /></div>
+        <div><label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" /></div>
       </div>
-      <button type="button" data-device-action="approve">Setujui perangkat</button>
-      <button type="button" data-device-action="deny" class="secondary">Tolak perangkat</button>
-      <button type="button" data-device-action="revoke" class="secondary">Cabut perangkat</button>
-      <label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" />
+      <p class="small">Persetujuan dan penolakan tersedia pada baris perangkat berstatus pending. Pencabutan tersedia untuk perangkat approved. Semua aksi tetap diverifikasi oleh API Owner.</p>
+      <label class="hidden" for="unused-epoch"> </label><input id="expected-epoch" type="number" min="1" />
       <button type="button" id="handover">Handover Inventory Authority</button>
     </div>
     <div class="card">
@@ -278,6 +276,14 @@
       const detail=document.createElement("p");detail.className="small";
       detail.textContent=device.role+" · ID "+device.deviceId+" · Fingerprint …"+device.publicKeyFingerprintSuffix;
       card.append(heading,detail);
+      if(device.status==="APPROVED"){
+        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut perangkat";
+        revoke.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/revoke",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses perangkat dicabut Owner.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        card.append(revoke);
+      }
       if(device.status==="PENDING_APPROVAL"){
         const approve=document.createElement("button");approve.type="button";approve.textContent="Setujui perangkat";
         approve.addEventListener("click",async()=>{
