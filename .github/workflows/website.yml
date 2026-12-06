@@ -2,7 +2,7 @@ name: Website CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/ocde-phase-08-2-owner-approved-issuance-rotation]
   pull_request:
     branches: [main]
   workflow_dispatch:
