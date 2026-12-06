@@ -716,6 +716,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!(await verifyDeviceProof(device.public_key_spki_b64, credentialMessage, signature))) {
       return fail("Tanda tangan perangkat tidak valid.", 403);
     }
+    if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
+      return fail("Issuer signing key belum dikonfigurasi. Credential tidak dirotasi.", 503);
+    }
     const now = Date.now();
     const consumed = await db.prepare(`
       UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
@@ -723,43 +726,44 @@ async function handle(request: Request, env: Env): Promise<Response> {
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
     if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
+
     const serial = randomToken(24);
-    const updated = await db.prepare(`
-      UPDATE ocde_devices
-      SET credential_serial = ?, credential_version = credential_version + 1,
-          credential_jws = NULL, credential_key_id = ?, updated_at_epoch_ms = ?
-      WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
-        AND suspended_at_epoch_ms IS NULL
-    `).bind(serial, env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1", now, deviceId, installationId).run();
-    if ((updated.meta?.changes ?? 0) !== 1) return fail("Perangkat berubah status sebelum rotasi credential.", 409);
-    const currentDevice = await db.prepare(
-      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
-    ).bind(deviceId, installationId).first<DeviceRow>();
-    if (!currentDevice || effectiveDeviceStatus(currentDevice) !== "APPROVED" ||
-        currentDevice.credential_serial !== serial) {
-      return fail("Rotasi credential berkonflik dengan perubahan status atau sesi lain.", 409);
-    }
+    const nextCredentialVersion = (device.credential_version ?? 0) + 1;
+    const candidateDevice: DeviceRow = {
+      ...device,
+      credential_serial: serial,
+      credential_version: nextCredentialVersion
+    };
     const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
     let credential: string;
     try {
-      credential = await issueDeviceCredential(env, currentDevice, serial, challengeId, nonce);
+      credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce);
     } catch {
-      return fail("Issuer signing key belum dikonfigurasi. Coba kembali setelah control plane siap.", 503);
+      return fail("Credential tidak dapat ditandatangani. Credential aktif sebelumnya tidak diubah.", 503);
     }
+
     const saved = await db.prepare(`
-      UPDATE ocde_devices SET credential_jws = ?, credential_key_id = ?, updated_at_epoch_ms = ?
+      UPDATE ocde_devices
+      SET credential_serial = ?, credential_version = ?, credential_jws = ?,
+          credential_key_id = ?, updated_at_epoch_ms = ?
       WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
-        AND suspended_at_epoch_ms IS NULL AND credential_serial = ?
-    `).bind(credential, keyId, now, deviceId, installationId, serial).run();
-    if ((saved.meta?.changes ?? 0) !== 1) return fail("Credential tidak lagi menjadi versi aktif perangkat.", 409);
-    const trustSnapshotJws = await issueTrustSnapshot(env, db, currentDevice, challengeId, nonce);
+        AND suspended_at_epoch_ms IS NULL AND credential_version = ?
+    `).bind(
+      serial, nextCredentialVersion, credential, keyId, now,
+      deviceId, installationId, device.credential_version ?? 0
+    ).run();
+    if ((saved.meta?.changes ?? 0) !== 1) {
+      return fail("Credential berubah oleh proses lain. Ambil challenge baru untuk rotasi.", 409);
+    }
+
+    const trustSnapshotJws = await issueTrustSnapshot(env, db, candidateDevice, challengeId, nonce);
     return json({
       ok: true,
       credentialJws: credential,
       credentialKeyId: keyId,
       credentialSerial: serial,
-      credentialVersion: currentDevice.credential_version,
-      deviceKeySha256: currentDevice.public_key_fingerprint_sha256,
+      credentialVersion: nextCredentialVersion,
+      deviceKeySha256: candidateDevice.public_key_fingerprint_sha256,
       trustSnapshotJws
     });
   }
