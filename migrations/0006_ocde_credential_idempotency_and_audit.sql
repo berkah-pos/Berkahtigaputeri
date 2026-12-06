@@ -33,3 +33,16 @@ BEGIN
   WHERE store_id = NEW.id AND merchant_id = NEW.merchant_id
     AND status = 'APPROVED';
 END;
+
+-- The Android verifier profile uses lowercase SHA-256 hex. Legacy enrollment rows used
+-- unpadded Base64URL; the runtime migration validates and normalizes only matching SPKI hashes.
+CREATE TRIGGER IF NOT EXISTS ocde_device_public_key_fingerprint_trust_version
+AFTER UPDATE OF public_key_fingerprint_sha256 ON ocde_devices
+FOR EACH ROW
+WHEN OLD.public_key_fingerprint_sha256 IS NOT NEW.public_key_fingerprint_sha256
+BEGIN
+  UPDATE ocde_stores
+  SET trust_version = trust_version + 1,
+      updated_at_epoch_ms = NEW.updated_at_epoch_ms
+  WHERE id = NEW.store_id AND merchant_id = NEW.merchant_id;
+END;
