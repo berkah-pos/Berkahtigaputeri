@@ -1,3 +1,5 @@
+import { canAccessMerchantAction } from "./authorization.mjs";
+
 interface D1Result<T = unknown> {
   success: boolean;
   results?: T[];
@@ -18,7 +20,6 @@ interface Env {
   OCDE_BOOTSTRAP_SECRET?: string;
   OCDE_ISSUER_PRIVATE_JWK_JSON?: string;
   OCDE_ISSUER_KEY_ID?: string;
-  OCDE_SESSION_SECRET?: string;
 }
 interface AdminSession {
   id: string;
@@ -149,6 +150,11 @@ function clearCookies(headers: Headers): void {
   headers.append("Set-Cookie", cookieHeader("__Host-ocde_session", "", 0, true));
   headers.append("Set-Cookie", cookieHeader("ocde_csrf", "", 0, false));
 }
+function hasSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  return origin !== null && origin === new URL(request.url).origin;
+}
+
 async function getAdminSession(request: Request, env: Env, needsCsrf: boolean): Promise<AdminSession | null> {
   const rawSession = getCookie(request, "__Host-ocde_session");
   if (!rawSession) return null;
@@ -168,8 +174,7 @@ async function getAdminSession(request: Request, env: Env, needsCsrf: boolean): 
   if (!row || row.status !== "ACTIVE" || row.revoked_at_epoch_ms !== null ||
       row.expires_at_epoch_ms <= Date.now()) return null;
   if (needsCsrf) {
-    const origin = request.headers.get("Origin");
-    if (origin !== new URL(request.url).origin) return null;
+    if (!hasSameOrigin(request)) return null;
     const cookieCsrf = getCookie(request, "ocde_csrf");
     const headerCsrf = request.headers.get("X-OCDE-CSRF");
     if (!cookieCsrf || !headerCsrf || !constantTimeEqual(cookieCsrf, headerCsrf)) return null;
@@ -177,19 +182,32 @@ async function getAdminSession(request: Request, env: Env, needsCsrf: boolean): 
   }
   return { id: row.id, email: row.email, role: row.role };
 }
+async function requireMerchantAccess(
+  request: Request,
+  env: Env,
+  merchantId: string,
+  action: "READ_STATUS" | "VIEW_AUDIT" | "OWNER_ADMIN",
+  needsCsrf = true
+): Promise<AdminSession | null> {
+  const session = await getAdminSession(request, env, needsCsrf);
+  if (!session) return null;
+  let membershipRole: string | null = null;
+  if (session.role !== "PLATFORM_ADMIN") {
+    const membership = await database(env).prepare(
+      "SELECT role FROM ocde_owner_memberships WHERE admin_user_id = ? AND merchant_id = ?"
+    ).bind(session.id, merchantId).first<{ role: string }>();
+    membershipRole = membership?.role ?? null;
+  }
+  return canAccessMerchantAction(session.role, membershipRole, action) ? session : null;
+}
+
 async function requireOwner(
   request: Request,
   env: Env,
   merchantId: string,
   needsCsrf = true
 ): Promise<AdminSession | null> {
-  const session = await getAdminSession(request, env, needsCsrf);
-  if (!session) return null;
-  if (session.role === "PLATFORM_ADMIN") return session;
-  const membership = await database(env).prepare(
-    "SELECT role FROM ocde_owner_memberships WHERE admin_user_id = ? AND merchant_id = ?"
-  ).bind(session.id, merchantId).first<{ role: string }>();
-  return membership?.role === "OWNER" ? session : null;
+  return requireMerchantAccess(request, env, merchantId, "OWNER_ADMIN", needsCsrf);
 }
 async function audit(
   db: D1Database,
@@ -316,6 +334,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (parts[0] === "login" && method === "POST") {
+    if (!hasSameOrigin(request)) return fail("Permintaan login tidak sah. Muat ulang halaman dan coba lagi.", 403);
     const body = await readBody(request);
     const email = stringField(body, "email", 5, 254).toLowerCase();
     const password = stringField(body, "password", 1, 256);
@@ -536,7 +555,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const name = stringField(body, "displayName", 2, 120);
     const city = typeof body.cityLabel === "string" ? body.cityLabel.slice(0, 80) : null;
     const owner = await requireOwner(request, env, merchantId, true);
-    if (!owner) return fail("Owner tidak memiliki akses ke merchant ini.", 403);
+    if (!owner) return fail("Usaha tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const storeId = crypto.randomUUID().replace(/-/g, "");
     const now = Date.now();
     await db.prepare(`
@@ -551,8 +570,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const store = await db.prepare("SELECT id, merchant_id FROM ocde_stores WHERE id = ?")
       .bind(parts[1]).first<{ id: string; merchant_id: string }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
-    const owner = await requireOwner(request, env, store.merchant_id, false);
-    if (!owner) return fail("Akses ditolak.", 403);
+    const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
+    if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
       SELECT id, display_label, device_role, status, public_key_fingerprint_sha256,
              protocol_version, claimed_at_epoch_ms, approved_at_epoch_ms, revoked_at_epoch_ms
@@ -571,7 +590,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       .bind(storeId).first<{ id: string; merchant_id: string; authority_device_id: string | null }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
-    if (!owner) return fail("Owner tidak memiliki akses ke toko ini.", 403);
+    if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (role === "INVENTORY_AUTHORITY" && store.authority_device_id) {
       return fail("Toko sudah memiliki Inventory Authority. Gunakan proses handover.", 409);
     }
@@ -595,7 +614,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       .bind(deviceId).first<DeviceRow>();
     if (!device) return fail("Perangkat tidak ditemukan.", 404);
     const owner = await requireOwner(request, env, device.merchant_id, true);
-    if (!owner) return fail("Owner tidak memiliki akses ke perangkat ini.", 403);
+    if (!owner) return fail("Perangkat tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const now = Date.now();
     if (action === "approve") {
       if (device.status !== "PENDING_APPROVAL") return fail("Status perangkat tidak lagi menunggu persetujuan.", 409);
@@ -654,7 +673,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       .bind(storeId).first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
-    if (!owner) return fail("Owner tidak memiliki akses ke toko ini.", 403);
+    if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (!store.authority_device_id || store.authority_epoch !== expectedEpoch) return fail("Authority berubah. Muat ulang halaman.", 409);
     const target = await db.prepare("SELECT id, status, device_role FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
       .bind(targetDeviceId, storeId, store.merchant_id)
@@ -683,8 +702,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const store = await db.prepare("SELECT merchant_id FROM ocde_stores WHERE id = ?")
       .bind(parts[1]).first<{ merchant_id: string }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
-    const owner = await requireOwner(request, env, store.merchant_id, false);
-    if (!owner) return fail("Akses ditolak.", 403);
+    const reader = await requireMerchantAccess(request, env, store.merchant_id, "VIEW_AUDIT", false);
+    if (!reader) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
       SELECT id, actor_admin_id, subject_device_id, action, outcome, correlation_id, created_at_epoch_ms
       FROM ocde_admin_audit_events WHERE store_id = ? ORDER BY created_at_epoch_ms DESC LIMIT 100

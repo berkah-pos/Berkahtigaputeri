@@ -1,0 +1,294 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createHash } from "node:crypto";
+import { onRequest } from "../functions/api/ocde/[[path]].ts";
+
+const ORIGIN = "https://berkahtigaputeri.co.id";
+const SESSION_COOKIE = "__Host-ocde_session=opaque-session-token";
+const CSRF_TOKEN = "ocde-test-csrf-token";
+const CSRF_HASH = createHash("sha256").update(CSRF_TOKEN).digest("base64url");
+
+class FakeStatement {
+  constructor(database, sql) {
+    this.database = database;
+    this.sql = sql;
+    this.values = [];
+  }
+
+  bind(...values) {
+    this.values = values;
+    return this;
+  }
+
+  first() {
+    return this.database.first(this.sql, this.values);
+  }
+
+  all() {
+    return this.database.all(this.sql, this.values);
+  }
+
+  run() {
+    return this.database.run(this.sql, this.values);
+  }
+}
+
+class FakeD1 {
+  constructor({ accountRole = "OWNER", memberships = {} } = {}) {
+    this.accountRole = accountRole;
+    this.memberships = new Map(Object.entries(memberships));
+    this.writes = [];
+    this.stores = new Map([
+      ["store-a", { id: "store-a", merchant_id: "merchant-a", authority_device_id: null, authority_epoch: 0 }],
+      ["store-b", { id: "store-b", merchant_id: "merchant-b", authority_device_id: null, authority_epoch: 0 }]
+    ]);
+    this.devices = new Map([
+      ["device-a", {
+        id: "device-a", merchant_id: "merchant-a", store_id: "store-a",
+        device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
+        public_key_spki_b64: "public-key-a", authority_epoch: 0
+      }],
+      ["device-b", {
+        id: "device-b", merchant_id: "merchant-b", store_id: "store-b",
+        device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
+        public_key_spki_b64: "public-key-b", authority_epoch: 0
+      }]
+    ]);
+  }
+
+  prepare(sql) {
+    return new FakeStatement(this, sql);
+  }
+
+  async first(sql, values) {
+    const query = sql.replace(/\\s+/g, " ").trim();
+
+    if (query.includes("FROM ocde_admin_sessions AS s")) {
+      return {
+        csrf_token_hash: CSRF_HASH,
+        expires_at_epoch_ms: Date.now() + 60 * 60 * 1000,
+        revoked_at_epoch_ms: null,
+        id: "admin-1",
+        email: "admin@example.com",
+        role: this.accountRole,
+        status: "ACTIVE"
+      };
+    }
+
+    if (query.startsWith("SELECT role FROM ocde_owner_memberships")) {
+      const [adminId, merchantId] = values;
+      const role = this.memberships.get(`${adminId}:${merchantId}`);
+      return role ? { role } : null;
+    }
+
+    if (query.startsWith("SELECT id, merchant_id") && query.includes("FROM ocde_stores WHERE id = ?")) {
+      return this.stores.get(values[0]) ?? null;
+    }
+
+    if (query.startsWith("SELECT merchant_id FROM ocde_stores WHERE id = ?")) {
+      const store = this.stores.get(values[0]);
+      return store ? { merchant_id: store.merchant_id } : null;
+    }
+
+    if (query.startsWith("SELECT * FROM ocde_devices WHERE id = ?")) {
+      return this.devices.get(values[0]) ?? null;
+    }
+
+    if (query.startsWith("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?")) {
+      const store = this.stores.get(values[0]);
+      return store ? {
+        authority_device_id: store.authority_device_id,
+        authority_epoch: store.authority_epoch
+      } : null;
+    }
+
+    if (query.startsWith("SELECT id, status, device_role FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")) {
+      const device = this.devices.get(values[0]);
+      return device && device.store_id === values[1] && device.merchant_id === values[2]
+        ? { id: device.id, status: device.status, device_role: device.device_role }
+        : null;
+    }
+
+    return null;
+  }
+
+  async all(sql, values) {
+    const query = sql.replace(/\\s+/g, " ").trim();
+    if (query.includes("FROM ocde_devices WHERE store_id = ?")) {
+      return { results: [...this.devices.values()].filter((device) => device.store_id === values[0]) };
+    }
+    if (query.includes("FROM ocde_admin_audit_events WHERE store_id = ?")) {
+      return { results: [] };
+    }
+    return { results: [] };
+  }
+
+  async run(sql, values) {
+    this.writes.push({ sql: sql.replace(/\\s+/g, " ").trim(), values });
+    return { success: true, meta: { changes: 1 } };
+  }
+
+  async batch(statements) {
+    const results = [];
+    for (const statement of statements) results.push(await statement.run());
+    return results;
+  }
+}
+
+function makeEnv(options = {}) {
+  const DB = new FakeD1(options);
+  return { env: { DB }, DB };
+}
+
+function makeRequest(path, { method = "GET", body, origin = ORIGIN, csrf = true } = {}) {
+  const headers = new Headers({
+    Cookie: `${SESSION_COOKIE}; ocde_csrf=${CSRF_TOKEN}`
+  });
+  if (method !== "GET") {
+    if (origin !== null) headers.set("Origin", origin);
+    if (csrf) headers.set("X-OCDE-CSRF", CSRF_TOKEN);
+  }
+  if (body !== undefined) headers.set("Content-Type", "application/json");
+  return new Request(`${ORIGIN}/api/ocde/${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
+}
+
+async function invoke(env, path, options) {
+  const response = await onRequest({ request: makeRequest(path, options), env });
+  return { response, payload: await response.json() };
+}
+
+test("Owner cannot read another merchant's device status by changing store ID", async () => {
+  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { response, payload } = await invoke(env, "stores/store-b");
+  assert.equal(response.status, 404);
+  assert.equal(payload.ok, false);
+});
+
+test("Owner cannot approve a device belonging to another merchant", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { response } = await invoke(env, "devices/device-b/approve", {
+    method: "POST",
+    body: {}
+  });
+  assert.equal(response.status, 404);
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Owner cannot issue invitations or transfer authority in another merchant", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const invite = await invoke(env, "stores/store-b/invitations", {
+    method: "POST",
+    body: { displayLabel: "Terminal X", role: "POS_REPLICA" }
+  });
+  const handover = await invoke(env, "stores/store-b/authority/handover", {
+    method: "POST",
+    body: { targetDeviceId: "device-b", expectedAuthorityEpoch: 1 }
+  });
+  assert.equal(invite.response.status, 404);
+  assert.equal(handover.response.status, 404);
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Manager can read only its own merchant's device status", async () => {
+  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  const { response, payload } = await invoke(env, "stores/store-a");
+  assert.equal(response.status, 200);
+  assert.equal(payload.ok, true);
+  assert.ok(Array.isArray(payload.devices));
+});
+
+test("Manager cannot issue invitations or approve devices", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  const invite = await invoke(env, "stores/store-a/invitations", {
+    method: "POST",
+    body: { displayLabel: "Terminal B", role: "POS_REPLICA" }
+  });
+  const approve = await invoke(env, "devices/device-a/approve", {
+    method: "POST",
+    body: {}
+  });
+  assert.equal(invite.response.status, 404);
+  assert.equal(approve.response.status, 404);
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Manager cannot create stores or perform Owner-only device and authority actions", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  DB.devices.get("device-a").status = "APPROVED";
+  const store = await invoke(env, "stores", {
+    method: "POST",
+    body: { merchantId: "merchant-a", displayName: "Cabang Baru" }
+  });
+  const invite = await invoke(env, "stores/store-a/invitations", {
+    method: "POST",
+    body: { displayLabel: "Terminal B", role: "POS_REPLICA" }
+  });
+  const approve = await invoke(env, "devices/device-a/approve", { method: "POST", body: {} });
+  const deny = await invoke(env, "devices/device-a/deny", { method: "POST", body: {} });
+  const revoke = await invoke(env, "devices/device-a/revoke", { method: "POST", body: {} });
+  const handover = await invoke(env, "stores/store-a/authority/handover", {
+    method: "POST",
+    body: { targetDeviceId: "device-a", expectedAuthorityEpoch: 1 }
+  });
+  for (const result of [store, invite, approve, deny, revoke, handover]) {
+    assert.equal(result.response.status, 404);
+  }
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Manager can inspect audit only within its own merchant scope", async () => {
+  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  const local = await invoke(env, "stores/store-a/audit");
+  const foreign = await invoke(env, "stores/store-b/audit");
+  assert.equal(local.response.status, 200);
+  assert.equal(local.payload.ok, true);
+  assert.deepEqual(local.payload.events, []);
+  assert.equal(foreign.response.status, 404);
+});
+
+test("Owner can issue an invitation inside its own merchant scope", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { response, payload } = await invoke(env, "stores/store-a/invitations", {
+    method: "POST",
+    body: { displayLabel: "Terminal B", role: "POS_REPLICA" }
+  });
+  assert.equal(response.status, 201);
+  assert.equal(payload.ok, true);
+  assert.equal(typeof payload.invitationToken, "string");
+  assert.equal(DB.writes.length, 2);
+});
+
+test("State-changing admin requests fail closed without a matching CSRF token", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { response } = await invoke(env, "stores/store-a/invitations", {
+    method: "POST",
+    csrf: false,
+    body: { displayLabel: "Terminal B", role: "POS_REPLICA" }
+  });
+  assert.equal(response.status, 401);
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Cross-origin login attempts are rejected before password processing", async () => {
+  const { env, DB } = makeEnv();
+  const { response, payload } = await invoke(env, "login", {
+    method: "POST",
+    origin: "https://attacker.example",
+    csrf: false,
+    body: { email: "admin@example.com", password: "not-a-real-password" }
+  });
+  assert.equal(response.status, 403);
+  assert.equal(payload.error, "Permintaan login tidak sah. Muat ulang halaman dan coba lagi.");
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Platform administrator retains platform-wide merchant access", async () => {
+  const { env } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
+  const { response, payload } = await invoke(env, "stores/store-b");
+  assert.equal(response.status, 200);
+  assert.equal(payload.ok, true);
+});
