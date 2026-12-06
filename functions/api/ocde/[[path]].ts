@@ -29,6 +29,7 @@ interface Env {
   DB?: D1Database;
   OCDE_BOOTSTRAP_SECRET?: string;
   OCDE_ISSUER_PRIVATE_JWK_JSON?: string;
+  OCDE_ISSUER_PUBLIC_JWK_JSON?: string;
   OCDE_ISSUER_KEY_ID?: string;
 }
 interface AdminSession {
@@ -414,15 +415,94 @@ function publicDevice(row: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
+async function controlPlaneHealth(env: Env): Promise<Response> {
+  const databaseBindingConfigured = Boolean(env.DB);
+  const privateJwkConfigured = Boolean(env.OCDE_ISSUER_PRIVATE_JWK_JSON);
+  const publicJwkConfigured = Boolean(env.OCDE_ISSUER_PUBLIC_JWK_JSON);
+  const issuerKeyIdConfigured = Boolean(env.OCDE_ISSUER_KEY_ID &&
+    /^[A-Za-z0-9._-]{1,64}$/.test(env.OCDE_ISSUER_KEY_ID));
+  let issuerSignerUsable = false;
+  let issuerKeyPairMatches = false;
+  let migration0006Ready = false;
+  let migration0007Ready = false;
+
+  if (privateJwkConfigured) {
+    try {
+      const privateJwk = JSON.parse(env.OCDE_ISSUER_PRIVATE_JWK_JSON!) as JsonWebKey;
+      await crypto.subtle.importKey(
+        "jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+      );
+      issuerSignerUsable = privateJwk.kty === "EC" && privateJwk.crv === "P-256" &&
+        typeof privateJwk.d === "string" && typeof privateJwk.x === "string" &&
+        typeof privateJwk.y === "string";
+      if (publicJwkConfigured) {
+        const publicJwk = JSON.parse(env.OCDE_ISSUER_PUBLIC_JWK_JSON!) as JsonWebKey;
+        issuerKeyPairMatches = publicJwk.kty === "EC" && publicJwk.crv === "P-256" &&
+          typeof publicJwk.x === "string" && typeof publicJwk.y === "string" &&
+          !("d" in publicJwk) &&
+          publicJwk.x === privateJwk.x && publicJwk.y === privateJwk.y;
+      }
+    } catch {
+      issuerSignerUsable = false;
+      issuerKeyPairMatches = false;
+    }
+  }
+
+  if (env.DB) {
+    try {
+      const [deviceColumns, auditColumns, rotationColumns] = await Promise.all([
+        env.DB.prepare("PRAGMA table_info(ocde_devices)").all<{ name: string }>(),
+        env.DB.prepare("PRAGMA table_info(ocde_admin_audit_events)").all<{ name: string }>(),
+        env.DB.prepare("PRAGMA table_info(ocde_device_key_rotations)").all<{ name: string }>()
+      ]);
+      const has = (rows: { results?: Array<{ name: string }> }, names: string[]) => {
+        const available = new Set((rows.results ?? []).map((column) => column.name));
+        return names.every((name) => available.has(name));
+      };
+      migration0006Ready =
+        has(deviceColumns, ["credential_challenge_id", "credential_expires_at_epoch_seconds"]) &&
+        has(auditColumns, ["actor_type", "actor_device_id", "reason_code", "credential_serial", "authority_epoch"]);
+      migration0007Ready =
+        has(rotationColumns, [
+          "rotation_status", "old_key_fingerprint_sha256", "new_key_fingerprint_sha256",
+          "candidate_credential_jws", "activation_nonce", "activated_at_epoch_ms"
+        ]);
+    } catch {
+      migration0006Ready = false;
+      migration0007Ready = false;
+    }
+  }
+
+  const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready &&
+    privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
+    issuerKeyPairMatches && issuerKeyIdConfigured;
+  return json({
+    ok: ready,
+    service: "ocde-control-plane",
+    operationalDataStored: false,
+    checks: {
+      databaseBindingConfigured,
+      migration0006Ready,
+      migration0007Ready,
+      privateSigningKeyConfigured: privateJwkConfigured,
+      issuerPublicKeyConfigured: publicJwkConfigured,
+      issuerSignerUsable,
+      issuerKeyPairMatches,
+      issuerKeyIdConfigured
+    }
+  }, ready ? 200 : 503);
+}
+
 async function handle(request: Request, env: Env): Promise<Response> {
-  const db = database(env);
   const url = new URL(request.url);
-  const parts = url.pathname.replace(/^\/api\/ocde\/?/, "").split("/").filter(Boolean);
+  const parts = url.pathname.replace(/^\\/api\\/ocde\\/?/, "").split("/").filter(Boolean);
   const method = request.method.toUpperCase();
 
+  // Health must report missing D1/signing configuration without throwing in database().
   if (parts[0] === "health" && method === "GET") {
-    return json({ ok: true, service: "ocde-control-plane", operationalDataStored: false });
+    return controlPlaneHealth(env);
   }
+  const db = database(env);
 
   if (parts[0] === "bootstrap" && method === "POST") {
     if (!env.OCDE_BOOTSTRAP_SECRET) return fail("Bootstrap belum dikonfigurasi.", 503);
