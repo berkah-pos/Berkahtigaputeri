@@ -436,10 +436,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const nonce = randomToken(24);
     const challengeExpiry = now + CHALLENGE_SECONDS * 1000;
     await db.prepare(`
-      INSERT INTO ocde_device_challenges
-        (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms, purpose,
+      INSERT INTO ocde_enrollment_claim_challenges
+        (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms,
          invitation_token_hash, installation_id, public_key_fingerprint_sha256, public_key_spki_b64)
-      VALUES (?, ?, ?, ?, ?, 'ENROLLMENT_CLAIM', ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       challengeId, deviceId, await sha256Url(nonce), now, challengeExpiry,
       tokenHash, installationId, fingerprint, publicKeyText
@@ -459,9 +459,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
              c.invitation_token_hash, c.installation_id, c.public_key_fingerprint_sha256,
              c.public_key_spki_b64, i.merchant_id, i.store_id, i.intended_role,
              i.display_label, i.expires_at_epoch_ms AS invitation_expires_at_epoch_ms, i.status AS invitation_status
-      FROM ocde_device_challenges c
+      FROM ocde_enrollment_claim_challenges c
       JOIN ocde_enrollment_invites i ON i.token_hash = c.invitation_token_hash
-      WHERE c.id = ? AND c.device_id = ? AND c.purpose = 'ENROLLMENT_CLAIM'
+      WHERE c.id = ? AND c.device_id = ?
       LIMIT 1
     `).bind(challengeId, deviceId).first<{
       id: string; device_id: string; nonce_hash: string; expires_at_epoch_ms: number;
@@ -504,8 +504,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
         challenge.invitation_token_hash, claimId, deviceId
       ),
       db.prepare(`
-        UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
-        WHERE id = ? AND device_id = ? AND purpose = 'ENROLLMENT_CLAIM'
+        UPDATE ocde_enrollment_claim_challenges SET consumed_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ?
           AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
       `).bind(now, challengeId, deviceId, now)
     ]);

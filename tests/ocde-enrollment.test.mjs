@@ -41,6 +41,7 @@ class EnrollmentD1 {
       status:"ISSUED", claim_id:null, claimed_by_device_id:null
     };
     this.challenges=new Map();
+    this.claimChallenges=new Map();
     this.devices=new Map();
     this.writes=[];
   }
@@ -50,8 +51,8 @@ class EnrollmentD1 {
     if(q.includes("FROM ocde_enrollment_invites WHERE token_hash = ?")){
       return values[0]===this.invite.token_hash ? {...this.invite} : null;
     }
-    if(q.includes("FROM ocde_device_challenges c") && q.includes("JOIN ocde_enrollment_invites i")){
-      const challenge=this.challenges.get(values[0]);
+    if(q.includes("FROM ocde_enrollment_claim_challenges c") && q.includes("JOIN ocde_enrollment_invites i")){
+      const challenge=this.claimChallenges.get(values[0]);
       if(!challenge || challenge.device_id!==values[1])return null;
       return {...challenge,
         invitation_token_hash:this.invite.token_hash,
@@ -74,17 +75,20 @@ class EnrollmentD1 {
   async run(sql,values){
     const q=sql.replace(/\s+/g," ").trim();
     this.writes.push({query:q,values});
+    if(q.startsWith("INSERT INTO ocde_enrollment_claim_challenges")){
+      const [id,deviceId,nonceHash,created,expires,tokenHash,installationId,fingerprint,spki]=values;
+      const row={id,device_id:deviceId,nonce_hash:nonceHash,created_at_epoch_ms:created,
+        expires_at_epoch_ms:expires,consumed_at_epoch_ms:null,
+        invitation_token_hash:tokenHash,installation_id:installationId,
+        public_key_fingerprint_sha256:fingerprint,public_key_spki_b64:spki};
+      this.claimChallenges.set(id,row);return {success:true,meta:{changes:1}};
+    }
     if(q.startsWith("INSERT INTO ocde_device_challenges")){
       const [id,deviceId,nonceHash,created,expires,...rest]=values;
-      const purpose=q.includes("'ENROLLMENT_CLAIM'")?"ENROLLMENT_CLAIM":
-        q.includes("'ENROLLMENT_STATUS'")?"ENROLLMENT_STATUS":"CREDENTIAL";
+      const purpose=q.includes("'ENROLLMENT_STATUS'")?"ENROLLMENT_STATUS":"CREDENTIAL";
       const row={id,device_id:deviceId,nonce_hash:nonceHash,created_at_epoch_ms:created,
         expires_at_epoch_ms:expires,consumed_at_epoch_ms:null,purpose};
-      if(purpose==="ENROLLMENT_CLAIM"){
-        const [tokenHash,installationId,fingerprint,spki]=rest;
-        row.invitation_token_hash=tokenHash;row.installation_id=installationId;
-        row.public_key_fingerprint_sha256=fingerprint;row.public_key_spki_b64=spki;
-      } else if(rest.length){row.installation_id=rest[0];}
+      if(rest.length){row.installation_id=rest[0];}
       this.challenges.set(id,row);return {success:true,meta:{changes:1}};
     }
     if(q.startsWith("UPDATE ocde_enrollment_invites SET status = 'EXPIRED'")){
@@ -111,6 +115,13 @@ class EnrollmentD1 {
           status:"PENDING_APPROVAL",public_key_spki_b64:spki,public_key_fingerprint_sha256:fingerprint,
           authority_epoch:0,claimed_at_epoch_ms:claimedAt,created_at_epoch_ms:created,updated_at_epoch_ms:updated});
         return {success:true,meta:{changes:1}};
+      }
+      return {success:true,meta:{changes:0}};
+    }
+    if(q.startsWith("UPDATE ocde_enrollment_claim_challenges SET consumed_at_epoch_ms")){
+      const [now,id,deviceId,expiry]=values;const ch=this.claimChallenges.get(id);
+      if(ch&&ch.device_id===deviceId&&ch.consumed_at_epoch_ms===null&&ch.expires_at_epoch_ms>expiry){
+        ch.consumed_at_epoch_ms=now;return {success:true,meta:{changes:1}};
       }
       return {success:true,meta:{changes:0}};
     }
