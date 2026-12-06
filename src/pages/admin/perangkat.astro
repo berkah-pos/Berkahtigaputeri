@@ -141,7 +141,7 @@
   });
   $("devices-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)+"/devices"); $("devices-output").textContent=JSON.stringify(value.devices,null,2); setStatus("Daftar perangkat dimuat."); }
+    try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)); $("devices-output").textContent=JSON.stringify(value.devices,null,2); setStatus("Daftar perangkat dimuat."); }
     catch(error){setStatus(error.message,true);}
   });
   document.querySelectorAll("[data-device-action]").forEach(button => button.addEventListener("click", async () => {
