@@ -372,7 +372,7 @@ async function issueTrustSnapshot(
     WHERE store_id = ? AND merchant_id = ?
       AND status IN ('APPROVED', 'REVOKED')
     ORDER BY id ASC LIMIT 129
-  `).bind(requester.store_id, requester.merchant_id).all<Record<string, unknown>>();
+  `).bind(requester.store_id, requester.merchant_id).all<DeviceRow>();
   const devices = await Promise.all((rows.results ?? []).map((row) => normalizeDeviceFingerprint(db, row)));
   // Fingerprint normalization may increment trust_version, so read the store scope after
   // normalizing the roster to ensure the signed snapshot carries the latest monotonic version.
@@ -662,7 +662,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const challenge = await db.prepare(`
       SELECT c.nonce_hash, c.expires_at_epoch_ms, c.consumed_at_epoch_ms, c.installation_id,
              d.id, d.merchant_id, d.store_id, d.installation_id AS device_installation_id,
-             d.display_label, d.device_role, d.status, d.public_key_spki_b64, d.authority_epoch,
+             d.display_label, d.device_role, d.status, d.public_key_spki_b64,
+             d.public_key_fingerprint_sha256, d.authority_epoch,
              d.suspended_at_epoch_ms, d.credential_serial, d.credential_version
       FROM ocde_device_challenges c JOIN ocde_devices d ON d.id = c.device_id
       WHERE c.id = ? AND c.device_id = ? AND c.purpose = 'ENROLLMENT_STATUS'
@@ -671,7 +672,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
       installation_id: string; id: string; merchant_id: string; store_id: string;
       device_installation_id: string; display_label: string; device_role: string; status: string;
-      public_key_spki_b64: string; authority_epoch: number;
+      public_key_spki_b64: string; public_key_fingerprint_sha256: string; authority_epoch: number;
       suspended_at_epoch_ms: number | null; credential_serial: string | null; credential_version: number;
     }>();
     const now = Date.now();
@@ -699,7 +700,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       device_role: challenge.device_role,
       status: challenge.status,
       public_key_spki_b64: challenge.public_key_spki_b64,
-      public_key_fingerprint_sha256: "",
+      public_key_fingerprint_sha256: challenge.public_key_fingerprint_sha256,
       authority_epoch: challenge.authority_epoch,
       suspended_at_epoch_ms: challenge.suspended_at_epoch_ms,
       credential_serial: challenge.credential_serial,
