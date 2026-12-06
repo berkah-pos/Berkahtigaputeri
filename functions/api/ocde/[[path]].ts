@@ -836,33 +836,36 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (action === "approve") {
       if (device.status !== "PENDING_APPROVAL") return fail("Status perangkat tidak lagi menunggu persetujuan.", 409);
       const isAuthority = device.device_role === "INVENTORY_AUTHORITY";
-      const store = await db.prepare("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?")
-        .bind(device.store_id).first<{ authority_device_id: string | null; authority_epoch: number }>();
+      const store = await db.prepare("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?")
+        .bind(device.store_id, device.merchant_id)
+        .first<{ authority_device_id: string | null; authority_epoch: number }>();
       if (!store) return fail("Toko tidak ditemukan.", 404);
-      if (isAuthority && store.authority_device_id) return fail("Inventory Authority sudah ditetapkan.", 409);
-      const epoch = isAuthority ? Math.max(1, store.authority_epoch + 1) : store.authority_epoch;
-      const results = await db.batch([
-        db.prepare(`
-          UPDATE ocde_devices SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?,
-            authority_epoch = ?, updated_at_epoch_ms = ?
-          WHERE id = ? AND status = 'PENDING_APPROVAL'
-        `).bind(now, owner.id, epoch, now, deviceId),
-        ...(isAuthority ? [db.prepare(`
-          UPDATE ocde_stores SET authority_device_id = ?, authority_epoch = ?, updated_at_epoch_ms = ?
-          WHERE id = ? AND authority_device_id IS NULL
-        `).bind(deviceId, epoch, now, device.store_id)] : [])
-      ]);
-      if ((results[0]?.meta?.changes ?? 0) !== 1 ||
-          (isAuthority && (results[1]?.meta?.changes ?? 0) !== 1)) {
-        return fail("Persetujuan berkonflik. Muat ulang status perangkat.", 409);
+      if (isAuthority && store.authority_device_id) return fail("Inventory Authority sudah ditetapkan. Gunakan proses handover.", 409);
+
+      // A single conditional UPDATE wins the pending->approved race. The D1 trigger in
+      // migration 0004 atomically assigns the first Authority and increments its epoch.
+      const approved = await db.prepare(`
+        UPDATE ocde_devices
+        SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?, updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'PENDING_APPROVAL'
+      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+      if ((approved.meta?.changes ?? 0) !== 1) {
+        return fail("Persetujuan berkonflik. Perangkat sudah diproses oleh tindakan Owner lain.", 409);
       }
+      const currentStore = await db.prepare("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?")
+        .bind(device.store_id).first<{ authority_device_id: string | null; authority_epoch: number }>();
+      if (isAuthority && currentStore?.authority_device_id !== deviceId) {
+        return fail("Penetapan Inventory Authority tidak dapat diverifikasi.", 409);
+      }
+      const epoch = isAuthority ? (currentStore?.authority_epoch ?? 0) : device.authority_epoch;
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_APPROVED", "SUCCESS");
       return json({ ok: true, deviceId, status: "APPROVED", authorityEpoch: epoch });
     }
     if (action === "deny") {
       if (device.status !== "PENDING_APPROVAL") return fail("Perangkat bukan pending approval.", 409);
-      await db.prepare("UPDATE ocde_devices SET status = 'DENIED', updated_at_epoch_ms = ? WHERE id = ? AND status = 'PENDING_APPROVAL'")
-        .bind(now, deviceId).run();
+      const denied = await db.prepare("UPDATE ocde_devices SET status = 'DENIED', updated_at_epoch_ms = ? WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'PENDING_APPROVAL'")
+        .bind(now, deviceId, device.merchant_id, device.store_id).run();
+      if ((denied.meta?.changes ?? 0) !== 1) return fail("Pendaftaran sudah diproses oleh tindakan Owner lain.", 409);
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_DENIED", "SUCCESS");
       return json({ ok: true, deviceId, status: "DENIED" });
     }
@@ -873,8 +876,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (store?.authority_device_id === deviceId) {
         return fail("Lakukan authority handover sebelum mencabut perangkat Inventory Authority.", 409);
       }
-      await db.prepare("UPDATE ocde_devices SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?, updated_at_epoch_ms = ? WHERE id = ? AND status = 'APPROVED'")
-        .bind(now, owner.id, now, deviceId).run();
+      const revoked = await db.prepare("UPDATE ocde_devices SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?, updated_at_epoch_ms = ? WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'")
+        .bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+      if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS");
       return json({ ok: true, deviceId, status: "REVOKED" });
     }
@@ -936,6 +940,9 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     return await handle(context.request, context.env);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
+    if (message.includes("OCDE_AUTHORITY_CONFLICT")) {
+      return fail("Inventory Authority sudah ditetapkan oleh tindakan Owner lain. Muat ulang status toko.", 409);
+    }
     if (message.includes("database belum dikonfigurasi") ||
         message.includes("Issuer signing key belum dikonfigurasi")) {
       return fail(message, 503);
