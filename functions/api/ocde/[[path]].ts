@@ -1166,9 +1166,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const owner = await requireOwner(request, env, store.merchant_id, true);
     if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (!store.authority_device_id || store.authority_epoch !== expectedEpoch) return fail("Authority berubah. Muat ulang halaman.", 409);
-    const target = await db.prepare("SELECT id, status, device_role FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
+    const target = await db.prepare("SELECT id, status, device_role, credential_serial FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
       .bind(targetDeviceId, storeId, store.merchant_id)
-      .first<{ id: string; status: string; device_role: string }>();
+      .first<{ id: string; status: string; device_role: string; credential_serial: string | null }>();
     if (!target || target.status !== "APPROVED" || target.device_role !== "POS_REPLICA") {
       return fail("Perangkat tujuan harus merupakan replica approved pada toko yang sama.", 409);
     }
@@ -1187,6 +1187,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
     await audit(db, owner.id, store.merchant_id, storeId, targetDeviceId, "AUTHORITY_HANDOVER", "SUCCESS", {
       reasonCode: "OWNER_AUTHORITY_HANDOVER",
+      credentialSerial: target.credential_serial,
       authorityEpoch: nextEpoch
     });
     return json({ ok: true, authorityDeviceId: targetDeviceId, authorityEpoch: nextEpoch });
