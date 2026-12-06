@@ -407,7 +407,10 @@ function publicDevice(row: Record<string, unknown>): Record<string, unknown> {
     publicKeyFingerprintSuffix: String(row.public_key_fingerprint_sha256 ?? "").slice(-12),
     protocolVersion: row.protocol_version,
     approvedAtEpochMillis: row.approved_at_epoch_ms,
-    revokedAtEpochMillis: row.revoked_at_epoch_ms
+    revokedAtEpochMillis: row.revoked_at_epoch_ms,
+    keyRotationId: row.key_rotation_id ?? null,
+    keyRotationStatus: row.key_rotation_status ?? null,
+    pendingKeyFingerprintSuffix: String(row.pending_key_fingerprint_sha256 ?? "").slice(-12)
   };
 }
 
@@ -1373,10 +1376,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
     if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
-      SELECT id, display_label, device_role, status, suspended_at_epoch_ms,
-             public_key_fingerprint_sha256, protocol_version, claimed_at_epoch_ms,
-             approved_at_epoch_ms, revoked_at_epoch_ms
-      FROM ocde_devices WHERE store_id = ? ORDER BY created_at_epoch_ms DESC
+      SELECT d.id, d.display_label, d.device_role, d.status, d.suspended_at_epoch_ms,
+             d.public_key_fingerprint_sha256, d.protocol_version, d.claimed_at_epoch_ms,
+             d.approved_at_epoch_ms, d.revoked_at_epoch_ms,
+             r.id AS key_rotation_id, r.rotation_status AS key_rotation_status,
+             r.new_key_fingerprint_sha256 AS pending_key_fingerprint_sha256
+      FROM ocde_devices d
+      LEFT JOIN ocde_device_key_rotations r ON r.id = (
+        SELECT r2.id FROM ocde_device_key_rotations r2
+        WHERE r2.device_id = d.id
+        ORDER BY r2.created_at_epoch_ms DESC LIMIT 1
+      )
+      WHERE d.store_id = ? ORDER BY d.created_at_epoch_ms DESC
     `).bind(store.id).all<Record<string, unknown>>();
     return json({ ok: true, devices: (rows.results ?? []).map(publicDevice) });
   }
@@ -1425,6 +1436,52 @@ async function handle(request: Request, env: Env): Promise<Response> {
       expiresAtEpochMillis: expiresAt
     }, 201);
   }
+  if (parts[0] === "devices" && parts.length === 5 &&
+      parts[2] === "key-rotation" && method === "POST") {
+    const deviceId = parts[1];
+    const rotationId = parts[3];
+    const action = parts[4];
+    if (action !== "approve" && action !== "deny") return fail("Aksi rotasi tidak dikenal.", 404);
+    const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? LIMIT 1")
+      .bind(deviceId).first<DeviceRow>();
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    if (!device || !rotation) return fail("Permintaan rotasi tidak ditemukan.", 404);
+    const owner = await requireOwner(request, env, device.merchant_id, true);
+    if (!owner) return fail("Permintaan rotasi tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
+    if (rotation.rotation_status !== "PENDING_OWNER_APPROVAL") {
+      return fail("Permintaan rotasi tidak lagi menunggu keputusan Owner.", 409);
+    }
+    if (device.status !== "APPROVED" || device.suspended_at_epoch_ms !== null ||
+        device.installation_id !== rotation.installation_id ||
+        device.public_key_fingerprint_sha256 !== rotation.old_key_fingerprint_sha256) {
+      return fail("Identitas atau status terminal berubah. Rotasi ini tidak dapat disetujui.", 409);
+    }
+    const now = Date.now();
+    const nextStatus = action === "approve" ? "OWNER_APPROVED" : "DENIED";
+    const changed = await db.prepare(`
+      UPDATE ocde_device_key_rotations
+      SET rotation_status = ?, approved_by_admin_id = ?, approved_at_epoch_ms = ?,
+          updated_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND rotation_status = 'PENDING_OWNER_APPROVAL'
+        AND old_key_fingerprint_sha256 = ?
+    `).bind(nextStatus, owner.id, now, now, rotationId, deviceId,
+      rotation.old_key_fingerprint_sha256).run();
+    if ((changed.meta?.changes ?? 0) !== 1) {
+      return fail("Keputusan Owner berkonflik dengan perubahan rotasi lainnya.", 409);
+    }
+    await audit(db, owner.id, device.merchant_id, device.store_id, deviceId,
+      action === "approve" ? "DEVICE_KEY_ROTATION_OWNER_APPROVED" : "DEVICE_KEY_ROTATION_OWNER_DENIED",
+      "SUCCESS", {
+        actorType: "OWNER",
+        reasonCode: action === "approve" ? "EXPLICIT_OWNER_APPROVAL" : "EXPLICIT_OWNER_DENIAL",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
+    return json({ ok: true, rotationId, status: nextStatus });
+  }
+
   if (parts[0] === "devices" && parts.length === 3 && method === "POST") {
     const deviceId = parts[1];
     const action = parts[2];
