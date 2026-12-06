@@ -1,113 +1,112 @@
 # BERKAH POS OCDE — PHASE 08.2 REPORT
 
-**Part:** 08.2 — Owner-Approved Issuance, Renewal, and Rotation  
-**Status:** **FAIL — partial source implementation; release/exit gate blocked**  
-**Part 08.3 permitted:** **NO**
+**Scope:** Owner-approved credential issuance, renewal, crash recovery, and Android Keystore key rotation  
+**Implementation status:** **SUBSTANTIALLY IMPLEMENTED**  
+**CI status:** **PASS on the validated heads listed below**  
+**Cloudflare runtime provisioning gate:** **NOT VERIFIED**  
+**Part 08.3 permitted:** **NO — wait for the deployed health check and device-level rotation verification**
 
-## Repositories, branches, and commits inspected
+## Pull requests and branch scope
+
+| Component | Pull request | Branch | State |
+|---|---|---|---|
+| Android | [#69](https://github.com/berkah-pos/btp/pull/69) | `feat/ocde-phase-08-2-owner-approved-issuance-rotation` | Open, not merged |
+| Website / control plane | [#43](https://github.com/berkah-pos/Berkahtigaputeri/pull/43) | `feat/ocde-phase-08-2-owner-approved-issuance-rotation` | Open, not merged |
+
+The Android PR remains stacked on Part 08.1 PR #68. The website PR remains stacked on Phase 08 PR #41. Neither Part 08.2 PR was merged. No Phase 08.3 changes were made.
+
+## Gate 1 — Owner-approved two-phase Keystore key rotation
+
+**Source implementation: present. CI: Android pass. Live-device end-to-end: not performed.**
+
+Android implementation:
+- A replacement P-256 key pair is created under a separate Android Keystore alias. The private key is not exported.
+- The current key and replacement key both sign the canonical rotation request, binding device ID, installation ID, rotation ID, old fingerprint, new fingerprint, and challenge nonce.
+- The rotation journal persists non-secret identity metadata, request nonce, proof signatures, activation nonce, candidate public credential, and activation proof. It contains no private key bytes.
+- The app exposes “Rotasi kunci terminal” in Settings, with explicit confirmation and a visible rotation status.
+- The old key is retained until the server has activated the replacement, the client verifies the issuer-signed candidate credential and trust snapshot, commits the new identity metadata, and then retires the old alias.
+- The startup/status path can resume a rotation after process interruption. After a lost activation response, the same activation is retried with the durable proof; an already-activated server transition can be recovered using the replacement key.
+
+Control-plane implementation:
+- New additive migration: `0007_ocde_two_phase_device_key_rotation.sql`.
+- New endpoints: `device/key-rotation/challenge`, `request`, `prepare`, and `activate`.
+- Both registered and replacement public keys must prove possession before a request can enter Owner approval.
+- Only an authenticated Owner can approve or deny a pending rotation. The decision rechecks the current approved device, installation, and old fingerprint.
+- The candidate credential is staged in `PREPARED`; it is not active during staging.
+- Activation atomically switches the current public key and credential serial/version/JWS in D1. The trigger checks merchant/store/installation, approved and non-suspended state, old fingerprint, old serial, and old credential version. A conflict aborts the transaction, leaving the old identity current.
+- Rotation audit events record actor, reason, serial, and authority epoch.
+- The one-open-rotation constraint applies only after dual proof succeeds; an unauthenticated challenge cannot reserve the device's sole active rotation slot.
+
+**Remaining evidence needed:** test an actual Android terminal through request → Owner approve → prepare → activate, including app process termination before and after the server activation response. This requires the deployed D1/signer configuration to pass the health probe first.
+
+## Gate 2 — Persistent issuance retry across Android process death
+
+**Source implementation: present. Website CI: pass; Android CI: pass.**
+
+- New `CredentialIssuanceJournal.kt` stores the exact device/install/challenge/nonce/timing/proof tuple in Preferences DataStore before the credential request is sent.
+- The request reuses the same challenge ID, nonce, and signature after process restart or transport I/O failure; it does not silently mint a replacement challenge while a consumed challenge may already have committed server-side.
+- Android commits the verified credential locally before clearing the journal.
+- Server retries are idempotent for the same consumed challenge/proof, returning the same current JWS/serial/version even after the original short challenge TTL.
+- The server permits this only when consumption occurred before challenge expiry and the exact credential is still the current, approved, unexpired credential for the same installation. It refuses replay after supersession, credential expiry, suspension, revocation, or scope/key change.
+- Unconsumed expired challenges and unrecoverable receipts return explicit states so the client can distinguish safe re-challenge from a credential that must not be replayed.
+
+## Gate 3 — Deployment and signer configuration verification
+
+**Health probe implemented. Preview/production environment response: NOT VERIFIED.**
+
+`GET /api/ocde/health` returns only readiness booleans and an HTTP success/failure status. It does not return JWK material or secret contents. It checks:
+- D1 binding presence;
+- migration 0006 columns, audit fields, unique-serial index, and credential-retry/fingerprint triggers;
+- migration 0007 rotation columns, active-rotation index, and atomic activation trigger;
+- importability of the P-256 issuer private signing key;
+- presence of a public-only P-256 JWK and equality of its public coordinates with the private JWK;
+- issuer key ID configuration.
+
+The endpoint returns HTTP 503 while any required check is false. I could not obtain the deployed endpoint response from this execution environment, and no Cloudflare account/D1 administration action is exposed here. Consequently, I did not:
+- change Cloudflare secrets or variables;
+- apply migration 0006 or 0007 to Preview or Production D1;
+- claim the live D1 binding or signer pair is ready.
+
+Required Cloudflare-side configuration:
+1. Apply migrations 0001–0007 in order to the relevant Preview and Production D1 databases.
+2. Verify the Pages D1 binding name is `DB`.
+3. Store `OCDE_ISSUER_PRIVATE_JWK_JSON` as a Cloudflare Pages secret.
+4. Store matching public-only coordinates (`kty`, `crv`, `x`, `y`, no `d`) in the non-secret Pages variable `OCDE_ISSUER_PUBLIC_JWK_JSON`.
+5. Ensure `OCDE_ISSUER_KEY_ID` matches Android's pinned `BTP_OCDE_ISSUER_KEY_ID`, and the Android build receives `BTP_OCDE_ISSUER_PUBLIC_JWK`.
+6. Call the Preview and Production health endpoints and require HTTP 200 with every readiness boolean true. Never publish secret values.
+
+A successful Cloudflare Pages preview deployment proves that the Pages deployment completed; it does **not** prove the intended D1 database or signing configuration is provisioned.
+
+## CI evidence
 
 ### Android
-- Repository: `berkah-pos/btp`
-- Part 08.1 prerequisite branch: `feat/ocde-phase-08-1-credential-profile-trust-contracts`
-- Part 08.1 head inspected: `1b59f55e23ad13f119a9d83e3a67e9969debf1c3` (PR #68, open; CI runs for that earlier head were green)
-- Part 08.2 branch: `feat/ocde-phase-08-2-owner-approved-issuance-rotation`
-- Part 08.2 PR: #69 (draft; stacked on PR #68)
+
+- Commit tested: `dc546d9c015f1d5742ee65ac998abb02ccf70aec`
+- GitHub Actions run: [Android CI #518](https://github.com/berkah-pos/btp/actions/runs/47635754285)
+- Result: **success**
+- Verified steps include strict Gradle quality gates (`testDebugUnitTest`, `compileDebugAndroidTestKotlin`, `lintDebug`, `assembleDebug`, `assembleQa`, `:app:bundleRelease`), 16 KB debug alignment, release manifest/dependency inventory, and unsigned release AAB/16 KB validation.
 
 ### Website / control plane
-- Repository: `berkah-pos/Berkahtigaputeri`
-- Phase 08 prerequisite branch: `feat/ocde-phase-08-device-credential-lifecycle`
-- Phase 08 prerequisite head inspected: `7aa1101e1af7796db62344c608a8db53e9fd6acd` (PR #41, open)
-- Part 08.2 branch: `feat/ocde-phase-08-2-owner-approved-issuance-rotation`
-- Part 08.2 PR: #43 (draft; stacked on PR #41)
 
-The Part 08.1 and Phase 08 prerequisite pull requests were not merged at inspection time. The Part 08.2 branches therefore target those prerequisite branches rather than `main`.
+- Latest fully validated commit at time of report: `53eb358000dc90865738590db42ba8f9d2782f11`
+- GitHub Actions run: [Website CI #91](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47636321774)
+- Result: **success**
+- `npm run build`, security policy validation, dependency audit (0 reported vulnerabilities), `npm run check:site`, 28 OCDE tests, 10-page/asset/link validation, and WCAG AA text-contrast checks passed.
 
-## Files changed
+The D1 readiness probe was subsequently strengthened to verify required indexes/triggers as well as columns. Its latest commit requires a fresh CI/deployment confirmation before the report can be upgraded to an environment-verified pass.
 
-### Android
-- `app/src/main/java/id/berkahtigaputeri/basicpos/data/multiterminal/DeviceEnrollmentManager.kt`
-- `app/src/main/java/id/berkahtigaputeri/basicpos/domain/multiterminal/DeviceTrustPolicy.kt`
-- `app/src/test/java/id/berkahtigaputeri/basicpos/domain/multiterminal/DeviceTrustPolicyTest.kt`
+## Security and scope boundaries
 
-### Website / control plane
-- `functions/api/ocde/[[path]].ts`
-- `functions/api/ocde/credential-lifecycle.mjs`
-- `migrations/0006_ocde_credential_idempotency_and_audit.sql`
-- `tests/ocde-credential-lifecycle.test.mjs`
-- `docs/OCDE_CLOUDFLARE_PROVISIONING.md`
+- No issuer private JWK, signing secret, or private Android Keystore key was committed.
+- No new Firebase, analytics, telemetry, external ML, or operational stock/transaction backend was introduced.
+- Control-plane storage remains limited to merchant/store/device identity, authorization, credential, trust, and audit metadata.
+- No Android INTERNET permission or new network dependency was introduced by this Part 08.2 work.
+- Part 08.3 LAN revocation distribution and Room-backed persistent replay protection are outside this change and remain untouched.
 
-## Owner approval enforcement
+## Exit decision
 
-**Source inspection: present.** The control plane approves a pending device only through the Owner-authorized route, scoped to the device's stored merchant and store. The approval write is conditional and rechecks the store's Inventory Authority assignment/epoch. Credential issuance reads the stored device row and requires its effective state to be `APPROVED`; role and capabilities continue to be derived from the stored enrollment role, not request fields. A client-provided elevated role/capability is not used to construct claims.
+- **Gate 1:** implementation + Android CI PASS; physical end-to-end verification pending.
+- **Gate 2:** implementation + Android and website CI PASS.
+- **Gate 3:** diagnostic implementation present; live D1/signer readiness NOT VERIFIED.
 
-This is source-level verification only; no deployed D1/Pages endpoint was exercised.
-
-## Issuance, renewal, and rotation implementation
-
-### Implemented in source
-- Server-side ES256 JWS signing remains behind the Cloudflare Pages Function environment secret. No issuer private key is added to Android or the repository.
-- Credential expiry is persisted alongside the signed claim expiry.
-- Renewal opens only in the final 24 hours of the 7-day credential lifetime. Android no longer rotates the serial on every status refresh.
-- The issuance update uses optimistic conditions for merchant, store, device, installation, role, public-key fingerprint, authority epoch, prior serial, and prior credential version.
-- A unique partial index prevents current serial collisions.
-- A retry of the exact consumed challenge/proof returns the same current credential serial/JWS while that challenge is still fresh and the credential remains active and unexpired. Android retries the same request once after transport I/O failure.
-- The signed trust roster invalidates replaced serials. Existing clients can continue using a previously accepted signed snapshot only until its configured freshness bound (five minutes); there is no indefinite overlap.
-- The fingerprint contract is now lowercase 64-character SHA-256 hex over DER SPKI. Legacy Base64URL fingerprints are converted only after the server recomputes the SPKI digest and verifies that the stored value matches the old encoding. The conversion increments the store trust version.
-
-### Not implemented — blocking
-**Android Keystore key-pair replacement is not implemented.** The changes above renew the credential serial on the existing key; that is not a key rotation.
-
-There is no old-key/new-key proof protocol, durable pending-rotation record on Android, server-side staged replacement credential, or two-phase activation/recovery path for a process crash or lost activation response. Implementing only a new key alias without that protocol could strand a device after the server changes its enrolled key. That work was intentionally not approximated.
-
-The current idempotent retry is also bounded by the existing challenge validity interval. The client does not yet persist an in-flight challenge across process death; after challenge expiry it must obtain a new challenge, which can cause a new serial to be issued. The unique current-serial constraint and conditional update prevent two active serials, but the full interrupted-process idempotency requirement remains unverified.
-
-## Lifecycle state machine
-
-Existing source provides the core state transitions:
-- `PENDING_APPROVAL → APPROVED` through Owner approval.
-- `APPROVED → SUSPENDED` and `SUSPENDED → APPROVED` through Owner actions.
-- Resume clears the prior credential serial/JWS and requires fresh issuance.
-- `APPROVED / SUSPENDED → REVOKED`; there is no path that reactivates a revoked row.
-- Re-enrollment after revocation uses a new invitation/device identity rather than reactivating the old credential.
-- Authority handover advances the authority epoch; credentials scoped to the previous epoch are invalidated by the signed roster/epoch checks.
-
-Part 08.2 adds explicit audit columns for actor type/device, reason code, credential serial, and authority epoch. Owner approval, suspension, resume, revocation, authority handover, issuance, and retry events populate the relevant metadata. Existing local lifecycle-domain transition validation remains in place.
-
-## Tests executed — exact commands and actual outcomes
-
-**No Part 08.2 test command was executed in this session. Do not treat the code changes as test-passed.**
-
-The intended commands are:
-- Website: `npm run check:site` (includes `tests/ocde-credential-lifecycle.test.mjs` through `test:ocde-auth`).
-- Android: `./gradlew --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin lintDebug`.
-
-Execution blockers:
-- A local `git ls-remote` attempt failed because this execution environment could not resolve `github.com`; no local checkout/test runner was available.
-- The new PRs are stacked on prerequisite branches. The repository workflows currently filter `pull_request.branches` to `main`, so GitHub Actions returned no workflow runs for the Part 08.2 PR heads. No pass/fail test result exists for these new changes.
-- Earlier green CI on Android PR #68 and website PR #41 is evidence only for those earlier head commits, not for the Part 08.2 commits.
-
-## Security/privacy review
-
-- No issuer private key, HMAC secret, or signing secret was introduced into Android, frontend source, repository files, or tests.
-- Tests use runtime-generated ephemeral signing keys; no private key fixture is committed.
-- No new network permission, analytics/telemetry, Firebase, backend for stock/transactions, or cloud operational-data store was added.
-- Public-key normalization is derived from the enrolled SPKI and fails closed if the stored legacy digest does not match.
-- Suspension/revocation and authority-epoch changes invalidate the credential; offline behavior remains fail-closed according to the signed snapshot freshness policy.
-
-## Migration / compatibility notes
-
-- New additive migration: `0006_ocde_credential_idempotency_and_audit.sql`.
-- Apply migrations `0001` through `0006` in order before deploying the updated Pages Function. Migration 0006 has **not** been applied to the live D1 database in this work.
-- No destructive Room migration or operational Room schema change was introduced.
-- Legacy device fingerprint normalization occurs from the retained SPKI and is guarded by an exact legacy-hash comparison. Trust version advances when normalization occurs.
-- The server-side issuer secret, D1 binding, Android pinned public JWK, and matching issuer key ID/build variables remain unprovisioned or unverified from this session. No production issuance is claimed.
-
-## Known limitations / blockers
-
-1. Full Android Keystore public-key rotation and interrupted two-phase recovery are not implemented.
-2. In-flight issuance challenge state is not persisted across Android process death; idempotent retry is limited to the fresh challenge window.
-3. Cloudflare Pages D1 binding, migration 0006, issuer private JWK secret, and matching Android public JWK/key ID are not verified in the deployed environment.
-4. Physical Android testing against the configured issuer and deployed D1 was not performed.
-5. Part 08.2 CI/test runs were not triggered by the current branch-target filters. No new test result is available.
-
-**Final gate: FAIL.** Part 08.2 is not complete and must not be represented as production-ready. Keep PR #69 and PR #43 draft. **Do not start Phase 08.3 or Phase 09.**
+**Overall Part 08.2: NOT YET CLOSED.** Keep PR #69 and #43 open and unmerged. Do not start Part 08.3 until the deployed health endpoint is HTTP 200 in the target environments and the two-phase key rotation has been exercised on a device with a real Owner approval.
