@@ -68,26 +68,32 @@ Both pull requests remain open. No merge, release, Cloudflare setting change or 
 
 ### Website — PASS
 
-Latest tested website commit: `beeb2e5c4c65925fc6814f53234d9d8e0fd11903`.
+Latest tested website commit: `75bee0ac4ed04bf594c2b647dc009d0ebc8ebcdb` (QR format-information coordinate correction included).
 
-- Website CI run [#47606960155](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47606960155): **PASS**.
-- PR validation run [#47606960161](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47606960161): **PASS**.
+- Website CI run [#47607301558](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47607301558): **PASS**.
+- PR validation run [#47607301570](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47607301570): **PASS**.
 - Astro build and static output validation: PASS.
 - GitHub Actions workflow security validation: PASS.
 - `npm audit --audit-level=high`: 0 vulnerabilities.
 - `npm run test:ocde-auth`: **18 tests, 18 passed, 0 failed**.
 - Site validator and contrast checks: PASS.
 
-The latest website commit includes the pre-device challenge-table correction and the corresponding documentation. The CI evidence above is from the same branch head before the documentation-only status report was added.
+The tested website commit includes the pre-device challenge-table correction, the QR format-information coordinate correction and current documentation. The two latest website workflows both validated that commit.
 
-### Android — IN PROGRESS / NOT YET VERIFIED
+### Android — QUALITY PASS; INSTRUMENTATION IN PROGRESS
 
 Latest Android commit: `273b22b9c9993d8271773bc7c5e90d3cd96a4b7c`.
 
 - CI Admission Check run [#47606527003](https://github.com/berkah-pos/btp/actions/runs/47606527003): **PASS**.
-- Android CI run [#47606526974](https://github.com/berkah-pos/btp/actions/runs/47606526974): **IN PROGRESS** at strict dependency/quality gates when this report was written.
-- POS and Room Instrumentation run [#47606526992](https://github.com/berkah-pos/btp/actions/runs/47606526992): **IN PROGRESS** at emulator instrumentation when this report was written.
-- The earlier Android CI attempt caught a missing Compose `remember` import in `PosNavigation.kt`; it was fixed in the latest Android commit. The succeeding build has not yet completed, so no Android build/test pass is claimed here.
+- Android CI run [#47606526974](https://github.com/berkah-pos/btp/actions/runs/47606526974): **SUCCESS**.
+- Debug JVM test report from artifact `berkah-pos-debug-467`: **223 tests in 28 suites, 0 failures, 0 errors, 0 skipped**. This includes the new `EnrollmentQrPayloadParserTest`.
+- Gradle quality tasks: `testDebugUnitTest`, `compileDebugAndroidTestKotlin`, `lintDebug`, `assembleDebug`, `assembleQa` and `:app:bundleRelease`: **BUILD SUCCESSFUL**.
+- Lint: **0 errors**, 16 warnings and 1 hint. Warnings include target SDK/toolchain/dependency update recommendations and existing KTX suggestions; they do not fail the configured lint gate.
+- Release-variant merged manifest capture: PASS. It contains `CAMERA`, `INTERNET`, the existing dynamic-receiver permission and `ACCESS_NETWORK_STATE`; `usesCleartextTraffic=false`.
+- Release runtime dependency inventory: no OkHttp, Retrofit, Ktor, Firebase, Crashlytics, analytics, Play Services, Apache HttpClient or Volley coordinate was found.
+- Debug APK 16 KB alignment and unsigned release AAB validation/16 KB alignment: PASS. The AAB upload step was skipped by the PR workflow condition; no signed/distributable AAB or Play upload is claimed.
+- POS and Room Instrumentation run [#47606526992](https://github.com/berkah-pos/btp/actions/runs/47606526992): **still IN PROGRESS** at emulator API 36 instrumentation when this report was updated. No instrumentation pass is claimed yet.
+- An earlier Android attempt caught a missing Compose `remember` import in `PosNavigation.kt`; that import is present in the successful Android CI commit.
 
 ### Local SQLite schema smoke check — PASS, limited scope
 
@@ -108,8 +114,8 @@ This is a local SQLite smoke check, **not** a deployed Cloudflare D1 integration
 | Pending approval and credential gating | PASS | Regression tests pass |
 | First Authority approval race | PASS (local SQLite smoke) | Actual D1 Preview race test still required |
 | Pre-device challenge foreign-key ordering | PASS (local SQLite smoke) | Actual D1 Preview test still required |
-| Website build/security/site validation | PASS | Runs #47606960155 and #47606960161 |
-| Android compile/unit/lint/debug build | WARN | Run #47606526974 still in progress |
+| Website build/security/site validation | PASS | Runs #47607301558 and #47607301570 |
+| Android compile/unit/lint/debug build | PASS | Run #47606526974; 223 JVM tests, 0 fail; lint 0 errors |
 | Android emulator/Room instrumentation | WARN | Run #47606526992 still in progress |
 | Physical-device QR scan and live claim | WARN | Not performed |
 | QR encoder independent decode validation | WARN | Generated QR not yet checked using an independent decoder or physical camera |
