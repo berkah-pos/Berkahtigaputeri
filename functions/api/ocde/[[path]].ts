@@ -387,6 +387,7 @@ async function issueTrustSnapshot(
       statementId: event.id,
       reasonCode,
       revocationVersion,
+      credentialAuthorityEpoch: Number(details.credentialAuthorityEpoch),
       effectiveAtEpochMillis,
       nowSeconds
     });
