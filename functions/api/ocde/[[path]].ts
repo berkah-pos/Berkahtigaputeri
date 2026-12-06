@@ -1,8 +1,12 @@
 import { canAccessMerchantAction } from "./authorization.mjs";
+import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 import {
-  createDeviceCredentialClaims,
+  DEVICE_CREDENTIAL_TTL_SECONDS,
+  canReturnIdempotentCredentialRetry,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
+  isCredentialRenewalDue,
+  publicKeyFingerprintSha256Hex,
   signEs256Jws
 } from "./credential-lifecycle.mjs";
 
@@ -25,6 +29,7 @@ interface Env {
   DB?: D1Database;
   OCDE_BOOTSTRAP_SECRET?: string;
   OCDE_ISSUER_PRIVATE_JWK_JSON?: string;
+  OCDE_ISSUER_PUBLIC_JWK_JSON?: string;
   OCDE_ISSUER_KEY_ID?: string;
 }
 interface AdminSession {
@@ -45,6 +50,10 @@ interface DeviceRow {
   suspended_at_epoch_ms?: number | null;
   credential_serial?: string | null;
   credential_version?: number;
+  credential_jws?: string | null;
+  credential_key_id?: string | null;
+  credential_challenge_id?: string | null;
+  credential_expires_at_epoch_seconds?: number | null;
 }
 const encoder = new TextEncoder();
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -220,6 +229,14 @@ async function requireOwner(
 ): Promise<AdminSession | null> {
   return requireMerchantAccess(request, env, merchantId, "OWNER_ADMIN", needsCsrf);
 }
+type AuditMetadata = {
+  actorType?: "ADMIN" | "DEVICE" | "SYSTEM";
+  actorDeviceId?: string | null;
+  reasonCode?: string | null;
+  credentialSerial?: string | null;
+  authorityEpoch?: number | null;
+};
+
 async function audit(
   db: D1Database,
   actorId: string | null,
@@ -227,13 +244,21 @@ async function audit(
   storeId: string | null,
   deviceId: string | null,
   action: string,
-  outcome: "SUCCESS" | "DENIED" | "FAILURE"
+  outcome: "SUCCESS" | "DENIED" | "FAILURE",
+  metadata: AuditMetadata = {}
 ): Promise<void> {
   await db.prepare(`
     INSERT INTO ocde_admin_audit_events
-      (id, actor_admin_id, merchant_id, store_id, subject_device_id, action, outcome, correlation_id, details_json, created_at_epoch_ms)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)
-  `).bind(crypto.randomUUID(), actorId, merchantId, storeId, deviceId, action, outcome, crypto.randomUUID(), Date.now()).run();
+      (id, actor_admin_id, merchant_id, store_id, subject_device_id, action, outcome,
+       correlation_id, details_json, created_at_epoch_ms, actor_type, actor_device_id,
+       reason_code, credential_serial, authority_epoch)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, ?, ?)
+  `).bind(
+    crypto.randomUUID(), actorId, merchantId, storeId, deviceId, action, outcome,
+    crypto.randomUUID(), Date.now(), metadata.actorType ?? "ADMIN",
+    metadata.actorDeviceId ?? null, metadata.reasonCode ?? null,
+    metadata.credentialSerial ?? null, metadata.authorityEpoch ?? null
+  ).run();
 }
 function derEcdsaToRaw(signature: Uint8Array): Uint8Array {
   // Android JCA emits ASN.1 DER; WebCrypto ECDSA verification expects fixed-width r||s.
@@ -275,31 +300,76 @@ async function verifyDeviceProof(
     return false;
   }
 }
+type IssuedDeviceCredential = {
+  jws: string;
+  serial: string;
+  credentialVersion: number;
+};
+
+function configuredIssuerKeyId(env: Env): string {
+  const keyId = env.OCDE_ISSUER_KEY_ID;
+  if (typeof keyId !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(keyId)) {
+    throw new Error("Issuer key ID belum dikonfigurasi atau tidak valid.");
+  }
+  return keyId;
+}
+
 async function issueDeviceCredential(
   env: Env,
   device: DeviceRow,
-  serial: string,
   challengeId: string,
-  nonce: string
-): Promise<string> {
+  nonce: string,
+  issuedAtSeconds?: number
+): Promise<IssuedDeviceCredential> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
     throw new Error("Issuer signing key belum dikonfigurasi.");
   }
-  const now = Math.floor(Date.now() / 1000);
-  const claims = await createDeviceCredentialClaims({
-    device,
-    serial,
+  const signer = new CloudflareEs256DeviceCredentialSigner(
+    env.OCDE_ISSUER_PRIVATE_JWK_JSON,
+    configuredIssuerKeyId(env)
+  );
+  return signer.sign({
+    deviceId: device.id,
+    merchantId: device.merchant_id,
+    storeId: device.store_id,
+    installationId: device.installation_id ?? "",
+    deviceRole: device.device_role,
+    publicKeyFingerprintSha256: device.public_key_fingerprint_sha256,
+    authorityEpoch: device.authority_epoch,
+    credentialVersion: device.credential_version ?? 0,
     challengeId,
-    nonceHash: await sha256Url(nonce),
-    nowSeconds: now,
-    credentialVersion: device.credential_version ?? 0
+    challengeNonceSha256: await sha256Url(nonce),
+    issuedAtEpochSeconds: issuedAtSeconds ?? Math.floor(Date.now() / 1000)
   });
-  return signEs256Jws({
-    privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-    keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
-    typ: "JWT",
-    claims
-  });
+}
+
+async function normalizeDeviceFingerprint(db: D1Database, device: DeviceRow): Promise<DeviceRow> {
+  const spkiBytes = fromBase64Url(device.public_key_spki_b64);
+  const canonicalFingerprint = await publicKeyFingerprintSha256Hex(spkiBytes);
+  if (device.public_key_fingerprint_sha256 === canonicalFingerprint) return device;
+
+  // Phase 08 previously stored SHA-256 as unpadded Base64URL. Convert only when the stored
+  // value exactly matches that legacy digest of the enrolled SPKI; otherwise fail closed.
+  const legacyFingerprint = await sha256Url(spkiBytes);
+  if (device.public_key_fingerprint_sha256 !== legacyFingerprint) {
+    throw new Error("Stored device public-key fingerprint does not match its enrolled key.");
+  }
+  const now = Date.now();
+  const updated = await db.prepare(`
+    UPDATE ocde_devices
+    SET public_key_fingerprint_sha256 = ?, updated_at_epoch_ms = ?
+    WHERE id = ? AND public_key_fingerprint_sha256 = ?
+  `).bind(canonicalFingerprint, now, device.id, legacyFingerprint).run();
+  if ((updated.meta?.changes ?? 0) === 1) {
+    return { ...device, public_key_fingerprint_sha256: canonicalFingerprint };
+  }
+
+  const latest = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? LIMIT 1")
+    .bind(device.id).first<DeviceRow>();
+  if (!latest || latest.public_key_fingerprint_sha256 !== canonicalFingerprint) {
+    throw new Error("Device public-key fingerprint normalization conflicted.");
+  }
+  return latest;
 }
 
 async function issueTrustSnapshot(
@@ -310,24 +380,27 @@ async function issueTrustSnapshot(
   nonce: string
 ): Promise<string | null> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) return null;
-  const store = await db.prepare(`
-    SELECT id, merchant_id, authority_device_id, authority_epoch, trust_version
-    FROM ocde_stores WHERE id = ? AND merchant_id = ? LIMIT 1
-  `).bind(requester.store_id, requester.merchant_id)
-    .first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number; trust_version: number }>();
-  if (!store) throw new Error("Store trust scope is unavailable.");
+  const normalizedRequester = await normalizeDeviceFingerprint(db, requester);
   const rows = await db.prepare(`
     SELECT id, merchant_id, store_id, installation_id, status, device_role,
-           authority_epoch, public_key_fingerprint_sha256, credential_serial,
+           public_key_spki_b64, authority_epoch, public_key_fingerprint_sha256, credential_serial,
            credential_version, suspended_at_epoch_ms
     FROM ocde_devices
     WHERE store_id = ? AND merchant_id = ?
       AND status IN ('APPROVED', 'REVOKED')
     ORDER BY id ASC LIMIT 129
-  `).bind(requester.store_id, requester.merchant_id).all<Record<string, unknown>>();
-  const devices = rows.results ?? [];
+  `).bind(requester.store_id, requester.merchant_id).all<DeviceRow>();
+  const devices = await Promise.all((rows.results ?? []).map((row) => normalizeDeviceFingerprint(db, row)));
+  // Fingerprint normalization may increment trust_version, so read the store scope after
+  // normalizing the roster to ensure the signed snapshot carries the latest monotonic version.
+  const store = await db.prepare(`
+    SELECT id, merchant_id, authority_device_id, authority_epoch, trust_version
+    FROM ocde_stores WHERE id = ? AND merchant_id = ? LIMIT 1
+  `).bind(normalizedRequester.store_id, normalizedRequester.merchant_id)
+    .first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number; trust_version: number }>();
+  if (!store) throw new Error("Store trust scope is unavailable.");
   const claims = createTrustSnapshotClaims({
-    requester,
+    requester: normalizedRequester,
     store,
     devices,
     challengeId,
@@ -336,7 +409,7 @@ async function issueTrustSnapshot(
   });
   return signEs256Jws({
     privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-    keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
+    keyId: configuredIssuerKeyId(env),
     typ: "ocde-trust-snapshot+jwt",
     claims
   });
@@ -350,19 +423,119 @@ function publicDevice(row: Record<string, unknown>): Record<string, unknown> {
     publicKeyFingerprintSuffix: String(row.public_key_fingerprint_sha256 ?? "").slice(-12),
     protocolVersion: row.protocol_version,
     approvedAtEpochMillis: row.approved_at_epoch_ms,
-    revokedAtEpochMillis: row.revoked_at_epoch_ms
+    revokedAtEpochMillis: row.revoked_at_epoch_ms,
+    keyRotationId: row.key_rotation_id ?? null,
+    keyRotationStatus: row.key_rotation_status ?? null,
+    pendingKeyFingerprintSuffix: String(row.pending_key_fingerprint_sha256 ?? "").slice(-12)
   };
 }
 
+async function controlPlaneHealth(env: Env): Promise<Response> {
+  const databaseBindingConfigured = Boolean(env.DB);
+  const privateJwkConfigured = Boolean(env.OCDE_ISSUER_PRIVATE_JWK_JSON);
+  const publicJwkConfigured = Boolean(env.OCDE_ISSUER_PUBLIC_JWK_JSON);
+  const issuerKeyIdConfigured = Boolean(env.OCDE_ISSUER_KEY_ID &&
+    /^[A-Za-z0-9._-]{1,64}$/.test(env.OCDE_ISSUER_KEY_ID));
+  let issuerSignerUsable = false;
+  let issuerKeyPairMatches = false;
+  let migration0006Ready = false;
+  let migration0007Ready = false;
+
+  if (privateJwkConfigured) {
+    try {
+      const privateJwk = JSON.parse(env.OCDE_ISSUER_PRIVATE_JWK_JSON!) as JsonWebKey;
+      await crypto.subtle.importKey(
+        "jwk", privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+      );
+      // Reuse the exact runtime signer configuration validator used by credential issuance.
+      new CloudflareEs256DeviceCredentialSigner(
+        env.OCDE_ISSUER_PRIVATE_JWK_JSON!,
+        env.OCDE_ISSUER_KEY_ID ?? ""
+      );
+      issuerSignerUsable = privateJwk.kty === "EC" && privateJwk.crv === "P-256" &&
+        typeof privateJwk.d === "string" && typeof privateJwk.x === "string" &&
+        typeof privateJwk.y === "string";
+      if (publicJwkConfigured) {
+        const publicJwk = JSON.parse(env.OCDE_ISSUER_PUBLIC_JWK_JSON!) as JsonWebKey;
+        issuerKeyPairMatches = publicJwk.kty === "EC" && publicJwk.crv === "P-256" &&
+          typeof publicJwk.x === "string" && typeof publicJwk.y === "string" &&
+          !("d" in publicJwk) &&
+          publicJwk.x === privateJwk.x && publicJwk.y === privateJwk.y;
+      }
+    } catch {
+      issuerSignerUsable = false;
+      issuerKeyPairMatches = false;
+    }
+  }
+
+  if (env.DB) {
+    try {
+      const [deviceColumns, auditColumns, rotationColumns, schemaObjects] = await Promise.all([
+        env.DB.prepare("PRAGMA table_info(ocde_devices)").all<{ name: string }>(),
+        env.DB.prepare("PRAGMA table_info(ocde_admin_audit_events)").all<{ name: string }>(),
+        env.DB.prepare("PRAGMA table_info(ocde_device_key_rotations)").all<{ name: string }>(),
+        env.DB.prepare(
+          "SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')"
+        ).all<{ name: string }>()
+      ]);
+      const has = (rows: { results?: Array<{ name: string }> }, names: string[]) => {
+        const available = new Set((rows.results ?? []).map((column) => column.name));
+        return names.every((name) => available.has(name));
+      };
+      const objects = new Set((schemaObjects.results ?? []).map((object) => object.name));
+      migration0006Ready =
+        has(deviceColumns, ["credential_challenge_id", "credential_expires_at_epoch_seconds"]) &&
+        has(auditColumns, ["actor_type", "actor_device_id", "reason_code", "credential_serial", "authority_epoch"]) &&
+        [
+          "index_ocde_devices_unique_credential_serial",
+          "ocde_store_epoch_clear_credential_retry",
+          "ocde_device_public_key_fingerprint_trust_version"
+        ].every((name) => objects.has(name));
+      migration0007Ready =
+        has(rotationColumns, [
+          "rotation_status", "old_key_fingerprint_sha256", "new_key_fingerprint_sha256",
+          "candidate_credential_jws", "activation_nonce", "activated_at_epoch_ms"
+        ]) &&
+        [
+          "index_ocde_key_rotations_one_open_per_device",
+          "ocde_device_key_rotation_activate"
+        ].every((name) => objects.has(name));
+    } catch {
+      migration0006Ready = false;
+      migration0007Ready = false;
+    }
+  }
+
+  const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready &&
+    privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
+    issuerKeyPairMatches && issuerKeyIdConfigured;
+  return json({
+    ok: ready,
+    service: "ocde-control-plane",
+    operationalDataStored: false,
+    checks: {
+      databaseBindingConfigured,
+      migration0006Ready,
+      migration0007Ready,
+      privateSigningKeyConfigured: privateJwkConfigured,
+      issuerPublicKeyConfigured: publicJwkConfigured,
+      issuerSignerUsable,
+      issuerKeyPairMatches,
+      issuerKeyIdConfigured
+    }
+  }, ready ? 200 : 503);
+}
+
 async function handle(request: Request, env: Env): Promise<Response> {
-  const db = database(env);
   const url = new URL(request.url);
   const parts = url.pathname.replace(/^\/api\/ocde\/?/, "").split("/").filter(Boolean);
   const method = request.method.toUpperCase();
 
+  // Health must report missing D1/signing configuration without throwing in database().
   if (parts[0] === "health" && method === "GET") {
-    return json({ ok: true, service: "ocde-control-plane", operationalDataStored: false });
+    return controlPlaneHealth(env);
   }
+  const db = database(env);
 
   if (parts[0] === "bootstrap" && method === "POST") {
     if (!env.OCDE_BOOTSTRAP_SECRET) return fail("Bootstrap belum dikonfigurasi.", 503);
@@ -470,7 +643,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         .bind(tokenHash, now).run();
       return json({ ok: false, status: "EXPIRED", error: "Undangan sudah kedaluwarsa. Minta Owner membuat undangan baru." }, 410);
     }
-    const fingerprint = await sha256Url(publicKeyBytes);
+    const fingerprint = await publicKeyFingerprintSha256Hex(publicKeyBytes);
     const existingKey = await db.prepare(`
       SELECT id FROM ocde_devices
       WHERE public_key_fingerprint_sha256 = ? AND status IN ('PENDING_APPROVAL', 'APPROVED')
@@ -606,7 +779,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const challenge = await db.prepare(`
       SELECT c.nonce_hash, c.expires_at_epoch_ms, c.consumed_at_epoch_ms, c.installation_id,
              d.id, d.merchant_id, d.store_id, d.installation_id AS device_installation_id,
-             d.display_label, d.device_role, d.status, d.public_key_spki_b64, d.authority_epoch,
+             d.display_label, d.device_role, d.status, d.public_key_spki_b64,
+             d.public_key_fingerprint_sha256, d.authority_epoch,
              d.suspended_at_epoch_ms, d.credential_serial, d.credential_version
       FROM ocde_device_challenges c JOIN ocde_devices d ON d.id = c.device_id
       WHERE c.id = ? AND c.device_id = ? AND c.purpose = 'ENROLLMENT_STATUS'
@@ -615,7 +789,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
       installation_id: string; id: string; merchant_id: string; store_id: string;
       device_installation_id: string; display_label: string; device_role: string; status: string;
-      public_key_spki_b64: string; authority_epoch: number;
+      public_key_spki_b64: string; public_key_fingerprint_sha256: string; authority_epoch: number;
       suspended_at_epoch_ms: number | null; credential_serial: string | null; credential_version: number;
     }>();
     const now = Date.now();
@@ -643,7 +817,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       device_role: challenge.device_role,
       status: challenge.status,
       public_key_spki_b64: challenge.public_key_spki_b64,
-      public_key_fingerprint_sha256: "",
+      public_key_fingerprint_sha256: challenge.public_key_fingerprint_sha256,
       authority_epoch: challenge.authority_epoch,
       suspended_at_epoch_ms: challenge.suspended_at_epoch_ms,
       credential_serial: challenge.credential_serial,
@@ -652,8 +826,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const trustSnapshotJws = await issueTrustSnapshot(env, db, requester, challengeId, nonce);
     const status = challenge.status === "DENIED" ? "REJECTED" :
       effectiveDeviceStatus({ status: challenge.status, suspended_at_epoch_ms: challenge.suspended_at_epoch_ms });
+    const keyRotation = await db.prepare(`
+      SELECT id, rotation_status
+      FROM ocde_device_key_rotations
+      WHERE device_id = ? AND rotation_status <> 'CHALLENGE_ISSUED'
+      ORDER BY CASE WHEN rotation_status IN ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+        THEN 0 ELSE 1 END, created_at_epoch_ms DESC LIMIT 1
+    `).bind(deviceId).first<{ id: string; rotation_status: string }>();
     return json({
       ok: true,
+      keyRotationId: keyRotation?.id ?? null,
+      keyRotationStatus: keyRotation?.rotation_status ?? null,
       deviceId,
       installationId,
       merchantId: challenge.merchant_id,
@@ -663,6 +846,425 @@ async function handle(request: Request, env: Env): Promise<Response> {
       status,
       authorityEpoch: challenge.authority_epoch,
       ...(trustSnapshotJws ? { trustSnapshotJws } : {})
+    });
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "challenge" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const publicKeyText = stringField(body, "newPublicKeySpkiBase64Url", 32, 512);
+    if (!validOpaqueId(deviceId) || !validOpaqueId(installationId) || !validOpaqueId(rotationId)) {
+      return fail("Identitas rotasi tidak valid.");
+    }
+    const spki = fromBase64Url(publicKeyText);
+    if (spki.length < 64 || spki.length > 256) return fail("Public key pengganti tidak valid.");
+    try {
+      await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    } catch {
+      return fail("Public key pengganti bukan P-256 yang valid.");
+    }
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    if (!device || effectiveDeviceStatus(device) !== "APPROVED") {
+      return fail("Hanya perangkat approved yang dapat memulai rotasi kunci.", 403);
+    }
+    const newFingerprint = await publicKeyFingerprintSha256Hex(spki);
+    if (newFingerprint === device.public_key_fingerprint_sha256) {
+      return fail("Kunci pengganti harus berbeda dari kunci aktif.", 409);
+    }
+    const duplicateKey = await db.prepare(`
+      SELECT id FROM ocde_devices
+      WHERE public_key_fingerprint_sha256 = ? AND id <> ?
+      LIMIT 1
+    `).bind(newFingerprint, deviceId).first<{ id: string }>();
+    if (duplicateKey) return fail("Kunci pengganti sudah terikat ke perangkat lain.", 409);
+
+    const existing = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    if (existing) {
+      if (existing.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
+          existing.new_key_fingerprint_sha256 !== newFingerprint ||
+          existing.installation_id !== installationId) {
+        return fail("ID rotasi telah digunakan dengan binding yang berbeda.", 409);
+      }
+      const state = String(existing.rotation_status);
+      if (state !== "CHALLENGE_ISSUED") {
+        return json({ ok: true, rotationId, status: state, challengeIssued: false });
+      }
+      const nonce = randomToken(24);
+      const now = Date.now();
+      const expiresAt = now + INVITE_SECONDS * 1000;
+      const refreshed = await db.prepare(`
+        UPDATE ocde_device_key_rotations
+        SET request_nonce_hash = ?, request_issued_at_epoch_ms = ?,
+            request_expires_at_epoch_ms = ?, updated_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND rotation_status = 'CHALLENGE_ISSUED'
+      `).bind(await sha256Url(nonce), now, expiresAt, now, rotationId, deviceId).run();
+      if ((refreshed.meta?.changes ?? 0) !== 1) return fail("Challenge rotasi berubah secara bersamaan.", 409);
+      return json({
+        ok: true, rotationId, nonce,
+        oldKeySha256: device.public_key_fingerprint_sha256,
+        newKeySha256: newFingerprint,
+        issuedAtEpochMillis: now,
+        expiresAtEpochMillis: expiresAt
+      });
+    }
+
+    const open = await db.prepare(`
+      SELECT id, rotation_status FROM ocde_device_key_rotations
+      WHERE device_id = ? AND rotation_status IN
+        ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+      ORDER BY created_at_epoch_ms DESC LIMIT 1
+    `).bind(deviceId).first<{ id: string; rotation_status: string }>();
+    if (open) {
+      if (open.rotation_status === "CHALLENGE_ISSUED") {
+        const now = Date.now();
+        const expired = await db.prepare(`
+          UPDATE ocde_device_key_rotations SET rotation_status = 'EXPIRED', updated_at_epoch_ms = ?
+          WHERE id = ? AND rotation_status = 'CHALLENGE_ISSUED' AND request_expires_at_epoch_ms <= ?
+        `).bind(now, open.id, now).run();
+        if ((expired.meta?.changes ?? 0) !== 1) {
+          return json({
+            ok: false, status: "ROTATION_ALREADY_OPEN",
+            error: "Masih ada challenge rotasi aktif. Lanjutkan journal rotasi yang sama."
+          }, 409);
+        }
+      } else {
+        return json({
+          ok: false, status: "ROTATION_ALREADY_OPEN",
+          error: "Sudah ada proses rotasi aktif untuk terminal ini."
+        }, 409);
+      }
+    }
+
+    const nonce = randomToken(24);
+    const now = Date.now();
+    const expiresAt = now + INVITE_SECONDS * 1000;
+    await db.prepare(`
+      INSERT INTO ocde_device_key_rotations
+        (id, merchant_id, store_id, device_id, installation_id,
+         old_key_fingerprint_sha256, new_key_fingerprint_sha256, new_public_key_spki_b64,
+         request_nonce_hash, request_expires_at_epoch_ms, request_issued_at_epoch_ms,
+         rotation_status, old_credential_serial, old_credential_version,
+         created_at_epoch_ms, updated_at_epoch_ms)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHALLENGE_ISSUED', ?, ?, ?, ?)
+    `).bind(
+      rotationId, device.merchant_id, device.store_id, device.id, installationId,
+      device.public_key_fingerprint_sha256, newFingerprint, publicKeyText,
+      await sha256Url(nonce), expiresAt, now, device.credential_serial ?? null,
+      device.credential_version ?? 0, now, now
+    ).run();
+    return json({
+      ok: true, rotationId, nonce,
+      oldKeySha256: device.public_key_fingerprint_sha256,
+      newKeySha256: newFingerprint,
+      issuedAtEpochMillis: now,
+      expiresAtEpochMillis: expiresAt
+    }, 201);
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "request" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const nonce = stringField(body, "nonce", 16, 128);
+    const oldSignature = stringField(body, "oldSignatureDerBase64Url", 32, 512);
+    const newSignature = stringField(body, "newSignatureDerBase64Url", 32, 512);
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    const now = Date.now();
+    if (!device || !rotation || effectiveDeviceStatus(device) !== "APPROVED" ||
+        rotation.installation_id !== installationId ||
+        rotation.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
+        !constantTimeEqual(await sha256Url(nonce), String(rotation.request_nonce_hash))) {
+      return fail("Challenge rotasi tidak valid atau binding kunci telah berubah.", 409);
+    }
+    const message = `BERKAH-POS-OCDE-KEY-ROTATION-REQUEST-V1|${deviceId}|${installationId}|${rotationId}|${rotation.old_key_fingerprint_sha256}|${rotation.new_key_fingerprint_sha256}|${nonce}`;
+    const oldValid = await verifyDeviceProof(device.public_key_spki_b64, message, oldSignature);
+    const newValid = await verifyDeviceProof(String(rotation.new_public_key_spki_b64), message, newSignature);
+    if (!oldValid || !newValid) return fail("Bukti kepemilikan kunci lama dan baru tidak valid.", 403);
+    if (["PENDING_OWNER_APPROVAL", "OWNER_APPROVED", "PREPARED"].includes(String(rotation.rotation_status))) {
+      return json({ ok: true, rotationId, status: rotation.rotation_status });
+    }
+    if (rotation.rotation_status === "CHALLENGE_ISSUED" &&
+        Number(rotation.request_expires_at_epoch_ms) <= now) {
+      return json({
+        ok: false,
+        status: "ROTATION_CHALLENGE_EXPIRED",
+        error: "Challenge rotasi kedaluwarsa sebelum proof diterima. Ambil challenge baru untuk rotation ID yang sama."
+      }, 410);
+    }
+    if (rotation.rotation_status !== "CHALLENGE_ISSUED") {
+      return fail("Status rotasi tidak mengizinkan pengiriman request.", 409);
+    }
+
+    const competingRotation = await db.prepare(`
+      SELECT id FROM ocde_device_key_rotations
+      WHERE device_id = ? AND id <> ?
+        AND rotation_status IN ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+      LIMIT 1
+    `).bind(deviceId, rotationId).first<{ id: string }>();
+    if (competingRotation) {
+      return json({ ok: false, status: "ROTATION_ALREADY_OPEN",
+        error: "Request rotasi lain sudah lolos dual proof dan sedang aktif." }, 409);
+    }
+    let changed;
+    try {
+      changed = await db.prepare(`
+        UPDATE ocde_device_key_rotations
+        SET rotation_status = 'PENDING_OWNER_APPROVAL', request_consumed_at_epoch_ms = ?,
+            updated_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND rotation_status = 'CHALLENGE_ISSUED'
+          AND request_expires_at_epoch_ms > ?
+          AND old_key_fingerprint_sha256 = ?
+      `).bind(now, now, rotationId, deviceId, now, device.public_key_fingerprint_sha256).run();
+    } catch {
+      return json({ ok: false, status: "ROTATION_ALREADY_OPEN",
+        error: "Request rotasi lain baru saja diaktifkan. Kunci lama tidak berubah." }, 409);
+    }
+    if ((changed.meta?.changes ?? 0) !== 1) {
+      const latest = await db.prepare("SELECT rotation_status FROM ocde_device_key_rotations WHERE id = ?")
+        .bind(rotationId).first<{ rotation_status: string }>();
+      if (latest?.rotation_status !== "PENDING_OWNER_APPROVAL") {
+        return fail("Permintaan rotasi berkonflik. Kunci aktif tidak diubah.", 409);
+      }
+    } else {
+      await audit(db, null, device.merchant_id, device.store_id, deviceId,
+        "DEVICE_KEY_ROTATION_REQUESTED", "SUCCESS", {
+          actorType: "DEVICE", actorDeviceId: deviceId,
+          reasonCode: "DUAL_KEY_POSSESSION_PROVED",
+          credentialSerial: device.credential_serial ?? null,
+          authorityEpoch: device.authority_epoch
+        });
+    }
+    return json({ ok: true, rotationId, status: "PENDING_OWNER_APPROVAL" });
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "prepare" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const nonce = stringField(body, "nonce", 16, 128);
+    const oldSignature = stringField(body, "oldSignatureDerBase64Url", 32, 512);
+    const newSignature = stringField(body, "newSignatureDerBase64Url", 32, 512);
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    const now = Date.now();
+    if (!device || !rotation || effectiveDeviceStatus(device) !== "APPROVED" ||
+        rotation.installation_id !== installationId ||
+        !["OWNER_APPROVED", "PREPARED"].includes(String(rotation.rotation_status)) ||
+        rotation.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
+        !constantTimeEqual(await sha256Url(nonce), String(rotation.request_nonce_hash))) {
+      return json({ ok: false, status: "ROTATION_OWNER_APPROVAL_PENDING",
+        error: "Owner belum menyetujui rotasi, atau binding kunci telah berubah." }, 409);
+    }
+    const requestMessage = `BERKAH-POS-OCDE-KEY-ROTATION-REQUEST-V1|${deviceId}|${installationId}|${rotationId}|${rotation.old_key_fingerprint_sha256}|${rotation.new_key_fingerprint_sha256}|${nonce}`;
+    if (!(await verifyDeviceProof(device.public_key_spki_b64, requestMessage, oldSignature)) ||
+        !(await verifyDeviceProof(String(rotation.new_public_key_spki_b64), requestMessage, newSignature))) {
+      return fail("Bukti dua kunci untuk proses prepare tidak valid.", 403);
+    }
+
+    const currentCandidateExpiry = Number(rotation.candidate_credential_expires_at_epoch_seconds ?? 0);
+    if (rotation.rotation_status === "PREPARED" &&
+        currentCandidateExpiry > Math.floor(now / 1000) &&
+        typeof rotation.activation_nonce === "string" &&
+        typeof rotation.candidate_credential_jws === "string") {
+      return json({
+        ok: true, status: "PREPARED", rotationId,
+        credentialJws: rotation.candidate_credential_jws,
+        credentialKeyId: rotation.candidate_credential_key_id,
+        credentialSerial: rotation.candidate_credential_serial,
+        credentialVersion: rotation.candidate_credential_version,
+        credentialExpiresAtEpochSeconds: currentCandidateExpiry,
+        deviceKeySha256: rotation.new_key_fingerprint_sha256,
+        activationNonce: rotation.activation_nonce,
+        activationIssuedAtEpochMillis: rotation.activation_issued_at_epoch_ms
+      });
+    }
+
+    const activationNonce = randomToken(24);
+    const issuedAtSeconds = Math.floor(now / 1000);
+    const nextVersion = (device.credential_version ?? 0) + 1;
+    const candidateDevice: DeviceRow = {
+      ...device,
+      public_key_spki_b64: String(rotation.new_public_key_spki_b64),
+      public_key_fingerprint_sha256: String(rotation.new_key_fingerprint_sha256),
+      credential_version: nextVersion
+    };
+    let keyId: string;
+    let signedCandidate: IssuedDeviceCredential;
+    try {
+      keyId = configuredIssuerKeyId(env);
+      signedCandidate = await issueDeviceCredential(
+        env, candidateDevice, rotationId, activationNonce, issuedAtSeconds
+      );
+    } catch {
+      return fail("Issuer tidak dapat menyiapkan credential pengganti. Kunci lama tetap aktif.", 503);
+    }
+    // Persist exactly the serial embedded by the signer as the JWS jti.
+    const serial = signedCandidate.serial;
+    const candidateJws = signedCandidate.jws;
+    const expiresAtSeconds = issuedAtSeconds + DEVICE_CREDENTIAL_TTL_SECONDS;
+    const saved = await db.prepare(`
+      UPDATE ocde_device_key_rotations
+      SET rotation_status = 'PREPARED', candidate_credential_jws = ?,
+          candidate_credential_key_id = ?, candidate_credential_serial = ?,
+          candidate_credential_version = ?, candidate_credential_expires_at_epoch_seconds = ?,
+          activation_nonce_hash = ?, activation_nonce = ?, activation_issued_at_epoch_ms = ?,
+          old_credential_serial = ?, old_credential_version = ?, updated_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND rotation_status IN ('OWNER_APPROVED', 'PREPARED')
+        AND old_key_fingerprint_sha256 = ?
+        AND EXISTS (
+          SELECT 1 FROM ocde_devices d WHERE d.id = ? AND d.installation_id = ?
+            AND d.status = 'APPROVED' AND d.suspended_at_epoch_ms IS NULL
+            AND d.public_key_fingerprint_sha256 = ?
+            AND d.authority_epoch = ?
+            AND d.credential_version = ?
+            AND d.credential_serial IS ?
+        )
+    `).bind(
+      candidateJws, keyId, serial, nextVersion, expiresAtSeconds,
+      await sha256Url(activationNonce), activationNonce, now,
+      device.credential_serial ?? null, device.credential_version ?? 0, now,
+      rotationId, deviceId, device.public_key_fingerprint_sha256,
+      deviceId, installationId, device.public_key_fingerprint_sha256,
+      device.authority_epoch, device.credential_version ?? 0, device.credential_serial ?? null
+    ).run();
+    if ((saved.meta?.changes ?? 0) !== 1) {
+      return fail("Prepare berkonflik dengan perubahan identity atau credential aktif.", 409);
+    }
+    await audit(db, null, device.merchant_id, device.store_id, deviceId,
+      "DEVICE_KEY_ROTATION_PREPARED", "SUCCESS", {
+        actorType: "DEVICE", actorDeviceId: deviceId,
+        reasonCode: "OWNER_APPROVED_TWO_PHASE_PREPARE",
+        credentialSerial: serial,
+        authorityEpoch: device.authority_epoch
+      });
+    return json({
+      ok: true, status: "PREPARED", rotationId,
+      credentialJws: candidateJws,
+      credentialKeyId: keyId,
+      credentialSerial: serial,
+      credentialVersion: nextVersion,
+      credentialExpiresAtEpochSeconds: expiresAtSeconds,
+      deviceKeySha256: candidateDevice.public_key_fingerprint_sha256,
+      activationNonce,
+      activationIssuedAtEpochMillis: now
+    });
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "activate" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const activationNonce = stringField(body, "activationNonce", 16, 128);
+    const oldSignature = stringField(body, "oldSignatureDerBase64Url", 32, 512);
+    const newSignature = stringField(body, "newSignatureDerBase64Url", 32, 512);
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    const now = Date.now();
+    if (!device || !rotation || rotation.installation_id !== installationId ||
+        !["PREPARED", "ACTIVATED"].includes(String(rotation.rotation_status)) ||
+        !constantTimeEqual(await sha256Url(activationNonce), String(rotation.activation_nonce_hash)) ||
+        !Number.isSafeInteger(rotation.candidate_credential_expires_at_epoch_seconds) ||
+        (rotation.rotation_status === "PREPARED" &&
+          Number(rotation.candidate_credential_expires_at_epoch_seconds) <= Math.floor(now / 1000)) ||
+        typeof rotation.candidate_credential_jws !== "string" ||
+        typeof rotation.candidate_credential_serial !== "string") {
+      return json({ ok: false, status: "ROTATION_CANDIDATE_EXPIRED",
+        error: "Candidate credential tidak tersedia atau telah kedaluwarsa." }, 409);
+    }
+    const activationMessage = `BERKAH-POS-OCDE-KEY-ROTATION-ACTIVATE-V1|${deviceId}|${installationId}|${rotationId}|${rotation.new_key_fingerprint_sha256}|${rotation.candidate_credential_serial}|${activationNonce}`;
+    const newKeyValid = await verifyDeviceProof(
+      String(rotation.new_public_key_spki_b64), activationMessage, newSignature
+    );
+    if (!newKeyValid) return fail("Bukti kepemilikan kunci baru untuk aktivasi tidak valid.", 403);
+
+    if (rotation.rotation_status === "PREPARED") {
+      if (!device || effectiveDeviceStatus(device) !== "APPROVED" ||
+          device.public_key_fingerprint_sha256 !== rotation.old_key_fingerprint_sha256 ||
+          !(await verifyDeviceProof(device.public_key_spki_b64, activationMessage, oldSignature))) {
+        return fail("Bukti kunci lama atau status perangkat tidak lagi valid; kunci lama tetap aktif.", 403);
+      }
+      const activated = await db.prepare(`
+        UPDATE ocde_device_key_rotations
+        SET rotation_status = 'ACTIVATED', activated_at_epoch_ms = ?, updated_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND rotation_status = 'PREPARED'
+          AND activation_nonce_hash = ?
+          AND EXISTS (
+            SELECT 1 FROM ocde_devices d
+            WHERE d.id = ? AND d.installation_id = ? AND d.status = 'APPROVED'
+              AND d.suspended_at_epoch_ms IS NULL
+              AND d.public_key_fingerprint_sha256 = ?
+              AND d.authority_epoch = ?
+              AND d.credential_version = ?
+              AND d.credential_serial IS ?
+          )
+      `).bind(
+        now, now, rotationId, deviceId, rotation.activation_nonce_hash,
+        deviceId, installationId, rotation.old_key_fingerprint_sha256,
+        device.authority_epoch, rotation.old_credential_version ?? (device.credential_version ?? 0),
+        rotation.old_credential_serial ?? null
+      ).run();
+      if ((activated.meta?.changes ?? 0) !== 1) {
+        const latest = await db.prepare("SELECT rotation_status FROM ocde_device_key_rotations WHERE id = ?")
+          .bind(rotationId).first<{ rotation_status: string }>();
+        if (latest?.rotation_status !== "ACTIVATED") {
+          return fail("Aktivasi berkonflik. Kunci lama tetap menjadi identitas aktif.", 409);
+        }
+      } else {
+        await audit(db, null, device.merchant_id, device.store_id, deviceId,
+          "DEVICE_KEY_ROTATION_ACTIVATED", "SUCCESS", {
+            actorType: "DEVICE", actorDeviceId: deviceId,
+            reasonCode: "ATOMIC_OLD_KEY_RETIREMENT",
+            credentialSerial: String(rotation.candidate_credential_serial),
+            authorityEpoch: device.authority_epoch
+          });
+      }
+    }
+
+    const activatedDevice = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    if (!activatedDevice ||
+        activatedDevice.public_key_fingerprint_sha256 !== rotation.new_key_fingerprint_sha256 ||
+        activatedDevice.credential_serial !== rotation.candidate_credential_serial) {
+      return fail("Hasil aktivasi tidak dapat diverifikasi.", 409);
+    }
+    const trustSnapshotJws = await issueTrustSnapshot(env, db, activatedDevice, rotationId, activationNonce);
+    return json({
+      ok: true, status: "ACTIVATED", rotationId,
+      trustSnapshotIssuedAtEpochMillis: Math.floor(Date.now() / 1000) * 1000,
+      credentialJws: rotation.candidate_credential_jws,
+      credentialKeyId: rotation.candidate_credential_key_id,
+      credentialSerial: rotation.candidate_credential_serial,
+      credentialVersion: rotation.candidate_credential_version,
+      deviceKeySha256: rotation.new_key_fingerprint_sha256,
+      activationIssuedAtEpochMillis: rotation.activation_issued_at_epoch_ms,
+      trustSnapshotJws
     });
   }
 
@@ -697,20 +1299,29 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const challengeId = stringField(body, "challengeId", 8, 128);
     const nonce = stringField(body, "nonce", 16, 128);
     const signature = stringField(body, "signatureDerBase64Url", 32, 512);
-    const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
+    const storedDevice = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
       .bind(deviceId, installationId).first<DeviceRow>();
+    const device = storedDevice ? await normalizeDeviceFingerprint(db, storedDevice) : null;
     const challenge = await db.prepare(`
-      SELECT nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms, installation_id, purpose
+      SELECT id, device_id, nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms,
+             installation_id, purpose
       FROM ocde_device_challenges WHERE id = ? AND device_id = ? LIMIT 1
     `).bind(challengeId, deviceId).first<{
-      nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
-      installation_id: string; purpose: string;
+      id: string; device_id: string; nonce_hash: string; expires_at_epoch_ms: number;
+      consumed_at_epoch_ms: number | null; installation_id: string; purpose: string;
     }>();
-    if (!device || !challenge || effectiveDeviceStatus(device) !== "APPROVED" || challenge.purpose !== "CREDENTIAL" ||
-      challenge.installation_id !== installationId || challenge.consumed_at_epoch_ms !== null ||
-      challenge.expires_at_epoch_ms <= Date.now() ||
+    const now = Date.now();
+    if (!device || !challenge || effectiveDeviceStatus(device) !== "APPROVED" ||
+      challenge.purpose !== "CREDENTIAL" || challenge.installation_id !== installationId ||
       !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
-      return fail("Bukti kepemilikan perangkat tidak valid atau kedaluwarsa.", 403);
+      return fail("Bukti kepemilikan perangkat tidak valid.", 403);
+    }
+    if (challenge.consumed_at_epoch_ms === null && challenge.expires_at_epoch_ms <= now) {
+      return json({
+        ok: false,
+        status: "CHALLENGE_EXPIRED",
+        error: "Challenge belum dikonsumsi dan telah kedaluwarsa. Buat challenge baru."
+      }, 410);
     }
     const credentialMessage = `BERKAH-POS-OCDE-CHALLENGE-V1|${deviceId}|${challengeId}|${nonce}`;
     if (!(await verifyDeviceProof(device.public_key_spki_b64, credentialMessage, signature))) {
@@ -719,44 +1330,112 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
       return fail("Issuer signing key belum dikonfigurasi. Credential tidak dirotasi.", 503);
     }
-    const now = Date.now();
+
+    const nowSeconds = Math.floor(now / 1000);
+    if (challenge.consumed_at_epoch_ms !== null) {
+      if (!canReturnIdempotentCredentialRetry({
+        device, challenge, challengeId, installationId, nowSeconds
+      })) {
+        return json({
+          ok: false,
+          status: "ISSUANCE_RETRY_UNAVAILABLE",
+          error: "Receipt issuance tidak lagi menunjuk ke credential aktif. Mulai challenge baru setelah memeriksa status perangkat."
+        }, 409);
+      }
+      const trustSnapshotJws = await issueTrustSnapshot(env, db, device, challengeId, nonce);
+      await audit(
+        db, null, device.merchant_id, device.store_id, deviceId,
+        "DEVICE_CREDENTIAL_RETRY_RETURNED", "SUCCESS",
+        {
+          actorType: "DEVICE",
+          actorDeviceId: deviceId,
+          reasonCode: "IDEMPOTENT_ISSUANCE_RETRY",
+          credentialSerial: device.credential_serial,
+          authorityEpoch: device.authority_epoch
+        }
+      );
+      return json({
+        ok: true,
+        credentialJws: device.credential_jws,
+        credentialKeyId: device.credential_key_id ?? env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
+        credentialSerial: device.credential_serial,
+        credentialVersion: device.credential_version,
+        deviceKeySha256: device.public_key_fingerprint_sha256,
+        trustSnapshotJws
+      });
+    }
+
+    if (!isCredentialRenewalDue({
+      credentialExpiresAtEpochSeconds: device.credential_expires_at_epoch_seconds ?? 0,
+      nowSeconds
+    })) {
+      return json({
+        ok: false,
+        status: "RENEWAL_NOT_DUE",
+        error: "Credential masih berlaku. Renewal dibuka dalam 24 jam sebelum kedaluwarsa."
+      }, 409);
+    }
+
     const consumed = await db.prepare(`
       UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
       WHERE id = ? AND device_id = ? AND purpose = 'CREDENTIAL'
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
-    if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
+    if ((consumed.meta?.changes ?? 0) !== 1) {
+      return fail("Challenge credential sedang diproses. Ulangi permintaan yang sama untuk mengambil hasilnya.", 409);
+    }
 
-    const serial = randomToken(24);
     const nextCredentialVersion = (device.credential_version ?? 0) + 1;
     const candidateDevice: DeviceRow = {
       ...device,
-      credential_serial: serial,
       credential_version: nextCredentialVersion
     };
-    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
-    let credential: string;
+    const expiresAtEpochSeconds = nowSeconds + DEVICE_CREDENTIAL_TTL_SECONDS;
+    let issuedCredential: IssuedDeviceCredential;
     try {
-      credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce);
+      issuedCredential = await issueDeviceCredential(
+        env, candidateDevice, challengeId, nonce, nowSeconds
+      );
     } catch {
       return fail("Credential tidak dapat ditandatangani. Credential aktif sebelumnya tidak diubah.", 503);
     }
+    // The database serial and credential jti must be the same issuer-generated value.
+    const serial = issuedCredential.serial;
+    const credential = issuedCredential.jws;
+    const keyId = env.OCDE_ISSUER_KEY_ID!;
 
     const saved = await db.prepare(`
       UPDATE ocde_devices
       SET credential_serial = ?, credential_version = ?, credential_jws = ?,
-          credential_key_id = ?, updated_at_epoch_ms = ?
-      WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
-        AND suspended_at_epoch_ms IS NULL AND credential_version = ?
+          credential_key_id = ?, credential_challenge_id = ?,
+          credential_expires_at_epoch_seconds = ?, updated_at_epoch_ms = ?
+      WHERE id = ? AND installation_id = ? AND merchant_id = ? AND store_id = ?
+        AND status = 'APPROVED' AND suspended_at_epoch_ms IS NULL
+        AND credential_version = ? AND authority_epoch = ? AND device_role = ?
+        AND public_key_fingerprint_sha256 = ? AND credential_serial IS ?
     `).bind(
-      serial, nextCredentialVersion, credential, keyId, now,
-      deviceId, installationId, device.credential_version ?? 0
+      serial, nextCredentialVersion, credential, keyId, challengeId,
+      expiresAtEpochSeconds, now, deviceId, installationId, device.merchant_id,
+      device.store_id, device.credential_version ?? 0, device.authority_epoch,
+      device.device_role, device.public_key_fingerprint_sha256, device.credential_serial ?? null
     ).run();
     if ((saved.meta?.changes ?? 0) !== 1) {
-      return fail("Credential berubah oleh proses lain. Ambil challenge baru untuk rotasi.", 409);
+      return fail("Status, public key, role, atau authority epoch berubah selama renewal. Credential lama tidak ditimpa.", 409);
     }
 
     const trustSnapshotJws = await issueTrustSnapshot(env, db, candidateDevice, challengeId, nonce);
+    await audit(
+      db, null, device.merchant_id, device.store_id, deviceId,
+      device.credential_serial ? "DEVICE_CREDENTIAL_RENEWED" : "DEVICE_CREDENTIAL_ISSUED",
+      "SUCCESS",
+      {
+        actorType: "DEVICE",
+        actorDeviceId: deviceId,
+        reasonCode: device.credential_serial ? "APPROVED_DEVICE_RENEWAL" : "APPROVED_DEVICE_INITIAL_ISSUANCE",
+        credentialSerial: serial,
+        authorityEpoch: device.authority_epoch
+      }
+    );
     return json({
       ok: true,
       credentialJws: credential,
@@ -855,10 +1534,23 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
     if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
-      SELECT id, display_label, device_role, status, suspended_at_epoch_ms,
-             public_key_fingerprint_sha256, protocol_version, claimed_at_epoch_ms,
-             approved_at_epoch_ms, revoked_at_epoch_ms
-      FROM ocde_devices WHERE store_id = ? ORDER BY created_at_epoch_ms DESC
+      SELECT d.id, d.display_label, d.device_role, d.status, d.suspended_at_epoch_ms,
+             d.public_key_fingerprint_sha256, d.protocol_version, d.claimed_at_epoch_ms,
+             d.approved_at_epoch_ms, d.revoked_at_epoch_ms,
+             r.id AS key_rotation_id, r.rotation_status AS key_rotation_status,
+             r.new_key_fingerprint_sha256 AS pending_key_fingerprint_sha256
+      FROM ocde_devices d
+      LEFT JOIN ocde_device_key_rotations r ON r.id = (
+        SELECT r2.id FROM ocde_device_key_rotations r2
+        WHERE r2.device_id = d.id
+        ORDER BY CASE
+          WHEN r2.rotation_status IN ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED') THEN 0
+          WHEN r2.rotation_status <> 'CHALLENGE_ISSUED' THEN 1
+          ELSE 2
+        END, r2.created_at_epoch_ms DESC
+        LIMIT 1
+      )
+      WHERE d.store_id = ? ORDER BY d.created_at_epoch_ms DESC
     `).bind(store.id).all<Record<string, unknown>>();
     return json({ ok: true, devices: (rows.results ?? []).map(publicDevice) });
   }
@@ -907,6 +1599,52 @@ async function handle(request: Request, env: Env): Promise<Response> {
       expiresAtEpochMillis: expiresAt
     }, 201);
   }
+  if (parts[0] === "devices" && parts.length === 5 &&
+      parts[2] === "key-rotation" && method === "POST") {
+    const deviceId = parts[1];
+    const rotationId = parts[3];
+    const action = parts[4];
+    if (action !== "approve" && action !== "deny") return fail("Aksi rotasi tidak dikenal.", 404);
+    const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? LIMIT 1")
+      .bind(deviceId).first<DeviceRow>();
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    if (!device || !rotation) return fail("Permintaan rotasi tidak ditemukan.", 404);
+    const owner = await requireOwner(request, env, device.merchant_id, true);
+    if (!owner) return fail("Permintaan rotasi tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
+    if (rotation.rotation_status !== "PENDING_OWNER_APPROVAL") {
+      return fail("Permintaan rotasi tidak lagi menunggu keputusan Owner.", 409);
+    }
+    if (device.status !== "APPROVED" || device.suspended_at_epoch_ms !== null ||
+        device.installation_id !== rotation.installation_id ||
+        device.public_key_fingerprint_sha256 !== rotation.old_key_fingerprint_sha256) {
+      return fail("Identitas atau status terminal berubah. Rotasi ini tidak dapat disetujui.", 409);
+    }
+    const now = Date.now();
+    const nextStatus = action === "approve" ? "OWNER_APPROVED" : "DENIED";
+    const changed = await db.prepare(`
+      UPDATE ocde_device_key_rotations
+      SET rotation_status = ?, approved_by_admin_id = ?, approved_at_epoch_ms = ?,
+          updated_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND rotation_status = 'PENDING_OWNER_APPROVAL'
+        AND old_key_fingerprint_sha256 = ?
+    `).bind(nextStatus, owner.id, now, now, rotationId, deviceId,
+      rotation.old_key_fingerprint_sha256).run();
+    if ((changed.meta?.changes ?? 0) !== 1) {
+      return fail("Keputusan Owner berkonflik dengan perubahan rotasi lainnya.", 409);
+    }
+    await audit(db, owner.id, device.merchant_id, device.store_id, deviceId,
+      action === "approve" ? "DEVICE_KEY_ROTATION_OWNER_APPROVED" : "DEVICE_KEY_ROTATION_OWNER_DENIED",
+      "SUCCESS", {
+        actorType: "OWNER",
+        reasonCode: action === "approve" ? "EXPLICIT_OWNER_APPROVAL" : "EXPLICIT_OWNER_DENIAL",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
+    return json({ ok: true, rotationId, status: nextStatus });
+  }
+
   if (parts[0] === "devices" && parts.length === 3 && method === "POST") {
     const deviceId = parts[1];
     const action = parts[2];
@@ -947,7 +1685,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
         return fail("Penetapan Inventory Authority tidak dapat diverifikasi.", 409);
       }
       const epoch = currentStore?.authority_epoch ?? device.authority_epoch;
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_APPROVED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_APPROVED", "SUCCESS", {
+        reasonCode: "OWNER_APPROVED",
+        authorityEpoch: epoch
+      });
       return json({ ok: true, deviceId, status: "APPROVED", authorityEpoch: epoch });
     }
     if (action === "deny") {
@@ -970,12 +1711,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const suspended = await db.prepare(`
         UPDATE ocde_devices
         SET suspended_at_epoch_ms = ?, suspended_by_admin_id = ?, credential_jws = NULL,
+            credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
           AND suspended_at_epoch_ms IS NULL
       `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((suspended.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_SUSPENDED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_SUSPENDED", "SUCCESS", {
+        reasonCode: "OWNER_SUSPENDED",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
       return json({ ok: true, deviceId, status: "SUSPENDED" });
     }
     if (action === "resume") {
@@ -986,12 +1732,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
         UPDATE ocde_devices
         SET suspended_at_epoch_ms = NULL, suspended_by_admin_id = NULL,
             credential_jws = NULL, credential_key_id = NULL, credential_serial = NULL,
+            credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
           AND suspended_at_epoch_ms IS NOT NULL
       `).bind(now, deviceId, device.merchant_id, device.store_id).run();
       if ((resumed.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_RESUMED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_RESUMED", "SUCCESS", {
+        reasonCode: "OWNER_RESUMED_REISSUANCE_REQUIRED",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
       return json({ ok: true, deviceId, status: "APPROVED", credentialRotationRequired: true });
     }
     if (action === "revoke") {
@@ -1006,11 +1757,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const revoked = await db.prepare(`
         UPDATE ocde_devices
         SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?,
-            credential_jws = NULL, updated_at_epoch_ms = ?
+            credential_jws = NULL, credential_expires_at_epoch_seconds = NULL,
+            credential_challenge_id = NULL, updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
       `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS", {
+        reasonCode: "OWNER_REVOKED_TERMINAL",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
       return json({ ok: true, deviceId, status: "REVOKED" });
     }
   }
@@ -1027,9 +1783,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const owner = await requireOwner(request, env, store.merchant_id, true);
     if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (!store.authority_device_id || store.authority_epoch !== expectedEpoch) return fail("Authority berubah. Muat ulang halaman.", 409);
-    const target = await db.prepare("SELECT id, status, device_role FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
+    const target = await db.prepare("SELECT id, status, device_role, credential_serial FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
       .bind(targetDeviceId, storeId, store.merchant_id)
-      .first<{ id: string; status: string; device_role: string }>();
+      .first<{ id: string; status: string; device_role: string; credential_serial: string | null }>();
     if (!target || target.status !== "APPROVED" || target.device_role !== "POS_REPLICA") {
       return fail("Perangkat tujuan harus merupakan replica approved pada toko yang sama.", 409);
     }
@@ -1046,7 +1802,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (results.some((result) => (result.meta?.changes ?? 0) !== 1)) {
       return fail("Authority handover berkonflik. Perlu rekonsiliasi sebelum mencoba kembali.", 409);
     }
-    await audit(db, owner.id, store.merchant_id, storeId, targetDeviceId, "AUTHORITY_HANDOVER", "SUCCESS");
+    await audit(db, owner.id, store.merchant_id, storeId, targetDeviceId, "AUTHORITY_HANDOVER", "SUCCESS", {
+      reasonCode: "OWNER_AUTHORITY_HANDOVER",
+      credentialSerial: target.credential_serial,
+      authorityEpoch: nextEpoch
+    });
     return json({ ok: true, authorityDeviceId: targetDeviceId, authorityEpoch: nextEpoch });
   }
 
@@ -1057,7 +1817,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "VIEW_AUDIT", false);
     if (!reader) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
-      SELECT id, actor_admin_id, subject_device_id, action, outcome, correlation_id, created_at_epoch_ms
+      SELECT id, actor_admin_id, actor_type, actor_device_id, subject_device_id, action,
+             outcome, reason_code, credential_serial, authority_epoch, correlation_id, created_at_epoch_ms
       FROM ocde_admin_audit_events WHERE store_id = ? ORDER BY created_at_epoch_ms DESC LIMIT 100
     `).bind(parts[1]).all<Record<string, unknown>>();
     return json({ ok: true, events: rows.results ?? [] });
