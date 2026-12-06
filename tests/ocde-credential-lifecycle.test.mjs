@@ -196,7 +196,7 @@ test("canonical revocation statement is issuer-signed and binds scope, serial, k
   assert.equal(payload.authority_epoch, 7);
   assert.equal(payload.credential_authority_epoch, 6);
   assert.equal(payload.effective_at, 1_800_000_000);
-  await assert.rejects(() => createRevocationStatementClaims({
+  assert.throws(() => createRevocationStatementClaims({
     device,
     store: sampleStore(),
     statementId: "revocation-statement-00000002",
@@ -205,7 +205,7 @@ test("canonical revocation statement is issuer-signed and binds scope, serial, k
     effectiveAtEpochMillis: 1_800_000_000_000,
     nowSeconds: 1_800_000_005
   }));
-  await assert.rejects(() => createRevocationStatementClaims({
+  assert.throws(() => createRevocationStatementClaims({
     device,
     store: sampleStore(),
     statementId: "revocation-statement-00000003",
