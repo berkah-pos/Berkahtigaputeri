@@ -7,12 +7,23 @@ ALTER TABLE ocde_devices ADD COLUMN revocation_effective_at_epoch_ms INTEGER;
 
 -- Preserve already-revoked devices without inventing a historical reason. The explicit
 -- LEGACY_* value states that the original reason was not captured by the earlier schema.
+-- Every store with legacy revocations must have a non-zero trust version before the
+-- signed snapshot is generated; otherwise a version-1 revocation would be rejected.
+UPDATE ocde_stores
+SET trust_version = MAX(trust_version, 1)
+WHERE EXISTS (
+  SELECT 1 FROM ocde_devices d
+  WHERE d.merchant_id = ocde_stores.merchant_id
+    AND d.store_id = ocde_stores.id
+    AND d.status = 'REVOKED'
+);
+
 UPDATE ocde_devices
 SET revocation_reason_code = 'LEGACY_REVOCATION_REASON_UNRECORDED',
-    revocation_version = MAX(1, COALESCE((
+    revocation_version = (
       SELECT s.trust_version FROM ocde_stores s
       WHERE s.id = ocde_devices.store_id AND s.merchant_id = ocde_devices.merchant_id
-    ), 1)),
+    ),
     revocation_effective_at_epoch_ms = COALESCE(revoked_at_epoch_ms, updated_at_epoch_ms)
 WHERE status = 'REVOKED';
 
@@ -28,11 +39,29 @@ FOR EACH ROW
 WHEN OLD.status = 'REVOKED' AND (
   NEW.status <> 'REVOKED'
   OR NEW.revocation_reason_code IS NOT OLD.revocation_reason_code
-  OR NEW.revocation_version IS NOT OLD.revocation_version
+  OR (OLD.revocation_version IS NOT NULL AND NEW.revocation_version IS NOT OLD.revocation_version)
   OR NEW.revocation_effective_at_epoch_ms IS NOT OLD.revocation_effective_at_epoch_ms
 )
 BEGIN
   SELECT RAISE(ABORT, 'OCDE_DEVICE_REVOCATION_IS_IMMUTABLE');
+END;
+
+CREATE TRIGGER ocde_device_revocation_advances_store_trust
+AFTER UPDATE OF status ON ocde_devices
+FOR EACH ROW
+WHEN OLD.status <> 'REVOKED' AND NEW.status = 'REVOKED'
+BEGIN
+  UPDATE ocde_stores
+  SET trust_version = trust_version + 1,
+      updated_at_epoch_ms = NEW.updated_at_epoch_ms
+  WHERE id = NEW.store_id AND merchant_id = NEW.merchant_id;
+
+  UPDATE ocde_devices
+  SET revocation_version = (
+    SELECT trust_version FROM ocde_stores
+    WHERE id = NEW.store_id AND merchant_id = NEW.merchant_id
+  )
+  WHERE id = NEW.id AND merchant_id = NEW.merchant_id AND store_id = NEW.store_id;
 END;
 
 -- New revocations must carry a bounded reason code, issuer version and effective time,
@@ -50,7 +79,6 @@ WHEN NEW.status = 'REVOKED' AND OLD.status <> 'REVOKED' AND (
     'POLICY_VIOLATION',
     'LEGACY_REVOCATION_REASON_UNRECORDED'
   )
-  OR NEW.revocation_version IS NULL OR NEW.revocation_version < 1
   OR NEW.revocation_effective_at_epoch_ms IS NULL OR NEW.revocation_effective_at_epoch_ms < 1
   OR (NEW.credential_version > 0 AND (
     NEW.credential_serial IS NULL OR length(NEW.credential_serial) NOT BETWEEN 32 AND 64
