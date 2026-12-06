@@ -8,19 +8,20 @@ This runbook records manual infrastructure tasks required after source review. N
 - D1 database dedicated to **administrative enrollment metadata only**.
 - Production and Preview Pages Functions binding: `DB` -> the dedicated D1 database.
 - Issuer signing private JWK stored as the Cloudflare Pages secret `OCDE_ISSUER_PRIVATE_JWK_JSON`.
-- Matching public-only issuer JWK supplied to Android builds as non-secret repository variable `BTP_OCDE_ISSUER_PUBLIC_JWK`; key ID supplied as `BTP_OCDE_ISSUER_KEY_ID` must match Pages `OCDE_ISSUER_KEY_ID`.
+- Matching public-only issuer JWK stored as non-secret Cloudflare Pages variable `OCDE_ISSUER_PUBLIC_JWK_JSON` and supplied to Android builds as non-secret repository variable `BTP_OCDE_ISSUER_PUBLIC_JWK`; neither public value contains private component `d`.
+- Key ID supplied as Android repository variable `BTP_OCDE_ISSUER_KEY_ID` must match Pages `OCDE_ISSUER_KEY_ID`.
 - One-time bootstrap secret stored temporarily as Cloudflare secret `OCDE_BOOTSTRAP_SECRET`; remove it immediately after first-admin bootstrap.
 - No operational merchant database, stock API, sales endpoint, transaction relay or cloud inventory service.
 
 ## Provisioning order
 
 1. Create a D1 database with an OCDE control-plane-only purpose.
-2. Apply migrations in order: `0001_ocde_control_plane.sql`, `0002_ocde_enrollment_security.sql`, `0003_ocde_owner_enrollment.sql`, `0004_ocde_atomic_authority_approval.sql`, `0005_ocde_credential_lifecycle.sql`, and `0006_ocde_credential_idempotency_and_audit.sql`. Migration 0003 creates `ocde_enrollment_claim_challenges` without a device FK because the claim challenge is created before the device row; status/credential challenges remain in the FK-bound `ocde_device_challenges`. Check the D1 migration ledger before applying; never reapply a migration blindly.
+2. Apply migrations in order: `0001_ocde_control_plane.sql`, `0002_ocde_enrollment_security.sql`, `0003_ocde_owner_enrollment.sql`, `0004_ocde_atomic_authority_approval.sql`, `0005_ocde_credential_lifecycle.sql`, `0006_ocde_credential_idempotency_and_audit.sql`, and `0007_ocde_two_phase_device_key_rotation.sql`. Migration 0003 creates `ocde_enrollment_claim_challenges` without a device FK because the claim challenge is created before the device row; status/credential challenges remain in the FK-bound `ocde_device_challenges`. Check the D1 migration ledger before applying; never reapply a migration blindly.
 3. Configure the `DB` binding in both Preview and Production Pages environments.
 4. Generate a P-256 issuer keypair in an approved secure environment. Store only the private JWK in Pages secret `OCDE_ISSUER_PRIVATE_JWK_JSON`. Publish the matching **public-only** JWK in Android repository variable `BTP_OCDE_ISSUER_PUBLIC_JWK`; it must not contain private component `d`. Set `BTP_OCDE_ISSUER_KEY_ID` and Pages `OCDE_ISSUER_KEY_ID` to the same identifier. Verify the pair using a signed test vector before issuing a distributable APK.
 5. Configure the first platform administrator using the one-time bootstrap secret. Remove the bootstrap secret after successful bootstrap and confirm the bootstrap endpoint fails closed.
 6. Configure the issuer private key and bootstrap secret independently for Preview and Production. The current opaque-session implementation does not consume a separate session-signing secret.
-7. Verify login, invitation issue/revoke/expiry, P-256 enrollment challenge/proof, single-use claim, Owner-only approve/deny/suspend/resume/revoke, seven-day ES256 credential issuance/rotation, five-minute signed trust snapshots, exact JWS key/scope/nonce verification, and trust-version invalidation on Preview.
+7. Verify login, invitation issue/revoke/expiry, P-256 enrollment challenge/proof, single-use claim, Owner-only approve/deny/suspend/resume/revoke, seven-day ES256 credential issuance/renewal, Owner-approved two-phase key rotation (old-key and new-key proofs, prepare/activate, atomic old-key retirement, lost-response recovery), five-minute signed trust snapshots, exact JWS key/scope/nonce verification, and trust-version invalidation on Preview.
 8. Ensure the Android APK uses the public JWK/key ID matching the selected environment. If the public key is absent or mismatched, the APK must remain fail-closed; Owner approval alone must not be displayed as an active credential.
 9. Deploy only through the existing Cloudflare Pages Git integration after PR review and merge authorization.
 
@@ -39,6 +40,19 @@ This runbook records manual infrastructure tasks required after source review. N
 - Owner suspension is a reversible metadata state backed by `suspended_at_epoch_ms`; resumption clears the prior credential serial so a fresh signed credential is mandatory. Revocation remains permanent. An Inventory Authority must be handed over before suspend/revoke.
 - Lifecycle audit rows record actor type/admin or device, reason code, merchant/store/device, prior credential serial where available, and authority epoch. Credential issuance/renewal audit actor is the authenticated device identity after successful Keystore proof.
 - Provision and verify the issuer private JWK only as a Cloudflare secret; the Android build receives only a matching public JWK and key ID. Do not create test fixtures or artifacts containing a production private key.
+
+
+## Phase 08.2 two-phase key rotation and health verification
+
+- Android creates the replacement P-256 key inside Android Keystore under a distinct alias. Neither private key is exported. The client proves possession of both the currently registered key and replacement key over the same canonical request message.
+- Server state progresses only through `CHALLENGE_ISSUED → PENDING_OWNER_APPROVAL → OWNER_APPROVED → PREPARED → ACTIVATED`. Owner denial is terminal for that request; the current key remains active. Only an authenticated Owner may approve/deny a pending replacement.
+- The `PREPARED` row holds a candidate ES256 credential bound to the replacement fingerprint. It is not active yet. Activation requires fresh signatures from both keys and atomically swaps the current public-key binding, credential serial and credential version. The database trigger aborts the transition if the old key, credential serial/version, device status, store or installation binding changed.
+- After `ACTIVATED`, the old credential is no longer present in the current device row and no longer matches the signed roster. The old Android Keystore alias is deleted only after the client verifies the issuer-signed credential and trust snapshot, commits the replacement identity metadata, and confirms durable local state.
+- Android stores the rotation journal in Preferences DataStore. It contains only public metadata, challenge nonces, proof signatures and the public issuer-signed candidate credential. It never contains private key material. A lost prepare/activate response is retried with the exact same request; an already activated transition can be recovered with proof from the replacement key.
+- The Owner device list shows the new-key fingerprint suffix and request state. Owner approval/denial is audited with actor type, decision reason, current credential serial and authority epoch.
+- `GET /api/ocde/health` returns only readiness booleans (never JWK values or secret contents). It verifies the D1 binding, required 0006/0007 schema columns, usable P-256 private signer, presence of a public-only JWK, equality of public coordinates, and issuer key ID configuration. HTTP 503 means one or more infrastructure gates remain unavailable.
+- Configure `OCDE_ISSUER_PUBLIC_JWK_JSON` as a **non-secret** Pages variable containing only `kty`, `crv`, `x`, and `y`; configure `OCDE_ISSUER_PRIVATE_JWK_JSON` as a Pages secret. The health endpoint performs in-memory key-pair matching and does not return either JWK. The value of `OCDE_ISSUER_KEY_ID` still must match the Android build variable `BTP_OCDE_ISSUER_KEY_ID`.
+- A successful Pages preview deployment is not proof that the correct D1 database/migrations or issuer secrets are configured. Record the live health response for both Preview and Production; never publish secret values.
 
 ## Security requirements
 
