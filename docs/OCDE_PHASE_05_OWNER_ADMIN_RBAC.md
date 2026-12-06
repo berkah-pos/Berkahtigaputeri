@@ -8,7 +8,8 @@
 **Working branch:** `feat/ocde-phase-05-owner-admin-rbac`  
 **Website main baseline:** `002164f33d79d597de4639f9f5471c71df1d92b1`  
 **Android main observed head:** `7350d234b76bdcff6acd168f03098c7db918ff68`  
-**Phase 05 branch head / PR #39:** `1e3b9749ab20ff6a6782d3f78ef3f2900a54df33`
+**Implementation commit tested by PR run #99:** `1e3b9749ab20ff6a6782d3f78ef3f2900a54df33`  
+**Phase report revision tested by PR run #100:** `3087efef19d1fec5f53aa5c42d7450b3861e72ea`
 
 ## 1. Scope and architecture boundary
 
