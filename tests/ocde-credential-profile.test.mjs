@@ -102,11 +102,11 @@ test("signer rejects unsupported, malformed, or out-of-range profile fields", as
 });
 
 test("signer rejects invalid key IDs and non-P-256 or public-only signing keys", async () => {
-  await assert.rejects(() => new CloudflareEs256DeviceCredentialSigner("{}", "bad key id"));
-  await assert.rejects(() => new CloudflareEs256DeviceCredentialSigner("{", "issuer-1"));
+  assert.throws(() => new CloudflareEs256DeviceCredentialSigner("{}", "bad key id"));
+  assert.throws(() => new CloudflareEs256DeviceCredentialSigner("{", "issuer-1"));
   const pair = await webcrypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
   );
   const publicJwk = await webcrypto.subtle.exportKey("jwk", pair.publicKey);
-  await assert.rejects(() => new CloudflareEs256DeviceCredentialSigner(JSON.stringify(publicJwk), "issuer-1"));
+  assert.throws(() => new CloudflareEs256DeviceCredentialSigner(JSON.stringify(publicJwk), "issuer-1"));
 });
