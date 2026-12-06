@@ -30,9 +30,11 @@ interface DeviceRow {
   id: string;
   merchant_id: string;
   store_id: string;
+  installation_id: string | null;
   device_role: "INVENTORY_AUTHORITY" | "POS_REPLICA";
   status: string;
   public_key_spki_b64: string;
+  public_key_fingerprint_sha256: string;
   authority_epoch: number;
 }
 const encoder = new TextEncoder();
@@ -246,20 +248,20 @@ function derEcdsaToRaw(signature: Uint8Array): Uint8Array {
   return output;
 }
 async function verifyDeviceProof(
-  device: DeviceRow,
-  challengeId: string,
-  nonce: string,
+  publicKeySpkiBase64Url: string,
+  message: string,
   signatureText: string
 ): Promise<boolean> {
   try {
-    const spki = fromBase64Url(device.public_key_spki_b64);
+    const spki = fromBase64Url(publicKeySpkiBase64Url);
     const publicKey = await crypto.subtle.importKey(
       "spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
     );
     const der = fromBase64Url(signatureText);
     const raw = derEcdsaToRaw(der);
-    const message = encoder.encode(`BERKAH-POS-OCDE-CHALLENGE-V1|${device.id}|${challengeId}|${nonce}`);
-    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, publicKey, raw, message);
+    return await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, publicKey, raw, encoder.encode(message)
+    );
   } catch {
     return false;
   }
@@ -281,6 +283,9 @@ async function issueDeviceCredential(env: Env, device: DeviceRow, keyId: string)
     store_id: device.store_id,
     device_role: device.device_role,
     authority_epoch: device.authority_epoch,
+    device_key_sha256: device.public_key_fingerprint_sha256,
+    installation_id: device.installation_id,
+    protocol_version: 1,
     iat: now,
     exp: now + 60 * 60 * 24 * 30
   })));
@@ -385,114 +390,291 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({ ok: true, user: { id: user.id, email: user.email, role: user.role } }, 200, headers);
   }
 
-  if (parts[0] === "device" && parts[1] === "claim" && method === "POST") {
+  if (parts[0] === "device" && parts[1] === "enrollment" && parts[2] === "challenge" && method === "POST") {
     const body = await readBody(request);
-    const token = stringField(body, "invitationToken", 32, 256);
+    const token = stringField(body, "invitationToken", 43, 43);
     const deviceId = stringField(body, "deviceId", 8, 128);
     const installationId = stringField(body, "installationId", 8, 128);
-    const label = stringField(body, "displayLabel", 1, 64);
-    const publicKeyText = stringField(body, "publicKeySpkiBase64Url", 32, 4096);
+    const publicKeyText = stringField(body, "publicKeySpkiBase64Url", 32, 512);
     if (!validOpaqueId(deviceId) || !validOpaqueId(installationId)) return fail("Identitas perangkat tidak valid.");
     const publicKeyBytes = fromBase64Url(publicKeyText);
-    const publicKey = await crypto.subtle.importKey(
-      "spki", publicKeyBytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
-    );
-    if (!publicKey) return fail("Public key perangkat tidak valid.");
-    const fingerprint = await sha256Url(publicKeyBytes);
+    if (publicKeyBytes.length < 64 || publicKeyBytes.length > 256) return fail("Public key perangkat tidak valid.");
+    try {
+      await crypto.subtle.importKey(
+        "spki", publicKeyBytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
+      );
+    } catch {
+      return fail("Public key perangkat bukan P-256 yang valid.");
+    }
     const tokenHash = await sha256Url(token);
     const invite = await db.prepare(`
       SELECT token_hash, merchant_id, store_id, intended_role, display_label, expires_at_epoch_ms, status
-      FROM ocde_enrollment_invites
-      WHERE token_hash = ? LIMIT 1
+      FROM ocde_enrollment_invites WHERE token_hash = ? LIMIT 1
     `).bind(tokenHash).first<{
       token_hash: string; merchant_id: string; store_id: string;
       intended_role: "INVENTORY_AUTHORITY" | "POS_REPLICA"; display_label: string;
       expires_at_epoch_ms: number; status: string;
     }>();
-    if (!invite || invite.status !== "ISSUED" || invite.expires_at_epoch_ms <= Date.now()) {
-      return fail("Undangan tidak valid atau sudah kedaluwarsa.", 410);
+    if (!invite || invite.status !== "ISSUED") {
+      return json({ ok: false, status: "RETRY_REQUIRED", error: "Undangan tidak valid, sudah digunakan, atau telah dibatalkan." }, 410);
     }
     const now = Date.now();
-    const batch = await db.batch([
+    if (invite.expires_at_epoch_ms <= now) {
+      await db.prepare("UPDATE ocde_enrollment_invites SET status = 'EXPIRED' WHERE token_hash = ? AND status = 'ISSUED' AND expires_at_epoch_ms <= ?")
+        .bind(tokenHash, now).run();
+      return json({ ok: false, status: "EXPIRED", error: "Undangan sudah kedaluwarsa. Minta Owner membuat undangan baru." }, 410);
+    }
+    const fingerprint = await sha256Url(publicKeyBytes);
+    const existingKey = await db.prepare(`
+      SELECT id FROM ocde_devices
+      WHERE public_key_fingerprint_sha256 = ? AND status IN ('PENDING_APPROVAL', 'APPROVED')
+      LIMIT 1
+    `).bind(fingerprint).first<{ id: string }>();
+    if (existingKey) return fail("Kunci perangkat sudah terdaftar pada perangkat lain.", 409);
+
+    const challengeId = crypto.randomUUID();
+    const nonce = randomToken(24);
+    const challengeExpiry = now + CHALLENGE_SECONDS * 1000;
+    await db.prepare(`
+      INSERT INTO ocde_device_challenges
+        (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms, purpose,
+         invitation_token_hash, installation_id, public_key_fingerprint_sha256, public_key_spki_b64)
+      VALUES (?, ?, ?, ?, ?, 'ENROLLMENT_CLAIM', ?, ?, ?, ?)
+    `).bind(
+      challengeId, deviceId, await sha256Url(nonce), now, challengeExpiry,
+      tokenHash, installationId, fingerprint, publicKeyText
+    ).run();
+    return json({ ok: true, challengeId, nonce, expiresAtEpochMillis: challengeExpiry });
+  }
+
+  if (parts[0] === "device" && parts[1] === "claim" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const challengeId = stringField(body, "challengeId", 8, 128);
+    const nonce = stringField(body, "nonce", 16, 128);
+    const signature = stringField(body, "signatureDerBase64Url", 32, 512);
+    if (!validOpaqueId(deviceId)) return fail("Identitas perangkat tidak valid.");
+    const challenge = await db.prepare(`
+      SELECT c.id, c.device_id, c.nonce_hash, c.expires_at_epoch_ms, c.consumed_at_epoch_ms,
+             c.invitation_token_hash, c.installation_id, c.public_key_fingerprint_sha256,
+             c.public_key_spki_b64, i.merchant_id, i.store_id, i.intended_role,
+             i.display_label, i.expires_at_epoch_ms AS invitation_expires_at_epoch_ms, i.status AS invitation_status
+      FROM ocde_device_challenges c
+      JOIN ocde_enrollment_invites i ON i.token_hash = c.invitation_token_hash
+      WHERE c.id = ? AND c.device_id = ? AND c.purpose = 'ENROLLMENT_CLAIM'
+      LIMIT 1
+    `).bind(challengeId, deviceId).first<{
+      id: string; device_id: string; nonce_hash: string; expires_at_epoch_ms: number;
+      consumed_at_epoch_ms: number | null; invitation_token_hash: string; installation_id: string;
+      public_key_fingerprint_sha256: string; public_key_spki_b64: string; merchant_id: string;
+      store_id: string; intended_role: "INVENTORY_AUTHORITY" | "POS_REPLICA"; display_label: string;
+      invitation_expires_at_epoch_ms: number; invitation_status: string;
+    }>();
+    const now = Date.now();
+    if (!challenge || challenge.consumed_at_epoch_ms !== null || challenge.expires_at_epoch_ms <= now ||
+      challenge.invitation_status !== "ISSUED" || challenge.invitation_expires_at_epoch_ms <= now ||
+      !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
+      return fail("Bukti pendaftaran tidak valid, telah digunakan, atau kedaluwarsa.", 409);
+    }
+    const claimMessage = `BERKAH-POS-OCDE-ENROLLMENT-CLAIM-V1|${deviceId}|${challenge.installation_id}|${challengeId}|${nonce}|${challenge.invitation_token_hash}`;
+    if (!(await verifyDeviceProof(challenge.public_key_spki_b64, claimMessage, signature))) {
+      return fail("Bukti kepemilikan Android Keystore tidak valid.", 403);
+    }
+
+    const claimId = crypto.randomUUID();
+    const results = await db.batch([
       db.prepare(`
         UPDATE ocde_enrollment_invites
-        SET status = 'CLAIMED', claimed_at_epoch_ms = ?
+        SET status = 'CLAIMED', claimed_at_epoch_ms = ?, consumed_at_epoch_ms = ?,
+            claim_id = ?, claimed_by_device_id = ?
         WHERE token_hash = ? AND status = 'ISSUED' AND expires_at_epoch_ms > ?
-      `).bind(now, tokenHash, now),
+      `).bind(now, now, claimId, deviceId, challenge.invitation_token_hash, now),
       db.prepare(`
         INSERT INTO ocde_devices
-          (id, merchant_id, store_id, display_label, device_role, status, public_key_spki_b64,
-           public_key_fingerprint_sha256, protocol_version, authority_epoch, claimed_at_epoch_ms,
-           created_at_epoch_ms, updated_at_epoch_ms)
-        SELECT ?, merchant_id, store_id, ?, intended_role, 'PENDING_APPROVAL', ?, ?, 1, 0, ?, ?, ?
+          (id, merchant_id, store_id, installation_id, display_label, device_role, status,
+           public_key_spki_b64, public_key_fingerprint_sha256, protocol_version, authority_epoch,
+           claimed_at_epoch_ms, created_at_epoch_ms, updated_at_epoch_ms)
+        SELECT ?, merchant_id, store_id, ?, display_label, intended_role, 'PENDING_APPROVAL',
+               ?, ?, 1, 0, ?, ?, ?
         FROM ocde_enrollment_invites
-        WHERE token_hash = ? AND status = 'CLAIMED' AND claimed_at_epoch_ms = ?
-      `).bind(deviceId, label || invite.display_label, publicKeyText, fingerprint, now, now, now, tokenHash, now)
+        WHERE token_hash = ? AND status = 'CLAIMED' AND claim_id = ? AND claimed_by_device_id = ?
+      `).bind(
+        deviceId, challenge.installation_id, challenge.public_key_spki_b64,
+        challenge.public_key_fingerprint_sha256, now, now, now,
+        challenge.invitation_token_hash, claimId, deviceId
+      ),
+      db.prepare(`
+        UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND purpose = 'ENROLLMENT_CLAIM'
+          AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
+      `).bind(now, challengeId, deviceId, now)
     ]);
-    if ((batch[0]?.meta?.changes ?? 0) !== 1 || (batch[1]?.meta?.changes ?? 0) !== 1) {
-      return fail("Undangan sudah digunakan atau perangkat sudah terdaftar.", 409);
+    if ((results[0]?.meta?.changes ?? 0) !== 1 ||
+        (results[1]?.meta?.changes ?? 0) !== 1 ||
+        (results[2]?.meta?.changes ?? 0) !== 1) {
+      return fail("Undangan sudah diklaim atau terjadi konflik pendaftaran. Periksa status terminal lalu minta Owner membuat undangan baru bila diperlukan.", 409);
     }
-    return json({ ok: true, deviceId, status: "PENDING_APPROVAL", message: "Menunggu persetujuan Owner." }, 201);
+    return json({
+      ok: true,
+      deviceId,
+      installationId: challenge.installation_id,
+      merchantId: challenge.merchant_id,
+      storeId: challenge.store_id,
+      displayLabel: challenge.display_label,
+      role: challenge.intended_role,
+      status: "PENDING_APPROVAL",
+      message: "Perangkat menunggu persetujuan Owner."
+    }, 201);
+  }
+
+  if (parts[0] === "device" && parts[1] === "enrollment" && parts[2] === "status-challenge" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    if (!validOpaqueId(deviceId) || !validOpaqueId(installationId)) return fail("Identitas perangkat tidak valid.");
+    const device = await db.prepare(`
+      SELECT id, installation_id FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1
+    `).bind(deviceId, installationId).first<{ id: string; installation_id: string }>();
+    if (!device) return fail("Identitas terminal tidak ditemukan.", 404);
+    const challengeId = crypto.randomUUID();
+    const nonce = randomToken(24);
+    const now = Date.now();
+    await db.prepare(`
+      INSERT INTO ocde_device_challenges
+        (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms, purpose, installation_id)
+      VALUES (?, ?, ?, ?, ?, 'ENROLLMENT_STATUS', ?)
+    `).bind(challengeId, deviceId, await sha256Url(nonce), now, now + CHALLENGE_SECONDS * 1000, installationId).run();
+    return json({ ok: true, challengeId, nonce, expiresAtEpochMillis: now + CHALLENGE_SECONDS * 1000 });
+  }
+
+  if (parts[0] === "device" && parts[1] === "enrollment" && parts[2] === "status" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const challengeId = stringField(body, "challengeId", 8, 128);
+    const nonce = stringField(body, "nonce", 16, 128);
+    const signature = stringField(body, "signatureDerBase64Url", 32, 512);
+    const challenge = await db.prepare(`
+      SELECT c.nonce_hash, c.expires_at_epoch_ms, c.consumed_at_epoch_ms, c.installation_id,
+             d.id, d.merchant_id, d.store_id, d.installation_id AS device_installation_id,
+             d.display_label, d.device_role, d.status, d.public_key_spki_b64, d.authority_epoch
+      FROM ocde_device_challenges c JOIN ocde_devices d ON d.id = c.device_id
+      WHERE c.id = ? AND c.device_id = ? AND c.purpose = 'ENROLLMENT_STATUS'
+      LIMIT 1
+    `).bind(challengeId, deviceId).first<{
+      nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
+      installation_id: string; id: string; merchant_id: string; store_id: string;
+      device_installation_id: string; display_label: string; device_role: string; status: string;
+      public_key_spki_b64: string; authority_epoch: number;
+    }>();
+    const now = Date.now();
+    if (!challenge || challenge.installation_id !== installationId ||
+      challenge.device_installation_id !== installationId ||
+      challenge.consumed_at_epoch_ms !== null || challenge.expires_at_epoch_ms <= now ||
+      !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
+      return fail("Verifikasi status perangkat tidak valid atau kedaluwarsa.", 403);
+    }
+    const statusMessage = `BERKAH-POS-OCDE-ENROLLMENT-STATUS-V1|${deviceId}|${installationId}|${challengeId}|${nonce}`;
+    if (!(await verifyDeviceProof(challenge.public_key_spki_b64, statusMessage, signature))) {
+      return fail("Bukti kepemilikan Android Keystore tidak valid.", 403);
+    }
+    const consumed = await db.prepare(`
+      UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND purpose = 'ENROLLMENT_STATUS'
+        AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
+    `).bind(now, challengeId, deviceId, now).run();
+    if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge status sudah digunakan.", 409);
+    const status = challenge.status === "DENIED" ? "REJECTED" : challenge.status;
+    return json({
+      ok: true,
+      deviceId,
+      installationId,
+      merchantId: challenge.merchant_id,
+      storeId: challenge.store_id,
+      displayLabel: challenge.display_label,
+      role: challenge.device_role,
+      status,
+      authorityEpoch: challenge.authority_epoch
+    });
   }
 
   if (parts[0] === "device" && parts[1] === "challenge" && method === "POST") {
     const body = await readBody(request);
     const deviceId = stringField(body, "deviceId", 8, 128);
-    if (!validOpaqueId(deviceId)) return fail("Identitas perangkat tidak valid.");
-    const device = await db.prepare("SELECT id, status FROM ocde_devices WHERE id = ? LIMIT 1")
-      .bind(deviceId).first<{ id: string; status: string }>();
-    if (!device || !["PENDING_APPROVAL", "APPROVED"].includes(device.status)) {
-      return fail("Perangkat tidak ditemukan atau tidak aktif.", 404);
+    const installationId = stringField(body, "installationId", 8, 128);
+    if (!validOpaqueId(deviceId) || !validOpaqueId(installationId)) return fail("Identitas perangkat tidak valid.");
+    const device = await db.prepare("SELECT id, status FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
+      .bind(deviceId, installationId).first<{ id: string; status: string }>();
+    if (!device || device.status !== "APPROVED") {
+      return fail("Perangkat belum disetujui Owner atau tidak aktif.", 403);
     }
     const challengeId = crypto.randomUUID();
     const nonce = randomToken(24);
     const now = Date.now();
     await db.prepare(`
-      INSERT INTO ocde_device_challenges (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms)
-      VALUES (?, ?, ?, ?, ?)
-    `).bind(challengeId, deviceId, await sha256Url(nonce), now, now + CHALLENGE_SECONDS * 1000).run();
+      INSERT INTO ocde_device_challenges
+        (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms, purpose, installation_id)
+      VALUES (?, ?, ?, ?, ?, 'CREDENTIAL', ?)
+    `).bind(challengeId, deviceId, await sha256Url(nonce), now, now + CHALLENGE_SECONDS * 1000, installationId).run();
     return json({ ok: true, challengeId, nonce, expiresAtEpochMillis: now + CHALLENGE_SECONDS * 1000 });
   }
 
   if (parts[0] === "device" && parts[1] === "credential" && method === "POST") {
     const body = await readBody(request);
     const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
     const challengeId = stringField(body, "challengeId", 8, 128);
     const nonce = stringField(body, "nonce", 16, 128);
     const signature = stringField(body, "signatureDerBase64Url", 32, 512);
-    const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? LIMIT 1")
-      .bind(deviceId).first<DeviceRow>();
+    const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
+      .bind(deviceId, installationId).first<DeviceRow>();
     const challenge = await db.prepare(`
-      SELECT nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms
+      SELECT nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms, installation_id, purpose
       FROM ocde_device_challenges WHERE id = ? AND device_id = ? LIMIT 1
     `).bind(challengeId, deviceId).first<{
       nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
+      installation_id: string; purpose: string;
     }>();
-    if (!device || !challenge || device.status !== "APPROVED" ||
-      challenge.consumed_at_epoch_ms !== null || challenge.expires_at_epoch_ms <= Date.now() ||
+    if (!device || !challenge || device.status !== "APPROVED" || challenge.purpose !== "CREDENTIAL" ||
+      challenge.installation_id !== installationId || challenge.consumed_at_epoch_ms !== null ||
+      challenge.expires_at_epoch_ms <= Date.now() ||
       !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
       return fail("Bukti kepemilikan perangkat tidak valid atau kedaluwarsa.", 403);
     }
-    const verified = await verifyDeviceProof(device, challengeId, nonce, signature);
-    if (!verified) return fail("Tanda tangan perangkat tidak valid.", 403);
-    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
-    const credential = await issueDeviceCredential(env, device, keyId);
+    const credentialMessage = `BERKAH-POS-OCDE-CHALLENGE-V1|${deviceId}|${challengeId}|${nonce}`;
+    if (!(await verifyDeviceProof(device.public_key_spki_b64, credentialMessage, signature))) {
+      return fail("Tanda tangan perangkat tidak valid.", 403);
+    }
     const now = Date.now();
+    const consumed = await db.prepare(`
+      UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND purpose = 'CREDENTIAL'
+        AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
+    `).bind(now, challengeId, deviceId, now).run();
+    if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
+    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
+    let credential: string;
+    try {
+      credential = await issueDeviceCredential(env, device, keyId);
+    } catch {
+      return fail("Issuer signing key belum dikonfigurasi. Coba kembali setelah control plane siap.", 503);
+    }
+    const saved = await db.prepare(`
+      UPDATE ocde_devices SET credential_jws = ?, credential_key_id = ?, updated_at_epoch_ms = ?
+      WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
+    `).bind(credential, keyId, now, deviceId, installationId).run();
+    if ((saved.meta?.changes ?? 0) !== 1) return fail("Perangkat berubah status sebelum credential diterbitkan.", 409);
     const trust = await db.prepare(`
       SELECT id, device_role, public_key_spki_b64, public_key_fingerprint_sha256, protocol_version, authority_epoch
       FROM ocde_devices
       WHERE store_id = ? AND merchant_id = ? AND status = 'APPROVED'
       ORDER BY id ASC
     `).bind(device.store_id, device.merchant_id).all<Record<string, unknown>>();
-    await db.batch([
-      db.prepare("UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ? WHERE id = ? AND consumed_at_epoch_ms IS NULL")
-        .bind(now, challengeId),
-      db.prepare("UPDATE ocde_devices SET credential_jws = ?, credential_key_id = ?, updated_at_epoch_ms = ? WHERE id = ? AND status = 'APPROVED'")
-        .bind(credential, keyId, now, deviceId)
-    ]);
     return json({
       ok: true,
       credentialJws: credential,
+      credentialKeyId: keyId,
+      deviceKeySha256: device.public_key_fingerprint_sha256,
       trustBundle: (trust.results ?? []).map((entry) => ({
         deviceId: entry.id,
         role: entry.device_role,
@@ -503,7 +685,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }))
     });
   }
-
   const needsSession = !(method === "GET" && parts[0] === "session");
   const session = await getAdminSession(request, env, needsSession && method !== "GET");
   if (!session) return fail("Autentikasi atau verifikasi CSRF diperlukan.", 401);
@@ -586,8 +767,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const displayLabel = stringField(body, "displayLabel", 1, 64);
     const role = stringField(body, "role", 1, 32);
     if (role !== "INVENTORY_AUTHORITY" && role !== "POS_REPLICA") return fail("Peran terminal tidak valid.");
-    const store = await db.prepare("SELECT id, merchant_id, authority_device_id FROM ocde_stores WHERE id = ?")
-      .bind(storeId).first<{ id: string; merchant_id: string; authority_device_id: string | null }>();
+    const store = await db.prepare(`
+      SELECT s.id, s.merchant_id, s.display_name AS store_display_name,
+             m.display_name AS merchant_display_name, s.authority_device_id
+      FROM ocde_stores s JOIN ocde_merchants m ON m.id = s.merchant_id
+      WHERE s.id = ?
+    `).bind(storeId).first<{
+      id: string; merchant_id: string; store_display_name: string;
+      merchant_display_name: string; authority_device_id: string | null;
+    }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
     if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
@@ -597,16 +785,26 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const rawToken = randomToken(32);
     const tokenHash = await sha256Url(rawToken);
     const now = Date.now();
+    const expiresAt = now + INVITE_SECONDS * 1000;
     await db.prepare(`
       INSERT INTO ocde_enrollment_invites
         (token_hash, merchant_id, store_id, intended_role, display_label, created_by_admin_id,
          created_at_epoch_ms, expires_at_epoch_ms, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED')
-    `).bind(tokenHash, store.merchant_id, store.id, role, displayLabel, owner.id, now, now + INVITE_SECONDS * 1000).run();
+    `).bind(tokenHash, store.merchant_id, store.id, role, displayLabel, owner.id, now, expiresAt).run();
     await audit(db, owner.id, store.merchant_id, store.id, null, "DEVICE_INVITATION_ISSUED", "SUCCESS");
-    return json({ ok: true, invitationToken: rawToken, role, expiresAtEpochMillis: now + INVITE_SECONDS * 1000 }, 201);
+    return json({
+      ok: true,
+      invitationId: tokenHash,
+      qrPayload: `berkahpos://enroll?v=1&token=${rawToken}`,
+      merchantLabel: store.merchant_display_name,
+      storeLabel: store.store_display_name,
+      storeId: store.id,
+      deviceLabel: displayLabel,
+      role,
+      expiresAtEpochMillis: expiresAt
+    }, 201);
   }
-
   if (parts[0] === "devices" && parts.length === 3 && method === "POST") {
     const deviceId = parts[1];
     const action = parts[2];
