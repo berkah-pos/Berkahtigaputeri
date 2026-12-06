@@ -42,3 +42,19 @@ END;
 
 CREATE INDEX IF NOT EXISTS index_ocde_devices_store_credential
   ON ocde_devices(store_id, credential_serial, credential_version);
+
+-- Authority epochs are store-wide revocation scopes. Every approved identity must move to
+-- the new epoch on handover so no replica retains a stale authorization generation.
+CREATE TRIGGER IF NOT EXISTS ocde_store_epoch_updates_approved_devices
+AFTER UPDATE OF authority_epoch ON ocde_stores
+FOR EACH ROW
+WHEN OLD.authority_epoch IS NOT NEW.authority_epoch
+BEGIN
+  UPDATE ocde_devices
+  SET authority_epoch = NEW.authority_epoch,
+      credential_jws = NULL,
+      updated_at_epoch_ms = NEW.updated_at_epoch_ms
+  WHERE store_id = NEW.id AND merchant_id = NEW.merchant_id
+    AND status = 'APPROVED'
+    AND authority_epoch IS NOT NEW.authority_epoch;
+END;
