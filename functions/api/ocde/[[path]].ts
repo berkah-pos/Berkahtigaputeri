@@ -841,23 +841,29 @@ async function handle(request: Request, env: Env): Promise<Response> {
         .first<{ authority_device_id: string | null; authority_epoch: number }>();
       if (!store) return fail("Toko tidak ditemukan.", 404);
       if (isAuthority && store.authority_device_id) return fail("Inventory Authority sudah ditetapkan. Gunakan proses handover.", 409);
+      if (!isAuthority && !store.authority_device_id) {
+        return fail("Setujui Inventory Authority toko terlebih dahulu sebelum menyetujui POS Replica.", 409);
+      }
 
       // A single conditional UPDATE wins the pending->approved race. The D1 trigger in
       // migration 0004 atomically assigns the first Authority and increments its epoch.
+      // Replicas inherit the store's current epoch in this same approval write.
       const approved = await db.prepare(`
         UPDATE ocde_devices
-        SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?, updated_at_epoch_ms = ?
+        SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?,
+            authority_epoch = (SELECT authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?),
+            updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'PENDING_APPROVAL'
-      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+      `).bind(now, owner.id, device.store_id, device.merchant_id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((approved.meta?.changes ?? 0) !== 1) {
         return fail("Persetujuan berkonflik. Perangkat sudah diproses oleh tindakan Owner lain.", 409);
       }
-      const currentStore = await db.prepare("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?")
-        .bind(device.store_id).first<{ authority_device_id: string | null; authority_epoch: number }>();
+      const currentStore = await db.prepare("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?")
+        .bind(device.store_id, device.merchant_id).first<{ authority_device_id: string | null; authority_epoch: number }>();
       if (isAuthority && currentStore?.authority_device_id !== deviceId) {
         return fail("Penetapan Inventory Authority tidak dapat diverifikasi.", 409);
       }
-      const epoch = isAuthority ? (currentStore?.authority_epoch ?? 0) : device.authority_epoch;
+      const epoch = currentStore?.authority_epoch ?? device.authority_epoch;
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_APPROVED", "SUCCESS");
       return json({ ok: true, deviceId, status: "APPROVED", authorityEpoch: epoch });
     }

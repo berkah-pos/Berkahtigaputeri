@@ -260,6 +260,18 @@ test("Manager can inspect audit only within its own merchant scope", async () =>
   assert.equal(foreign.response.status, 404);
 });
 
+test("Owner cannot approve a POS replica before the store Inventory Authority is approved", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { response, payload } = await invoke(env, "devices/device-a/approve", {
+    method: "POST",
+    body: {}
+  });
+  assert.equal(response.status, 409);
+  assert.match(payload.error, /Inventory Authority toko terlebih dahulu/);
+  assert.equal(DB.devices.get("device-a").status, "PENDING_APPROVAL");
+  assert.equal(DB.writes.length, 0);
+});
+
 test("Owner can issue an invitation inside its own merchant scope", async () => {
   const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
   const { response, payload } = await invoke(env, "stores/store-a/invitations", {
