@@ -29,7 +29,6 @@ const TOKEN_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 const OPAQUE_ID = /^[A-Za-z0-9_-]{8,128}$/;
 const KEY_ID = /^[A-Za-z0-9._-]{1,64}$/;
 const SHA256_HEX = /^[a-f0-9]{64}$/;
-const SHA256_BASE64URL = /^[A-Za-z0-9_-]{43}$/;
 const ALLOWED_PRIVATE_JWK_FIELDS = new Set([
   "kty", "crv", "x", "y", "d", "key_ops", "ext", "alg", "use", "kid"
 ]);
