@@ -1782,9 +1782,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
         return fail("Binding atau reason code revocation tidak valid.", 409);
       }
       const store = await db.prepare(
-        "SELECT authority_device_id, trust_version FROM ocde_stores WHERE id = ? AND merchant_id = ?"
+        "SELECT authority_device_id FROM ocde_stores WHERE id = ? AND merchant_id = ?"
       ).bind(device.store_id, device.merchant_id)
-        .first<{ authority_device_id: string | null; trust_version: number }>();
+        .first<{ authority_device_id: string | null }>();
       if (!store) return fail("Toko tidak ditemukan.", 404);
       if (store.authority_device_id === deviceId) {
         return fail("Lakukan authority handover sebelum mencabut perangkat Inventory Authority.", 409);
@@ -1793,12 +1793,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
         UPDATE ocde_devices
         SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?,
             revocation_reason_code = ?, revocation_effective_at_epoch_ms = ?,
-            revocation_version = ?, credential_jws = NULL,
+            revocation_version = NULL, credential_jws = NULL,
             credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status IN ('APPROVED', 'SUSPENDED')
       `).bind(
-        now, owner.id, requestedReason, now, store.trust_version + 1, now,
+        now, owner.id, requestedReason, now, now,
         deviceId, device.merchant_id, device.store_id
       ).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
