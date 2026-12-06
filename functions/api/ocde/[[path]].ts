@@ -671,9 +671,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const deviceId = stringField(body, "deviceId", 8, 128);
     const installationId = stringField(body, "installationId", 8, 128);
     if (!validOpaqueId(deviceId) || !validOpaqueId(installationId)) return fail("Identitas perangkat tidak valid.");
-    const device = await db.prepare("SELECT id, status FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
-      .bind(deviceId, installationId).first<{ id: string; status: string }>();
-    if (!device || device.status !== "APPROVED") {
+    const device = await db.prepare("SELECT id, status, suspended_at_epoch_ms FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
+      .bind(deviceId, installationId).first<{ id: string; status: string; suspended_at_epoch_ms: number | null }>();
+    if (!device || effectiveDeviceStatus(device) !== "APPROVED") {
       return fail("Perangkat belum disetujui Owner atau tidak aktif.", 403);
     }
     const challengeId = crypto.randomUUID();
@@ -851,8 +851,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
     if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
-      SELECT id, display_label, device_role, status, public_key_fingerprint_sha256,
-             protocol_version, claimed_at_epoch_ms, approved_at_epoch_ms, revoked_at_epoch_ms
+      SELECT id, display_label, device_role, status, suspended_at_epoch_ms,
+             public_key_fingerprint_sha256, protocol_version, claimed_at_epoch_ms,
+             approved_at_epoch_ms, revoked_at_epoch_ms
       FROM ocde_devices WHERE store_id = ? ORDER BY created_at_epoch_ms DESC
     `).bind(store.id).all<Record<string, unknown>>();
     return json({ ok: true, devices: (rows.results ?? []).map(publicDevice) });
@@ -953,15 +954,57 @@ async function handle(request: Request, env: Env): Promise<Response> {
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_DENIED", "SUCCESS");
       return json({ ok: true, deviceId, status: "DENIED" });
     }
+    if (action === "suspend") {
+      if (effectiveDeviceStatus(device) !== "APPROVED") {
+        return fail("Hanya perangkat approved yang dapat ditangguhkan.", 409);
+      }
+      const store = await db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
+        .bind(device.store_id).first<{ authority_device_id: string | null }>();
+      if (store?.authority_device_id === deviceId) {
+        return fail("Lakukan authority handover sebelum menangguhkan Inventory Authority.", 409);
+      }
+      const suspended = await db.prepare(`
+        UPDATE ocde_devices
+        SET suspended_at_epoch_ms = ?, suspended_by_admin_id = ?, credential_jws = NULL,
+            updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
+          AND suspended_at_epoch_ms IS NULL
+      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+      if ((suspended.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_SUSPENDED", "SUCCESS");
+      return json({ ok: true, deviceId, status: "SUSPENDED" });
+    }
+    if (action === "resume") {
+      if (effectiveDeviceStatus(device) !== "SUSPENDED") {
+        return fail("Perangkat tidak sedang ditangguhkan.", 409);
+      }
+      const resumed = await db.prepare(`
+        UPDATE ocde_devices
+        SET suspended_at_epoch_ms = NULL, suspended_by_admin_id = NULL,
+            credential_jws = NULL, credential_key_id = NULL, credential_serial = NULL,
+            updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
+          AND suspended_at_epoch_ms IS NOT NULL
+      `).bind(now, deviceId, device.merchant_id, device.store_id).run();
+      if ((resumed.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_RESUMED", "SUCCESS");
+      return json({ ok: true, deviceId, status: "APPROVED", credentialRotationRequired: true });
+    }
     if (action === "revoke") {
-      if (device.status !== "APPROVED") return fail("Hanya perangkat approved yang dapat dicabut.", 409);
+      if (!["APPROVED", "SUSPENDED"].includes(effectiveDeviceStatus(device))) {
+        return fail("Hanya perangkat approved atau suspended yang dapat dicabut.", 409);
+      }
       const store = await db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
         .bind(device.store_id).first<{ authority_device_id: string | null }>();
       if (store?.authority_device_id === deviceId) {
         return fail("Lakukan authority handover sebelum mencabut perangkat Inventory Authority.", 409);
       }
-      const revoked = await db.prepare("UPDATE ocde_devices SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?, updated_at_epoch_ms = ? WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'")
-        .bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+      const revoked = await db.prepare(`
+        UPDATE ocde_devices
+        SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?,
+            credential_jws = NULL, updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
+      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS");
       return json({ ok: true, deviceId, status: "REVOKED" });
