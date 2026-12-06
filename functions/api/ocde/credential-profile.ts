@@ -112,16 +112,15 @@ function validateInput(input: DeviceCredentialSigningInput): void {
   if (!SHA256_HEX.test(input.publicKeyFingerprintSha256)) {
     throw new Error("Device public-key fingerprint must be a SHA-256 hex digest.");
   }
-  if (!SHA256_BASE64URL.test(input.challengeNonceSha256)) {
-    throw new Error("Challenge nonce digest is invalid.");
-  }
+  decode32ByteBase64Url(input.challengeNonceSha256);
   if (!Number.isSafeInteger(input.authorityEpoch) || input.authorityEpoch < 0) {
     throw new Error("Authority epoch is invalid.");
   }
   if (!Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1) {
     throw new Error("Credential version is invalid.");
   }
-  if (!Number.isSafeInteger(input.issuedAtEpochSeconds) || input.issuedAtEpochSeconds < 1) {
+  if (!Number.isSafeInteger(input.issuedAtEpochSeconds) || input.issuedAtEpochSeconds < 1 ||
+      !Number.isSafeInteger(input.issuedAtEpochSeconds + TOKEN_LIFETIME_SECONDS)) {
     throw new Error("Credential issue time is invalid.");
   }
 }
@@ -135,6 +134,9 @@ export class CloudflareEs256DeviceCredentialSigner implements DeviceCredentialSi
       throw new Error("Issuer key ID is invalid.");
     }
     this.privateJwk = parsePrivateJwk(privateJwkJson);
+    if (this.privateJwk.kid !== undefined && this.privateJwk.kid !== keyId) {
+      throw new Error("Issuer private JWK key ID does not match the configured key ID.");
+    }
     this.keyId = keyId;
   }
 
