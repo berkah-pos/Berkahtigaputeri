@@ -495,7 +495,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
 
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const parts = url.pathname.replace(/^\\/api\\/ocde\\/?/, "").split("/").filter(Boolean);
+  const parts = url.pathname.replace(/^\/api\/ocde\/?/, "").split("/").filter(Boolean);
   const method = request.method.toUpperCase();
 
   // Health must report missing D1/signing configuration without throwing in database().
