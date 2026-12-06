@@ -15,7 +15,7 @@ This runbook records manual infrastructure tasks required after source review. N
 ## Provisioning order
 
 1. Create a D1 database with an OCDE control-plane-only purpose.
-2. Apply migrations in order: `0001_ocde_control_plane.sql`, `0002_ocde_enrollment_security.sql`, `0003_ocde_owner_enrollment.sql`, and `0004_ocde_atomic_authority_approval.sql`. Check the D1 migration ledger before applying; never reapply a migration blindly.
+2. Apply migrations in order: `0001_ocde_control_plane.sql`, `0002_ocde_enrollment_security.sql`, `0003_ocde_owner_enrollment.sql`, and `0004_ocde_atomic_authority_approval.sql`. Migration 0003 creates `ocde_enrollment_claim_challenges` without a device FK because the claim challenge is created before the device row; status/credential challenges remain in the FK-bound `ocde_device_challenges`. Check the D1 migration ledger before applying; never reapply a migration blindly.
 3. Configure the `DB` binding in both Preview and Production Pages environments.
 4. Generate a P-256 issuer keypair in an approved secure environment. Store only the private JWK in Pages secret `OCDE_ISSUER_PRIVATE_JWK_JSON`. Publish the matching **public-only** JWK in Android repository variable `BTP_OCDE_ISSUER_PUBLIC_JWK`; it must not contain private component `d`. Set `BTP_OCDE_ISSUER_KEY_ID` and Pages `OCDE_ISSUER_KEY_ID` to the same identifier. Verify the pair using a signed test vector before issuing a distributable APK.
 5. Configure the first platform administrator using the one-time bootstrap secret. Remove the bootstrap secret after successful bootstrap and confirm the bootstrap endpoint fails closed.

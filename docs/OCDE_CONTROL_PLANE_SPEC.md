@@ -23,17 +23,20 @@ All IDs are opaque and random. Every device belongs to exactly one store and mer
 
 ## 3. D1 data model
 
-The D1 migration in `migrations/0001_ocde_control_plane.sql` contains only:
+The ordered D1 migrations contain only control-plane metadata:
 - `ocde_admin_users`: owner/admin identity and authentication metadata.
 - `ocde_admin_sessions`: hashed session identifiers, expiry and revocation.
 - `ocde_merchants`: merchant name/status and creator.
 - `ocde_stores`: store display metadata linked to a merchant.
 - `ocde_owner_memberships`: identity-to-merchant role mapping.
-- `ocde_devices`: device ID, store scope, label, role, public key, fingerprint, protocol version, approval and revocation metadata.
-- `ocde_enrollment_invites`: one-time hashed invitation, scope, role and expiry.
+- `ocde_devices`: device/installation ID, store scope, label, role, public key/fingerprint, protocol version, credential, approval and revocation metadata.
+- `ocde_enrollment_invites`: hash-only one-time invitation, scope, role, expiry and claim metadata.
+- `ocde_device_challenges`: short-lived nonce hashes for already-created devices, limited to credential issuance and signed status checks.
+- `ocde_enrollment_claim_challenges`: pre-device nonce challenge bound to the invitation hash, installation ID and public-key SPKI/fingerprint. It intentionally has no foreign key to `ocde_devices` because the device row is created only after a valid claim.
+- `ocde_login_attempts`: authentication throttling metadata.
 - `ocde_admin_audit_events`: owner/admin lifecycle actions only.
 
-Do not add operational tables in future migrations.
+Migrations `0003` and `0004` add pre-device claim binding and atomically assign the first Inventory Authority through a SQLite trigger. Do not add operational tables in future migrations.
 
 ## 4. Owner/admin behavior
 
@@ -46,7 +49,7 @@ The page may show device label, role, ID suffix, public-key fingerprint suffix, 
 1. Authenticated Owner creates an invitation through `POST /api/ocde/stores/:storeId/invitations`. The server generates 32 random bytes, stores only the SHA-256 hash, binds the invitation to the selected merchant/store/role and expires it after 10 minutes.
 2. The website renders `berkahpos://enroll?v=1&token=<43-char-base64url-token>` as a QR plus a human-readable merchant/store/device/role/expiry summary. The invitation ID used for Owner revocation is its stored token hash; the raw token is not persisted.
 3. The Android installation generates its opaque device ID, installation ID and P-256 key pair locally before calling `POST /api/ocde/device/enrollment/challenge`. The private key remains in Android Keystore.
-4. The server stores a two-minute challenge bound to invitation hash, installation ID, public-key SPKI/fingerprint and device ID. The APK signs a domain-separated claim message with the nonce.
+4. The server stores a two-minute row in `ocde_enrollment_claim_challenges`, bound to invitation hash, installation ID, public-key SPKI/fingerprint and proposed device ID. This pre-device table intentionally has no FK to `ocde_devices`. The APK signs a domain-separated claim message with the nonce.
 5. `POST /api/ocde/device/claim` verifies nonce hash and ECDSA proof, then atomically claims the invitation, inserts one pending device and consumes the challenge. Merchant/store/role are derived only from the invitation row, never from client scope fields.
 6. Owner explicitly approves or denies the pending device through authenticated website administration. First Inventory Authority approval is protected by a SQLite trigger that atomically binds the store authority pointer and increments authority epoch; a racing approval aborts.
 7. Only an approved device may request a credential challenge. It proves private-key possession again. The server signs a 30-day ES256 JWS scoped to device, installation, merchant, store, role, authority epoch and key fingerprint.
