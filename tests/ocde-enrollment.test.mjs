@@ -93,6 +93,27 @@ class EnrollmentD1 {
       }
       return {success:true,meta:{changes:0}};
     }
+    if(q.startsWith("UPDATE ocde_enrollment_invites SET status = 'CLAIMED'")){
+      const [claimedAt,consumedAt,claimId,deviceId,tokenHash,now]=values;
+      if(this.invite.token_hash===tokenHash&&this.invite.status==="ISSUED"&&this.invite.expires_at_epoch_ms>now){
+        this.invite.status="CLAIMED";this.invite.claimed_at_epoch_ms=claimedAt;
+        this.invite.consumed_at_epoch_ms=consumedAt;this.invite.claim_id=claimId;
+        this.invite.claimed_by_device_id=deviceId;return {success:true,meta:{changes:1}};
+      }
+      return {success:true,meta:{changes:0}};
+    }
+    if(q.startsWith("INSERT INTO ocde_devices")){
+      const [id,installationId,spki,fingerprint,claimedAt,created,updated,tokenHash,claimId,deviceId]=values;
+      if(this.invite.token_hash===tokenHash&&this.invite.status==="CLAIMED"&&
+        this.invite.claim_id===claimId&&this.invite.claimed_by_device_id===deviceId&&!this.devices.has(id)){
+        this.devices.set(id,{id,merchant_id:this.invite.merchant_id,store_id:this.invite.store_id,
+          installation_id:installationId,display_label:this.invite.display_label,device_role:this.invite.intended_role,
+          status:"PENDING_APPROVAL",public_key_spki_b64:spki,public_key_fingerprint_sha256:fingerprint,
+          authority_epoch:0,claimed_at_epoch_ms:claimedAt,created_at_epoch_ms:created,updated_at_epoch_ms:updated});
+        return {success:true,meta:{changes:1}};
+      }
+      return {success:true,meta:{changes:0}};
+    }
     if(q.startsWith("UPDATE ocde_device_challenges SET consumed_at_epoch_ms")){
       const [now,id,deviceId,expiry]=values;const ch=this.challenges.get(id);
       if(ch&&ch.device_id===deviceId&&ch.consumed_at_epoch_ms===null&&ch.expires_at_epoch_ms>expiry){
