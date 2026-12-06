@@ -39,6 +39,8 @@ export function canReturnIdempotentCredentialRetry({
     challenge.installation_id === installationId &&
     challenge.purpose === "CREDENTIAL" &&
     challenge.consumed_at_epoch_ms !== null &&
+    Number.isSafeInteger(challenge.expires_at_epoch_ms) &&
+    challenge.expires_at_epoch_ms > nowSeconds * 1000 &&
     device.credential_challenge_id === challengeId &&
     typeof device.credential_jws === "string" && device.credential_jws.length > 0 &&
     typeof device.credential_serial === "string" && device.credential_serial.length > 0 &&
