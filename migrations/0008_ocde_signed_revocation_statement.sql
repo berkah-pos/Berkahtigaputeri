@@ -64,6 +64,37 @@ BEGIN
   WHERE id = NEW.id AND merchant_id = NEW.merchant_id AND store_id = NEW.store_id;
 END;
 
+CREATE TRIGGER ocde_device_trust_state_advances_version
+AFTER UPDATE OF status, device_role, authority_epoch, credential_serial,
+  credential_version, suspended_at_epoch_ms ON ocde_devices
+FOR EACH ROW
+WHEN (
+  OLD.status IS NOT NEW.status
+  OR OLD.device_role IS NOT NEW.device_role
+  OR OLD.authority_epoch IS NOT NEW.authority_epoch
+  OR OLD.credential_serial IS NOT NEW.credential_serial
+  OR OLD.credential_version IS NOT NEW.credential_version
+  OR OLD.suspended_at_epoch_ms IS NOT NEW.suspended_at_epoch_ms
+) AND NOT (OLD.status <> 'REVOKED' AND NEW.status = 'REVOKED')
+BEGIN
+  UPDATE ocde_stores
+  SET trust_version = trust_version + 1,
+      updated_at_epoch_ms = NEW.updated_at_epoch_ms
+  WHERE id = NEW.store_id AND merchant_id = NEW.merchant_id;
+END;
+
+CREATE TRIGGER ocde_store_authority_change_advances_trust
+AFTER UPDATE OF authority_device_id, authority_epoch ON ocde_stores
+FOR EACH ROW
+WHEN OLD.authority_device_id IS NOT NEW.authority_device_id
+  OR OLD.authority_epoch IS NOT NEW.authority_epoch
+BEGIN
+  UPDATE ocde_stores
+  SET trust_version = trust_version + 1,
+      updated_at_epoch_ms = NEW.updated_at_epoch_ms
+  WHERE id = NEW.id AND merchant_id = NEW.merchant_id;
+END;
+
 -- New revocations must carry a bounded reason code, issuer version and effective time,
 -- as well as the existing device serial and canonical SPKI SHA-256 binding.
 CREATE TRIGGER ocde_device_revocation_requires_statement_metadata
