@@ -91,7 +91,8 @@ No MFA or password-reset implementation was present in the inspected provider, s
 | Stale authority epoch | 409 | Authority berubah. Muat ulang halaman. |
 | Current authority revocation without handover | 409 | Lakukan authority handover sebelum mencabut perangkat Inventory Authority. |
 | Unexpected request failure | 500 | Permintaan gagal diproses. |
-| Missing control-plane database or issuer key | 503 | Configuration detail is returned only to the administrative operator; runtime fails closed. |
+| Missing control-plane database | 503 | OCDE control-plane database belum dikonfigurasi. |
+| Missing issuer key during credential issuance | 503 | Issuer signing key belum dikonfigurasi. |
 
 ## 7. Compatibility and infrastructure
 
