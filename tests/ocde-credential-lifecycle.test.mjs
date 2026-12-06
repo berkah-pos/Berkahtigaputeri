@@ -160,7 +160,7 @@ test("canonical revocation statement is issuer-signed and binds scope, serial, k
     status: "REVOKED",
     credential_serial: "credential-serial-00000000000001",
     public_key_fingerprint_sha256: "device-spki-sha256",
-    authority_epoch: 6
+    authority_epoch: 7
   });
   const claims = createRevocationStatementClaims({
     device,
