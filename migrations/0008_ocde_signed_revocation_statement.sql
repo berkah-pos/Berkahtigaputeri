@@ -52,7 +52,9 @@ WHEN NEW.status = 'REVOKED' AND OLD.status <> 'REVOKED' AND (
   )
   OR NEW.revocation_version IS NULL OR NEW.revocation_version < 1
   OR NEW.revocation_effective_at_epoch_ms IS NULL OR NEW.revocation_effective_at_epoch_ms < 1
-  OR NEW.credential_serial IS NULL OR length(NEW.credential_serial) NOT BETWEEN 32 AND 64
+  OR (NEW.credential_version > 0 AND (
+    NEW.credential_serial IS NULL OR length(NEW.credential_serial) NOT BETWEEN 32 AND 64
+  ))
   OR NEW.public_key_fingerprint_sha256 IS NULL
   OR length(NEW.public_key_fingerprint_sha256) <> 64
 )
