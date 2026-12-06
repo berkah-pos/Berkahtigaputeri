@@ -85,6 +85,8 @@ Existing source routes are under /api/ocde/:
 
 The previous API specification also uses a separate /api/admin/... route family. Do not ship two competing route families without an explicit compatibility adapter and test matrix. Android client implementation must target one canonical route set.
 
+Additional source gaps: the claim handler accepts and validates installationId but the inspected D1 schema/insert does not persist it. The current JWS also lacks an explicit confirmation-key thumbprint/key-binding claim. Later implementation must persist installation identity and bind authorization to the registered Android Keystore public key, then test credential-copy and replay resistance.
+
 ## 5. JWS authorization is not an X.509 mTLS certificate
 
 Current device credential is an ES256 JWS signed by an environment-provided issuer JWK. It contains device subject, merchant/store, device role, authority epoch, issue time and expiry. The website does not currently issue X.509 leaf certificates.
