@@ -710,8 +710,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const trustSnapshotJws = await issueTrustSnapshot(env, db, requester, challengeId, nonce);
     const status = challenge.status === "DENIED" ? "REJECTED" :
       effectiveDeviceStatus({ status: challenge.status, suspended_at_epoch_ms: challenge.suspended_at_epoch_ms });
+    const keyRotation = await db.prepare(`
+      SELECT id, rotation_status
+      FROM ocde_device_key_rotations
+      WHERE device_id = ? ORDER BY created_at_epoch_ms DESC LIMIT 1
+    `).bind(deviceId).first<{ id: string; rotation_status: string }>();
     return json({
       ok: true,
+      keyRotationId: keyRotation?.id ?? null,
+      keyRotationStatus: keyRotation?.rotation_status ?? null,
       deviceId,
       installationId,
       merchantId: challenge.merchant_id,
@@ -721,6 +728,385 @@ async function handle(request: Request, env: Env): Promise<Response> {
       status,
       authorityEpoch: challenge.authority_epoch,
       ...(trustSnapshotJws ? { trustSnapshotJws } : {})
+    });
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "challenge" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const publicKeyText = stringField(body, "newPublicKeySpkiBase64Url", 32, 512);
+    if (!validOpaqueId(deviceId) || !validOpaqueId(installationId) || !validOpaqueId(rotationId)) {
+      return fail("Identitas rotasi tidak valid.");
+    }
+    const spki = fromBase64Url(publicKeyText);
+    if (spki.length < 64 || spki.length > 256) return fail("Public key pengganti tidak valid.");
+    try {
+      await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    } catch {
+      return fail("Public key pengganti bukan P-256 yang valid.");
+    }
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    if (!device || effectiveDeviceStatus(device) !== "APPROVED") {
+      return fail("Hanya perangkat approved yang dapat memulai rotasi kunci.", 403);
+    }
+    const newFingerprint = await publicKeyFingerprintSha256Hex(spki);
+    if (newFingerprint === device.public_key_fingerprint_sha256) {
+      return fail("Kunci pengganti harus berbeda dari kunci aktif.", 409);
+    }
+    const duplicateKey = await db.prepare(`
+      SELECT id FROM ocde_devices
+      WHERE public_key_fingerprint_sha256 = ? AND id <> ?
+        AND status IN ('PENDING_APPROVAL', 'APPROVED')
+      LIMIT 1
+    `).bind(newFingerprint, deviceId).first<{ id: string }>();
+    if (duplicateKey) return fail("Kunci pengganti sudah terikat ke perangkat lain.", 409);
+
+    const existing = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    if (existing) {
+      if (existing.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
+          existing.new_key_fingerprint_sha256 !== newFingerprint ||
+          existing.installation_id !== installationId) {
+        return fail("ID rotasi telah digunakan dengan binding yang berbeda.", 409);
+      }
+      const state = String(existing.rotation_status);
+      if (state !== "CHALLENGE_ISSUED") {
+        return json({ ok: true, rotationId, status: state, challengeIssued: false });
+      }
+      const nonce = randomToken(24);
+      const now = Date.now();
+      const expiresAt = now + INVITE_SECONDS * 1000;
+      const refreshed = await db.prepare(`
+        UPDATE ocde_device_key_rotations
+        SET request_nonce_hash = ?, request_issued_at_epoch_ms = ?,
+            request_expires_at_epoch_ms = ?, updated_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND rotation_status = 'CHALLENGE_ISSUED'
+      `).bind(await sha256Url(nonce), now, expiresAt, now, rotationId, deviceId).run();
+      if ((refreshed.meta?.changes ?? 0) !== 1) return fail("Challenge rotasi berubah secara bersamaan.", 409);
+      return json({
+        ok: true, rotationId, nonce,
+        oldKeySha256: device.public_key_fingerprint_sha256,
+        newKeySha256: newFingerprint,
+        issuedAtEpochMillis: now,
+        expiresAtEpochMillis: expiresAt
+      });
+    }
+
+    const open = await db.prepare(`
+      SELECT id, rotation_status FROM ocde_device_key_rotations
+      WHERE device_id = ? AND rotation_status IN
+        ('CHALLENGE_ISSUED', 'PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+      ORDER BY created_at_epoch_ms DESC LIMIT 1
+    `).bind(deviceId).first<{ id: string; rotation_status: string }>();
+    if (open) {
+      if (open.rotation_status === "CHALLENGE_ISSUED") {
+        await db.prepare(`
+          UPDATE ocde_device_key_rotations SET rotation_status = 'EXPIRED', updated_at_epoch_ms = ?
+          WHERE id = ? AND rotation_status = 'CHALLENGE_ISSUED' AND request_expires_at_epoch_ms <= ?
+        `).bind(Date.now(), open.id, Date.now()).run();
+      } else {
+        return json({
+          ok: false, status: "ROTATION_ALREADY_OPEN",
+          error: "Sudah ada proses rotasi aktif untuk terminal ini."
+        }, 409);
+      }
+    }
+
+    const nonce = randomToken(24);
+    const now = Date.now();
+    const expiresAt = now + INVITE_SECONDS * 1000;
+    await db.prepare(`
+      INSERT INTO ocde_device_key_rotations
+        (id, merchant_id, store_id, device_id, installation_id,
+         old_key_fingerprint_sha256, new_key_fingerprint_sha256, new_public_key_spki_b64,
+         request_nonce_hash, request_expires_at_epoch_ms, request_issued_at_epoch_ms,
+         rotation_status, old_credential_serial, old_credential_version,
+         created_at_epoch_ms, updated_at_epoch_ms)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CHALLENGE_ISSUED', ?, ?, ?, ?)
+    `).bind(
+      rotationId, device.merchant_id, device.store_id, device.id, installationId,
+      device.public_key_fingerprint_sha256, newFingerprint, publicKeyText,
+      await sha256Url(nonce), expiresAt, now, device.credential_serial ?? null,
+      device.credential_version ?? 0, now, now
+    ).run();
+    return json({
+      ok: true, rotationId, nonce,
+      oldKeySha256: device.public_key_fingerprint_sha256,
+      newKeySha256: newFingerprint,
+      issuedAtEpochMillis: now,
+      expiresAtEpochMillis: expiresAt
+    }, 201);
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "request" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const nonce = stringField(body, "nonce", 16, 128);
+    const oldSignature = stringField(body, "oldSignatureDerBase64Url", 32, 512);
+    const newSignature = stringField(body, "newSignatureDerBase64Url", 32, 512);
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    const now = Date.now();
+    if (!device || !rotation || effectiveDeviceStatus(device) !== "APPROVED" ||
+        rotation.installation_id !== installationId ||
+        rotation.rotation_status !== "CHALLENGE_ISSUED" ||
+        rotation.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
+        rotation.request_expires_at_epoch_ms <= now ||
+        !constantTimeEqual(await sha256Url(nonce), String(rotation.request_nonce_hash))) {
+      return fail("Challenge rotasi tidak valid atau kedaluwarsa.", 409);
+    }
+    const message = `BERKAH-POS-OCDE-KEY-ROTATION-REQUEST-V1|${deviceId}|${installationId}|${rotationId}|${rotation.old_key_fingerprint_sha256}|${rotation.new_key_fingerprint_sha256}|${nonce}`;
+    const oldValid = await verifyDeviceProof(device.public_key_spki_b64, message, oldSignature);
+    const newValid = await verifyDeviceProof(String(rotation.new_public_key_spki_b64), message, newSignature);
+    if (!oldValid || !newValid) return fail("Bukti kepemilikan kunci lama dan baru tidak valid.", 403);
+
+    const changed = await db.prepare(`
+      UPDATE ocde_device_key_rotations
+      SET rotation_status = 'PENDING_OWNER_APPROVAL', request_consumed_at_epoch_ms = ?,
+          updated_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND rotation_status = 'CHALLENGE_ISSUED'
+        AND request_expires_at_epoch_ms > ?
+        AND old_key_fingerprint_sha256 = ?
+    `).bind(now, now, rotationId, deviceId, now, device.public_key_fingerprint_sha256).run();
+    if ((changed.meta?.changes ?? 0) !== 1) {
+      const latest = await db.prepare("SELECT rotation_status FROM ocde_device_key_rotations WHERE id = ?")
+        .bind(rotationId).first<{ rotation_status: string }>();
+      if (latest?.rotation_status !== "PENDING_OWNER_APPROVAL") {
+        return fail("Permintaan rotasi berkonflik. Kunci aktif tidak diubah.", 409);
+      }
+    } else {
+      await audit(db, null, device.merchant_id, device.store_id, deviceId,
+        "DEVICE_KEY_ROTATION_REQUESTED", "SUCCESS", {
+          actorType: "DEVICE", actorDeviceId: deviceId,
+          reasonCode: "DUAL_KEY_POSSESSION_PROVED",
+          credentialSerial: device.credential_serial ?? null,
+          authorityEpoch: device.authority_epoch
+        });
+    }
+    return json({ ok: true, rotationId, status: "PENDING_OWNER_APPROVAL" });
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "prepare" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const nonce = stringField(body, "nonce", 16, 128);
+    const oldSignature = stringField(body, "oldSignatureDerBase64Url", 32, 512);
+    const newSignature = stringField(body, "newSignatureDerBase64Url", 32, 512);
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    const now = Date.now();
+    if (!device || !rotation || effectiveDeviceStatus(device) !== "APPROVED" ||
+        rotation.installation_id !== installationId ||
+        !["OWNER_APPROVED", "PREPARED"].includes(String(rotation.rotation_status)) ||
+        rotation.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
+        !constantTimeEqual(await sha256Url(nonce), String(rotation.request_nonce_hash))) {
+      return json({ ok: false, status: "ROTATION_OWNER_APPROVAL_PENDING",
+        error: "Owner belum menyetujui rotasi, atau binding kunci telah berubah." }, 409);
+    }
+    const requestMessage = `BERKAH-POS-OCDE-KEY-ROTATION-REQUEST-V1|${deviceId}|${installationId}|${rotationId}|${rotation.old_key_fingerprint_sha256}|${rotation.new_key_fingerprint_sha256}|${nonce}`;
+    if (!(await verifyDeviceProof(device.public_key_spki_b64, requestMessage, oldSignature)) ||
+        !(await verifyDeviceProof(String(rotation.new_public_key_spki_b64), requestMessage, newSignature))) {
+      return fail("Bukti dua kunci untuk proses prepare tidak valid.", 403);
+    }
+
+    const currentCandidateExpiry = Number(rotation.candidate_credential_expires_at_epoch_seconds ?? 0);
+    if (rotation.rotation_status === "PREPARED" &&
+        currentCandidateExpiry > Math.floor(now / 1000) &&
+        typeof rotation.activation_nonce === "string" &&
+        typeof rotation.candidate_credential_jws === "string") {
+      return json({
+        ok: true, status: "PREPARED", rotationId,
+        credentialJws: rotation.candidate_credential_jws,
+        credentialKeyId: rotation.candidate_credential_key_id,
+        credentialSerial: rotation.candidate_credential_serial,
+        credentialVersion: rotation.candidate_credential_version,
+        credentialExpiresAtEpochSeconds: currentCandidateExpiry,
+        deviceKeySha256: rotation.new_key_fingerprint_sha256,
+        activationNonce: rotation.activation_nonce,
+        activationIssuedAtEpochMillis: rotation.activation_issued_at_epoch_ms
+      });
+    }
+
+    const activationNonce = randomToken(24);
+    const issuedAtSeconds = Math.floor(now / 1000);
+    const serial = randomToken(24);
+    const nextVersion = (device.credential_version ?? 0) + 1;
+    const candidateDevice: DeviceRow = {
+      ...device,
+      public_key_spki_b64: String(rotation.new_public_key_spki_b64),
+      public_key_fingerprint_sha256: String(rotation.new_key_fingerprint_sha256),
+      credential_serial: serial,
+      credential_version: nextVersion
+    };
+    const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
+    let candidateJws: string;
+    try {
+      candidateJws = await issueDeviceCredential(env, candidateDevice, serial,
+        rotationId, activationNonce, issuedAtSeconds);
+    } catch {
+      return fail("Issuer tidak dapat menyiapkan credential pengganti. Kunci lama tetap aktif.", 503);
+    }
+    const expiresAtSeconds = issuedAtSeconds + DEVICE_CREDENTIAL_TTL_SECONDS;
+    const saved = await db.prepare(`
+      UPDATE ocde_device_key_rotations
+      SET rotation_status = 'PREPARED', candidate_credential_jws = ?,
+          candidate_credential_key_id = ?, candidate_credential_serial = ?,
+          candidate_credential_version = ?, candidate_credential_expires_at_epoch_seconds = ?,
+          activation_nonce_hash = ?, activation_nonce = ?, activation_issued_at_epoch_ms = ?,
+          updated_at_epoch_ms = ?
+      WHERE id = ? AND device_id = ? AND rotation_status IN ('OWNER_APPROVED', 'PREPARED')
+        AND old_key_fingerprint_sha256 = ?
+        AND EXISTS (
+          SELECT 1 FROM ocde_devices d WHERE d.id = ? AND d.installation_id = ?
+            AND d.status = 'APPROVED' AND d.suspended_at_epoch_ms IS NULL
+            AND d.public_key_fingerprint_sha256 = ?
+            AND d.authority_epoch = ?
+            AND d.credential_version = ?
+            AND d.credential_serial IS ?
+        )
+    `).bind(
+      candidateJws, keyId, serial, nextVersion, expiresAtSeconds,
+      await sha256Url(activationNonce), activationNonce, now, now,
+      rotationId, deviceId, device.public_key_fingerprint_sha256,
+      deviceId, installationId, device.public_key_fingerprint_sha256,
+      device.authority_epoch, device.credential_version ?? 0, device.credential_serial ?? null
+    ).run();
+    if ((saved.meta?.changes ?? 0) !== 1) {
+      return fail("Prepare berkonflik dengan perubahan identity atau credential aktif.", 409);
+    }
+    await audit(db, null, device.merchant_id, device.store_id, deviceId,
+      "DEVICE_KEY_ROTATION_PREPARED", "SUCCESS", {
+        actorType: "DEVICE", actorDeviceId: deviceId,
+        reasonCode: "OWNER_APPROVED_TWO_PHASE_PREPARE",
+        credentialSerial: serial,
+        authorityEpoch: device.authority_epoch
+      });
+    return json({
+      ok: true, status: "PREPARED", rotationId,
+      credentialJws: candidateJws,
+      credentialKeyId: keyId,
+      credentialSerial: serial,
+      credentialVersion: nextVersion,
+      credentialExpiresAtEpochSeconds: expiresAtSeconds,
+      deviceKeySha256: candidateDevice.public_key_fingerprint_sha256,
+      activationNonce,
+      activationIssuedAtEpochMillis: now
+    });
+  }
+
+  if (parts[0] === "device" && parts[1] === "key-rotation" && parts[2] === "activate" && method === "POST") {
+    const body = await readBody(request);
+    const deviceId = stringField(body, "deviceId", 8, 128);
+    const installationId = stringField(body, "installationId", 8, 128);
+    const rotationId = stringField(body, "rotationId", 8, 128);
+    const activationNonce = stringField(body, "activationNonce", 16, 128);
+    const oldSignature = stringField(body, "oldSignatureDerBase64Url", 32, 512);
+    const newSignature = stringField(body, "newSignatureDerBase64Url", 32, 512);
+    const stored = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    const device = stored ? await normalizeDeviceFingerprint(db, stored) : null;
+    const rotation = await db.prepare(
+      "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
+    ).bind(rotationId, deviceId).first<Record<string, unknown>>();
+    const now = Date.now();
+    if (!device || !rotation || rotation.installation_id !== installationId ||
+        !["PREPARED", "ACTIVATED"].includes(String(rotation.rotation_status)) ||
+        !constantTimeEqual(await sha256Url(activationNonce), String(rotation.activation_nonce_hash)) ||
+        !Number.isSafeInteger(rotation.candidate_credential_expires_at_epoch_seconds) ||
+        Number(rotation.candidate_credential_expires_at_epoch_seconds) <= Math.floor(now / 1000) ||
+        typeof rotation.candidate_credential_jws !== "string" ||
+        typeof rotation.candidate_credential_serial !== "string") {
+      return json({ ok: false, status: "ROTATION_CANDIDATE_EXPIRED",
+        error: "Candidate credential tidak tersedia atau telah kedaluwarsa." }, 409);
+    }
+    const activationMessage = `BERKAH-POS-OCDE-KEY-ROTATION-ACTIVATE-V1|${deviceId}|${installationId}|${rotationId}|${rotation.new_key_fingerprint_sha256}|${rotation.candidate_credential_serial}|${activationNonce}`;
+    const newKeyValid = await verifyDeviceProof(
+      String(rotation.new_public_key_spki_b64), activationMessage, newSignature
+    );
+    if (!newKeyValid) return fail("Bukti kepemilikan kunci baru untuk aktivasi tidak valid.", 403);
+
+    if (rotation.rotation_status === "PREPARED") {
+      if (!device || effectiveDeviceStatus(device) !== "APPROVED" ||
+          device.public_key_fingerprint_sha256 !== rotation.old_key_fingerprint_sha256 ||
+          !(await verifyDeviceProof(device.public_key_spki_b64, activationMessage, oldSignature))) {
+        return fail("Bukti kunci lama atau status perangkat tidak lagi valid; kunci lama tetap aktif.", 403);
+      }
+      const activated = await db.prepare(`
+        UPDATE ocde_device_key_rotations
+        SET rotation_status = 'ACTIVATED', activated_at_epoch_ms = ?, updated_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND rotation_status = 'PREPARED'
+          AND activation_nonce_hash = ?
+          AND EXISTS (
+            SELECT 1 FROM ocde_devices d
+            WHERE d.id = ? AND d.installation_id = ? AND d.status = 'APPROVED'
+              AND d.suspended_at_epoch_ms IS NULL
+              AND d.public_key_fingerprint_sha256 = ?
+              AND d.authority_epoch = ?
+              AND d.credential_version = ?
+              AND d.credential_serial IS ?
+          )
+      `).bind(
+        now, now, rotationId, deviceId, rotation.activation_nonce_hash,
+        deviceId, installationId, rotation.old_key_fingerprint_sha256,
+        device.authority_epoch, rotation.old_credential_version ?? (device.credential_version ?? 0),
+        rotation.old_credential_serial ?? null
+      ).run();
+      if ((activated.meta?.changes ?? 0) !== 1) {
+        const latest = await db.prepare("SELECT rotation_status FROM ocde_device_key_rotations WHERE id = ?")
+          .bind(rotationId).first<{ rotation_status: string }>();
+        if (latest?.rotation_status !== "ACTIVATED") {
+          return fail("Aktivasi berkonflik. Kunci lama tetap menjadi identitas aktif.", 409);
+        }
+      } else {
+        await audit(db, null, device.merchant_id, device.store_id, deviceId,
+          "DEVICE_KEY_ROTATION_ACTIVATED", "SUCCESS", {
+            actorType: "DEVICE", actorDeviceId: deviceId,
+            reasonCode: "ATOMIC_OLD_KEY_RETIREMENT",
+            credentialSerial: String(rotation.candidate_credential_serial),
+            authorityEpoch: device.authority_epoch
+          });
+      }
+    }
+
+    const activatedDevice = await db.prepare(
+      "SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1"
+    ).bind(deviceId, installationId).first<DeviceRow>();
+    if (!activatedDevice ||
+        activatedDevice.public_key_fingerprint_sha256 !== rotation.new_key_fingerprint_sha256 ||
+        activatedDevice.credential_serial !== rotation.candidate_credential_serial) {
+      return fail("Hasil aktivasi tidak dapat diverifikasi.", 409);
+    }
+    const trustSnapshotJws = await issueTrustSnapshot(env, db, activatedDevice, rotationId, activationNonce);
+    return json({
+      ok: true, status: "ACTIVATED", rotationId,
+      credentialJws: rotation.candidate_credential_jws,
+      credentialKeyId: rotation.candidate_credential_key_id,
+      credentialSerial: rotation.candidate_credential_serial,
+      credentialVersion: rotation.candidate_credential_version,
+      deviceKeySha256: rotation.new_key_fingerprint_sha256,
+      activationIssuedAtEpochMillis: rotation.activation_issued_at_epoch_ms,
+      trustSnapshotJws
     });
   }
 
