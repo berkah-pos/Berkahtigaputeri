@@ -281,6 +281,33 @@
       const detail=document.createElement("p");detail.className="small";
       detail.textContent=device.role+" · ID "+device.deviceId+" · Fingerprint …"+device.publicKeyFingerprintSuffix;
       card.append(heading,detail);
+      if(device.keyRotationStatus){
+        const rotation=document.createElement("p");rotation.className="small";
+        rotation.textContent="Rotasi kunci: "+device.keyRotationStatus+
+          (device.pendingKeyFingerprintSuffix?" · Fingerprint baru …"+device.pendingKeyFingerprintSuffix:"");
+        card.append(rotation);
+      }
+      if(device.keyRotationStatus==="PENDING_OWNER_APPROVAL"){
+        const approveRotation=document.createElement("button");approveRotation.type="button";
+        approveRotation.textContent="Setujui rotasi kunci"; 
+        approveRotation.addEventListener("click",async()=>{
+          try{
+            await api("devices/"+encodeURIComponent(device.deviceId)+"/key-rotation/"+
+              encodeURIComponent(device.keyRotationId)+"/approve",{method:"POST",body:"{}"});
+            await renderDevices();setStatus("Owner menyetujui rotasi. Terminal harus menyelesaikan aktivasi dua fase.");
+          }catch(error){setStatus(error.message,true);}
+        });
+        const denyRotation=document.createElement("button");denyRotation.type="button";
+        denyRotation.className="secondary";denyRotation.textContent="Tolak rotasi";
+        denyRotation.addEventListener("click",async()=>{
+          try{
+            await api("devices/"+encodeURIComponent(device.deviceId)+"/key-rotation/"+
+              encodeURIComponent(device.keyRotationId)+"/deny",{method:"POST",body:"{}"});
+            await renderDevices();setStatus("Permintaan rotasi ditolak. Kunci lama tetap aktif.");
+          }catch(error){setStatus(error.message,true);}
+        });
+        card.append(approveRotation,denyRotation);
+      }
       if(device.status==="APPROVED"){
         const suspend=document.createElement("button");suspend.type="button";suspend.className="secondary";suspend.textContent="Tangguhkan akses";
         suspend.addEventListener("click",async()=>{
