@@ -450,23 +450,36 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
 
   if (env.DB) {
     try {
-      const [deviceColumns, auditColumns, rotationColumns] = await Promise.all([
+      const [deviceColumns, auditColumns, rotationColumns, schemaObjects] = await Promise.all([
         env.DB.prepare("PRAGMA table_info(ocde_devices)").all<{ name: string }>(),
         env.DB.prepare("PRAGMA table_info(ocde_admin_audit_events)").all<{ name: string }>(),
-        env.DB.prepare("PRAGMA table_info(ocde_device_key_rotations)").all<{ name: string }>()
+        env.DB.prepare("PRAGMA table_info(ocde_device_key_rotations)").all<{ name: string }>(),
+        env.DB.prepare(
+          "SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')"
+        ).all<{ name: string }>()
       ]);
       const has = (rows: { results?: Array<{ name: string }> }, names: string[]) => {
         const available = new Set((rows.results ?? []).map((column) => column.name));
         return names.every((name) => available.has(name));
       };
+      const objects = new Set((schemaObjects.results ?? []).map((object) => object.name));
       migration0006Ready =
         has(deviceColumns, ["credential_challenge_id", "credential_expires_at_epoch_seconds"]) &&
-        has(auditColumns, ["actor_type", "actor_device_id", "reason_code", "credential_serial", "authority_epoch"]);
+        has(auditColumns, ["actor_type", "actor_device_id", "reason_code", "credential_serial", "authority_epoch"]) &&
+        [
+          "index_ocde_devices_unique_credential_serial",
+          "ocde_store_epoch_clear_credential_retry",
+          "ocde_device_public_key_fingerprint_trust_version"
+        ].every((name) => objects.has(name));
       migration0007Ready =
         has(rotationColumns, [
           "rotation_status", "old_key_fingerprint_sha256", "new_key_fingerprint_sha256",
           "candidate_credential_jws", "activation_nonce", "activated_at_epoch_ms"
-        ]);
+        ]) &&
+        [
+          "index_ocde_key_rotations_one_open_per_device",
+          "ocde_device_key_rotation_activate"
+        ].every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
       migration0007Ready = false;
