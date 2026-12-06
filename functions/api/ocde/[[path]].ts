@@ -1,8 +1,11 @@
 import { canAccessMerchantAction } from "./authorization.mjs";
 import {
+  canReturnIdempotentCredentialRetry,
   createDeviceCredentialClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
+  isCredentialRenewalDue,
+  publicKeyFingerprintSha256Hex,
   signEs256Jws
 } from "./credential-lifecycle.mjs";
 
@@ -45,6 +48,10 @@ interface DeviceRow {
   suspended_at_epoch_ms?: number | null;
   credential_serial?: string | null;
   credential_version?: number;
+  credential_jws?: string | null;
+  credential_key_id?: string | null;
+  credential_challenge_id?: string | null;
+  credential_expires_at_epoch_seconds?: number | null;
 }
 const encoder = new TextEncoder();
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -82,6 +89,10 @@ async function sha256(value: string | Uint8Array): Promise<Uint8Array> {
 }
 async function sha256Url(value: string | Uint8Array): Promise<string> {
   return base64Url(await sha256(value));
+}
+async function sha256Hex(value: string | Uint8Array): Promise<string> {
+  const digest = await sha256(value);
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 function randomToken(byteCount = 32): string {
   const bytes = new Uint8Array(byteCount);
@@ -220,6 +231,14 @@ async function requireOwner(
 ): Promise<AdminSession | null> {
   return requireMerchantAccess(request, env, merchantId, "OWNER_ADMIN", needsCsrf);
 }
+type AuditMetadata = {
+  actorType?: "ADMIN" | "DEVICE" | "SYSTEM";
+  actorDeviceId?: string | null;
+  reasonCode?: string | null;
+  credentialSerial?: string | null;
+  authorityEpoch?: number | null;
+};
+
 async function audit(
   db: D1Database,
   actorId: string | null,
@@ -227,13 +246,21 @@ async function audit(
   storeId: string | null,
   deviceId: string | null,
   action: string,
-  outcome: "SUCCESS" | "DENIED" | "FAILURE"
+  outcome: "SUCCESS" | "DENIED" | "FAILURE",
+  metadata: AuditMetadata = {}
 ): Promise<void> {
   await db.prepare(`
     INSERT INTO ocde_admin_audit_events
-      (id, actor_admin_id, merchant_id, store_id, subject_device_id, action, outcome, correlation_id, details_json, created_at_epoch_ms)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)
-  `).bind(crypto.randomUUID(), actorId, merchantId, storeId, deviceId, action, outcome, crypto.randomUUID(), Date.now()).run();
+      (id, actor_admin_id, merchant_id, store_id, subject_device_id, action, outcome,
+       correlation_id, details_json, created_at_epoch_ms, actor_type, actor_device_id,
+       reason_code, credential_serial, authority_epoch)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, ?, ?)
+  `).bind(
+    crypto.randomUUID(), actorId, merchantId, storeId, deviceId, action, outcome,
+    crypto.randomUUID(), Date.now(), metadata.actorType ?? "ADMIN",
+    metadata.actorDeviceId ?? null, metadata.reasonCode ?? null,
+    metadata.credentialSerial ?? null, metadata.authorityEpoch ?? null
+  ).run();
 }
 function derEcdsaToRaw(signature: Uint8Array): Uint8Array {
   // Android JCA emits ASN.1 DER; WebCrypto ECDSA verification expects fixed-width r||s.
@@ -470,7 +497,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         .bind(tokenHash, now).run();
       return json({ ok: false, status: "EXPIRED", error: "Undangan sudah kedaluwarsa. Minta Owner membuat undangan baru." }, 410);
     }
-    const fingerprint = await sha256Url(publicKeyBytes);
+    const fingerprint = await publicKeyFingerprintSha256Hex(publicKeyBytes);
     const existingKey = await db.prepare(`
       SELECT id FROM ocde_devices
       WHERE public_key_fingerprint_sha256 = ? AND status IN ('PENDING_APPROVAL', 'APPROVED')
@@ -700,16 +727,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
       .bind(deviceId, installationId).first<DeviceRow>();
     const challenge = await db.prepare(`
-      SELECT nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms, installation_id, purpose
+      SELECT id, device_id, nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms,
+             installation_id, purpose
       FROM ocde_device_challenges WHERE id = ? AND device_id = ? LIMIT 1
     `).bind(challengeId, deviceId).first<{
-      nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
-      installation_id: string; purpose: string;
+      id: string; device_id: string; nonce_hash: string; expires_at_epoch_ms: number;
+      consumed_at_epoch_ms: number | null; installation_id: string; purpose: string;
     }>();
-    if (!device || !challenge || effectiveDeviceStatus(device) !== "APPROVED" || challenge.purpose !== "CREDENTIAL" ||
-      challenge.installation_id !== installationId || challenge.consumed_at_epoch_ms !== null ||
-      challenge.expires_at_epoch_ms <= Date.now() ||
-      !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
+    const now = Date.now();
+    if (!device || !challenge || effectiveDeviceStatus(device) !== "APPROVED" ||
+      challenge.purpose !== "CREDENTIAL" || challenge.installation_id !== installationId ||
+      !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash) ||
+      (challenge.consumed_at_epoch_ms === null && challenge.expires_at_epoch_ms <= now)) {
       return fail("Bukti kepemilikan perangkat tidak valid atau kedaluwarsa.", 403);
     }
     const credentialMessage = `BERKAH-POS-OCDE-CHALLENGE-V1|${deviceId}|${challengeId}|${nonce}`;
@@ -719,13 +748,56 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
       return fail("Issuer signing key belum dikonfigurasi. Credential tidak dirotasi.", 503);
     }
-    const now = Date.now();
+
+    const nowSeconds = Math.floor(now / 1000);
+    if (challenge.consumed_at_epoch_ms !== null) {
+      if (!canReturnIdempotentCredentialRetry({
+        device, challenge, challengeId, installationId, nowSeconds
+      })) {
+        return fail("Challenge credential sudah digunakan atau credential tersebut telah digantikan.", 409);
+      }
+      const trustSnapshotJws = await issueTrustSnapshot(env, db, device, challengeId, nonce);
+      await audit(
+        db, null, device.merchant_id, device.store_id, deviceId,
+        "DEVICE_CREDENTIAL_RETRY_RETURNED", "SUCCESS",
+        {
+          actorType: "DEVICE",
+          actorDeviceId: deviceId,
+          reasonCode: "IDEMPOTENT_ISSUANCE_RETRY",
+          credentialSerial: device.credential_serial,
+          authorityEpoch: device.authority_epoch
+        }
+      );
+      return json({
+        ok: true,
+        credentialJws: device.credential_jws,
+        credentialKeyId: device.credential_key_id ?? env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
+        credentialSerial: device.credential_serial,
+        credentialVersion: device.credential_version,
+        deviceKeySha256: device.public_key_fingerprint_sha256,
+        trustSnapshotJws
+      });
+    }
+
+    if (!isCredentialRenewalDue({
+      credentialExpiresAtEpochSeconds: device.credential_expires_at_epoch_seconds ?? 0,
+      nowSeconds
+    })) {
+      return json({
+        ok: false,
+        status: "RENEWAL_NOT_DUE",
+        error: "Credential masih berlaku. Renewal dibuka dalam 24 jam sebelum kedaluwarsa."
+      }, 409);
+    }
+
     const consumed = await db.prepare(`
       UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
       WHERE id = ? AND device_id = ? AND purpose = 'CREDENTIAL'
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
-    if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
+    if ((consumed.meta?.changes ?? 0) !== 1) {
+      return fail("Challenge credential sedang diproses. Ulangi permintaan yang sama untuk mengambil hasilnya.", 409);
+    }
 
     const serial = randomToken(24);
     const nextCredentialVersion = (device.credential_version ?? 0) + 1;
@@ -735,6 +807,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       credential_version: nextCredentialVersion
     };
     const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
+    const expiresAtEpochSeconds = nowSeconds + 7 * 24 * 60 * 60;
     let credential: string;
     try {
       credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce);
@@ -745,18 +818,35 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const saved = await db.prepare(`
       UPDATE ocde_devices
       SET credential_serial = ?, credential_version = ?, credential_jws = ?,
-          credential_key_id = ?, updated_at_epoch_ms = ?
-      WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
-        AND suspended_at_epoch_ms IS NULL AND credential_version = ?
+          credential_key_id = ?, credential_challenge_id = ?,
+          credential_expires_at_epoch_seconds = ?, updated_at_epoch_ms = ?
+      WHERE id = ? AND installation_id = ? AND merchant_id = ? AND store_id = ?
+        AND status = 'APPROVED' AND suspended_at_epoch_ms IS NULL
+        AND credential_version = ? AND authority_epoch = ? AND device_role = ?
+        AND public_key_fingerprint_sha256 = ? AND credential_serial IS ?
     `).bind(
-      serial, nextCredentialVersion, credential, keyId, now,
-      deviceId, installationId, device.credential_version ?? 0
+      serial, nextCredentialVersion, credential, keyId, challengeId,
+      expiresAtEpochSeconds, now, deviceId, installationId, device.merchant_id,
+      device.store_id, device.credential_version ?? 0, device.authority_epoch,
+      device.device_role, device.public_key_fingerprint_sha256, device.credential_serial ?? null
     ).run();
     if ((saved.meta?.changes ?? 0) !== 1) {
-      return fail("Credential berubah oleh proses lain. Ambil challenge baru untuk rotasi.", 409);
+      return fail("Status, public key, role, atau authority epoch berubah selama renewal. Credential lama tidak ditimpa.", 409);
     }
 
     const trustSnapshotJws = await issueTrustSnapshot(env, db, candidateDevice, challengeId, nonce);
+    await audit(
+      db, null, device.merchant_id, device.store_id, deviceId,
+      device.credential_serial ? "DEVICE_CREDENTIAL_RENEWED" : "DEVICE_CREDENTIAL_ISSUED",
+      "SUCCESS",
+      {
+        actorType: "DEVICE",
+        actorDeviceId: deviceId,
+        reasonCode: device.credential_serial ? "APPROVED_DEVICE_RENEWAL" : "APPROVED_DEVICE_INITIAL_ISSUANCE",
+        credentialSerial: serial,
+        authorityEpoch: device.authority_epoch
+      }
+    );
     return json({
       ok: true,
       credentialJws: credential,
@@ -947,7 +1037,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
         return fail("Penetapan Inventory Authority tidak dapat diverifikasi.", 409);
       }
       const epoch = currentStore?.authority_epoch ?? device.authority_epoch;
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_APPROVED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_APPROVED", "SUCCESS", {
+        reasonCode: "OWNER_APPROVED",
+        authorityEpoch: epoch
+      });
       return json({ ok: true, deviceId, status: "APPROVED", authorityEpoch: epoch });
     }
     if (action === "deny") {
@@ -970,12 +1063,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const suspended = await db.prepare(`
         UPDATE ocde_devices
         SET suspended_at_epoch_ms = ?, suspended_by_admin_id = ?, credential_jws = NULL,
+            credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
           AND suspended_at_epoch_ms IS NULL
       `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((suspended.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_SUSPENDED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_SUSPENDED", "SUCCESS", {
+        reasonCode: "OWNER_SUSPENDED",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
       return json({ ok: true, deviceId, status: "SUSPENDED" });
     }
     if (action === "resume") {
@@ -986,12 +1084,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
         UPDATE ocde_devices
         SET suspended_at_epoch_ms = NULL, suspended_by_admin_id = NULL,
             credential_jws = NULL, credential_key_id = NULL, credential_serial = NULL,
+            credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
           AND suspended_at_epoch_ms IS NOT NULL
       `).bind(now, deviceId, device.merchant_id, device.store_id).run();
       if ((resumed.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_RESUMED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_RESUMED", "SUCCESS", {
+        reasonCode: "OWNER_RESUMED_REISSUANCE_REQUIRED",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
       return json({ ok: true, deviceId, status: "APPROVED", credentialRotationRequired: true });
     }
     if (action === "revoke") {
@@ -1006,11 +1109,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const revoked = await db.prepare(`
         UPDATE ocde_devices
         SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?,
-            credential_jws = NULL, updated_at_epoch_ms = ?
+            credential_jws = NULL, credential_expires_at_epoch_seconds = NULL,
+            credential_challenge_id = NULL, updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
       `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS");
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS", {
+        reasonCode: "OWNER_REVOKED_TERMINAL",
+        credentialSerial: device.credential_serial ?? null,
+        authorityEpoch: device.authority_epoch
+      });
       return json({ ok: true, deviceId, status: "REVOKED" });
     }
   }
@@ -1046,7 +1154,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (results.some((result) => (result.meta?.changes ?? 0) !== 1)) {
       return fail("Authority handover berkonflik. Perlu rekonsiliasi sebelum mencoba kembali.", 409);
     }
-    await audit(db, owner.id, store.merchant_id, storeId, targetDeviceId, "AUTHORITY_HANDOVER", "SUCCESS");
+    await audit(db, owner.id, store.merchant_id, storeId, targetDeviceId, "AUTHORITY_HANDOVER", "SUCCESS", {
+      reasonCode: "OWNER_AUTHORITY_HANDOVER",
+      authorityEpoch: nextEpoch
+    });
     return json({ ok: true, authorityDeviceId: targetDeviceId, authorityEpoch: nextEpoch });
   }
 
@@ -1057,7 +1168,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "VIEW_AUDIT", false);
     if (!reader) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
-      SELECT id, actor_admin_id, subject_device_id, action, outcome, correlation_id, created_at_epoch_ms
+      SELECT id, actor_admin_id, actor_type, actor_device_id, subject_device_id, action,
+             outcome, reason_code, credential_serial, authority_epoch, correlation_id, created_at_epoch_ms
       FROM ocde_admin_audit_events WHERE store_id = ? ORDER BY created_at_epoch_ms DESC LIMIT 100
     `).bind(parts[1]).all<Record<string, unknown>>();
     return json({ ok: true, events: rows.results ?? [] });
