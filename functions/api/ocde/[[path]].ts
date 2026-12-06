@@ -574,8 +574,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const store = await db.prepare("SELECT id, merchant_id FROM ocde_stores WHERE id = ?")
       .bind(parts[1]).first<{ id: string; merchant_id: string }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
-    const reader = await requireMerchantAccess(request, env, store.merchant_id, "VIEW_AUDIT", false);
-    if (!reader) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
+    const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
+    if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
       SELECT id, display_label, device_role, status, public_key_fingerprint_sha256,
              protocol_version, claimed_at_epoch_ms, approved_at_epoch_ms, revoked_at_epoch_ms
@@ -677,7 +677,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       .bind(storeId).first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
-    if (!owner) return fail("Owner tidak memiliki akses ke toko ini.", 403);
+    if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (!store.authority_device_id || store.authority_epoch !== expectedEpoch) return fail("Authority berubah. Muat ulang halaman.", 409);
     const target = await db.prepare("SELECT id, status, device_role FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
       .bind(targetDeviceId, storeId, store.merchant_id)
@@ -706,8 +706,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const store = await db.prepare("SELECT merchant_id FROM ocde_stores WHERE id = ?")
       .bind(parts[1]).first<{ merchant_id: string }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
-    const owner = await requireOwner(request, env, store.merchant_id, false);
-    if (!owner) return fail("Akses ditolak.", 403);
+    const reader = await requireMerchantAccess(request, env, store.merchant_id, "VIEW_AUDIT", false);
+    if (!reader) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
       SELECT id, actor_admin_id, subject_device_id, action, outcome, correlation_id, created_at_epoch_ms
       FROM ocde_admin_audit_events WHERE store_id = ? ORDER BY created_at_epoch_ms DESC LIMIT 100
