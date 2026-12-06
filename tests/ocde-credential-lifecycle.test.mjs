@@ -168,6 +168,7 @@ test("canonical revocation statement is issuer-signed and binds scope, serial, k
     statementId: "revocation-statement-00000001",
     reasonCode: "OWNER_REVOKED_TERMINAL",
     revocationVersion: 11,
+    credentialAuthorityEpoch: 6,
     effectiveAtEpochMillis: 1_800_000_000_000,
     nowSeconds: 1_800_000_005
   });
@@ -202,6 +203,7 @@ test("canonical revocation statement is issuer-signed and binds scope, serial, k
     statementId: "revocation-statement-00000002",
     reasonCode: "OWNER_SUSPENDED_TERMINAL",
     revocationVersion: 11,
+    credentialAuthorityEpoch: 6,
     effectiveAtEpochMillis: 1_800_000_000_000,
     nowSeconds: 1_800_000_005
   }));
@@ -211,6 +213,7 @@ test("canonical revocation statement is issuer-signed and binds scope, serial, k
     statementId: "revocation-statement-00000003",
     reasonCode: "OWNER_REVOKED_TERMINAL",
     revocationVersion: 13,
+    credentialAuthorityEpoch: 6,
     effectiveAtEpochMillis: 1_800_000_000_000,
     nowSeconds: 1_800_000_005
   }));
