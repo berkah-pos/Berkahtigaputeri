@@ -514,7 +514,9 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
           "index_ocde_devices_store_revocation_version",
           "ocde_device_revocation_is_immutable",
           "ocde_device_revocation_requires_statement_metadata",
-          "ocde_device_revocation_advances_store_trust"
+          "ocde_device_revocation_advances_store_trust",
+          "ocde_device_trust_state_advances_version",
+          "ocde_store_authority_change_advances_trust"
         ].every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
