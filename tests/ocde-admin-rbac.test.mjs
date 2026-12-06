@@ -81,7 +81,7 @@ class FakeD1 {
       return role ? { role } : null;
     }
 
-    if (query.startsWith("SELECT id, merchant_id FROM ocde_stores WHERE id = ?")) {
+    if (query.startsWith("SELECT id, merchant_id") && query.includes("FROM ocde_stores WHERE id = ?")) {
       return this.stores.get(values[0]) ?? null;
     }
 
