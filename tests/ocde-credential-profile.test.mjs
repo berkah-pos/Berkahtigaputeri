@@ -65,6 +65,8 @@ test("credential signer emits a verified ES256 JWS with the exact profile and ro
   assert.equal(claims.aud, "berkah-pos-device-peer");
   assert.equal(claims.sub, input.deviceId);
   assert.match(claims.jti, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(issued.serial, claims.jti);
+  assert.equal(issued.credentialVersion, input.credentialVersion);
   assert.equal(claims.merchant_id, input.merchantId);
   assert.equal(claims.store_id, input.storeId);
   assert.equal(claims.installation_id, input.installationId);
