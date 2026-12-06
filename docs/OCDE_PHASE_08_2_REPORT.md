@@ -110,3 +110,48 @@ The D1 readiness probe was subsequently strengthened to verify required indexes/
 - **Gate 3:** diagnostic implementation present; live D1/signer readiness NOT VERIFIED.
 
 **Overall Part 08.2: NOT YET CLOSED.** Keep PR #69 and #43 open and unmerged. Do not start Part 08.3 until the deployed health endpoint is HTTP 200 in the target environments and the two-phase key rotation has been exercised on a device with a real Owner approval.
+
+
+---
+
+## Latest execution addendum — 6 December 2026
+
+This addendum supersedes earlier CI commit references above where a newer head exists.
+
+### Latest source heads and automation
+
+| Component | Latest head | Validation |
+|---|---|---|
+| Android PR #69 | `4234878716ebbbaac36507ef19f637ffef25ab10` | Android CI run #520 is in progress; no pass is claimed for this latest head yet |
+| Website PR #43 | `ae6e490709723599936b9261a1151ca19d5c6c73` | Website CI run #94 completed successfully |
+| Website Preview | deployment for `ae6e490` | Cloudflare Pages preview deployment completed successfully |
+
+- Website CI #94: [workflow run](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/47636621332). Static site build/validation and the 28 OCDE tests passed, along with dependency audit, repository Actions security policy, 10-page site checks, and WCAG AA contrast checks.
+- Android CI #518: [workflow run](https://github.com/berkah-pos/btp/actions/runs/47635754285) passed on earlier source head `dc546d9c015f1d5742ee65ac998abb02ccf70aec`. Run #519 was cancelled when a newer push arrived. Run #520 is the validation run for current head `4234878`; its result must be checked before claiming latest-head Android CI pass.
+- The current Android source additionally resumes a stored dual-key request before status polling. This closes the process-death interval where the exact proof had been stored locally but not yet acknowledged by the control plane. A proof already consumed by the server is submitted idempotently with its original rotation ID, nonce, and signatures.
+
+### Migration smoke verification
+
+A local synthetic SQLite harness executed migrations 0006 and 0007 against a D1-like schema and verified:
+- migration SQL syntax;
+- PREPARED → ACTIVATED atomic key/fingerprint/credential replacement;
+- rollback when the current serial no longer matches the prepared serial;
+- trust-version invalidation when the public-key fingerprint changes.
+
+Result: **PASS for the synthetic SQLite harness only**. This is not a live Cloudflare D1 migration or Preview/Production database verification.
+
+### Runtime health status
+
+The deployed Preview health endpoint was attempted at `https://f953df7e.berkahtigaputeri.pages.dev/api/ocde/health`, but the endpoint response could not be retrieved through the available network/tool access. A successful Pages deployment therefore confirms the deployment artifact, not the live D1 binding, migration state, or issuer secrets.
+
+No Cloudflare secret/variable was changed, no D1 migration was applied, and no production credential issuance was performed from this session. The health endpoint remains the required objective test:
+- HTTP 200 in Preview with every readiness boolean true;
+- HTTP 200 in Production with every readiness boolean true.
+
+### Updated exit decision
+
+- Gate 1: two-phase rotation source implemented; CI on latest Android head is pending; physical end-to-end rotation is not yet exercised.
+- Gate 2: durable issuance and dual-key request journals implemented; latest website CI passed; latest Android CI is pending.
+- Gate 3: readiness probe and provisioning contract implemented; actual Cloudflare Preview/Production D1 and signer readiness remain **NOT VERIFIED**.
+
+**Part 08.2 remains open.** Keep PR #69 and #43 unmerged. Do not begin Part 08.3 until the latest Android CI passes, the Preview and Production health endpoints return HTTP 200 with all checks true, and one physical terminal completes a full Owner-approved rotation including process-interruption recovery.
