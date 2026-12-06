@@ -5,6 +5,7 @@ import {
   DEVICE_CREDENTIAL_AUDIENCE,
   TRUST_SNAPSHOT_AUDIENCE,
   createDeviceCredentialClaims,
+  createRevocationStatementClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
   isCredentialAuthorizedBySnapshot,
@@ -151,6 +152,68 @@ test("trust snapshot is issuer-signed, scoped and includes only bounded identity
   assert.equal("stock" in payload, false);
   assert.equal("transactions" in payload, false);
   assert.equal("sales" in payload, false);
+});
+
+test("canonical revocation statement is issuer-signed and binds scope, serial, key and monotonic version", async () => {
+  const issuer = await makeIssuer();
+  const device = sampleDevice({
+    status: "REVOKED",
+    credential_serial: "credential-serial-00000000000001",
+    public_key_fingerprint_sha256: "device-spki-sha256",
+    authority_epoch: 6
+  });
+  const claims = createRevocationStatementClaims({
+    device,
+    store: sampleStore({ authority_epoch: 7, trust_version: 12 }),
+    statementId: "revocation-statement-00000001",
+    reasonCode: "OWNER_REVOKED_TERMINAL",
+    revocationVersion: 11,
+    effectiveAtEpochMillis: 1_800_000_000_000,
+    nowSeconds: 1_800_000_005
+  });
+  const jws = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "ocde-revocation-statement+jwt",
+    claims
+  });
+  assert.equal(await verifyJws(jws, issuer.pair.publicKey), true);
+  const [headerPart, payloadPart] = jws.split(".");
+  const header = decode(headerPart);
+  const payload = decode(payloadPart);
+  assert.equal(header.typ, "ocde-revocation-statement+jwt");
+  assert.equal(header.kid, "ocde-issuer-test");
+  assert.equal(payload.aud, "berkah-pos-revocation-statement");
+  assert.equal(payload.merchant_id, device.merchant_id);
+  assert.equal(payload.store_id, device.store_id);
+  assert.equal(payload.device_id, device.id);
+  assert.equal(payload.installation_id, device.installation_id);
+  assert.equal(payload.credential_serial, device.credential_serial);
+  assert.equal(payload.device_key_sha256, device.public_key_fingerprint_sha256);
+  assert.equal(payload.revocation_status, "REVOKED");
+  assert.equal(payload.reason_code, "OWNER_REVOKED_TERMINAL");
+  assert.equal(payload.revocation_version, 11);
+  assert.equal(payload.authority_epoch, 7);
+  assert.equal(payload.credential_authority_epoch, 6);
+  assert.equal(payload.effective_at, 1_800_000_000);
+  await assert.rejects(() => createRevocationStatementClaims({
+    device,
+    store: sampleStore(),
+    statementId: "revocation-statement-00000002",
+    reasonCode: "OWNER_SUSPENDED_TERMINAL",
+    revocationVersion: 11,
+    effectiveAtEpochMillis: 1_800_000_000_000,
+    nowSeconds: 1_800_000_005
+  }));
+  await assert.rejects(() => createRevocationStatementClaims({
+    device,
+    store: sampleStore(),
+    statementId: "revocation-statement-00000003",
+    reasonCode: "OWNER_REVOKED_TERMINAL",
+    revocationVersion: 13,
+    effectiveAtEpochMillis: 1_800_000_000_000,
+    nowSeconds: 1_800_000_005
+  }));
 });
 
 test("forged or modified token fails issuer signature verification", async () => {
