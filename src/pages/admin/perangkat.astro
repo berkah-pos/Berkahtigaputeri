@@ -197,13 +197,15 @@
     const formatBits=((formatData<<10)|formatRemainder)^0x5412;
     const formatBit=(i)=>((formatBits>>>i)&1)!==0;
     // QR format information has two mirrored copies; coordinates follow the standard bit order.
-    for(let i=0;i<=5;i++)setFn(8,i,formatBit(i));
-    setFn(8,7,formatBit(6));
+    // First copy: vertical along column 8, then horizontal along row 8.
+    for(let i=0;i<6;i++)setFn(i,8,formatBit(i));
+    setFn(7,8,formatBit(6));
     setFn(8,8,formatBit(7));
-    setFn(7,8,formatBit(8));
-    for(let i=9;i<15;i++)setFn(14-i,8,formatBit(i));
-    for(let i=0;i<8;i++)setFn(size-1-i,8,formatBit(i));
-    for(let i=8;i<15;i++)setFn(8,size-15+i,formatBit(i));
+    setFn(8,7,formatBit(8));
+    for(let i=9;i<15;i++)setFn(8,14-i,formatBit(i));
+    // Mirrored copy: horizontal along row 8, then vertical along column 8.
+    for(let i=0;i<8;i++)setFn(8,size-1-i,formatBit(i));
+    for(let i=8;i<15;i++)setFn(size-15+i,8,formatBit(i));
     setFn(size-8,8,true);
     let bitIndex=0,row=size-1,up=true;
     for(let right=size-1;right>=1;right-=2){
