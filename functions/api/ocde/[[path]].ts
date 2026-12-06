@@ -654,12 +654,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
     const keyId = env.OCDE_ISSUER_KEY_ID;
     if (!keyId) return fail("Issuer key ID belum dikonfigurasi.", 503);
-    let credential: string;
+    let issuedCredential: { jws: string; serial: string; credentialVersion: number };
     try {
-      credential = await issueDeviceCredential(env, device, keyId, challengeId, await sha256Url(nonce));
+      issuedCredential = await issueDeviceCredential(env, device, keyId, challengeId, await sha256Url(nonce));
     } catch {
       return fail("Issuer signing key belum dikonfigurasi. Coba kembali setelah control plane siap.", 503);
     }
+    const credential = issuedCredential.jws;
     const saved = await db.prepare(`
       UPDATE ocde_devices SET credential_jws = ?, credential_key_id = ?, updated_at_epoch_ms = ?
       WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
@@ -675,6 +676,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       ok: true,
       credentialJws: credential,
       credentialKeyId: keyId,
+      credentialSerial: issuedCredential.serial,
+      credentialVersion: issuedCredential.credentialVersion,
       deviceKeySha256: device.public_key_fingerprint_sha256,
       trustBundle: (trust.results ?? []).map((entry) => ({
         deviceId: entry.id,
