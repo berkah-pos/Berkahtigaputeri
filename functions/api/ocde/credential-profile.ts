@@ -139,7 +139,7 @@ export class CloudflareEs256DeviceCredentialSigner implements DeviceCredentialSi
     this.keyId = keyId;
   }
 
-  async sign(input: DeviceCredentialSigningInput): Promise<string> {
+  async sign(input: DeviceCredentialSigningInput): Promise<SignedDeviceCredential> {
     validateInput(input);
     const privateKey = await crypto.subtle.importKey(
       "jwk",
