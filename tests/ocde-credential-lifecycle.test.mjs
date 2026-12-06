@@ -293,7 +293,7 @@ test("credential renewal opens only inside the 24-hour expiry window", () => {
   }), true);
 });
 
-test("credential retry is idempotent only for the current approved and unexpired serial", () => {
+test("credential retry survives challenge expiry only for the exact current approved and unexpired serial", () => {
   const now = 1_800_000_000;
   const device = sampleDevice({
     credential_jws: "issuer.signed.current-credential",
@@ -313,6 +313,17 @@ test("credential retry is idempotent only for the current approved and unexpired
     installationId: device.installation_id, nowSeconds: now
   };
   assert.equal(canReturnIdempotentCredentialRetry(input), true);
+  // The consumed challenge may be retried after its 2-minute TTL when the exact
+  // current credential is still active; this recovers a response lost to process death.
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, expires_at_epoch_ms: (now - 60) * 1000 }
+  }), true);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, consumed_at_epoch_ms: (now + 1) * 1000 }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, consumed_at_epoch_ms: challenge.expires_at_epoch_ms + 1 }
+  }), false);
   assert.equal(canReturnIdempotentCredentialRetry({
     ...input, challengeId: "challenge-foreign"
   }), false);
@@ -333,9 +344,6 @@ test("credential retry is idempotent only for the current approved and unexpired
   }), false);
   assert.equal(canReturnIdempotentCredentialRetry({
     ...input, device: { ...device, credential_expires_at_epoch_seconds: now }
-  }), false);
-  assert.equal(canReturnIdempotentCredentialRetry({
-    ...input, challenge: { ...challenge, expires_at_epoch_ms: (now - 1) * 1000 }
   }), false);
 });
 
