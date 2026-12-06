@@ -685,6 +685,25 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }))
     });
   }
+ 
+  if (parts[0] === "invitations" && parts.length === 3 && parts[2] === "revoke" && method === "POST") {
+    const invitationId = parts[1];
+    if (!/^[A-Za-z0-9_-]{43}$/.test(invitationId)) return fail("Undangan tidak ditemukan.", 404);
+    const invitation = await db.prepare(
+      "SELECT merchant_id, store_id FROM ocde_enrollment_invites WHERE token_hash = ? LIMIT 1"
+    ).bind(invitationId).first<{ merchant_id: string; store_id: string }>();
+    if (!invitation) return fail("Undangan tidak ditemukan.", 404);
+    const owner = await requireOwner(request, env, invitation.merchant_id, true);
+    if (!owner) return fail("Undangan tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
+    const result = await db.prepare(`
+      UPDATE ocde_enrollment_invites SET status = 'REVOKED'
+      WHERE token_hash = ? AND status = 'ISSUED' AND expires_at_epoch_ms > ?
+    `).bind(invitationId, Date.now()).run();
+    if ((result.meta?.changes ?? 0) !== 1) return fail("Undangan sudah diklaim, kedaluwarsa, atau sebelumnya dibatalkan.", 409);
+    await audit(db, owner.id, invitation.merchant_id, invitation.store_id, null, "DEVICE_INVITATION_REVOKED", "SUCCESS");
+    return json({ ok: true, status: "REVOKED" });
+  }
+
   const needsSession = !(method === "GET" && parts[0] === "session");
   const session = await getAdminSession(request, env, needsSession && method !== "GET");
   if (!session) return fail("Autentikasi atau verifikasi CSRF diperlukan.", 401);
