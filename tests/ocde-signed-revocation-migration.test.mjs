@@ -52,7 +52,16 @@ function openDatabase({ trustVersion = 0, includeLegacyRevoked = false } = {}) {
       )
     `).run("a".repeat(64));
   }
-  db.exec(migration);
+  const statements = migration.split(/;\\s*(?:\\r?\\n|$)/u);
+  for (const [index, raw] of statements.entries()) {
+    const statement = raw.trim();
+    if (!statement) continue;
+    try {
+      db.exec(statement);
+    } catch (error) {
+      throw new Error(`D1 migration statement ${index + 1} failed:\\n${statement}`, { cause: error });
+    }
+  }
   return db;
 }
 
