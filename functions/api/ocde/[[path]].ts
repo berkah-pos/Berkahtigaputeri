@@ -1496,7 +1496,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
       LEFT JOIN ocde_device_key_rotations r ON r.id = (
         SELECT r2.id FROM ocde_device_key_rotations r2
         WHERE r2.device_id = d.id
-        ORDER BY r2.created_at_epoch_ms DESC LIMIT 1
+        ORDER BY CASE
+          WHEN r2.rotation_status IN ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED') THEN 0
+          WHEN r2.rotation_status <> 'CHALLENGE_ISSUED' THEN 1
+          ELSE 2
+        END, r2.created_at_epoch_ms DESC
+        LIMIT 1
       )
       WHERE d.store_id = ? ORDER BY d.created_at_epoch_ms DESC
     `).bind(store.id).all<Record<string, unknown>>();
