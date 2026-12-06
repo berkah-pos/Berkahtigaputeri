@@ -326,6 +326,35 @@ async function issueDeviceCredential(
   });
 }
 
+async function normalizeDeviceFingerprint(db: D1Database, device: DeviceRow): Promise<DeviceRow> {
+  const spkiBytes = fromBase64Url(device.public_key_spki_b64);
+  const canonicalFingerprint = await publicKeyFingerprintSha256Hex(spkiBytes);
+  if (device.public_key_fingerprint_sha256 === canonicalFingerprint) return device;
+
+  // Phase 08 previously stored SHA-256 as unpadded Base64URL. Convert only when the stored
+  // value exactly matches that legacy digest of the enrolled SPKI; otherwise fail closed.
+  const legacyFingerprint = await sha256Url(spkiBytes);
+  if (device.public_key_fingerprint_sha256 !== legacyFingerprint) {
+    throw new Error("Stored device public-key fingerprint does not match its enrolled key.");
+  }
+  const now = Date.now();
+  const updated = await db.prepare(`
+    UPDATE ocde_devices
+    SET public_key_fingerprint_sha256 = ?, updated_at_epoch_ms = ?
+    WHERE id = ? AND public_key_fingerprint_sha256 = ?
+  `).bind(canonicalFingerprint, now, device.id, legacyFingerprint).run();
+  if ((updated.meta?.changes ?? 0) === 1) {
+    return { ...device, public_key_fingerprint_sha256: canonicalFingerprint };
+  }
+
+  const latest = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? LIMIT 1")
+    .bind(device.id).first<DeviceRow>();
+  if (!latest || latest.public_key_fingerprint_sha256 !== canonicalFingerprint) {
+    throw new Error("Device public-key fingerprint normalization conflicted.");
+  }
+  return latest;
+}
+
 async function issueTrustSnapshot(
   env: Env,
   db: D1Database,
@@ -334,24 +363,27 @@ async function issueTrustSnapshot(
   nonce: string
 ): Promise<string | null> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) return null;
-  const store = await db.prepare(`
-    SELECT id, merchant_id, authority_device_id, authority_epoch, trust_version
-    FROM ocde_stores WHERE id = ? AND merchant_id = ? LIMIT 1
-  `).bind(requester.store_id, requester.merchant_id)
-    .first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number; trust_version: number }>();
-  if (!store) throw new Error("Store trust scope is unavailable.");
+  const normalizedRequester = await normalizeDeviceFingerprint(db, requester);
   const rows = await db.prepare(`
     SELECT id, merchant_id, store_id, installation_id, status, device_role,
-           authority_epoch, public_key_fingerprint_sha256, credential_serial,
+           public_key_spki_b64, authority_epoch, public_key_fingerprint_sha256, credential_serial,
            credential_version, suspended_at_epoch_ms
     FROM ocde_devices
     WHERE store_id = ? AND merchant_id = ?
       AND status IN ('APPROVED', 'REVOKED')
     ORDER BY id ASC LIMIT 129
   `).bind(requester.store_id, requester.merchant_id).all<Record<string, unknown>>();
-  const devices = rows.results ?? [];
+  const devices = await Promise.all((rows.results ?? []).map((row) => normalizeDeviceFingerprint(db, row)));
+  // Fingerprint normalization may increment trust_version, so read the store scope after
+  // normalizing the roster to ensure the signed snapshot carries the latest monotonic version.
+  const store = await db.prepare(`
+    SELECT id, merchant_id, authority_device_id, authority_epoch, trust_version
+    FROM ocde_stores WHERE id = ? AND merchant_id = ? LIMIT 1
+  `).bind(normalizedRequester.store_id, normalizedRequester.merchant_id)
+    .first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number; trust_version: number }>();
+  if (!store) throw new Error("Store trust scope is unavailable.");
   const claims = createTrustSnapshotClaims({
-    requester,
+    requester: normalizedRequester,
     store,
     devices,
     challengeId,
@@ -721,8 +753,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const challengeId = stringField(body, "challengeId", 8, 128);
     const nonce = stringField(body, "nonce", 16, 128);
     const signature = stringField(body, "signatureDerBase64Url", 32, 512);
-    const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
+    const storedDevice = await db.prepare("SELECT * FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
       .bind(deviceId, installationId).first<DeviceRow>();
+    const device = storedDevice ? await normalizeDeviceFingerprint(db, storedDevice) : null;
     const challenge = await db.prepare(`
       SELECT id, device_id, nonce_hash, expires_at_epoch_ms, consumed_at_epoch_ms,
              installation_id, purpose
