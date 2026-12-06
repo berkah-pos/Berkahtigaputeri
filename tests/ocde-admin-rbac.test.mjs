@@ -216,14 +216,38 @@ test("Manager cannot issue invitations or approve devices", async () => {
   assert.equal(DB.writes.length, 0);
 });
 
-test("Manager cannot create a new merchant", async () => {
+test("Manager cannot create stores or perform Owner-only device and authority actions", async () => {
   const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
-  const { response } = await invoke(env, "merchants", {
+  DB.devices.get("device-a").status = "APPROVED";
+  const store = await invoke(env, "stores", {
     method: "POST",
-    body: { displayName: "Merchant Baru" }
+    body: { merchantId: "merchant-a", displayName: "Cabang Baru" }
   });
-  assert.equal(response.status, 403);
+  const invite = await invoke(env, "stores/store-a/invitations", {
+    method: "POST",
+    body: { displayLabel: "Terminal B", role: "POS_REPLICA" }
+  });
+  const approve = await invoke(env, "devices/device-a/approve", { method: "POST", body: {} });
+  const deny = await invoke(env, "devices/device-a/deny", { method: "POST", body: {} });
+  const revoke = await invoke(env, "devices/device-a/revoke", { method: "POST", body: {} });
+  const handover = await invoke(env, "stores/store-a/authority/handover", {
+    method: "POST",
+    body: { targetDeviceId: "device-a", expectedAuthorityEpoch: 1 }
+  });
+  for (const result of [store, invite, approve, deny, revoke, handover]) {
+    assert.equal(result.response.status, 404);
+  }
   assert.equal(DB.writes.length, 0);
+});
+
+test("Manager can inspect audit only within its own merchant scope", async () => {
+  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  const local = await invoke(env, "stores/store-a/audit");
+  const foreign = await invoke(env, "stores/store-b/audit");
+  assert.equal(local.response.status, 200);
+  assert.equal(local.payload.ok, true);
+  assert.deepEqual(local.payload.events, []);
+  assert.equal(foreign.response.status, 404);
 });
 
 test("Owner can issue an invitation inside its own merchant scope", async () => {
