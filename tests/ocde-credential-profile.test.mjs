@@ -44,7 +44,8 @@ async function createSigner() {
 
 test("credential signer emits a verified ES256 JWS with the exact profile and role capabilities", async () => {
   const { signer, publicKey } = await createSigner();
-  const token = await signer.sign(input);
+  const issued = await signer.sign(input);
+  const token = issued.jws;
   const [protectedHeader, payload, signature] = token.split(".");
   assert.ok(protectedHeader && payload && signature);
   assert.equal(await webcrypto.subtle.verify(
@@ -84,8 +85,8 @@ test("credential signer emits a verified ES256 JWS with the exact profile and ro
 
 test("Inventory Authority receives only the authority role capability profile", async () => {
   const { signer } = await createSigner();
-  const token = await signer.sign({ ...input, deviceRole: "INVENTORY_AUTHORITY" });
-  assert.deepEqual(decodeSegment(token.split(".")[1]).capabilities, [
+  const issued = await signer.sign({ ...input, deviceRole: "INVENTORY_AUTHORITY" });
+  assert.deepEqual(decodeSegment(issued.jws.split(".")[1]).capabilities, [
     "READ_CATALOG", "READ_STOCK_PROJECTION", "WRITE_CANONICAL_STOCK", "ACCEPT_STOCK_COMMANDS"
   ]);
 });
