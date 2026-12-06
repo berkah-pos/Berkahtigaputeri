@@ -977,8 +977,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (["PENDING_OWNER_APPROVAL", "OWNER_APPROVED", "PREPARED"].includes(String(rotation.rotation_status))) {
       return json({ ok: true, rotationId, status: rotation.rotation_status });
     }
-    if (rotation.rotation_status !== "CHALLENGE_ISSUED" || rotation.request_expires_at_epoch_ms <= now) {
-      return fail("Challenge rotasi tidak valid atau kedaluwarsa.", 409);
+    if (rotation.rotation_status === "CHALLENGE_ISSUED" &&
+        Number(rotation.request_expires_at_epoch_ms) <= now) {
+      return json({
+        ok: false,
+        status: "ROTATION_CHALLENGE_EXPIRED",
+        error: "Challenge rotasi kedaluwarsa sebelum proof diterima. Ambil challenge baru untuk rotation ID yang sama."
+      }, 410);
+    }
+    if (rotation.rotation_status !== "CHALLENGE_ISSUED") {
+      return fail("Status rotasi tidak mengizinkan pengiriman request.", 409);
     }
 
     const competingRotation = await db.prepare(`
