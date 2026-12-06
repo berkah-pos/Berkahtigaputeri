@@ -1,4 +1,4 @@
-import { canAccessMerchantAction, canCreateMerchant } from "./authorization.mjs";
+import { canAccessMerchantAction } from "./authorization.mjs";
 
 interface D1Result<T = unknown> {
   success: boolean;
@@ -531,9 +531,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({ ok: true, merchants: rows.results ?? [] });
   }
   if (parts[0] === "merchants" && method === "POST") {
-    if (!canCreateMerchant(session.role)) {
-      return fail("Pembuatan merchant hanya dapat dilakukan oleh Administrator Platform.", 403);
-    }
     const body = await readBody(request);
     const name = stringField(body, "displayName", 2, 120);
     const merchantId = crypto.randomUUID().replace(/-/g, "");
