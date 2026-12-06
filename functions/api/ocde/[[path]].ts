@@ -20,7 +20,6 @@ interface Env {
   OCDE_BOOTSTRAP_SECRET?: string;
   OCDE_ISSUER_PRIVATE_JWK_JSON?: string;
   OCDE_ISSUER_KEY_ID?: string;
-  OCDE_SESSION_SECRET?: string;
 }
 interface AdminSession {
   id: string;
