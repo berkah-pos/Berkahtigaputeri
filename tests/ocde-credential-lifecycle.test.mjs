@@ -4,6 +4,7 @@ import { webcrypto } from "node:crypto";
 import {
   DEVICE_CREDENTIAL_AUDIENCE,
   TRUST_SNAPSHOT_AUDIENCE,
+  REVOCATION_REASON_CODES,
   createDeviceCredentialClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
@@ -158,6 +159,93 @@ test("trust snapshot is issuer-signed, scoped and includes only bounded identity
   assert.equal("stock" in payload, false);
   assert.equal("transactions" in payload, false);
   assert.equal("sales" in payload, false);
+});
+
+test("signed trust snapshot binds revoked target, serial, key, reason, version and effective time", async () => {
+  const issuer = await makeIssuer();
+  const now = 1_800_000_000;
+  const authority = sampleDevice({
+    id: "authority-00001",
+    device_role: "INVENTORY_AUTHORITY",
+    credential_serial: "a".repeat(32),
+    public_key_fingerprint_sha256: "b".repeat(64)
+  });
+  const revoked = sampleDevice({
+    status: "REVOKED",
+    credential_serial: "c".repeat(32),
+    credential_version: 4,
+    revocation_reason_code: "DEVICE_LOST",
+    revocation_version: 13,
+    revocation_effective_at_epoch_ms: now * 1000,
+    revoked_at_epoch_ms: now * 1000
+  });
+  const claims = createTrustSnapshotClaims({
+    requester: authority,
+    store: sampleStore({ trust_version: 13 }),
+    devices: [authority, revoked],
+    challengeId: "status-challenge-002",
+    nonceHash: "status-nonce-hash-2",
+    nowSeconds: now
+  });
+  const jws = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "ocde-trust-snapshot+jwt",
+    claims
+  });
+  assert.equal(await verifyJws(jws, issuer.pair.publicKey), true);
+  const payload = decode(jws.split(".")[1]);
+  const entry = payload.devices.find((item) => item.device_id === revoked.id);
+  assert.equal(payload.iss, ISSUER);
+  assert.ok(payload.jti);
+  assert.equal(payload.merchant_id, revoked.merchant_id);
+  assert.equal(payload.store_id, revoked.store_id);
+  assert.equal(payload.authority_epoch, revoked.authority_epoch);
+  assert.equal(payload.trust_version, 13);
+  assert.equal(entry.status, "REVOKED");
+  assert.equal(entry.credential_serial, revoked.credential_serial);
+  assert.equal(entry.device_key_sha256, revoked.public_key_fingerprint_sha256);
+  assert.equal(entry.revocation_reason_code, "DEVICE_LOST");
+  assert.equal(entry.revocation_version, 13);
+  assert.equal(entry.revocation_effective_at_epoch_seconds, now);
+});
+
+test("trust snapshot refuses incomplete or conflicting revocation metadata", () => {
+  const now = 1_800_000_000;
+  const authority = sampleDevice({
+    id: "authority-00001",
+    device_role: "INVENTORY_AUTHORITY",
+    credential_serial: "a".repeat(32),
+    public_key_fingerprint_sha256: "b".repeat(64)
+  });
+  const base = sampleDevice({
+    status: "REVOKED",
+    credential_serial: "c".repeat(32),
+    credential_version: 2,
+    revocation_reason_code: "DEVICE_LOST",
+    revocation_version: 13,
+    revocation_effective_at_epoch_ms: now * 1000
+  });
+  const invalid = [
+    { ...base, revocation_reason_code: "FREE_TEXT" },
+    { ...base, revocation_version: 0 },
+    { ...base, revocation_version: 14 },
+    { ...base, revocation_effective_at_epoch_ms: null },
+    { ...base, public_key_fingerprint_sha256: "bad" },
+    { ...base, credential_serial: null }
+  ];
+  for (const device of invalid) {
+    assert.throws(() => createTrustSnapshotClaims({
+      requester: authority,
+      store: sampleStore({ trust_version: 13 }),
+      devices: [authority, device],
+      challengeId: "status-challenge-003",
+      nonceHash: "status-nonce-hash-3",
+      nowSeconds: now
+    }));
+  }
+  assert.equal(REVOCATION_REASON_CODES.has("DEVICE_LOST"), true);
+  assert.equal(REVOCATION_REASON_CODES.has("FREE_TEXT"), false);
 });
 
 test("forged or modified token fails issuer signature verification", async () => {

@@ -2,6 +2,7 @@ import { canAccessMerchantAction } from "./authorization.mjs";
 import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 import {
   DEVICE_CREDENTIAL_TTL_SECONDS,
+  REVOCATION_REASON_CODES,
   canReturnIdempotentCredentialRetry,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
@@ -54,6 +55,10 @@ interface DeviceRow {
   credential_key_id?: string | null;
   credential_challenge_id?: string | null;
   credential_expires_at_epoch_seconds?: number | null;
+  revocation_reason_code?: string | null;
+  revocation_version?: number | null;
+  revocation_effective_at_epoch_ms?: number | null;
+  revoked_at_epoch_ms?: number | null;
 }
 const encoder = new TextEncoder();
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -384,7 +389,8 @@ async function issueTrustSnapshot(
   const rows = await db.prepare(`
     SELECT id, merchant_id, store_id, installation_id, status, device_role,
            public_key_spki_b64, authority_epoch, public_key_fingerprint_sha256, credential_serial,
-           credential_version, suspended_at_epoch_ms
+           credential_version, suspended_at_epoch_ms, revocation_reason_code,
+           revocation_version, revocation_effective_at_epoch_ms, revoked_at_epoch_ms
     FROM ocde_devices
     WHERE store_id = ? AND merchant_id = ?
       AND status IN ('APPROVED', 'REVOKED')
@@ -440,6 +446,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
   let issuerKeyPairMatches = false;
   let migration0006Ready = false;
   let migration0007Ready = false;
+  let migration0008Ready = false;
 
   if (privateJwkConfigured) {
     try {
@@ -500,13 +507,24 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
           "index_ocde_key_rotations_one_open_per_device",
           "ocde_device_key_rotation_activate"
         ].every((name) => objects.has(name));
+      migration0008Ready =
+        has(deviceColumns, [
+          "revocation_reason_code", "revocation_version", "revocation_effective_at_epoch_ms"
+        ]) && [
+          "index_ocde_devices_store_revocation_version",
+          "ocde_device_revocation_is_immutable",
+          "ocde_device_revocation_requires_statement_metadata",
+          "ocde_device_revocation_advances_store_trust",
+          "ocde_device_trust_state_advances_version",
+          "ocde_store_authority_change_advances_trust"
+        ].every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
       migration0007Ready = false;
     }
   }
 
-  const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready &&
+  const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready && migration0008Ready &&
     privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
     issuerKeyPairMatches && issuerKeyIdConfigured;
   return json({
@@ -517,6 +535,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       databaseBindingConfigured,
       migration0006Ready,
       migration0007Ready,
+      migration0008Ready,
       privateSigningKeyConfigured: privateJwkConfigured,
       issuerPublicKeyConfigured: publicJwkConfigured,
       issuerSignerUsable,
@@ -1749,21 +1768,44 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (!["APPROVED", "SUSPENDED"].includes(effectiveDeviceStatus(device))) {
         return fail("Hanya perangkat approved atau suspended yang dapat dicabut.", 409);
       }
-      const store = await db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
-        .bind(device.store_id).first<{ authority_device_id: string | null }>();
-      if (store?.authority_device_id === deviceId) {
+      const body = await readBody(request);
+      const requestedReason = typeof body.reasonCode === "string"
+        ? body.reasonCode
+        : "OWNER_REVOKED_TERMINAL";
+      const allowedOwnerReasons = new Set([
+        "OWNER_REVOKED_TERMINAL", "DEVICE_LOST", "DEVICE_REPLACED",
+        "SECURITY_COMPROMISE", "POLICY_VIOLATION"
+      ]);
+      if (!allowedOwnerReasons.has(requestedReason) ||
+          !/^[a-f0-9]{64}$/.test(device.public_key_fingerprint_sha256 ?? "") ||
+          ((device.credential_version ?? 0) > 0 &&
+            (typeof device.credential_serial !== "string" ||
+              !/^[A-Za-z0-9_-]{32,64}$/.test(device.credential_serial)))) {
+        return fail("Binding atau reason code revocation tidak valid.", 409);
+      }
+      const store = await db.prepare(
+        "SELECT authority_device_id FROM ocde_stores WHERE id = ? AND merchant_id = ?"
+      ).bind(device.store_id, device.merchant_id)
+        .first<{ authority_device_id: string | null }>();
+      if (!store) return fail("Toko tidak ditemukan.", 404);
+      if (store.authority_device_id === deviceId) {
         return fail("Lakukan authority handover sebelum mencabut perangkat Inventory Authority.", 409);
       }
       const revoked = await db.prepare(`
         UPDATE ocde_devices
         SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?,
-            credential_jws = NULL, credential_expires_at_epoch_seconds = NULL,
-            credential_challenge_id = NULL, updated_at_epoch_ms = ?
-        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
-      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+            revocation_reason_code = ?, revocation_effective_at_epoch_ms = ?,
+            revocation_version = NULL, credential_jws = NULL,
+            credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
+            updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status IN ('APPROVED', 'SUSPENDED')
+      `).bind(
+        now, owner.id, requestedReason, now, now,
+        deviceId, device.merchant_id, device.store_id
+      ).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS", {
-        reasonCode: "OWNER_REVOKED_TERMINAL",
+        reasonCode: requestedReason,
         credentialSerial: device.credential_serial ?? null,
         authorityEpoch: device.authority_epoch
       });
