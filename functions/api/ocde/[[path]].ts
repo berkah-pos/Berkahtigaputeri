@@ -809,10 +809,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     `).bind(deviceId).first<{ id: string; rotation_status: string }>();
     if (open) {
       if (open.rotation_status === "CHALLENGE_ISSUED") {
-        await db.prepare(`
+        const now = Date.now();
+        const expired = await db.prepare(`
           UPDATE ocde_device_key_rotations SET rotation_status = 'EXPIRED', updated_at_epoch_ms = ?
           WHERE id = ? AND rotation_status = 'CHALLENGE_ISSUED' AND request_expires_at_epoch_ms <= ?
-        `).bind(Date.now(), open.id, Date.now()).run();
+        `).bind(now, open.id, now).run();
+        if ((expired.meta?.changes ?? 0) !== 1) {
+          return json({
+            ok: false, status: "ROTATION_ALREADY_OPEN",
+            error: "Masih ada challenge rotasi aktif. Lanjutkan journal rotasi yang sama."
+          }, 409);
+        }
       } else {
         return json({
           ok: false, status: "ROTATION_ALREADY_OPEN",
@@ -865,16 +872,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const now = Date.now();
     if (!device || !rotation || effectiveDeviceStatus(device) !== "APPROVED" ||
         rotation.installation_id !== installationId ||
-        rotation.rotation_status !== "CHALLENGE_ISSUED" ||
         rotation.old_key_fingerprint_sha256 !== device.public_key_fingerprint_sha256 ||
-        rotation.request_expires_at_epoch_ms <= now ||
         !constantTimeEqual(await sha256Url(nonce), String(rotation.request_nonce_hash))) {
-      return fail("Challenge rotasi tidak valid atau kedaluwarsa.", 409);
+      return fail("Challenge rotasi tidak valid atau binding kunci telah berubah.", 409);
     }
     const message = `BERKAH-POS-OCDE-KEY-ROTATION-REQUEST-V1|${deviceId}|${installationId}|${rotationId}|${rotation.old_key_fingerprint_sha256}|${rotation.new_key_fingerprint_sha256}|${nonce}`;
     const oldValid = await verifyDeviceProof(device.public_key_spki_b64, message, oldSignature);
     const newValid = await verifyDeviceProof(String(rotation.new_public_key_spki_b64), message, newSignature);
     if (!oldValid || !newValid) return fail("Bukti kepemilikan kunci lama dan baru tidak valid.", 403);
+    if (["PENDING_OWNER_APPROVAL", "OWNER_APPROVED", "PREPARED"].includes(String(rotation.rotation_status))) {
+      return json({ ok: true, rotationId, status: rotation.rotation_status });
+    }
+    if (rotation.rotation_status !== "CHALLENGE_ISSUED" || rotation.request_expires_at_epoch_ms <= now) {
+      return fail("Challenge rotasi tidak valid atau kedaluwarsa.", 409);
+    }
 
     const changed = await db.prepare(`
       UPDATE ocde_device_key_rotations
@@ -1037,7 +1048,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
         !["PREPARED", "ACTIVATED"].includes(String(rotation.rotation_status)) ||
         !constantTimeEqual(await sha256Url(activationNonce), String(rotation.activation_nonce_hash)) ||
         !Number.isSafeInteger(rotation.candidate_credential_expires_at_epoch_seconds) ||
-        Number(rotation.candidate_credential_expires_at_epoch_seconds) <= Math.floor(now / 1000) ||
+        (rotation.rotation_status === "PREPARED" &&
+          Number(rotation.candidate_credential_expires_at_epoch_seconds) <= Math.floor(now / 1000)) ||
         typeof rotation.candidate_credential_jws !== "string" ||
         typeof rotation.candidate_credential_serial !== "string") {
       return json({ ok: false, status: "ROTATION_CANDIDATE_EXPIRED",
