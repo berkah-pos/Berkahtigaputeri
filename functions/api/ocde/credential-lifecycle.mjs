@@ -84,10 +84,13 @@ export async function createDeviceCredentialClaims({
 }
 
 export function createRevocationStatementClaims({
-  device, store, statementId, reasonCode, revocationVersion, effectiveAtEpochMillis, nowSeconds
+  device, store, statementId, reasonCode, revocationVersion, credentialAuthorityEpoch,
+  effectiveAtEpochMillis, nowSeconds
 }) {
   if (!device || !store || !statementId || !Number.isSafeInteger(revocationVersion) ||
       revocationVersion < 1 || revocationVersion > store.trust_version ||
+      !Number.isSafeInteger(credentialAuthorityEpoch) || credentialAuthorityEpoch < 0 ||
+      credentialAuthorityEpoch > store.authority_epoch ||
       !Number.isSafeInteger(effectiveAtEpochMillis) || effectiveAtEpochMillis < 0 ||
       !Number.isSafeInteger(nowSeconds) || nowSeconds < Math.floor(effectiveAtEpochMillis / 1000)) {
     throw new Error("Revocation statement context is incomplete or out of range.");
@@ -114,7 +117,7 @@ export function createRevocationStatementClaims({
     reason_code: reasonCode,
     revocation_version: revocationVersion,
     authority_epoch: store.authority_epoch,
-    credential_authority_epoch: device.authority_epoch,
+    credential_authority_epoch: credentialAuthorityEpoch,
     protocol_version: 1,
     effective_at: Math.floor(effectiveAtEpochMillis / 1000),
     iat: nowSeconds,
