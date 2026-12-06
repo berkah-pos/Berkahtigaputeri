@@ -191,15 +191,19 @@
     finder(0,0);finder(0,size-7);finder(size-7,0);
     for(let i=8;i<size-8;i++){setFn(6,i,i%2===0);setFn(i,6,i%2===0);}
     for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)setFn(26+dy,26+dx,Math.max(Math.abs(dx),Math.abs(dy))!==1);
-    const formatData=(1<<3)|0;
+    const formatData=(1<<3)|0; // Error correction L, mask pattern 0.
     let formatRemainder=formatData;
     for(let i=0;i<10;i++)formatRemainder=(formatRemainder<<1)^((formatRemainder>>>9)*0x537);
     const formatBits=((formatData<<10)|formatRemainder)^0x5412;
-    for(let i=0;i<15;i++){
-      const bit=((formatBits>>>i)&1)!==0;
-      if(i<6)setFn(i,8,bit);else if(i<8)setFn(i+1,8,bit);else setFn(size-15+i,8,bit);
-      if(i<8)setFn(8,size-1-i,bit);else if(i<9)setFn(8,15-i,bit);else setFn(8,15-i-1,bit);
-    }
+    const formatBit=(i)=>((formatBits>>>i)&1)!==0;
+    // QR format information has two mirrored copies; coordinates follow the standard bit order.
+    for(let i=0;i<=5;i++)setFn(8,i,formatBit(i));
+    setFn(8,7,formatBit(6));
+    setFn(8,8,formatBit(7));
+    setFn(7,8,formatBit(8));
+    for(let i=9;i<15;i++)setFn(14-i,8,formatBit(i));
+    for(let i=0;i<8;i++)setFn(size-1-i,8,formatBit(i));
+    for(let i=8;i<15;i++)setFn(8,size-15+i,formatBit(i));
     setFn(size-8,8,true);
     let bitIndex=0,row=size-1,up=true;
     for(let right=size-1;right>=1;right-=2){
