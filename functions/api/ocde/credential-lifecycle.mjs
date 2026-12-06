@@ -3,8 +3,50 @@ const encoder = new TextEncoder();
 export const DEVICE_CREDENTIAL_AUDIENCE = "berkah-pos-device-peer";
 export const TRUST_SNAPSHOT_AUDIENCE = "berkah-pos-trust-snapshot";
 export const DEVICE_CREDENTIAL_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const DEVICE_CREDENTIAL_RENEWAL_WINDOW_SECONDS = 24 * 60 * 60;
 export const TRUST_SNAPSHOT_TTL_SECONDS = 5 * 60;
 export const MAX_TRUSTED_DEVICES = 128;
+
+export async function publicKeyFingerprintSha256Hex(spkiBytes) {
+  if (!(spkiBytes instanceof Uint8Array) || spkiBytes.length < 64 || spkiBytes.length > 256) {
+    throw new Error("Device public key encoding is invalid.");
+  }
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", spkiBytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function isCredentialRenewalDue({ credentialExpiresAtEpochSeconds, nowSeconds }) {
+  if (!Number.isSafeInteger(nowSeconds) || nowSeconds < 1 ||
+      !Number.isSafeInteger(credentialExpiresAtEpochSeconds) || credentialExpiresAtEpochSeconds < 1) {
+    return true;
+  }
+  return credentialExpiresAtEpochSeconds <= nowSeconds + DEVICE_CREDENTIAL_RENEWAL_WINDOW_SECONDS;
+}
+
+/**
+ * A consumed challenge can only replay the exact current, still-valid credential that it
+ * created. It cannot mint a new serial or revive a credential superseded by a later request.
+ */
+export function canReturnIdempotentCredentialRetry({
+  device, challenge, challengeId, installationId, nowSeconds
+}) {
+  return Boolean(
+    device && challenge &&
+    effectiveDeviceStatus(device) === "APPROVED" &&
+    device.installation_id === installationId &&
+    challenge.id === challengeId &&
+    challenge.device_id === device.id &&
+    challenge.installation_id === installationId &&
+    challenge.purpose === "CREDENTIAL" &&
+    challenge.consumed_at_epoch_ms !== null &&
+    device.credential_challenge_id === challengeId &&
+    typeof device.credential_jws === "string" && device.credential_jws.length > 0 &&
+    typeof device.credential_serial === "string" && device.credential_serial.length > 0 &&
+    Number.isSafeInteger(device.credential_version) && device.credential_version > 0 &&
+    Number.isSafeInteger(device.credential_expires_at_epoch_seconds) &&
+    device.credential_expires_at_epoch_seconds > nowSeconds
+  );
+}
 
 function base64Url(bytes) {
   let raw = "";
