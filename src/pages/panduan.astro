@@ -575,7 +575,7 @@ const pathways = [
             <li><a href="/kebijakan-privasi/">Baca Kebijakan Privasi lengkap di website</a>.</li>
             <li><a href="/syarat-ketentuan/">Baca Syarat dan Ketentuan</a>.</li>
           </ul>
-          <p>Data inti POS seperti profil toko, produk, stok, transaksi, biaya, pembelian, retur, dan hasil analisis disimpan atau dihitung secara lokal pada perangkat menurut implementasi Android saat ini. Fitur POS inti tidak memerlukan akun atau backend POS, dan aplikasi tidak mengirim data POS lokal atau hasil analisis ke server Berkah Tiga Puteri. Jika Anda memilih membagikan struk, konten diteruskan ke aplikasi penerima yang Anda pilih; kebijakan aplikasi penerima berlaku untuk pemrosesan setelah dibagikan. Pernyataan ini menjelaskan versi yang saat ini diperiksa dan bukan janji tentang fitur online yang mungkin dikembangkan kelak.</p>
+          <p>Data inti POS seperti profil toko, produk, stok, transaksi, biaya, pembelian, retur, dan hasil analisis disimpan atau dihitung secara lokal pada perangkat. Izin internet aplikasi digunakan khusus untuk pendaftaran terminal dan pemeriksaan status/credential melalui control plane Owner. Proses ini mengirim metadata administrasi terbatas—seperti token undangan sekali-pakai, ID instalasi/perangkat, label/peran terminal, public key, dan bukti tanda tangan—bukan data penjualan, stok, pelanggan, transaksi, backup, atau hasil analisis. Private key tetap disimpan di Android Keystore. Jika Anda memilih membagikan struk, konten diteruskan ke aplikasi penerima yang Anda pilih; kebijakan aplikasi penerima berlaku untuk pemrosesan setelah dibagikan.</p>
 
           <h3 id="demo-mode">G. Memulai, menggunakan, dan keluar dari Mode Demo</h3>
 

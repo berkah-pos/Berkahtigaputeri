@@ -23,17 +23,20 @@ All IDs are opaque and random. Every device belongs to exactly one store and mer
 
 ## 3. D1 data model
 
-The D1 migration in `migrations/0001_ocde_control_plane.sql` contains only:
+The ordered D1 migrations contain only control-plane metadata:
 - `ocde_admin_users`: owner/admin identity and authentication metadata.
 - `ocde_admin_sessions`: hashed session identifiers, expiry and revocation.
 - `ocde_merchants`: merchant name/status and creator.
 - `ocde_stores`: store display metadata linked to a merchant.
 - `ocde_owner_memberships`: identity-to-merchant role mapping.
-- `ocde_devices`: device ID, store scope, label, role, public key, fingerprint, protocol version, approval and revocation metadata.
-- `ocde_enrollment_invites`: one-time hashed invitation, scope, role and expiry.
+- `ocde_devices`: device/installation ID, store scope, label, role, public key/fingerprint, protocol version, credential, approval and revocation metadata.
+- `ocde_enrollment_invites`: hash-only one-time invitation, scope, role, expiry and claim metadata.
+- `ocde_device_challenges`: short-lived nonce hashes for already-created devices, limited to credential issuance and signed status checks.
+- `ocde_enrollment_claim_challenges`: pre-device nonce challenge bound to the invitation hash, installation ID and public-key SPKI/fingerprint. It intentionally has no foreign key to `ocde_devices` because the device row is created only after a valid claim.
+- `ocde_login_attempts`: authentication throttling metadata.
 - `ocde_admin_audit_events`: owner/admin lifecycle actions only.
 
-Do not add operational tables in future migrations.
+Migrations `0003` and `0004` add pre-device claim binding and atomically assign the first Inventory Authority through a SQLite trigger. Do not add operational tables in future migrations.
 
 ## 4. Owner/admin behavior
 
@@ -41,58 +44,59 @@ Owner signs into the website admin area. Owner can create/select a merchant/stor
 
 The page may show device label, role, ID suffix, public-key fingerprint suffix, enrollment state and administrative check-in time. It must not show inventory, sales, transaction totals or financial records.
 
-## 5. Enrollment lifecycle
+## 5. Enrollment lifecycle (implemented contract)
 
-1. Authenticated owner creates an invitation scoped to merchant/store/role/expiry.
-2. Server generates a high-entropy one-time token, stores only its hash and renders a QR/code for the owner.
-3. APK generates an Android Keystore key pair and submits the public key with the invitation.
-4. API atomically consumes invitation and creates a pending device record.
-5. Owner approves the pending device.
-6. Server signs a scoped device credential using an environment-held issuer private key.
-7. APK verifies the signature using a pinned public key and stores the credential locally.
-8. Device receives a trust bundle containing approved same-store device public identities.
+1. Authenticated Owner creates an invitation through `POST /api/ocde/stores/:storeId/invitations`. The server generates 32 random bytes, stores only the SHA-256 hash, binds the invitation to the selected merchant/store/role and expires it after 10 minutes.
+2. The website renders `berkahpos://enroll?v=1&token=<43-char-base64url-token>` as a QR plus a human-readable merchant/store/device/role/expiry summary. The invitation ID used for Owner revocation is its stored token hash; the raw token is not persisted.
+3. The Android installation generates its opaque device ID, installation ID and P-256 key pair locally before calling `POST /api/ocde/device/enrollment/challenge`. The private key remains in Android Keystore.
+4. The server stores a two-minute row in `ocde_enrollment_claim_challenges`, bound to invitation hash, installation ID, public-key SPKI/fingerprint and proposed device ID. This pre-device table intentionally has no FK to `ocde_devices`. The APK signs a domain-separated claim message with the nonce.
+5. `POST /api/ocde/device/claim` verifies nonce hash and ECDSA proof, then atomically claims the invitation, inserts one pending device and consumes the challenge. Merchant/store/role are derived only from the invitation row, never from client scope fields.
+6. Owner explicitly approves or denies the pending device through authenticated website administration. First Inventory Authority approval is protected by a SQLite trigger that atomically binds the store authority pointer and increments authority epoch; a racing approval aborts.
+7. Only an approved device may request a credential challenge. It proves private-key possession again. The server signs a 30-day ES256 JWS scoped to device, installation, merchant, store, role, authority epoch and key fingerprint.
+8. APK verifies the JWS using a pinned public-only issuer JWK and validates key ID, issuer, expiry, identity, merchant/store/role, protocol version and public-key fingerprint before storing the credential locally.
+9. The credential response contains a trust bundle of approved same-store public identities. The bundle contains metadata/public keys only, no stock or transaction values.
 
-Invitation tokens never contain private keys, passwords, session cookies, long-lived secrets or operational data. Pending devices cannot join the LAN.
 
-## 6. API contract (proposed)
+## 6. API contract (implemented paths)
 
 Owner/session APIs:
-- `POST /api/admin/login`
-- `POST /api/admin/logout`
-- `GET /api/admin/session`
-- `GET|POST /api/admin/merchants`
-- `GET|POST /api/admin/merchants/:merchantId/stores`
-- `GET /api/admin/stores/:storeId/devices`
-- `POST /api/admin/stores/:storeId/invitations`
-- `POST /api/admin/devices/:deviceId/approve`
-- `POST /api/admin/devices/:deviceId/deny`
-- `POST /api/admin/devices/:deviceId/revoke`
-- `POST /api/admin/stores/:storeId/authority/handover`
-- `GET /api/admin/stores/:storeId/audit`
+- `POST /api/ocde/login` and `POST /api/ocde/logout`
+- `GET /api/ocde/session`
+- `GET|POST /api/ocde/merchants`
+- `POST /api/ocde/stores`
+- `GET /api/ocde/stores/:storeId` (administrative metadata and device list)
+- `POST /api/ocde/stores/:storeId/invitations`
+- `POST /api/ocde/invitations/:invitationHash/revoke`
+- `POST /api/ocde/devices/:deviceId/approve|deny|revoke`
+- `POST /api/ocde/stores/:storeId/authority/handover`
+- `GET /api/ocde/stores/:storeId/audit`
 
-Device enrollment APIs:
-- `POST /api/device/enrollment/claim`
-- `GET /api/device/enrollment/status`
-- `GET /api/device/trust-bundle`
-- `POST /api/device/credential/refresh`
+Device APIs:
+- `POST /api/ocde/device/enrollment/challenge`
+- `POST /api/ocde/device/claim`
+- `POST /api/ocde/device/enrollment/status-challenge`
+- `POST /api/ocde/device/enrollment/status`
+- `POST /api/ocde/device/challenge`
+- `POST /api/ocde/device/credential`
 
-No endpoint may return operational stock or transaction data. All write APIs need authentication, anti-CSRF/Origin validation for cookie sessions, schema validation, rate limits, idempotency where appropriate and merchant/store membership checks. Device endpoints require proof of possession of enrolled private key and a valid credential; deviceId alone is never authentication.
+Every device-side proof endpoint validates challenge purpose, expiry, nonce hash, ECDSA P-256 signature and device/installation scope. Active credential issuance is denied until Owner approval. No endpoint returns operational stock or transaction data. Owner mutations require authenticated session, same-origin/CSRF validation and merchant membership.
+
 
 ## 7. Credential and session security
 
-Passwords or SSO identities must be handled with a reviewed production-grade strategy. Session cookies must be Secure, HttpOnly and SameSite; sessions are opaque, hashed at rest, short-lived, revocable and rotated at login. Do not use localStorage for session tokens. Enrollment token hashes only are stored. Issuer private key and the one-time bootstrap secret are Cloudflare secrets, never source files or GitHub artifacts. The current session design uses high-entropy random opaque tokens stored only as hashes and does not require a separate session-signing secret.
+Passwords or SSO identities must be handled with a reviewed production-grade strategy. Session cookies must be Secure, HttpOnly and SameSite; sessions are opaque, hashed at rest, short-lived, revocable and rotated at login. Do not use localStorage for session tokens. Enrollment token hashes only are stored. Issuer private key and the one-time bootstrap secret are Cloudflare secrets, never source files or GitHub artifacts. The current session design uses high-entropy random opaque tokens stored only as hashes and does not require a separate session-signing secret. Device credentials use ES256 JWS with a 30-day expiry and a public-only JWK pinned in the APK; missing or mismatched pinned key must fail closed.
 
 Credential canonicalization and signature format must be shared with Android by golden test vectors. The backend fails closed if DB binding, issuer key or required configuration is missing.
 
 ## 8. Cloudflare Pages setup boundary
 
 Astro remains `output: static`; Pages Functions can coexist under `functions/`. D1 is accessed through an explicit `DB` binding. Owner provisioning is required:
-1. Create D1 database.
-2. Apply committed SQL migration.
-3. Add D1 `DB` binding to the production and preview Pages environments.
-4. Add issuer and session secrets to the appropriate environment.
-5. Configure administrator bootstrap or verified identity provider.
-6. Test preview before production.
+1. Create the dedicated D1 database.
+2. Apply migrations `0001` through `0004` in order.
+3. Add D1 `DB` binding to production and preview Pages environments.
+4. Add `OCDE_ISSUER_PRIVATE_JWK_JSON`, `OCDE_ISSUER_KEY_ID` and temporary `OCDE_BOOTSTRAP_SECRET` to the appropriate Pages environment.
+5. Pin matching public-only issuer JWK/key ID into Android build configuration; never expose the private JWK.
+6. Configure the first administrator, remove the bootstrap secret, then test preview before production.
 
 Repository automation must not change Cloudflare account settings or deploy production. The current Git-based Pages deployment model remains in force.
 

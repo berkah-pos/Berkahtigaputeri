@@ -18,6 +18,8 @@
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.status{padding:12px;border-radius:8px;background:#edf3ee;color:#233d2c;white-space:pre-wrap}
     .status.error{background:#f9e9e6;color:var(--red)}.hidden{display:none}.small{font-size:.9rem;color:var(--muted)}
     pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f1;padding:12px;border-radius:8px}
+    #invitation-qr{display:grid;place-items:center;background:#fff;padding:10px;border:1px solid var(--line);border-radius:12px;max-width:300px}
+    .device-row{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}.device-row p{overflow-wrap:anywhere}
   </style>
 </head>
 <body>
@@ -64,22 +66,31 @@
         <label for="device-role">Peran</label><select id="device-role"><option value="INVENTORY_AUTHORITY">Inventory Authority</option><option value="POS_REPLICA">POS Replica</option></select>
         <button type="submit">Buat undangan satu kali</button>
       </form>
-      <p class="small">Undangan kedaluwarsa dalam 10 menit dan hanya dapat diklaim sekali. Tampilkan kode kepada perangkat yang sedang didaftarkan.</p>
-      <pre id="invitation-output" class="hidden"></pre>
+      <p class="small">Undangan berlaku 10 menit dan hanya dapat diklaim sekali. QR hanya memulai pendaftaran; terminal tetap berstatus menunggu sampai Owner menyetujuinya.</p>
+      <div id="invitation-output" class="hidden">
+        <div class="grid">
+          <div>
+            <div id="invitation-qr" aria-label="QR undangan terminal"></div>
+            <p class="small">Pindai QR ini melalui menu Pendaftaran Terminal pada APK BERKAH POS.</p>
+          </div>
+          <div>
+            <h3>Verifikasi undangan</h3>
+            <p id="invitation-summary" class="small"></p>
+            <button id="revoke-invitation" class="secondary" type="button">Batalkan undangan</button>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="card">
       <h2>Perangkat terdaftar</h2>
       <form id="devices-form"><label for="devices-store-id">Store ID</label><input id="devices-store-id" required maxlength="128" /><button type="submit">Muat daftar perangkat</button></form>
-      <pre id="devices-output"></pre>
+      <div id="devices-output" aria-live="polite"></div>
       <p class="small">Akses Manager dibatasi untuk melihat status perangkat dan audit administratif dalam merchant yang menjadi anggotanya. Undangan, persetujuan, penolakan, pencabutan, dan handover hanya dapat dilakukan oleh Owner.</p>
       <div class="grid">
-        <div><label for="action-device-id">Device ID untuk persetujuan / pencabutan</label><input id="action-device-id" maxlength="128" /></div>
         <div><label for="handover-device-id">Device ID tujuan handover</label><input id="handover-device-id" maxlength="128" /></div>
+        <div><label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" /></div>
       </div>
-      <button type="button" data-device-action="approve">Setujui perangkat</button>
-      <button type="button" data-device-action="deny" class="secondary">Tolak perangkat</button>
-      <button type="button" data-device-action="revoke" class="secondary">Cabut perangkat</button>
-      <label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" />
+      <p class="small">Persetujuan dan penolakan tersedia pada baris perangkat berstatus pending. Pencabutan tersedia untuk perangkat approved. Semua aksi tetap diverifikasi oleh API Owner.</p>
       <button type="button" id="handover">Handover Inventory Authority</button>
     </div>
     <div class="card">
@@ -143,16 +154,157 @@
     try { const value=await api("stores",{method:"POST",body:JSON.stringify({merchantId:$("merchant-id").value,displayName:$("store-name").value,cityLabel:$("store-city").value})}); $("store-id").value=value.storeId; $("devices-store-id").value=value.storeId; setStatus("Toko dibuat. Store ID: "+value.storeId); }
     catch(error){setStatus(error.message,true);}
   });
+  function renderInvitationQr(text) {
+    const size=33, dataCodewords=80, eccCodewords=20;
+    const bits=[];
+    const pushBits=(value,count)=>{for(let i=count-1;i>=0;i--)bits.push((value>>>i)&1);};
+    const bytes=new TextEncoder().encode(text);
+    if(bytes.length>78)throw new Error("Payload QR undangan terlalu panjang.");
+    pushBits(0x4,4);pushBits(bytes.length,8);
+    for(const byte of bytes)pushBits(byte,8);
+    for(let i=0;i<Math.min(4,dataCodewords*8-bits.length);i++)bits.push(0);
+    while(bits.length%8)bits.push(0);
+    const data=[];
+    for(let i=0;i<bits.length;i+=8){let value=0;for(let j=0;j<8;j++)value=(value<<1)|bits[i+j];data.push(value);}
+    for(let pad=0;data.length<dataCodewords;pad++)data.push(pad%2===0?0xEC:0x11);
+    const gfMul=(a,b)=>{let z=0;while(b){if(b&1)z^=a;b>>=1;a<<=1;if(a&0x100)a^=0x11D;}return z;};
+    let generator=[1];
+    for(let i=0;i<eccCodewords;i++){
+      const next=new Array(generator.length+1).fill(0),root=(()=>{let x=1;for(let j=0;j<i;j++)x=gfMul(x,2);return x;})();
+      for(let j=0;j<generator.length;j++){next[j]^=generator[j];next[j+1]^=gfMul(generator[j],root);}
+      generator=next;
+    }
+    const remainder=data.concat(new Array(eccCodewords).fill(0));
+    for(let i=0;i<data.length;i++){const factor=remainder[i];if(factor)for(let j=0;j<generator.length;j++)remainder[i+j]^=gfMul(generator[j],factor);}
+    const codewords=data.concat(remainder.slice(data.length));
+    const matrix=Array.from({length:size},()=>new Array(size).fill(null));
+    const fn=Array.from({length:size},()=>new Array(size).fill(false));
+    const setFn=(row,col,value)=>{if(row>=0&&row<size&&col>=0&&col<size){matrix[row][col]=value?1:0;fn[row][col]=true;}};
+    const finder=(top,left)=>{
+      for(let dy=-1;dy<=7;dy++)for(let dx=-1;dx<=7;dx++){
+        const row=top+dy,col=left+dx;if(row<0||row>=size||col<0||col>=size)continue;
+        const inside=dy>=0&&dy<=6&&dx>=0&&dx<=6;
+        const dark=inside&&(dy===0||dy===6||dx===0||dx===6||(dy>=2&&dy<=4&&dx>=2&&dx<=4));
+        setFn(row,col,dark);
+      }
+    };
+    finder(0,0);finder(0,size-7);finder(size-7,0);
+    for(let i=8;i<size-8;i++){setFn(6,i,i%2===0);setFn(i,6,i%2===0);}
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)setFn(26+dy,26+dx,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+    const formatData=(1<<3)|0; // Error correction L, mask pattern 0.
+    let formatRemainder=formatData;
+    for(let i=0;i<10;i++)formatRemainder=(formatRemainder<<1)^((formatRemainder>>>9)*0x537);
+    const formatBits=((formatData<<10)|formatRemainder)^0x5412;
+    const formatBit=(i)=>((formatBits>>>i)&1)!==0;
+    // QR format information has two mirrored copies; coordinates follow the standard bit order.
+    // First copy: vertical along column 8, then horizontal along row 8.
+    for(let i=0;i<6;i++)setFn(i,8,formatBit(i));
+    setFn(7,8,formatBit(6));
+    setFn(8,8,formatBit(7));
+    setFn(8,7,formatBit(8));
+    for(let i=9;i<15;i++)setFn(8,14-i,formatBit(i));
+    // Mirrored copy: horizontal along row 8, then vertical along column 8.
+    for(let i=0;i<8;i++)setFn(8,size-1-i,formatBit(i));
+    for(let i=8;i<15;i++)setFn(size-15+i,8,formatBit(i));
+    setFn(size-8,8,true);
+    let bitIndex=0,row=size-1,up=true;
+    for(let right=size-1;right>=1;right-=2){
+      if(right===6)right=5;
+      while(true){
+        for(let offset=0;offset<2;offset++){
+          const col=right-offset;
+          if(!fn[row][col]){
+            let bit=bitIndex<codewords.length*8?((codewords[bitIndex>>>3]>>>(7-(bitIndex&7)))&1):0;
+            if((row+col)%2===0)bit^=1;
+            matrix[row][col]=bit;bitIndex++;
+          }
+        }
+        row+=up?-1:1;
+        if(row<0||row>=size){row+=up?1:-1;up=!up;break;}
+      }
+    }
+    const dark=[];
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(matrix[y][x]===1)dark.push("M"+(x+4)+" "+(y+4)+"h1v1h-1z");
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 41 41");svg.setAttribute("role","img");svg.setAttribute("aria-label","QR undangan terminal BERKAH POS");
+    svg.setAttribute("width","100%");svg.setAttribute("style","max-width:280px;background:#fff;shape-rendering:crispEdges");
+    const background=document.createElementNS("http://www.w3.org/2000/svg","rect");background.setAttribute("width","41");background.setAttribute("height","41");background.setAttribute("fill","#fff");
+    const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",dark.join(""));path.setAttribute("fill","#111");
+    svg.append(background,path);$("invitation-qr").replaceChildren(svg);
+  }
+  let activeInvitationId = null;
   $("invite-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    try { const value=await api("stores/"+encodeURIComponent($("store-id").value)+"/invitations",{method:"POST",body:JSON.stringify({displayLabel:$("device-label").value,role:$("device-role").value})}); $("invitation-output").textContent=value.invitationToken; $("invitation-output").classList.remove("hidden"); setStatus("Undangan dibuat. Kode hanya ditampilkan sekarang; simpan dengan aman."); }
-    catch(error){setStatus(error.message,true);}
+    try {
+      const value=await api("stores/"+encodeURIComponent($("store-id").value)+"/invitations",{
+        method:"POST",
+        body:JSON.stringify({displayLabel:$("device-label").value,role:$("device-role").value})
+      });
+      activeInvitationId=value.invitationId;
+      renderInvitationQr(value.qrPayload);
+      $("invitation-summary").textContent =
+        "Merchant: "+value.merchantLabel+"\nToko: "+value.storeLabel+"\nStore ID: "+value.storeId+
+        "\nNama terminal: "+value.deviceLabel+"\nPeran: "+value.role+
+        "\nBerlaku sampai: "+new Date(value.expiresAtEpochMillis).toLocaleString("id-ID");
+      $("invitation-output").classList.remove("hidden");
+      setStatus("QR undangan dibuat. Terminal tetap pending sampai disetujui Owner.");
+    } catch(error){setStatus(error.message,true);}
   });
+  $("revoke-invitation").addEventListener("click", async () => {
+    if (!activeInvitationId) return;
+    try {
+      await api("invitations/"+encodeURIComponent(activeInvitationId)+"/revoke",{method:"POST",body:"{}"});
+      activeInvitationId=null;
+      $("invitation-output").classList.add("hidden");
+      $("invitation-qr").replaceChildren();
+      setStatus("Undangan berhasil dibatalkan.");
+    } catch(error){setStatus(error.message,true);}
+  });
+  function loadDevices() {
+    return api("stores/"+encodeURIComponent($("devices-store-id").value));
+  }
   $("devices-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)); $("devices-output").textContent=JSON.stringify(value.devices,null,2); setStatus("Daftar perangkat dimuat."); }
+    try { await renderDevices(); setStatus("Daftar perangkat dimuat."); }
     catch(error){setStatus(error.message,true);}
   });
+  async function renderDevices() {
+    const value=await loadDevices();
+    const host=$("devices-output");
+    host.replaceChildren();
+    if (!value.devices.length) {
+      const empty=document.createElement("p");empty.className="small";empty.textContent="Belum ada perangkat terdaftar.";host.append(empty);return;
+    }
+    for (const device of value.devices) {
+      const card=document.createElement("article");card.className="device-row";
+      const heading=document.createElement("strong");heading.textContent=device.displayLabel+" · "+device.status;
+      const detail=document.createElement("p");detail.className="small";
+      detail.textContent=device.role+" · ID "+device.deviceId+" · Fingerprint …"+device.publicKeyFingerprintSuffix;
+      card.append(heading,detail);
+      if(device.status==="APPROVED"){
+        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut perangkat";
+        revoke.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/revoke",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses perangkat dicabut Owner.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        card.append(revoke);
+      }
+      if(device.status==="PENDING_APPROVAL"){
+        const approve=document.createElement("button");approve.type="button";approve.textContent="Setujui perangkat";
+        approve.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/approve",{method:"POST",body:"{}"});await renderDevices();setStatus("Persetujuan Owner tercatat. Terminal dapat meminta credential setelah membuktikan private key.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        const deny=document.createElement("button");deny.type="button";deny.className="secondary";deny.textContent="Tolak";
+        deny.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/deny",{method:"POST",body:"{}"});await renderDevices();setStatus("Pendaftaran perangkat ditolak.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        card.append(approve,deny);
+      }
+      host.append(card);
+    }
+  }
   $("audit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
@@ -161,10 +313,7 @@
       setStatus("Riwayat audit administratif dimuat.");
     } catch (error) { setStatus(error.message, true); }
   });
-  document.querySelectorAll("[data-device-action]").forEach(button => button.addEventListener("click", async () => {
-    try { const value=await api("devices/"+encodeURIComponent($("action-device-id").value)+"/"+button.dataset.deviceAction,{method:"POST",body:"{}"}); setStatus("Status perangkat: "+value.status); }
-    catch(error){setStatus(error.message,true);}
-  }));
+
   $("handover").addEventListener("click", async () => {
     try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)+"/authority/handover",{method:"POST",body:JSON.stringify({targetDeviceId:$("handover-device-id").value,expectedAuthorityEpoch:Number($("expected-epoch").value)})}); setStatus("Authority baru: "+value.authorityDeviceId+" · epoch "+value.authorityEpoch); }
     catch(error){setStatus(error.message,true);}
