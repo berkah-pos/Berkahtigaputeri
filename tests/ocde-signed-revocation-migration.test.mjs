@@ -48,9 +48,9 @@ function openDatabase({ trustVersion = 0, includeLegacyRevoked = false } = {}) {
         revoked_at_epoch_ms, updated_at_epoch_ms
       ) VALUES (
         'legacy-revoked-01', 'merchant-0001', 'store-000001', 'REVOKED',
-        'POS_REPLICA', 7, 'a'.repeat(32), 1, ?, 500, 500
+        'POS_REPLICA', 7, ?, 1, ?, 500, 500
       )
-    `).run("a".repeat(64));
+    `).run("a".repeat(32), "a".repeat(64));
   }
   const statements = migration.split(/;\\s*(?:\\r?\\n|$)/u);
   for (const [index, raw] of statements.entries()) {
