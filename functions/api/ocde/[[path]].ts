@@ -796,7 +796,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const keyRotation = await db.prepare(`
       SELECT id, rotation_status
       FROM ocde_device_key_rotations
-      WHERE device_id = ? ORDER BY created_at_epoch_ms DESC LIMIT 1
+      WHERE device_id = ? AND rotation_status <> 'CHALLENGE_ISSUED'
+      ORDER BY CASE WHEN rotation_status IN ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+        THEN 0 ELSE 1 END, created_at_epoch_ms DESC LIMIT 1
     `).bind(deviceId).first<{ id: string; rotation_status: string }>();
     return json({
       ok: true,
@@ -844,7 +846,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const duplicateKey = await db.prepare(`
       SELECT id FROM ocde_devices
       WHERE public_key_fingerprint_sha256 = ? AND id <> ?
-        AND status IN ('PENDING_APPROVAL', 'APPROVED')
       LIMIT 1
     `).bind(newFingerprint, deviceId).first<{ id: string }>();
     if (duplicateKey) return fail("Kunci pengganti sudah terikat ke perangkat lain.", 409);
@@ -884,7 +885,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const open = await db.prepare(`
       SELECT id, rotation_status FROM ocde_device_key_rotations
       WHERE device_id = ? AND rotation_status IN
-        ('CHALLENGE_ISSUED', 'PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+        ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
       ORDER BY created_at_epoch_ms DESC LIMIT 1
     `).bind(deviceId).first<{ id: string; rotation_status: string }>();
     if (open) {
@@ -967,14 +968,30 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return fail("Challenge rotasi tidak valid atau kedaluwarsa.", 409);
     }
 
-    const changed = await db.prepare(`
-      UPDATE ocde_device_key_rotations
-      SET rotation_status = 'PENDING_OWNER_APPROVAL', request_consumed_at_epoch_ms = ?,
-          updated_at_epoch_ms = ?
-      WHERE id = ? AND device_id = ? AND rotation_status = 'CHALLENGE_ISSUED'
-        AND request_expires_at_epoch_ms > ?
-        AND old_key_fingerprint_sha256 = ?
-    `).bind(now, now, rotationId, deviceId, now, device.public_key_fingerprint_sha256).run();
+    const competingRotation = await db.prepare(`
+      SELECT id FROM ocde_device_key_rotations
+      WHERE device_id = ? AND id <> ?
+        AND rotation_status IN ('PENDING_OWNER_APPROVAL', 'OWNER_APPROVED', 'PREPARED')
+      LIMIT 1
+    `).bind(deviceId, rotationId).first<{ id: string }>();
+    if (competingRotation) {
+      return json({ ok: false, status: "ROTATION_ALREADY_OPEN",
+        error: "Request rotasi lain sudah lolos dual proof dan sedang aktif." }, 409);
+    }
+    let changed;
+    try {
+      changed = await db.prepare(`
+        UPDATE ocde_device_key_rotations
+        SET rotation_status = 'PENDING_OWNER_APPROVAL', request_consumed_at_epoch_ms = ?,
+            updated_at_epoch_ms = ?
+        WHERE id = ? AND device_id = ? AND rotation_status = 'CHALLENGE_ISSUED'
+          AND request_expires_at_epoch_ms > ?
+          AND old_key_fingerprint_sha256 = ?
+      `).bind(now, now, rotationId, deviceId, now, device.public_key_fingerprint_sha256).run();
+    } catch {
+      return json({ ok: false, status: "ROTATION_ALREADY_OPEN",
+        error: "Request rotasi lain baru saja diaktifkan. Kunci lama tidak berubah." }, 409);
+    }
     if ((changed.meta?.changes ?? 0) !== 1) {
       const latest = await db.prepare("SELECT rotation_status FROM ocde_device_key_rotations WHERE id = ?")
         .bind(rotationId).first<{ rotation_status: string }>();
