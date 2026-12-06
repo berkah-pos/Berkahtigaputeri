@@ -8,7 +8,7 @@ This runbook records the manual infrastructure tasks required after the source P
 - D1 database dedicated to **administrative enrollment metadata only**.
 - Production and Preview Pages Functions bindings: `DB` -> the D1 database.
 - Issuer signing private key stored as a Cloudflare Pages secret, with public verification key pinned in Android.
-- Session/bootstrap secrets stored as Cloudflare secrets.
+- Bootstrap secret stored temporarily as a Cloudflare secret for the one-time first-admin setup; remove it immediately after successful bootstrap.
 - No operational merchant database, stock API, sales endpoint or relay.
 
 ## Provisioning order
