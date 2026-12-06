@@ -15,14 +15,26 @@ This runbook records manual infrastructure tasks required after source review. N
 ## Provisioning order
 
 1. Create a D1 database with an OCDE control-plane-only purpose.
-2. Apply migrations in order: `0001_ocde_control_plane.sql`, `0002_ocde_enrollment_security.sql`, `0003_ocde_owner_enrollment.sql`, and `0004_ocde_atomic_authority_approval.sql`. Migration 0003 creates `ocde_enrollment_claim_challenges` without a device FK because the claim challenge is created before the device row; status/credential challenges remain in the FK-bound `ocde_device_challenges`. Check the D1 migration ledger before applying; never reapply a migration blindly.
+2. Apply migrations in order: `0001_ocde_control_plane.sql`, `0002_ocde_enrollment_security.sql`, `0003_ocde_owner_enrollment.sql`, `0004_ocde_atomic_authority_approval.sql`, and `0005_ocde_credential_lifecycle.sql`. Migration 0003 creates `ocde_enrollment_claim_challenges` without a device FK because the claim challenge is created before the device row; status/credential challenges remain in the FK-bound `ocde_device_challenges`. Check the D1 migration ledger before applying; never reapply a migration blindly.
 3. Configure the `DB` binding in both Preview and Production Pages environments.
 4. Generate a P-256 issuer keypair in an approved secure environment. Store only the private JWK in Pages secret `OCDE_ISSUER_PRIVATE_JWK_JSON`. Publish the matching **public-only** JWK in Android repository variable `BTP_OCDE_ISSUER_PUBLIC_JWK`; it must not contain private component `d`. Set `BTP_OCDE_ISSUER_KEY_ID` and Pages `OCDE_ISSUER_KEY_ID` to the same identifier. Verify the pair using a signed test vector before issuing a distributable APK.
 5. Configure the first platform administrator using the one-time bootstrap secret. Remove the bootstrap secret after successful bootstrap and confirm the bootstrap endpoint fails closed.
 6. Configure the issuer private key and bootstrap secret independently for Preview and Production. The current opaque-session implementation does not consume a separate session-signing secret.
-7. Verify login, invitation issue/revoke/expiry, P-256 enrollment challenge/proof, single-use claim, Owner-only approve/deny/revoke, signed status polling, and JWS key/scope verification on Preview.
+7. Verify login, invitation issue/revoke/expiry, P-256 enrollment challenge/proof, single-use claim, Owner-only approve/deny/suspend/resume/revoke, seven-day ES256 credential issuance/rotation, five-minute signed trust snapshots, exact JWS key/scope/nonce verification, and trust-version invalidation on Preview.
 8. Ensure the Android APK uses the public JWK/key ID matching the selected environment. If the public key is absent or mismatched, the APK must remain fail-closed; Owner approval alone must not be displayed as an active credential.
 9. Deploy only through the existing Cloudflare Pages Git integration after PR review and merge authorization.
+
+
+## Phase 08 credential lifecycle
+
+- Device credentials are application-scoped ES256 JWS values (not X.509 certificates or TLS client certificates). Required claims bind issuer, audience, serial `jti`, merchant/store/device/installation, role, exact capability set, public-key fingerprint, credential version, authority epoch, challenge ID, challenge nonce hash, `iat`, `nbf` and `exp`.
+- Credential lifetime is 7 days. Re-issuance is a rotation: the issuer signs the candidate first, then performs a conditional database update of serial/version/JWS. A failed signer must not invalidate the currently stored credential.
+- Revocation/trust snapshots are issuer-signed ES256 JWS values scoped to merchant/store, authority epoch and monotonic `trust_version`, with the same-store device roster and a maximum 5-minute lifetime. They contain identity/authorization metadata only—not inventory or transaction data.
+- Android verifies the issuer signature against the pinned public-only JWK and binds initial receipt to the fresh server challenge/nonce. It stores the last-known trust version and uses `SystemClock.elapsedRealtime()` to age the cache; a cache older than 5 minutes, an expired snapshot, or a monotonic-clock reset after reboot fails closed for high-risk commands. Android wall-clock changes are not used to extend validity.
+- The Inventory Authority relay contract accepts only a newer, still-unexpired issuer-signed snapshot for the same store from the previously trusted Authority identity. The prior monotonic time anchor is bounded to 24 hours per boot; the incoming signed snapshot must still be within its own five-minute server validity. A relay cannot sign or extend a snapshot.
+- Current Phase 08 adds verification and a relay acceptance entry point. It does not add the LAN transport/broadcast adapter or atomically persist command sequence/nonce replay state in Room; those are required before claiming end-to-end rapid intra-store distribution. Until then, peers without a fresh accepted snapshot must fail closed for high-risk commands.
+- Owner suspension is a reversible metadata state backed by `suspended_at_epoch_ms`; resumption clears the prior credential serial so a fresh rotation is mandatory. Revocation remains permanent. An Inventory Authority must be handed over before suspend/revoke.
+- Provision and verify the issuer private JWK only as a Cloudflare secret; the Android build receives only a matching public JWK and key ID. Do not create test fixtures or artifacts containing a production private key.
 
 ## Security requirements
 
