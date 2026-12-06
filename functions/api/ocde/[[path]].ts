@@ -513,7 +513,8 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
         ]) && [
           "index_ocde_devices_store_revocation_version",
           "ocde_device_revocation_is_immutable",
-          "ocde_device_revocation_requires_statement_metadata"
+          "ocde_device_revocation_requires_statement_metadata",
+          "ocde_device_revocation_advances_store_trust"
         ].every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
@@ -1795,7 +1796,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
             revocation_version = ?, credential_jws = NULL,
             credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
-        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
+        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status IN ('APPROVED', 'SUSPENDED')
       `).bind(
         now, owner.id, requestedReason, now, store.trust_version + 1, now,
         deviceId, device.merchant_id, device.store_id
