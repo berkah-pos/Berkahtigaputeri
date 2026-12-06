@@ -90,7 +90,7 @@
         <div><label for="handover-device-id">Device ID tujuan handover</label><input id="handover-device-id" maxlength="128" /></div>
         <div><label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" /></div>
       </div>
-      <p class="small">Persetujuan dan penolakan tersedia pada baris perangkat berstatus pending. Pencabutan tersedia untuk perangkat approved. Semua aksi tetap diverifikasi oleh API Owner.</p>
+      <p class="small">Persetujuan dan penolakan tersedia untuk perangkat pending. Owner dapat menangguhkan, mengaktifkan kembali, atau mencabut perangkat. Inventory Authority harus di-handover sebelum ditangguhkan atau dicabut. Setiap perubahan trust memerlukan snapshot terbaru dan rotasi credential setelah aktivasi kembali.</p>
       <button type="button" id="handover">Handover Inventory Authority</button>
     </div>
     <div class="card">
@@ -282,12 +282,30 @@
       detail.textContent=device.role+" · ID "+device.deviceId+" · Fingerprint …"+device.publicKeyFingerprintSuffix;
       card.append(heading,detail);
       if(device.status==="APPROVED"){
-        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut perangkat";
+        const suspend=document.createElement("button");suspend.type="button";suspend.className="secondary";suspend.textContent="Tangguhkan akses";
+        suspend.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/suspend",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses terminal ditangguhkan. Trust version diperbarui; terminal harus menerima snapshot terbaru.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut permanen";
         revoke.addEventListener("click",async()=>{
           try{await api("devices/"+encodeURIComponent(device.deviceId)+"/revoke",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses perangkat dicabut Owner.");}
           catch(error){setStatus(error.message,true);}
         });
-        card.append(revoke);
+        card.append(suspend,revoke);
+      }
+      if(device.status==="SUSPENDED"){
+        const resume=document.createElement("button");resume.type="button";resume.textContent="Aktifkan kembali";
+        resume.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/resume",{method:"POST",body:"{}"});await renderDevices();setStatus("Terminal diaktifkan kembali. Credential lama tidak berlaku; terminal harus refresh status untuk rotasi credential.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut permanen";
+        revoke.addEventListener("click",async()=>{
+          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/revoke",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses terminal dicabut permanen.");}
+          catch(error){setStatus(error.message,true);}
+        });
+        card.append(resume,revoke);
       }
       if(device.status==="PENDING_APPROVAL"){
         const approve=document.createElement("button");approve.type="button";approve.textContent="Setujui perangkat";
