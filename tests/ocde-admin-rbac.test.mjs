@@ -1153,3 +1153,154 @@ test("Application Owner key-rotation decision fails if the device becomes suspen
   assert.equal(DB.rotations.get("rotation-a").rotation_status, "PENDING_OWNER_APPROVAL");
   assert.ok(DB.devices.get("device-a").suspended_at_epoch_ms > 0);
 });
+
+
+test("Tenant action allowlist is exact and remains separate from PLATFORM_ADMIN", () => {
+  const tenantReadActions = ["READ_INVENTORY", "READ_TRANSACTIONS"];
+  const platformAdminActions = ["READ_STATUS", "VIEW_AUDIT", "OWNER_ADMIN"];
+  const otherKnownOrUnsupportedActions = [
+    "READ", "READ_ALL", "READ_DATA", "READ_OPERATIONAL_DATA",
+    "READ_DEVICE_REGISTRY", "READ_EMPLOYEE_SESSION", "READ_EMPLOYEE_SCREEN",
+    "CAPTURE_SCREENSHOT", "VIEW_AUDIT", "CREATE_MERCHANT", "CREATE_STORE",
+    "CREATE_INVITATION", "REVOKE_INVITATION", "APPROVE_DEVICE", "DENY_DEVICE",
+    "RENAME_DEVICE", "ASSIGN_REPLICA", "SUSPEND_DEVICE", "RESUME_DEVICE",
+    "REVOKE_DEVICE", "APPROVE_KEY_ROTATION", "DENY_KEY_ROTATION",
+    "AUTHORITY_HANDOVER", "TRUST_ADMINISTRATION", "MANAGE_CREDENTIALS",
+    "MANAGE_USERS", "MANAGE_ROLES", "CHANGE_SETTINGS", "REMOTE_CONTROL",
+    "WRITE_INVENTORY", "WRITE_TRANSACTIONS", "DELETE_TRANSACTIONS",
+    "EXPORT_DATA", "UNKNOWN_ACTION", "__proto__", "constructor", "toString", ""
+  ];
+
+  for (const membershipRole of ["OWNER", "MANAGER"]) {
+    for (const action of tenantReadActions) {
+      assert.equal(canAccessMerchantAction("OWNER", membershipRole, action), true,
+        membershipRole + " must be allowed " + action);
+    }
+    for (const action of [...platformAdminActions, ...otherKnownOrUnsupportedActions]) {
+      assert.equal(canAccessMerchantAction("OWNER", membershipRole, action), false,
+        membershipRole + " must be denied " + action);
+    }
+  }
+
+  for (const invalidMembershipRole of [
+    null, undefined, "", "READ_ONLY_ADMIN", "PLATFORM_ADMIN", "FUTURE_ROLE",
+    "__proto__", "constructor", "toString"
+  ]) {
+    for (const action of tenantReadActions) {
+      assert.equal(canAccessMerchantAction("OWNER", invalidMembershipRole, action), false,
+        String(invalidMembershipRole) + " must be denied " + action);
+    }
+  }
+
+  for (const invalidAccountRole of [
+    "MANAGER", "READ_ONLY_ADMIN", "FUTURE_ROLE", "", null, undefined,
+    "__proto__", "constructor", "toString"
+  ]) {
+    for (const membershipRole of ["OWNER", "MANAGER"]) {
+      for (const action of tenantReadActions) {
+        assert.equal(canAccessMerchantAction(invalidAccountRole, membershipRole, action), false,
+          String(invalidAccountRole) + " must be denied " + action);
+      }
+    }
+  }
+
+  for (const action of platformAdminActions) {
+    assert.equal(canAccessMerchantAction("PLATFORM_ADMIN", null, action), true,
+      "PLATFORM_ADMIN retains " + action);
+  }
+  for (const action of [...tenantReadActions, ...otherKnownOrUnsupportedActions]) {
+    assert.equal(canAccessMerchantAction("PLATFORM_ADMIN", null, action), false,
+      "PLATFORM_ADMIN must not inherit " + action);
+  }
+});
+
+test("Exactly one membership is the only accepted membership cardinality", () => {
+  assert.equal(hasSingleTenantMembership(1), true);
+  for (const invalidCount of [
+    0, 2, 3, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1,
+    "1", null, undefined, 1n, {}, []
+  ]) {
+    assert.equal(hasSingleTenantMembership(invalidCount), false,
+      "membership count " + String(invalidCount) + " must fail closed");
+  }
+});
+
+test("Zero/multiple memberships and unknown or legacy account roles fail closed across human admin routes", async () => {
+  const invitationTokenHash = "z".repeat(43);
+  const cases = [
+    {
+      label: "zero memberships",
+      accountRole: "OWNER",
+      memberships: {}
+    },
+    {
+      label: "multiple memberships",
+      accountRole: "OWNER",
+      memberships: {
+        "admin-1:merchant-a": "OWNER",
+        "admin-1:merchant-b": "MANAGER"
+      }
+    },
+    {
+      label: "legacy account role",
+      accountRole: "READ_ONLY_ADMIN",
+      memberships: { "admin-1:merchant-a": "OWNER" }
+    },
+    {
+      label: "unknown account role",
+      accountRole: "FUTURE_ACCOUNT_ROLE",
+      memberships: { "admin-1:merchant-a": "OWNER" }
+    },
+    {
+      label: "legacy membership role",
+      accountRole: "OWNER",
+      memberships: { "admin-1:merchant-a": "READ_ONLY_ADMIN" }
+    },
+    {
+      label: "unknown membership role",
+      accountRole: "OWNER",
+      memberships: { "admin-1:merchant-a": "FUTURE_MEMBERSHIP_ROLE" }
+    }
+  ];
+
+  for (const scenario of cases) {
+    const { env, DB } = makeEnv(scenario);
+    DB.invitations.set(invitationTokenHash, {
+      merchant_id: "merchant-a",
+      store_id: "store-a",
+      status: "ISSUED",
+      expires_at_epoch_ms: Date.now() + 60_000
+    });
+    DB.devices.get("device-a").status = "APPROVED";
+    const before = DB.writes.length;
+
+    const attempts = [
+      ["merchants", { method: "GET" }],
+      ["merchants/merchant-a/stores", { method: "GET" }],
+      ["stores/store-a", { method: "GET" }],
+      ["stores/store-a/audit", { method: "GET" }],
+      ["merchants", { method: "POST", body: { displayName: "Forged tenant" } }],
+      ["stores", { method: "POST", body: { merchantId: "merchant-b", displayName: "Forged store" } }],
+      ["stores/store-a/invitations", {
+        method: "POST", body: { displayLabel: "Forged terminal", role: "POS_REPLICA" }
+      }],
+      ["devices/device-a/approve", { method: "POST", body: {} }],
+      ["stores/store-a/authority/handover", {
+        method: "POST", body: { targetDeviceId: "device-b", expectedAuthorityEpoch: 1 }
+      }],
+      ["invitations/" + invitationTokenHash + "/revoke", { method: "POST", body: {} }]
+    ];
+
+    for (const [route, options] of attempts) {
+      const result = await invoke(env, route, options);
+      assert.equal(result.response.status, 404, scenario.label + ": " + route);
+      assert.equal(result.payload.ok, false, scenario.label + ": " + route);
+    }
+    assert.equal(DB.writes.length, before, scenario.label + " must not produce writes");
+    assert.equal(DB.devices.get("device-a").status, "APPROVED",
+      scenario.label + " must not mutate device state");
+    assert.equal(DB.invitations.get(invitationTokenHash).status, "ISSUED",
+      scenario.label + " must not revoke invitations");
+  }
+});
