@@ -24,6 +24,8 @@ The platform-level **Application Owner** is the only human role allowed to admin
 
 The current website branch has no operational inventory or transaction data tables, read routes, or approved source/synchronization contract. Its OCDE health response explicitly reports `operationalDataStored: false`. The two tenant read permissions are defined, but the corresponding read-only business portal is not functional yet.
 
+The current API also has no dedicated tenant-user provisioning route: bootstrap creates only the initial platform administrator, and merchant creation adds a membership to the authenticated Application Owner account. The single-tenant guard limits an existing restricted account to one membership, but does not issue separate Store Owner/Store Manager credentials. Dedicated account provisioning and recovery remain open and must not reuse or expose the Application Owner account.
+
 No remote stock/transaction storage, sync mechanism, backend redesign, Android change, or third-party trust dependency was added. A compatible operational-data source must be explicitly approved before the two data views can be implemented. This blocker must not be masked by presenting device registry metadata as business data.
 
 ## Validation and operational boundaries
