@@ -48,6 +48,7 @@ class FakeD1 {
     this.reads = [];
     this.batches = 0;
     this.rotations = new Map();
+    this.rotationDecisionRace = false;
     this.invitations = new Map();
     this.stores = new Map([
       ["store-a", { id: "store-a", merchant_id: "merchant-a", display_name: "Toko A", merchant_display_name: "Merchant A", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }],
@@ -207,9 +208,29 @@ class FakeD1 {
       return { success: true, meta: { changes: 1 } };
     }
     if (normalized.startsWith("UPDATE ocde_device_key_rotations SET rotation_status = ?")) {
-      const [status, , , , rotationId, deviceId] = values;
+      const [
+        status, , , , rotationId, deviceId, merchantId, storeId,
+        installationId, oldFingerprint, currentDeviceId, currentMerchantId,
+        currentStoreId, currentInstallationId, currentFingerprint
+      ] = values;
       const rotation = this.rotations.get(rotationId);
-      if (!rotation || rotation.device_id !== deviceId || rotation.rotation_status !== "PENDING_OWNER_APPROVAL") {
+      const device = this.devices.get(deviceId);
+      if (this.rotationDecisionRace && device) {
+        device.suspended_at_epoch_ms = Date.now();
+        this.rotationDecisionRace = false;
+      }
+      if (!rotation || rotation.device_id !== deviceId ||
+          rotation.rotation_status !== "PENDING_OWNER_APPROVAL" ||
+          rotation.merchant_id !== merchantId || rotation.store_id !== storeId ||
+          rotation.installation_id !== installationId ||
+          rotation.old_key_fingerprint_sha256 !== oldFingerprint ||
+          currentDeviceId !== deviceId || currentMerchantId !== merchantId ||
+          currentStoreId !== storeId || currentInstallationId !== installationId ||
+          currentFingerprint !== oldFingerprint ||
+          !device || device.merchant_id !== merchantId || device.store_id !== storeId ||
+          device.status !== "APPROVED" || device.suspended_at_epoch_ms !== null ||
+          device.installation_id !== installationId ||
+          device.public_key_fingerprint_sha256 !== oldFingerprint) {
         return { success: true, meta: { changes: 0 } };
       }
       rotation.rotation_status = status;
@@ -644,6 +665,8 @@ test("key rotation Owner decision records a schema-valid ADMIN audit actor", asy
     id: "rotation-a",
     device_id: "device-a",
     installation_id: "installation-a",
+    merchant_id: "merchant-a",
+    store_id: "store-a",
     rotation_status: "PENDING_OWNER_APPROVAL",
     old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
   });
@@ -669,6 +692,8 @@ test("Owner cannot decide a key rotation belonging to another merchant", async (
     id: "rotation-b",
     device_id: "device-b",
     installation_id: "installation-b",
+    merchant_id: "merchant-b",
+    store_id: "store-b",
     rotation_status: "PENDING_OWNER_APPROVAL",
     old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
   });
@@ -690,6 +715,8 @@ test("Manager cannot approve or deny key rotations", async () => {
     id: "rotation-a",
     device_id: "device-a",
     installation_id: "installation-a",
+    merchant_id: "merchant-a",
+    store_id: "store-a",
     rotation_status: "PENDING_OWNER_APPROVAL",
     old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
   });
@@ -885,6 +912,8 @@ test("foreign-merchant and nonexistent protected resources return indistinguisha
     id: "rotation-b",
     device_id: "device-b",
     installation_id: "installation-b",
+    merchant_id: "merchant-b",
+    store_id: "store-b",
     rotation_status: "PENDING_OWNER_APPROVAL",
     old_key_fingerprint_sha256: DB.devices.get("device-b").public_key_fingerprint_sha256
   });
@@ -932,4 +961,27 @@ test("administrative audit read selects metadata only and never returns details_
   assert.ok(auditRead);
   assert.doesNotMatch(auditRead.sql, /details_json|private_key|credential_jws|public_key_spki_b64/i);
   assert.doesNotMatch(JSON.stringify(result.payload), /details_json|private_key|credential_jws|public_key_spki_b64/i);
+});
+
+test("Owner key-rotation decision fails if the device becomes suspended before the conditional write", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-a");
+  device.status = "APPROVED";
+  DB.rotations.set("rotation-a", {
+    id: "rotation-a",
+    device_id: "device-a",
+    installation_id: device.installation_id,
+    merchant_id: device.merchant_id,
+    store_id: device.store_id,
+    rotation_status: "PENDING_OWNER_APPROVAL",
+    old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
+  });
+  DB.rotationDecisionRace = true;
+
+  const result = await invoke(env, "devices/device-a/key-rotation/rotation-a/approve", {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(DB.rotations.get("rotation-a").rotation_status, "PENDING_OWNER_APPROVAL");
+  assert.ok(DB.devices.get("device-a").suspended_at_epoch_ms > 0);
 });
