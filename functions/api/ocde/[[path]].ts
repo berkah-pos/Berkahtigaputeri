@@ -1620,7 +1620,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({ ok: true }, 200, headers);
   }
 
-  if (parts[0] === "merchants" && method === "GET") {
+  if (parts[0] === "merchants" && parts.length === 1 && method === "GET") {
     const rows = session.role === "PLATFORM_ADMIN"
       ? await db.prepare("SELECT id, display_name, status, created_at_epoch_ms FROM ocde_merchants ORDER BY display_name").all<Record<string, unknown>>()
       : await db.prepare(`
