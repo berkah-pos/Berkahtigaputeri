@@ -167,7 +167,8 @@ test("migration 0010 applies a complete Authority handover and invalidates both 
     const store = db.prepare(
       "SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?"
     ).get("store-00000001");
-    assert.deepEqual(store, { authority_device_id: "device-replica-0001", authority_epoch: 2 });
+    assert.equal(store.authority_device_id, "device-replica-0001");
+    assert.equal(store.authority_epoch, 2);
 
     const devices = db.prepare(`
       SELECT id, device_role, authority_epoch, credential_jws,
@@ -238,7 +239,8 @@ test("migration 0010 rejects suspended or stale-epoch replica targets without ch
     const store = db.prepare(
       "SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?"
     ).get("store-00000001");
-    assert.deepEqual(store, { authority_device_id: "device-authority-02", authority_epoch: 1 });
+    assert.equal(store.authority_device_id, "device-authority-02");
+    assert.equal(store.authority_epoch, 1);
     assert.equal(
       db.prepare("SELECT device_role FROM ocde_devices WHERE id = ?")
         .get("device-authority-02").device_role,
