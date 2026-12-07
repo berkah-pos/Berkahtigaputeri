@@ -1939,7 +1939,30 @@ async function handle(request: Request, env: Env): Promise<Response> {
             authority_epoch = (SELECT authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?),
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'PENDING_APPROVAL'
-      `).bind(now, owner.id, device.store_id, device.merchant_id, now, deviceId, device.merchant_id, device.store_id).run();
+          AND device_role = ?
+          AND EXISTS (
+            SELECT 1 FROM ocde_stores s
+            WHERE s.id = ? AND s.merchant_id = ?
+              AND (
+                (? = 'INVENTORY_AUTHORITY' AND s.authority_device_id IS NULL)
+                OR (
+                  ? = 'POS_REPLICA' AND EXISTS (
+                    SELECT 1 FROM ocde_devices active_authority
+                    WHERE active_authority.id = s.authority_device_id
+                      AND active_authority.merchant_id = s.merchant_id
+                      AND active_authority.store_id = s.id
+                      AND active_authority.status = 'APPROVED'
+                      AND active_authority.device_role = 'INVENTORY_AUTHORITY'
+                      AND active_authority.suspended_at_epoch_ms IS NULL
+                  )
+                )
+              )
+          )
+      `).bind(
+        now, owner.id, device.store_id, device.merchant_id, now,
+        deviceId, device.merchant_id, device.store_id, device.device_role,
+        device.store_id, device.merchant_id, device.device_role, device.device_role
+      ).run();
       if ((approved.meta?.changes ?? 0) !== 1) {
         return fail("Persetujuan berkonflik. Perangkat sudah diproses oleh tindakan Owner lain.", 409);
       }
