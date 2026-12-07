@@ -8,6 +8,7 @@ export const TRUST_SNAPSHOT_TTL_SECONDS = 5 * 60;
 export const MAX_TRUSTED_DEVICES = 128;
 export const REVOCATION_REASON_CODES = new Set([
   "OWNER_REVOKED_TERMINAL",
+  "OWNER_SUSPENDED_TERMINAL",
   "DEVICE_LOST",
   "DEVICE_REPLACED",
   "SECURITY_COMPROMISE",
@@ -176,8 +177,54 @@ export async function createDeviceCredentialClaims({
   };
 }
 
+export function createRevocationStatementClaims({
+  device, store, statementId, reasonCode, revocationVersion, credentialAuthorityEpoch,
+  effectiveAtEpochMillis, nowSeconds
+}) {
+  if (!device || !store || !statementId ||
+      !Number.isSafeInteger(revocationVersion) || revocationVersion < 1 ||
+      revocationVersion > store.trust_version ||
+      !Number.isSafeInteger(credentialAuthorityEpoch) || credentialAuthorityEpoch < 0 ||
+      credentialAuthorityEpoch > store.authority_epoch ||
+      !Number.isSafeInteger(effectiveAtEpochMillis) || effectiveAtEpochMillis < 0 ||
+      !Number.isSafeInteger(nowSeconds) || nowSeconds < Math.floor(effectiveAtEpochMillis / 1000)) {
+    throw new Error("Revocation statement context is incomplete or out of range.");
+  }
+  const status = effectiveDeviceStatus(device);
+  const reasonIsValid = status === "REVOKED"
+    ? REVOCATION_REASON_CODES.has(reasonCode) && reasonCode !== "OWNER_SUSPENDED_TERMINAL"
+    : status === "SUSPENDED" && reasonCode === "OWNER_SUSPENDED_TERMINAL";
+  if (!reasonIsValid || !device.installation_id ||
+      typeof device.credential_serial !== "string" ||
+      !/^[A-Za-z0-9_-]{32,64}$/.test(device.credential_serial) ||
+      !/^[a-f0-9]{64}$/.test(device.public_key_fingerprint_sha256 ?? "")) {
+    throw new Error("Revocation statement does not match an identity-bound suspended/revoked device.");
+  }
+  return {
+    iss: "https://berkahtigaputeri.co.id",
+    aud: "berkah-pos-revocation-statement",
+    sub: device.id,
+    jti: statementId,
+    merchant_id: device.merchant_id,
+    store_id: device.store_id,
+    device_id: device.id,
+    installation_id: device.installation_id,
+    credential_serial: device.credential_serial,
+    device_key_sha256: device.public_key_fingerprint_sha256,
+    revocation_status: status,
+    reason_code: reasonCode,
+    revocation_version: revocationVersion,
+    authority_epoch: store.authority_epoch,
+    credential_authority_epoch: credentialAuthorityEpoch,
+    protocol_version: 1,
+    effective_at: Math.floor(effectiveAtEpochMillis / 1000),
+    iat: nowSeconds,
+    nbf: Math.floor(effectiveAtEpochMillis / 1000)
+  };
+}
+
 export function createTrustSnapshotClaims({
-  requester, store, devices, challengeId, nonceHash, nowSeconds
+  requester, store, devices, challengeId, nonceHash, nowSeconds, revocationStatements = []
 }) {
   if (!requester || !store || !challengeId || !nonceHash) {
     throw new Error("Trust snapshot request context is incomplete.");
@@ -247,6 +294,8 @@ export function createTrustSnapshotClaims({
     authority_device_id: authorityId,
     authority_epoch: store.authority_epoch,
     trust_version: store.trust_version,
+    revocation_version: store.trust_version,
+    revocation_statements: revocationStatements,
     protocol_version: 1,
     iat: nowSeconds,
     nbf: nowSeconds,
