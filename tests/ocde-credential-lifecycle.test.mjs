@@ -4,11 +4,15 @@ import { webcrypto } from "node:crypto";
 import {
   DEVICE_CREDENTIAL_AUDIENCE,
   TRUST_SNAPSHOT_AUDIENCE,
+  REVOCATION_REASON_CODES,
   createDeviceCredentialClaims,
   createRevocationStatementClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
   isCredentialAuthorizedBySnapshot,
+  isCredentialRenewalDue,
+  canReturnIdempotentCredentialRetry,
+  publicKeyFingerprintSha256Hex,
   signEs256Jws
 } from "../functions/api/ocde/credential-lifecycle.mjs";
 
@@ -48,7 +52,7 @@ function sampleDevice(overrides = {}) {
     suspended_at_epoch_ms: null,
     device_role: "POS_REPLICA",
     authority_epoch: 7,
-    public_key_fingerprint_sha256: "fingerprint-abc123",
+    public_key_fingerprint_sha256: "a".repeat(64),
     credential_serial: "serial-0000001",
     credential_version: 1,
     ...overrides
@@ -74,7 +78,10 @@ test("issued credential is issuer-signed, short-lived, key-bound and role-capabi
     challengeId: "challenge-000001",
     nonceHash: "nonce-hash-000001",
     nowSeconds: now,
-    credentialVersion: device.credential_version
+    credentialVersion: device.credential_version,
+    // Untrusted caller-supplied role/capabilities must not override the enrollment record.
+    requestedRole: "INVENTORY_AUTHORITY",
+    requestedCapabilities: ["WRITE_CANONICAL_STOCK", "ACCEPT_STOCK_COMMANDS"]
   });
   const jws = await signEs256Jws({
     privateJwkJson: JSON.stringify(issuer.privateJwk),
@@ -96,6 +103,7 @@ test("issued credential is issuer-signed, short-lived, key-bound and role-capabi
   assert.equal(payload.authority_epoch, 7);
   assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60);
   assert.deepEqual(payload.capabilities, ["READ_CATALOG", "READ_STOCK_PROJECTION", "SUBMIT_STOCK_COMMAND"]);
+  assert.equal(payload.device_role, "POS_REPLICA");
 });
 
 test("issuer refuses to issue for pending, suspended, or revoked devices", async () => {
@@ -123,7 +131,7 @@ test("trust snapshot is issuer-signed, scoped and includes only bounded identity
     id: "authority-00001",
     device_role: "INVENTORY_AUTHORITY",
     credential_serial: "authority-serial",
-    public_key_fingerprint_sha256: "authority-fingerprint"
+    public_key_fingerprint_sha256: "b".repeat(64)
   });
   const replica = sampleDevice();
   const claims = createTrustSnapshotClaims({
@@ -154,69 +162,154 @@ test("trust snapshot is issuer-signed, scoped and includes only bounded identity
   assert.equal("sales" in payload, false);
 });
 
-test("canonical revocation statement is issuer-signed and binds scope, serial, key and monotonic version", async () => {
+test("trust snapshot embeds a separately issuer-signed revocation statement bound to identity and monotonic version", async () => {
   const issuer = await makeIssuer();
-  const device = sampleDevice({
-    status: "REVOKED",
-    credential_serial: "credential-serial-00000000000001",
-    public_key_fingerprint_sha256: "device-spki-sha256",
-    authority_epoch: 7
+  const now = 1_800_000_000;
+  const authority = sampleDevice({
+    id: "authority-00001",
+    device_role: "INVENTORY_AUTHORITY",
+    credential_serial: "a".repeat(32),
+    public_key_fingerprint_sha256: "b".repeat(64)
   });
-  const claims = createRevocationStatementClaims({
-    device,
-    store: sampleStore({ authority_epoch: 7, trust_version: 12 }),
-    statementId: "revocation-statement-00000001",
-    reasonCode: "OWNER_REVOKED_TERMINAL",
-    revocationVersion: 11,
-    credentialAuthorityEpoch: 6,
-    effectiveAtEpochMillis: 1_800_000_000_000,
-    nowSeconds: 1_800_000_005
+  const revoked = sampleDevice({
+    status: "REVOKED",
+    credential_serial: "c".repeat(32),
+    credential_version: 4,
+    revocation_reason_code: "DEVICE_LOST",
+    revocation_version: 13,
+    revocation_effective_at_epoch_ms: now * 1000,
+    revoked_at_epoch_ms: now * 1000
+  });
+  const store = sampleStore({ trust_version: 13 });
+  const statementClaims = createRevocationStatementClaims({
+    device: revoked,
+    store,
+    statementId: "revocation-statement-0001",
+    reasonCode: "DEVICE_LOST",
+    revocationVersion: 13,
+    credentialAuthorityEpoch: 7,
+    effectiveAtEpochMillis: now * 1000,
+    nowSeconds: now
+  });
+  const revocationJws = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "ocde-revocation-statement+jwt",
+    claims: statementClaims
+  });
+  const claims = createTrustSnapshotClaims({
+    requester: authority,
+    store,
+    devices: [authority, revoked],
+    challengeId: "status-challenge-002",
+    nonceHash: "status-nonce-hash-2",
+    nowSeconds: now,
+    revocationStatements: [revocationJws]
   });
   const jws = await signEs256Jws({
     privateJwkJson: JSON.stringify(issuer.privateJwk),
     keyId: "ocde-issuer-test",
-    typ: "ocde-revocation-statement+jwt",
+    typ: "ocde-trust-snapshot+jwt",
     claims
   });
   assert.equal(await verifyJws(jws, issuer.pair.publicKey), true);
-  const [headerPart, payloadPart] = jws.split(".");
-  const header = decode(headerPart);
-  const payload = decode(payloadPart);
-  assert.equal(header.typ, "ocde-revocation-statement+jwt");
-  assert.equal(header.kid, "ocde-issuer-test");
-  assert.equal(payload.aud, "berkah-pos-revocation-statement");
-  assert.equal(payload.merchant_id, device.merchant_id);
-  assert.equal(payload.store_id, device.store_id);
-  assert.equal(payload.device_id, device.id);
-  assert.equal(payload.installation_id, device.installation_id);
-  assert.equal(payload.credential_serial, device.credential_serial);
-  assert.equal(payload.device_key_sha256, device.public_key_fingerprint_sha256);
-  assert.equal(payload.revocation_status, "REVOKED");
-  assert.equal(payload.reason_code, "OWNER_REVOKED_TERMINAL");
-  assert.equal(payload.revocation_version, 11);
-  assert.equal(payload.authority_epoch, 7);
-  assert.equal(payload.credential_authority_epoch, 6);
-  assert.equal(payload.effective_at, 1_800_000_000);
-  assert.throws(() => createRevocationStatementClaims({
-    device,
-    store: sampleStore(),
-    statementId: "revocation-statement-00000002",
+  assert.equal(await verifyJws(revocationJws, issuer.pair.publicKey), true);
+  const payload = decode(jws.split(".")[1]);
+  const statement = decode(revocationJws.split(".")[1]);
+  const entry = payload.devices.find((item) => item.device_id === revoked.id);
+  assert.equal(payload.iss, ISSUER);
+  assert.ok(payload.jti);
+  assert.equal(payload.merchant_id, revoked.merchant_id);
+  assert.equal(payload.store_id, revoked.store_id);
+  assert.equal(payload.authority_epoch, revoked.authority_epoch);
+  assert.equal(payload.trust_version, 13);
+  assert.equal(payload.revocation_version, 13);
+  assert.deepEqual(payload.revocation_statements, [revocationJws]);
+  assert.equal(entry.status, "REVOKED");
+  assert.equal(entry.credential_serial, revoked.credential_serial);
+  assert.equal(entry.device_key_sha256, revoked.public_key_fingerprint_sha256);
+  assert.equal(entry.revocation_reason_code, "DEVICE_LOST");
+  assert.equal(entry.revocation_version, 13);
+  assert.equal(entry.revocation_effective_at_epoch_seconds, now);
+  assert.equal(statement.aud, "berkah-pos-revocation-statement");
+  assert.equal(statement.device_id, revoked.id);
+  assert.equal(statement.installation_id, revoked.installation_id);
+  assert.equal(statement.credential_serial, revoked.credential_serial);
+  assert.equal(statement.device_key_sha256, revoked.public_key_fingerprint_sha256);
+  assert.equal(statement.reason_code, "DEVICE_LOST");
+  assert.equal(statement.revocation_version, 13);
+  assert.equal(statement.credential_authority_epoch, 7);
+  assert.equal(statement.effective_at, now);
+});
+
+test("suspended-device revocation statement uses the fixed Owner suspension reason", () => {
+  const now = 1_800_000_000;
+  const suspended = sampleDevice({
+    suspended_at_epoch_ms: now * 1000,
+    credential_serial: "s".repeat(32)
+  });
+  const claims = createRevocationStatementClaims({
+    device: suspended,
+    store: sampleStore({ trust_version: 13 }),
+    statementId: "suspension-statement-0001",
     reasonCode: "OWNER_SUSPENDED_TERMINAL",
-    revocationVersion: 11,
-    credentialAuthorityEpoch: 6,
-    effectiveAtEpochMillis: 1_800_000_000_000,
-    nowSeconds: 1_800_000_005
-  }));
-  assert.throws(() => createRevocationStatementClaims({
-    device,
-    store: sampleStore(),
-    statementId: "revocation-statement-00000003",
-    reasonCode: "OWNER_REVOKED_TERMINAL",
     revocationVersion: 13,
-    credentialAuthorityEpoch: 6,
-    effectiveAtEpochMillis: 1_800_000_000_000,
-    nowSeconds: 1_800_000_005
+    credentialAuthorityEpoch: 7,
+    effectiveAtEpochMillis: now * 1000,
+    nowSeconds: now
+  });
+  assert.equal(claims.revocation_status, "SUSPENDED");
+  assert.equal(claims.reason_code, "OWNER_SUSPENDED_TERMINAL");
+  assert.equal(claims.revocation_version, 13);
+  assert.equal(claims.credential_authority_epoch, 7);
+  assert.throws(() => createRevocationStatementClaims({
+    device: suspended,
+    store: sampleStore({ trust_version: 13 }),
+    statementId: "suspension-statement-0002",
+    reasonCode: "DEVICE_LOST",
+    revocationVersion: 13,
+    credentialAuthorityEpoch: 7,
+    effectiveAtEpochMillis: now * 1000,
+    nowSeconds: now
   }));
+});
+
+test("trust snapshot refuses incomplete or conflicting revocation metadata", () => {
+  const now = 1_800_000_000;
+  const authority = sampleDevice({
+    id: "authority-00001",
+    device_role: "INVENTORY_AUTHORITY",
+    credential_serial: "a".repeat(32),
+    public_key_fingerprint_sha256: "b".repeat(64)
+  });
+  const base = sampleDevice({
+    status: "REVOKED",
+    credential_serial: "c".repeat(32),
+    credential_version: 2,
+    revocation_reason_code: "DEVICE_LOST",
+    revocation_version: 13,
+    revocation_effective_at_epoch_ms: now * 1000
+  });
+  const invalid = [
+    { ...base, revocation_reason_code: "FREE_TEXT" },
+    { ...base, revocation_version: 0 },
+    { ...base, revocation_version: 14 },
+    { ...base, revocation_effective_at_epoch_ms: null },
+    { ...base, public_key_fingerprint_sha256: "bad" },
+    { ...base, credential_serial: null }
+  ];
+  for (const device of invalid) {
+    assert.throws(() => createTrustSnapshotClaims({
+      requester: authority,
+      store: sampleStore({ trust_version: 13 }),
+      devices: [authority, device],
+      challengeId: "status-challenge-003",
+      nonceHash: "status-nonce-hash-3",
+      nowSeconds: now
+    }));
+  }
+  assert.equal(REVOCATION_REASON_CODES.has("DEVICE_LOST"), true);
+  assert.equal(REVOCATION_REASON_CODES.has("FREE_TEXT"), false);
 });
 
 test("forged or modified token fails issuer signature verification", async () => {
@@ -323,6 +416,95 @@ test("trust snapshot creation rejects duplicate active authority and oversized r
     nonceHash: "nonce-hash",
     nowSeconds: 1_800_000_000
   }));
+});
+
+
+test("public key SPKI fingerprint is canonical lowercase SHA-256 hex", async () => {
+  const keyPair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
+  );
+  const spki = new Uint8Array(await crypto.subtle.exportKey("spki", keyPair.publicKey));
+  const fingerprint = await publicKeyFingerprintSha256Hex(spki);
+  assert.match(fingerprint, /^[0-9a-f]{64}$/);
+  assert.equal(fingerprint.length, 64);
+});
+
+test("credential renewal opens only inside the 24-hour expiry window", () => {
+  const now = 1_800_000_000;
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: now + 24 * 60 * 60 + 1,
+    nowSeconds: now
+  }), false);
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: now + 24 * 60 * 60,
+    nowSeconds: now
+  }), true);
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: now - 1,
+    nowSeconds: now
+  }), true);
+  assert.equal(isCredentialRenewalDue({
+    credentialExpiresAtEpochSeconds: Number.NaN,
+    nowSeconds: now
+  }), true);
+});
+
+test("credential retry survives challenge expiry only for the exact current approved and unexpired serial", () => {
+  const now = 1_800_000_000;
+  const device = sampleDevice({
+    credential_jws: "issuer.signed.current-credential",
+    credential_challenge_id: "challenge-000001",
+    credential_expires_at_epoch_seconds: now + 3_600
+  });
+  const challenge = {
+    id: "challenge-000001",
+    device_id: device.id,
+    installation_id: device.installation_id,
+    purpose: "CREDENTIAL",
+    expires_at_epoch_ms: (now + 120) * 1000,
+    consumed_at_epoch_ms: now * 1000 - 1
+  };
+  const input = {
+    device, challenge, challengeId: challenge.id,
+    installationId: device.installation_id, nowSeconds: now
+  };
+  assert.equal(canReturnIdempotentCredentialRetry(input), true);
+  // The consumed challenge may be retried after its 2-minute TTL when the exact
+  // current credential is still active; this recovers a response lost to process death.
+  const afterChallengeTtl = {
+    ...input,
+    nowSeconds: now + 180,
+    device: { ...device, credential_expires_at_epoch_seconds: now + 3_600 },
+    challenge: { ...challenge, expires_at_epoch_ms: (now + 120) * 1000 }
+  };
+  assert.equal(canReturnIdempotentCredentialRetry(afterChallengeTtl), true);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, consumed_at_epoch_ms: (now + 1) * 1000 }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, consumed_at_epoch_ms: challenge.expires_at_epoch_ms + 1 }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challengeId: "challenge-foreign"
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, installationId: "install-foreign"
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, status: "REVOKED" }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, suspended_at_epoch_ms: now * 1000 }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, challenge: { ...challenge, consumed_at_epoch_ms: null }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, credential_challenge_id: "later-challenge" }
+  }), false);
+  assert.equal(canReturnIdempotentCredentialRetry({
+    ...input, device: { ...device, credential_expires_at_epoch_seconds: now }
+  }), false);
 });
 
 test("suspension remains a distinct effective state without changing legacy status enum", () => {

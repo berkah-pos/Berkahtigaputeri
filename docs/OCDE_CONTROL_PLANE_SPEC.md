@@ -54,11 +54,21 @@ The page may show device label, role, ID suffix, public-key fingerprint suffix, 
 6. Owner explicitly approves or denies the pending device through authenticated website administration. First Inventory Authority approval is protected by a SQLite trigger that atomically binds the store authority pointer and increments authority epoch; a racing approval aborts.
 7. Only an approved, non-suspended device may request a credential challenge. It proves private-key possession again. The server signs a 7-day ES256 JWS with issuer/audience, unique serial, merchant/store/device/installation, role-specific capability claims, authority epoch, key fingerprint, credential version, challenge ID/nonce hash and validity bounds.
 8. APK verifies the issuer signature using a pinned public-only JWK and checks the exact identity/scope/role/capabilities/epoch/key binding/serial/version/nonce and validity against the server-issued challenge time before storing the credential.
-9. The control plane returns a five-minute issuer-signed trust snapshot containing the same-store authorization roster, per-device status/role/key fingerprint/credential serial/version, authority identity/epoch and monotonically increasing trust version. The snapshot explicitly carries `revocation_version = trust_version` and embeds `revocation_statements[]`, each an original issuer-signed compact ES256 JWS with its own `kid`, statement ID, merchant/store/device/installation scope, credential serial, key fingerprint, SUSPENDED/REVOKED state, fixed Owner reason code, event revocation version, authority epoch, original credential epoch and issue/effective timestamps. The snapshot carries no operational stock or transaction values. Android verifies each nested signature and identity binding before Room persistence; the authority may relay the original outer JWS but cannot alter or re-sign it.
+9. The control plane returns a five-minute issuer-signed trust snapshot containing the same-store authorization roster, per-device status/role/key fingerprint/credential serial/version, authority identity/epoch and monotonically increasing trust version. The outer snapshot carries `revocation_version = trust_version` and embeds `revocation_statements[]`; each suspended/revoked identity has a separately issuer-signed compact ES256 JWS with its own `kid`, stable statement ID, merchant/store/device/installation scope, credential serial, key fingerprint, SUSPENDED/REVOKED status, bounded Owner reason code, event revocation version, current authority epoch, original credential authority epoch and issue/effective timestamps. Android verifies both the outer snapshot and every nested statement, including identity and credential binding, before Room persistence. The snapshot carries no operational stock or transaction values. Android ages its cached snapshot using monotonic elapsed time; stale/expired/reboot-reset trust fails closed for high-risk actions.
 10. Every successful credential re-issuance rotates serial and increments credential version. The issuer signs the candidate before an optimistic conditional database update, so signing/configuration failure does not invalidate the previously stored serial.
 11. Owner can suspend an approved replica, resume it (which forces credential re-issuance), or revoke it permanently. Inventory Authority must be handed over before suspension or revocation. Each authorization-affecting store/device update increments the trust version; authority epoch changes update all approved devices and invalidate earlier credential serial scopes.
-12. A same-store trust snapshot may be relayed only by the previously trusted Inventory Authority or the explicitly Owner-approved successor during a signed authority handover. The relayed object remains byte-for-byte the original issuer-signed JWS; the prior monotonic server-time anchor is bounded to 24 hours per boot. LAN transport and durable replay implementation are tracked in Android repository PR #67 and remain subject to the physical-device and Preview acceptance gates; this website is not a LAN relay or operational merchant-data server.
+12. A same-store trust snapshot may be relayed only by the Inventory Authority identity trusted in the previous snapshot or an explicitly Owner-approved successor during signed authority handover. The relayed object remains byte-for-byte the original issuer-signed outer JWS and its nested revocation statements are not altered or re-signed by the relay. The prior monotonic server-time anchor is bounded to 24 hours per boot. The control plane does not act as a LAN relay or operational merchant-data server.
 
+
+## Phase 08.2 — Owner-approved two-phase device key rotation
+
+- The Android terminal generates a replacement P-256 key pair under a distinct Android Keystore alias; private key material is never exported.
+- The rotation challenge and request bind the device, installation, old and replacement SPKI fingerprints, rotation ID and nonce. Both the registered key and replacement key must prove possession over the same canonical request.
+- A successful dual-proof request enters `PENDING_OWNER_APPROVAL`. Only an authenticated Owner may approve or deny it. Denial leaves the old credential and key active.
+- After approval, `prepare` signs a candidate credential bound to the replacement key and stores it in `PREPARED`; it is not yet active. The terminal must again prove possession of both keys for activation.
+- Activation atomically updates the active public-key binding, credential serial/version/JWS and rotation state. Database predicates/triggers abort if the old key, serial/version, store, installation, device status or authority epoch changed.
+- The terminal retains the old Keystore alias until it verifies the replacement credential and signed trust snapshot, durably commits the replacement identity, and recovers the activation result. Lost prepare/activate responses are retried with the exact same request/proof; the rotation journal stores public metadata and signatures only.
+- Owner approval/denial, request, prepare and activation are audited with actor type, reason, credential serial and authority epoch. The Health endpoint is readiness evidence only; it does not replace live D1 or physical-terminal acceptance testing.
 
 ## 6. API contract (implemented paths)
 
@@ -71,6 +81,7 @@ Owner/session APIs:
 - `POST /api/ocde/stores/:storeId/invitations`
 - `POST /api/ocde/invitations/:invitationHash/revoke`
 - `POST /api/ocde/devices/:deviceId/approve|deny|suspend|resume|revoke`
+- `POST /api/ocde/devices/:deviceId/key-rotation/:rotationId/approve|deny`
 - `POST /api/ocde/stores/:storeId/authority/handover`
 - `GET /api/ocde/stores/:storeId/audit`
 
@@ -81,13 +92,17 @@ Device APIs:
 - `POST /api/ocde/device/enrollment/status`
 - `POST /api/ocde/device/challenge`
 - `POST /api/ocde/device/credential`
+- `POST /api/ocde/device/key-rotation/challenge`
+- `POST /api/ocde/device/key-rotation/request`
+- `POST /api/ocde/device/key-rotation/prepare`
+- `POST /api/ocde/device/key-rotation/activate`
 
 Every device-side proof endpoint validates challenge purpose, expiry, nonce hash, ECDSA P-256 signature and device/installation scope. Active credential issuance is denied until Owner approval. No endpoint returns operational stock or transaction data. Owner mutations require authenticated session, same-origin/CSRF validation and merchant membership.
 
 
 ## 7. Credential and session security
 
-Passwords or SSO identities must be handled with a reviewed production-grade strategy. Session cookies must be Secure, HttpOnly and SameSite; sessions are opaque, hashed at rest, short-lived, revocable and rotated at login. Do not use localStorage for session tokens. Enrollment token hashes only are stored. Issuer private key and the one-time bootstrap secret are Cloudflare secrets, never source files or GitHub artifacts. The current session design uses high-entropy random opaque tokens stored only as hashes and does not require a separate session-signing secret. Device authorization credentials use ES256 JWS with a 7-day maximum lifetime and role-scoped capabilities. The issuer key is a private P-256 JWK stored only in the Cloudflare Pages secret boundary; the matching public-only JWK and key ID are pinned in the APK. The five-minute outer trust snapshot is ES256-signed and includes a same-store roster, monotonic trust/revocation high-watermark and authority epoch. Each suspended/revoked identity additionally carries a permanent nested ES256 revocation statement signed by the same issuer key; its own `kid` is verified and its original credential epoch is retained across handover. Android caches the complete original snapshot JWS, its revocation high-watermark, scope, authority epoch, signed expiry and monotonic receipt in Room. Cache freshness is derived from monotonic elapsed time; the device wall clock is not trusted to extend a credential or snapshot. A reboot invalidates the saved monotonic receipt and requires a fresh online snapshot before high-risk operation.
+Passwords or SSO identities must be handled with a reviewed production-grade strategy. Session cookies must be Secure, HttpOnly and SameSite; sessions are opaque, hashed at rest, short-lived, revocable and rotated at login. Do not use localStorage for session tokens. Enrollment token hashes only are stored. Issuer private key and the one-time bootstrap secret are Cloudflare secrets, never source files or GitHub artifacts. The current session design uses high-entropy random opaque tokens stored only as hashes and does not require a separate session-signing secret. Device authorization credentials use ES256 JWS with a 7-day maximum lifetime and role-scoped capabilities. The issuer key is a private P-256 JWK stored only in the Cloudflare Pages secret boundary; the matching public-only JWK and key ID are pinned in the APK. The five-minute outer trust snapshot is ES256-signed and includes a same-store roster, monotonic trust/revocation high-watermark and authority epoch. Each suspended/revoked identity additionally carries a separately signed permanent ES256 revocation statement with its own `kid`; it binds the original credential serial, device-key fingerprint, reason, effective time, event version and original credential authority epoch. Android verifies and persists the full outer JWS and nested statements. Cache freshness uses monotonic elapsed time; the device wall clock is not trusted to extend a credential or snapshot. A reboot invalidates the saved monotonic receipt and requires a fresh online snapshot before high-risk operation.
 
 Credential canonicalization and signature format must be shared with Android by golden test vectors. The backend fails closed if DB binding, issuer key or required configuration is missing.
 
@@ -95,9 +110,9 @@ Credential canonicalization and signature format must be shared with Android by 
 
 Astro remains `output: static`; Pages Functions can coexist under `functions/`. D1 is accessed through an explicit `DB` binding. Owner provisioning is required:
 1. Create the dedicated D1 database.
-2. Apply migrations `0001` through `0005` in order, checking the D1 migration ledger first.
+2. Apply migrations `0001` through `0008` in order, checking the D1 migration ledger first.
 3. Add D1 `DB` binding to production and preview Pages environments.
-4. Add `OCDE_ISSUER_PRIVATE_JWK_JSON`, `OCDE_ISSUER_KEY_ID` and temporary `OCDE_BOOTSTRAP_SECRET` to the appropriate Pages environment.
+4. Add `OCDE_ISSUER_PRIVATE_JWK_JSON` as a Pages secret, `OCDE_ISSUER_PUBLIC_JWK_JSON` as a public-only Pages variable, `OCDE_ISSUER_KEY_ID` and temporary `OCDE_BOOTSTRAP_SECRET` to the appropriate Pages environment. The public JWK must contain only `kty`, `crv`, `x` and `y`; it must not contain `d`.
 5. Pin matching public-only issuer JWK/key ID into Android build configuration; never expose the private JWK.
 6. Configure the first administrator, remove the bootstrap secret, then test preview before production.
 
@@ -116,8 +131,8 @@ Before production use, website privacy policy and Android disclosure must explai
 - Forged, expired, revoked, suspended, wrong-role, wrong-store, wrong-installation, wrong-key and wrong-authority-epoch credentials are rejected by verifier policy.
 - Issuance is Owner-approval-gated; re-issuance rotates serial/version; signer failure does not mutate the active serial.
 - A revoked device never becomes valid merely because it is offline; cached trust older than five minutes or invalid after reboot fails closed for high-risk commands.
-- Inventory Authority relay acceptance requires same-store scope, a previously trusted Authority or Owner-approved successor, the exact original issuer-signed snapshot, anti-rollback revocation version, and a bounded monotonic time anchor.
-- Android PR #67 contains the LAN mTLS relay and Room replay implementation. End-to-end completion still requires latest Android CI, Cloudflare Preview issuer configuration, and physical multi-terminal tests; this control-plane PR does not claim those gates are complete.
+- Inventory Authority relay acceptance requires same-store scope, a previously trusted Authority sender, a strictly newer and unexpired issuer-signed snapshot, and a bounded monotonic time anchor.
+- Current phase does not claim the LAN relay transport or durable Room command replay persistence until those adapters are implemented and tested.
 - All owner APIs enforce membership and CSRF/Origin protection.
 - Device endpoints verify proof of possession and credential scope.
 - No committed secret or production database identifier.
