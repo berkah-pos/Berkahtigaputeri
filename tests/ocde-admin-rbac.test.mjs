@@ -388,7 +388,7 @@ test("Store Manager cannot read administrative audit", async () => {
   assert.equal(foreign.response.status, 404);
 });
 
-test("Application Application Owner cannot approve a POS replica before the store Inventory Authority is approved", async () => {
+test("Application Owner cannot approve a POS replica before the store Inventory Authority is approved", async () => {
   const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const { response, payload } = await invoke(env, "devices/device-a/approve", {
     method: "POST",
@@ -449,20 +449,21 @@ test("Platform administrator retains platform-wide merchant access", async () =>
 
 
 test("Application Owner can list tenants and stores for platform administration", async () => {
-  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
-  const local = await invoke(env, "merchants/merchant-a/stores");
-  const foreign = await invoke(env, "merchants/merchant-b/stores");
-  assert.equal(local.response.status, 200);
-  assert.equal(local.payload.canManageDevices, true);
-  assert.equal(local.payload.stores.length, 1);
-  assert.equal(foreign.response.status, 404);
+  const { env } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
+  const tenants = await invoke(env, "merchants");
+  const stores = await invoke(env, "merchants/merchant-a/stores");
+  assert.equal(tenants.response.status, 200);
+  assert.ok(Array.isArray(tenants.payload.merchants));
+  assert.equal(stores.response.status, 200);
+  assert.equal(stores.payload.canManageDevices, true);
 });
 
 test("Store Manager cannot enumerate tenant or store metadata", async () => {
   const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
-  const result = await invoke(env, "merchants/merchant-a/stores");
-  assert.equal(result.response.status, 200);
-  assert.equal(result.payload.canManageDevices, false);
+  const merchants = await invoke(env, "merchants");
+  const stores = await invoke(env, "merchants/merchant-a/stores");
+  assert.equal(merchants.response.status, 404);
+  assert.equal(stores.response.status, 404);
 });
 
 test("Store registry exposes only required device metadata and safe credential expiry fields", async () => {
@@ -514,7 +515,7 @@ test("Application Owner can rename an enrolled device and audit the action", asy
   assert.ok(DB.writes.some((write) => write.sql.includes("INSERT INTO ocde_admin_audit_events")));
 });
 
-test("Application Application Owner cannot demote the store's current Inventory Authority without handover", async () => {
+test("Application Owner cannot demote the store's current Inventory Authority without handover", async () => {
   const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   device.status = "APPROVED";
@@ -544,7 +545,7 @@ test("Application Owner can assign replica capability and invalidate the current
 });
 
 
-test("Application Application Owner cannot rename a device whose lifecycle state or role is unknown", async () => {
+test("Application Owner cannot rename a device whose lifecycle state or role is unknown", async () => {
   const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   const before = DB.writes.length;
@@ -872,7 +873,7 @@ test("Application Owner handover uses one store compare-and-swap statement, not 
   assert.match(handoverWrites[0].sql, /candidate\.suspended_at_epoch_ms IS NULL/);
 });
 
-test("Application Application Owner cannot hand over Authority to a suspended replica or use a stale epoch", async () => {
+test("Application Owner cannot hand over Authority to a suspended replica or use a stale epoch", async () => {
   const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const authority = DB.devices.get("device-a");
   authority.status = "APPROVED";
@@ -934,9 +935,9 @@ test("Manager cannot revoke an invitation in its own merchant", async () => {
   assert.equal(DB.writes.length, 0);
 });
 
-test("Owner can revoke an issued invitation within its own merchant", async () => {
+test("Application Owner can revoke an issued invitation within its own merchant", async () => {
   const token = "c".repeat(43);
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   DB.invitations.set(token, {
     merchant_id: "merchant-a", store_id: "store-a",
     status: "ISSUED", expires_at_epoch_ms: Date.now() + 60_000
