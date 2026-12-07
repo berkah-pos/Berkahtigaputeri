@@ -126,14 +126,14 @@ const adminPairs = [
   ["admin error status", getAdminDeclaration(".status.error", "color"), getAdminDeclaration(".status.error", "background")],
   ["admin warning note", getAdminDeclaration("p", "color"), getAdminDeclaration(".warning", "background")],
   ["admin primary button", getAdminDeclaration("button", "color"), getAdminDeclaration("button", "background")],
-  ["admin secondary button", getAdminDeclaration(".secondary", "color"), getAdminDeclaration(".secondary", "background")],
-  ["admin danger button", getAdminDeclaration(".danger", "color"), getAdminDeclaration(".danger", "background")],
+  ["admin secondary button", getAdminDeclaration("button.secondary", "color"), getAdminDeclaration("button.secondary", "background")],
+  ["admin danger button", getAdminDeclaration("button.danger", "color"), getAdminDeclaration("button.danger", "background")],
   ["admin device metadata label", getAdminDeclaration("dl.meta dt", "color"), "#ffffff"],
   ["admin empty state", getAdminDeclaration(".empty", "color"), getAdminDeclaration(".empty", "background")],
   ["admin neutral status pill", getAdminDeclaration(".pill", "color"), getAdminDeclaration(".pill", "background")],
   ["admin pending status pill", getAdminDeclaration(".pill.pending", "color"), getAdminDeclaration(".pill.pending", "background")],
   ["admin suspended status pill", getAdminDeclaration(".pill.suspended", "color"), getAdminDeclaration(".pill.suspended", "background")],
-  ["admin revoked status pill", getAdminDeclaration(".pill.revoked", "color"), getAdminDeclaration(".pill.revoked", "background")],
+  ["admin revoked status pill", getAdminDeclaration(".pill.revoked,.pill.denied,.pill.expired", "color"), getAdminDeclaration(".pill.revoked,.pill.denied,.pill.expired", "background")],
   ["admin approved status pill", getAdminDeclaration(".pill.approved", "color"), getAdminDeclaration(".pill.approved", "background")]
 ];
 
