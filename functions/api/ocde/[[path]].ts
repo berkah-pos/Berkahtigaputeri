@@ -557,6 +557,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
   let migration0006Ready = false;
   let migration0007Ready = false;
   let migration0008Ready = false;
+  let migration0009Ready = false;
 
   if (privateJwkConfigured) {
     try {
@@ -628,14 +629,19 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
           "ocde_device_trust_state_advances_version",
           "ocde_store_authority_change_advances_trust"
         ].every((name) => objects.has(name));
+      migration0009Ready =
+        has(deviceColumns, ["last_signed_status_checkin_at_epoch_ms"]) &&
+        objects.has("index_ocde_devices_store_last_signed_checkin");
     } catch {
       migration0006Ready = false;
       migration0007Ready = false;
+      migration0008Ready = false;
+      migration0009Ready = false;
     }
   }
 
   const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready && migration0008Ready &&
-    privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
+    migration0009Ready && privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
     issuerKeyPairMatches && issuerKeyIdConfigured;
   return json({
     ok: ready,
@@ -646,6 +652,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       migration0006Ready,
       migration0007Ready,
       migration0008Ready,
+      migration0009Ready,
       privateSigningKeyConfigured: privateJwkConfigured,
       issuerPublicKeyConfigured: publicJwkConfigured,
       issuerSignerUsable,
