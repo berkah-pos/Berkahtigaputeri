@@ -104,9 +104,16 @@ Outstanding items:
 
 ## 8. Validation status
 
-The current `main` baseline had a successful Website CI run (`47803082641`) on `59098fcfcc4236483d795ebd0e9c05c330f63f2a`; its log reported 86 tests passed and zero failed. That is baseline evidence, not evidence for this feature-branch addition.
+The current `main` baseline had a successful Website CI run (`47803082641`) on `59098fcfcc4236483d795ebd0e9c05c330f63f2a`; its log reported 86 tests passed and zero failed.
 
-The feature-branch checks must pass on the exact updated head before this stage is marked accepted. No local npm command was run from this environment, and no CI result for the feature branch is claimed in this report until GitHub records it.
+The first feature-branch validation caught a test-vector mistake: `VIEW_AUDIT` was incorrectly listed as forbidden to `PLATFORM_ADMIN`, despite being part of that role's explicit platform allowlist. The test vector was corrected without changing production authorization code.
+
+For the corrected authorization-test source on commit `94ebb9d7535716ac9d7eb95a62588726da960bd7`, both GitHub Actions workflows passed:
+
+- Pull request website validation, run `47941861910`: success.
+- Website CI, run `47941862609`: success.
+
+Both workflow logs report 89 tests passed and zero failed. GitHub also reports successful workflow-security validation, locked dependency installation, dependency audit, Astro build, static-output validation, and `npm run check:site` (including the role tests, site validator, and contrast checks). No local npm command was run from this environment; the cited results are actual hosted-runner evidence.
 
 ## 9. Acceptance decision
 
