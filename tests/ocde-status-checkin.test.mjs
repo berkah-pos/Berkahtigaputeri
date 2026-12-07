@@ -40,7 +40,8 @@ class Statement {
 }
 
 class CheckinDatabase {
-  constructor() {
+  constructor({ rotateKeyAfterProof = false } = {}) {
+    this.rotateKeyAfterProof = rotateKeyAfterProof;
     this.device = {
       id: DEVICE_ID,
       merchant_id: "merchant-checkin-01",
@@ -114,12 +115,17 @@ class CheckinDatabase {
       }
       this.challenge.consumed_at_epoch_ms = now;
       this.consumptions += 1;
+      if (this.rotateKeyAfterProof) {
+        this.device.public_key_fingerprint_sha256 = "b".repeat(64);
+        this.rotateKeyAfterProof = false;
+      }
       return { success: true, meta: { changes: 1 } };
     }
     if (query.startsWith("UPDATE ocde_devices SET last_signed_status_checkin_at_epoch_ms")) {
-      const [timestamp, , deviceId, installationId, merchantId, storeId] = values;
+      const [timestamp, , deviceId, installationId, merchantId, storeId, fingerprint] = values;
       if (deviceId !== this.device.id || installationId !== this.device.installation_id ||
-          merchantId !== this.device.merchant_id || storeId !== this.device.store_id) {
+          merchantId !== this.device.merchant_id || storeId !== this.device.store_id ||
+          fingerprint !== this.device.public_key_fingerprint_sha256) {
         return { success: true, meta: { changes: 0 } };
       }
       this.lastCheckinAt = timestamp;
@@ -186,6 +192,17 @@ test("a mismatched nonce cannot consume a challenge or update the check-in times
 
   assert.equal(result.response.status, 403);
   assert.equal(db.challenge.consumed_at_epoch_ms, null);
+  assert.equal(db.lastCheckinAt, null);
+  assert.equal(db.checkinWrites, 0);
+});
+
+test("check-in is not persisted when the device key changes after proof verification", async () => {
+  const db = new CheckinDatabase({ rotateKeyAfterProof: true });
+  const result = await requestStatus(db);
+
+  assert.equal(result.response.status, 409);
+  assert.equal(result.payload.ok, false);
+  assert.equal(db.consumptions, 1);
   assert.equal(db.lastCheckinAt, null);
   assert.equal(db.checkinWrites, 0);
 });
