@@ -157,7 +157,7 @@ async function requestStatus(db, { nonce = NONCE, signature = signedProof(nonce)
 test("status check-in is written only after a fresh nonce and valid installation signature; replay is rejected", async () => {
   const db = new CheckinDatabase();
 
-  const invalidProof = await requestStatus(db, { signature: Buffer.from("invalid-proof").toString("base64url") });
+  const invalidProof = await requestStatus(db, { signature: Buffer.alloc(48, 1).toString("base64url") });
   assert.equal(invalidProof.response.status, 403);
   assert.equal(db.lastCheckinAt, null);
   assert.equal(db.checkinWrites, 0);
