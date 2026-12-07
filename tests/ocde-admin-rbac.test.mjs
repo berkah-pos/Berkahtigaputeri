@@ -67,7 +67,7 @@ class FakeD1 {
   }
 
   async first(sql, values) {
-    const query = sql.replace(/\\s+/g, " ").trim();
+    const query = sql.replace(/\s+/g, " ").trim();
 
     if (query.includes("FROM ocde_admin_sessions AS s")) {
       return {
@@ -139,7 +139,7 @@ class FakeD1 {
   }
 
   async all(sql, values) {
-    const query = sql.replace(/\\s+/g, " ").trim();
+    const query = sql.replace(/\s+/g, " ").trim();
     if (query.includes("FROM ocde_stores") && query.includes("WHERE merchant_id = ?")) {
       return { results: [...this.stores.values()].filter((store) => store.merchant_id === values[0]) };
     }
@@ -159,7 +159,7 @@ class FakeD1 {
   }
 
   async run(sql, values) {
-    const normalized = sql.replace(/\\s+/g, " ").trim();
+    const normalized = sql.replace(/\s+/g, " ").trim();
     this.writes.push({ sql: normalized, values });
     if (normalized.startsWith("UPDATE ocde_devices SET display_label = ?")) {
       const [label, , id] = values;
