@@ -61,20 +61,23 @@ The current OCDE control-plane API is an administration/device-trust surface, no
 
 All existing mutation paths remain subject to active session, exact same-origin, and CSRF checks where applicable. Resource IDs identify candidate records only; the server resolves stored merchant/store relationships. Foreign or unavailable protected resources are denied without disclosing their existence.
 
-## 4. Tenant operational-read API status
+## 4. On-demand tenant read-through (no website operational database)
 
-The authorization layer now defines only two tenant business-data actions: `READ_INVENTORY` and `READ_TRANSACTIONS`. However, the inspected website branch currently has **no stock-inventory or transaction-history read routes, no operational data tables, and no approved synchronization/source contract**. The OCDE health response states `operationalDataStored: false`.
+The website is not an inventory/transaction system and must not store operational POS data. Stock and transaction history remain authoritative in the installed Android application's local Room database.
 
-Consequently:
+The server-side action identifiers `READ_INVENTORY` and `READ_TRANSACTIONS` are authorization scopes for two future on-demand read requests. They do not mean that the website has its own inventory/transaction tables or that records should be copied to D1.
 
-- This change does not create remote stock/transaction storage, sync, a backend redesign, or an external trust dependency.
-- This change does not pretend that the two business-data portals are functional. The restricted page communicates that the read-only portal is not yet available because there is no approved operational data source connected.
-- No Store Owner or Store Manager is given a route that returns device metadata or administrative records as a substitute for business data.
-- A future implementation may add separate read-only inventory and transaction routes only after an explicit, compatible operational-data source and its data lifecycle are approved. Such routes must call the tenant authorization guard with exactly `READ_INVENTORY` or `READ_TRANSACTIONS`, derive tenant scope from the authenticated membership, and return no write or device-control methods.
+A request should cause the approved target installation to query its own local Room database and return a temporary response to the authorized browser view. There must be no scheduled/background sync, full database upload, server-side replica, backup upload, operational event ingestion, cached operational response, or historical warehouse. Request and response payloads must not be written to logs, audit details, traces, analytics, or persistent queues.
 
-The current API also does not yet expose a safe tenant-user provisioning workflow. In the inspected route handler, the only `INSERT INTO ocde_admin_users` is the one-time bootstrap creation of the initial `PLATFORM_ADMIN`; the merchant-creation path inserts a membership for the currently authenticated Application Owner account, not a separate Store Owner or Store Manager login. The single-membership guard prevents an existing restricted account from being used across tenants, but it does not itself create or invite separate tenant credentials. Dedicated Store Owner/Store Manager account issuance and recovery therefore remain unimplemented and must use an explicitly approved credential-provisioning flow; do not share the Application Owner account or invent a tenant password-invitation process implicitly.
+The current branch has the authorization primitives but does not yet implement the app-to-browser read-through transport. That is an **implementation gap in the live request/response channel**, not a missing website database or a requirement to add a source database.
 
-The absence of those source routes is an outstanding functional blocker, not permission to add remote data storage implicitly.
+For remote viewing, use an ephemeral relay with end-to-end encrypted response payloads. The Android installation initiates the connection outbound; the relay routes ciphertext only and does not persist or inspect operational payloads. For same-LAN-only viewing, a direct local transport is possible but limits access to the store network. The product requirement must choose which topology applies.
+
+An unavailable/offline installation must yield an explicit unavailable result. There is no stale cached data fallback. Local POS sales/cashier operation must continue offline; loss of remote viewing connectivity must not stop the installed application.
+
+The purchase/business name is a display and purchase-matching value, not a security credential. Installation legitimacy must bind a purchase activation record to the app-generated installation ID and proof of possession of its Android Keystore key. Application Owner approval issues a signed entitlement that can be verified locally; Store Owner/Manager cannot approve devices or change trust.
+
+See `docs/OCDE_READ_ONLY_APP_READ_THROUGH.md` for the request lifecycle, cryptographic binding, no-persistence requirements, activation flow, and acceptance criteria.
 
 ## 5. Data and monitoring boundary
 
