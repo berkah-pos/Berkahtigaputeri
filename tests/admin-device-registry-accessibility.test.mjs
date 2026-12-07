@@ -56,5 +56,6 @@ test("tenant accounts are routed away from the administrative registry with an a
   assert.match(page, /focusElementById\("restricted-title"\)/);
   assert.match(page, /id="status-announcement"[^>]*role="status"[^>]*aria-live="polite"/);
   assert.match(page, /id="error-announcement"[^>]*role="alert"[^>]*aria-live="assertive"/);
-  assert.match(page, /Portal baca stok dan riwayat transaksi belum tersedia/);
+  assert.match(page, /Pembacaan langsung dari aplikasi belum diaktifkan/);
+  assert.match(page, /website tidak mengunggah, menyinkronkan, atau menyimpan salinannya/);
 });
