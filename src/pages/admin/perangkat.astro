@@ -27,10 +27,11 @@
     button.secondary{background:#eef3ef;color:var(--ink);border-color:#c5d1c7}
     button.danger{background:#fff5f3;color:var(--red);border-color:#d9aaa5}
     button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
-    button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #276b4a;outline-offset:3px}
+    :where(button,input,select,textarea,a[href],[tabindex]):focus-visible{outline:3px solid #276b4a;outline-offset:3px}h2[tabindex="-1"]:focus{outline:3px solid #276b4a;outline-offset:5px;border-radius:3px}
     [hidden],.hidden{display:none!important}
     .status{padding:13px 15px;border:1px solid #c8d9ca;border-radius:10px;background:#edf5ee;color:#1b4930;white-space:pre-wrap;margin:18px 0}
     .status.error{border-color:#e5b8b2;background:#fff0ed;color:var(--red)}
+    .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
     .small{font-size:.88rem}.muted{color:var(--muted)}
     .note{padding:13px 15px;border-left:4px solid #8b9e8e;background:#f1f5f1;border-radius:5px}
     .warning{border-left-color:#bd8b35;background:#fff8e9}
@@ -67,7 +68,9 @@
     <h1>Registri Perangkat</h1>
     <p>Kelola identitas, persetujuan, dan otorisasi terminal BERKAH POS. Website hanya menyimpan metadata administrasi; data usaha operasional tetap berada pada perangkat.</p>
   </header>
-  <div id="status" class="status" role="status" aria-live="polite">Memeriksa sesi administrasi…</div>
+  <div id="status" class="status" aria-live="off">Memeriksa sesi administrasi…</div>
+  <p id="status-announcement" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+  <p id="error-announcement" class="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true"></p>
 
   <section id="login-card" class="card" aria-labelledby="login-title">
     <h2 id="login-title">Login Owner / Admin</h2>
@@ -84,7 +87,7 @@
     </section>
 
     <section class="card" aria-labelledby="context-title">
-      <h2 id="context-title">Pilih usaha dan toko</h2>
+      <h2 id="context-title" tabindex="-1">Pilih usaha dan toko</h2>
       <div class="grid">
         <div class="field"><label for="merchant-select">Usaha / Merchant</label><select id="merchant-select" required><option value="">Memuat usaha…</option></select></div>
         <div class="field"><label for="store-select">Toko</label><select id="store-select" required disabled><option value="">Pilih usaha terlebih dahulu</option></select></div>
@@ -107,7 +110,7 @@
 
     <section id="owner-tools" hidden>
       <section class="card" aria-labelledby="invite-title">
-        <h2 id="invite-title">Undang terminal</h2>
+        <h2 id="invite-title" tabindex="-1">Undang terminal</h2>
         <form id="invite-form">
           <div class="grid">
             <div class="field"><label for="device-label">Nama terminal</label><input id="device-label" maxlength="64" placeholder="Contoh: Kasir Depan" required /></div>
@@ -124,8 +127,8 @@
     </section>
 
     <section class="card" aria-labelledby="registry-title">
-      <div class="card-head"><div><h2 id="registry-title">Perangkat terdaftar</h2><p id="registry-context" class="small"></p></div><button id="refresh-devices" class="secondary" type="button">Muat ulang</button></div>
-      <div id="devices-output" aria-live="polite"><div class="empty">Pilih toko untuk melihat registri perangkat.</div></div>
+      <div class="card-head"><div><h2 id="registry-title" tabindex="-1">Perangkat terdaftar</h2><p id="registry-context" class="small"></p></div><button id="refresh-devices" class="secondary" type="button">Muat ulang</button></div>
+      <div id="devices-output"><div class="empty">Pilih toko untuk melihat registri perangkat.</div></div>
       <section id="authority-panel" class="section-note" hidden aria-labelledby="authority-title">
         <h3 id="authority-title">Handover Inventory Authority</h3>
         <p class="small">Pilih terminal POS Replica yang sudah disetujui dalam toko yang sama. Perubahan authority epoch membatalkan credential lama dan memerlukan pembaruan trust terminal.</p>
@@ -139,7 +142,7 @@
 
     <section class="card" aria-labelledby="audit-title">
       <div class="card-head"><div><h2 id="audit-title">Audit administratif</h2><p class="small">Riwayat tindakan administratif untuk toko yang dipilih.</p></div><button id="load-audit" class="secondary" type="button">Muat audit</button></div>
-      <pre id="audit-output" aria-live="polite">Pilih toko untuk menampilkan audit.</pre>
+      <pre id="audit-output" tabindex="0" aria-label="Riwayat audit administratif untuk toko yang dipilih">Pilih toko untuk menampilkan audit.</pre>
     </section>
   </section>
 </main>
@@ -154,14 +157,32 @@
   const registryUiState = new DeviceRegistryUiState();
   const $ = (id) => document.getElementById(id);
   const statusBox = $("status");
+  const statusAnnouncementBox = $("status-announcement");
+  const errorAnnouncementBox = $("error-announcement");
   let activeUser = null;
   let activeMerchantId = "";
   let activeStore = null;
   let canManageDevices = false;
   let invitationExpiryTimer = null;
+  let announcementTimer = null;
+  function focusElementById(id) {
+    const target = $(id);
+    if (!target || target.hidden || target.disabled) return false;
+    target.focus();
+    return document.activeElement === target;
+  }
   const setStatus = (message, error = false) => {
     statusBox.textContent = message;
     statusBox.classList.toggle("error", error);
+    const target = error ? errorAnnouncementBox : statusAnnouncementBox;
+    const inactive = error ? statusAnnouncementBox : errorAnnouncementBox;
+    if (announcementTimer !== null) window.clearTimeout(announcementTimer);
+    inactive.textContent = "";
+    target.textContent = "";
+    announcementTimer = window.setTimeout(() => {
+      target.textContent = message;
+      announcementTimer = null;
+    }, 50);
   };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("ocde_csrf="))?.slice("ocde_csrf=".length) ?? "";
   async function api(path, options = {}) {
@@ -190,6 +211,7 @@
   const roleText = (value) => deviceRolePresentation(value).label;
 
   function clearInvitation(message = "", visible = false) {
+    const restoreFocus = document.activeElement === $("revoke-invitation");
     if (invitationExpiryTimer !== null) {
       window.clearInterval(invitationExpiryTimer);
       invitationExpiryTimer = null;
@@ -199,6 +221,7 @@
     $("invitation-summary").textContent = message;
     $("invitation-output").hidden = !visible;
     $("revoke-invitation").disabled = true;
+    if (restoreFocus && visible) focusElementById("invite-title");
   }
   function expireInvitationIfNeeded() {
     if (!registryUiState.expireInvitation()) return false;
@@ -345,9 +368,11 @@
       const authorityOption = $("device-role").querySelector('option[value="INVENTORY_AUTHORITY"]');
       authorityOption.disabled = Boolean(activeStore.authorityDeviceId);
       if (authorityOption.disabled) $("device-role").value = "POS_REPLICA";
-      renderDevices(value.devices ?? []);
+      const devices = Array.isArray(value.devices) ? value.devices : [];
+      renderDevices(devices);
       $("audit-output").textContent = "Pilih “Muat audit” untuk menampilkan riwayat administratif.";
-      setStatus("Registri perangkat berhasil dimuat.");
+      setStatus("Registri perangkat berhasil dimuat untuk " + activeStore.displayName +
+        ". " + devices.length + " perangkat tersedia.");
       return true;
     } catch (error) {
       if (!registryUiState.isCurrentContext(revision) ||
@@ -375,6 +400,7 @@
         method: "POST", body: JSON.stringify(body ?? {})
       });
       if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      focusElementById("registry-title");
       const refreshed = await loadSelectedStore();
       setStatus(refreshed ? successMessage : "Tindakan berhasil, tetapi registri belum dapat dimuat ulang. Tekan Muat ulang untuk memeriksa status.", !refreshed);
     } catch (error) {
@@ -394,6 +420,7 @@
       await api("devices/" + encodeURIComponent(device.deviceId) + "/key-rotation/" +
         encodeURIComponent(device.keyRotationId) + "/" + action, { method: "POST", body: "{}" });
       if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      focusElementById("registry-title");
       const refreshed = await loadSelectedStore();
       setStatus(refreshed
         ? (action === "approve" ? "Rotasi kunci disetujui Owner. Aktivasi terminal masih diperlukan." : "Rotasi kunci ditolak Owner.")
@@ -555,8 +582,12 @@
       $("dashboard").hidden = false;
       $("whoami").textContent = result.user.email + " · " + result.user.role;
       await loadMerchants();
+      focusElementById("merchant-select");
       setStatus("Login berhasil.");
-    } catch (error) { setStatus(error.message, true); }
+    } catch (error) {
+      setStatus(error.message, true);
+      if (activeUser && !$("dashboard").hidden) focusElementById("merchant-select");
+    }
   });
   $("logout").addEventListener("click", async () => {
     try { await api("logout", { method: "POST", body: "{}" }); } catch {}
@@ -565,6 +596,7 @@
     resetRegistryContext("Sesi administrasi telah ditutup.");
     $("dashboard").hidden = true;
     $("login-card").hidden = false;
+    focusElementById("email");
     setStatus("Sesi administrasi telah ditutup.");
   });
   $("merchant-select").addEventListener("change", loadStores);
@@ -771,6 +803,7 @@
         body: JSON.stringify({ targetDeviceId, expectedAuthorityEpoch: Number(activeStore.authorityEpoch) })
       });
       if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) return;
+      focusElementById("registry-title");
       const refreshed = await loadSelectedStore();
       setStatus(refreshed
         ? "Handover selesai. Terminal harus menerima trust snapshot terbaru dan memperoleh credential sesuai authority epoch baru."
@@ -788,8 +821,9 @@
     try {
       const result = await api("stores/" + encodeURIComponent(storeId) + "/audit");
       if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
-      $("audit-output").textContent = JSON.stringify(result.events ?? [], null, 2);
-      setStatus("Audit administratif dimuat.");
+      const events = Array.isArray(result.events) ? result.events : [];
+      $("audit-output").textContent = JSON.stringify(events, null, 2);
+      setStatus("Audit administratif dimuat. " + events.length + " catatan tersedia.");
     } catch (error) {
       if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
       $("audit-output").textContent = "Audit tidak dapat dimuat untuk toko ini.";
