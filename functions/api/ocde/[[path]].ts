@@ -558,6 +558,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
   let migration0007Ready = false;
   let migration0008Ready = false;
   let migration0009Ready = false;
+  let migration0010Ready = false;
 
   if (privateJwkConfigured) {
     try {
@@ -632,16 +633,21 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       migration0009Ready =
         has(deviceColumns, ["last_signed_status_checkin_at_epoch_ms"]) &&
         objects.has("index_ocde_devices_store_last_signed_checkin");
+      migration0010Ready = [
+        "ocde_store_authority_handover_guard",
+        "ocde_store_authority_handover_apply"
+      ].every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
       migration0007Ready = false;
       migration0008Ready = false;
       migration0009Ready = false;
+      migration0010Ready = false;
     }
   }
 
   const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready && migration0008Ready &&
-    migration0009Ready && privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
+    migration0009Ready && migration0010Ready && privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
     issuerKeyPairMatches && issuerKeyIdConfigured;
   return json({
     ok: ready,
@@ -653,6 +659,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       migration0007Ready,
       migration0008Ready,
       migration0009Ready,
+      migration0010Ready,
       privateSigningKeyConfigured: privateJwkConfigured,
       issuerPublicKeyConfigured: publicJwkConfigured,
       issuerSignerUsable,
@@ -1820,7 +1827,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await audit(db, owner.id, device.merchant_id, device.store_id, deviceId,
       action === "approve" ? "DEVICE_KEY_ROTATION_OWNER_APPROVED" : "DEVICE_KEY_ROTATION_OWNER_DENIED",
       "SUCCESS", {
-        actorType: "OWNER",
+        actorType: "ADMIN",
         reasonCode: action === "approve" ? "EXPLICIT_OWNER_APPROVAL" : "EXPLICIT_OWNER_DENIAL",
         credentialSerial: device.credential_serial ?? null,
         authorityEpoch: device.authority_epoch
@@ -1890,7 +1897,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
           AND status IN ('PENDING_APPROVAL', 'APPROVED')
           AND suspended_at_epoch_ms IS NULL
           AND device_role = 'INVENTORY_AUTHORITY'
-      `).bind(store.authority_epoch, now, deviceId, device.merchant_id, device.store_id).run();
+          AND EXISTS (
+            SELECT 1 FROM ocde_stores s
+            WHERE s.id = ? AND s.merchant_id = ?
+              AND s.authority_device_id IS NOT ?
+              AND s.authority_epoch = ?
+          )
+      `).bind(
+        store.authority_epoch, now, deviceId, device.merchant_id, device.store_id,
+        device.store_id, device.merchant_id, deviceId, store.authority_epoch
+      ).run();
       if ((changed.meta?.changes ?? 0) !== 1) {
         return fail("Peran perangkat berubah. Muat ulang registri sebelum mencoba kembali.", 409);
       }
@@ -1963,7 +1979,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
           AND suspended_at_epoch_ms IS NULL
-      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+          AND EXISTS (
+            SELECT 1 FROM ocde_stores s
+            WHERE s.id = ? AND s.merchant_id = ?
+              AND s.authority_device_id IS NOT ?
+          )
+      `).bind(
+        now, owner.id, now, deviceId, device.merchant_id, device.store_id,
+        device.store_id, device.merchant_id, deviceId
+      ).run();
       if ((suspended.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
       const trustState = await db.prepare(
         "SELECT trust_version FROM ocde_stores WHERE id = ? AND merchant_id = ?"
@@ -2037,9 +2061,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
             credential_expires_at_epoch_seconds = NULL, credential_challenge_id = NULL,
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ? AND status IN ('APPROVED', 'SUSPENDED')
+          AND EXISTS (
+            SELECT 1 FROM ocde_stores s
+            WHERE s.id = ? AND s.merchant_id = ?
+              AND s.authority_device_id IS NOT ?
+          )
       `).bind(
         now, owner.id, requestedReason, now, now,
-        deviceId, device.merchant_id, device.store_id
+        deviceId, device.merchant_id, device.store_id,
+        device.store_id, device.merchant_id, deviceId
       ).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
       const trustState = await db.prepare(
@@ -2060,7 +2090,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  if (parts[0] === "stores" && parts[2] === "authority" && parts[3] === "handover" && method === "POST") {
+  if (parts[0] === "stores" && parts.length === 4 &&
+      parts[2] === "authority" && parts[3] === "handover" && method === "POST") {
     const storeId = parts[1];
     const body = await readBody(request);
     const targetDeviceId = stringField(body, "targetDeviceId", 8, 128);
@@ -2071,29 +2102,59 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!store) return fail("Toko tidak ditemukan.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
     if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
-    if (!store.authority_device_id || store.authority_epoch !== expectedEpoch) return fail("Authority berubah. Muat ulang halaman.", 409);
-    const target = await db.prepare("SELECT id, status, device_role, credential_serial FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ?")
-      .bind(targetDeviceId, storeId, store.merchant_id)
-      .first<{ id: string; status: string; device_role: string; credential_serial: string | null }>();
-    if (!target || target.status !== "APPROVED" || target.device_role !== "POS_REPLICA") {
-      return fail("Perangkat tujuan harus merupakan replica approved pada toko yang sama.", 409);
+    if (!store.authority_device_id || store.authority_epoch !== expectedEpoch ||
+        store.authority_device_id === targetDeviceId) {
+      return fail("Authority berubah. Muat ulang halaman.", 409);
     }
+    const target = await db.prepare("SELECT id, status, device_role, suspended_at_epoch_ms, authority_epoch FROM ocde_devices WHERE id = ? AND store_id = ? AND merchant_id = ? LIMIT 1")
+      .bind(targetDeviceId, storeId, store.merchant_id)
+      .first<{ id: string; status: string; device_role: string; suspended_at_epoch_ms: number | null; authority_epoch: number }>();
+    if (!target || effectiveDeviceStatus(target) !== "APPROVED" ||
+        target.device_role !== "POS_REPLICA" || target.authority_epoch !== expectedEpoch) {
+      return fail("Perangkat tujuan harus merupakan POS Replica approved dan aktif pada epoch toko saat ini.", 409);
+    }
+
+    // The store pointer/epoch compare-and-swap is the single handover write. Migration 0010
+    // validates the current Authority and target, then changes both device roles in triggers.
+    // Any failed invariant aborts the whole SQLite statement; no partial role change is possible.
     const nextEpoch = expectedEpoch + 1;
     const now = Date.now();
-    const results = await db.batch([
-      db.prepare("UPDATE ocde_devices SET device_role = 'POS_REPLICA', updated_at_epoch_ms = ? WHERE id = ? AND status = 'APPROVED'")
-        .bind(now, store.authority_device_id),
-      db.prepare("UPDATE ocde_devices SET device_role = 'INVENTORY_AUTHORITY', authority_epoch = ?, updated_at_epoch_ms = ? WHERE id = ? AND status = 'APPROVED' AND device_role = 'POS_REPLICA'")
-        .bind(nextEpoch, now, targetDeviceId),
-      db.prepare("UPDATE ocde_stores SET authority_device_id = ?, authority_epoch = ?, updated_at_epoch_ms = ? WHERE id = ? AND authority_epoch = ? AND authority_device_id = ?")
-        .bind(targetDeviceId, nextEpoch, now, storeId, expectedEpoch, store.authority_device_id)
-    ]);
-    if (results.some((result) => (result.meta?.changes ?? 0) !== 1)) {
-      return fail("Authority handover berkonflik. Perlu rekonsiliasi sebelum mencoba kembali.", 409);
+    const changed = await db.prepare(`
+      UPDATE ocde_stores
+      SET authority_device_id = ?, authority_epoch = ?, updated_at_epoch_ms = ?
+      WHERE id = ? AND merchant_id = ?
+        AND authority_epoch = ? AND authority_device_id = ?
+        AND EXISTS (
+          SELECT 1 FROM ocde_devices current_authority
+          WHERE current_authority.id = ocde_stores.authority_device_id
+            AND current_authority.merchant_id = ocde_stores.merchant_id
+            AND current_authority.store_id = ocde_stores.id
+            AND current_authority.status = 'APPROVED'
+            AND current_authority.device_role = 'INVENTORY_AUTHORITY'
+        )
+        AND EXISTS (
+          SELECT 1 FROM ocde_devices candidate
+          WHERE candidate.id = ? AND candidate.merchant_id = ocde_stores.merchant_id
+            AND candidate.store_id = ocde_stores.id
+            AND candidate.status = 'APPROVED'
+            AND candidate.device_role = 'POS_REPLICA'
+            AND candidate.suspended_at_epoch_ms IS NULL
+            AND candidate.authority_epoch = ocde_stores.authority_epoch
+        )
+    `).bind(
+      targetDeviceId, nextEpoch, now, storeId, store.merchant_id,
+      expectedEpoch, store.authority_device_id, targetDeviceId
+    ).run();
+    if ((changed.meta?.changes ?? 0) !== 1) {
+      return fail("Authority handover berkonflik. Tidak ada perubahan otorisasi; muat ulang registri.", 409);
     }
+    const updatedTarget = await db.prepare(
+      "SELECT credential_serial FROM ocde_devices WHERE id = ? AND merchant_id = ? AND store_id = ?"
+    ).bind(targetDeviceId, store.merchant_id, storeId)
+      .first<{ credential_serial: string | null }>();
     await audit(db, owner.id, store.merchant_id, storeId, targetDeviceId, "AUTHORITY_HANDOVER", "SUCCESS", {
       reasonCode: "OWNER_AUTHORITY_HANDOVER",
-      credentialSerial: target.credential_serial,
+      credentialSerial: updatedTarget?.credential_serial ?? null,
       authorityEpoch: nextEpoch
     });
     return json({ ok: true, authorityDeviceId: targetDeviceId, authorityEpoch: nextEpoch });
@@ -2123,6 +2184,10 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
     if (message.includes("OCDE_AUTHORITY_CONFLICT")) {
       return fail("Inventory Authority sudah ditetapkan oleh tindakan Owner lain. Muat ulang status toko.", 409);
+    }
+    if (message.includes("OCDE_AUTHORITY_HANDOVER_INVALID") ||
+        message.includes("OCDE_AUTHORITY_HANDOVER_CONFLICT")) {
+      return fail("Authority handover berkonflik. Tidak ada perubahan otorisasi; muat ulang registri.", 409);
     }
     if (message.includes("database belum dikonfigurasi") ||
         message.includes("Issuer signing key belum dikonfigurasi")) {
