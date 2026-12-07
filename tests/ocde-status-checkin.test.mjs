@@ -206,3 +206,16 @@ test("check-in is not persisted when the device key changes after proof verifica
   assert.equal(db.lastCheckinAt, null);
   assert.equal(db.checkinWrites, 0);
 });
+
+test("expired status challenges do not consume the challenge or update the check-in timestamp", async () => {
+  const db = new CheckinDatabase();
+  db.challenge.expires_at_epoch_ms = Date.now() - 1;
+  const result = await requestStatus(db);
+
+  assert.equal(result.response.status, 403);
+  assert.equal(result.payload.ok, false);
+  assert.equal(db.challenge.consumed_at_epoch_ms, null);
+  assert.equal(db.consumptions, 0);
+  assert.equal(db.lastCheckinAt, null);
+  assert.equal(db.checkinWrites, 0);
+});
