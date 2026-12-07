@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { onRequest } from "../functions/api/ocde/[[path]].ts";
+import {
+  DeviceRegistryUiState,
+  deviceRolePresentation,
+  deviceStatusPresentation,
+  keyRotationStatusPresentation
+} from "../src/lib/admin-device-registry-state.mjs";
 
 const ORIGIN = "https://berkahtigaputeri.co.id";
 const SESSION_COOKIE = "__Host-ocde_session=opaque-session-token";
@@ -452,4 +458,82 @@ test("Owner can assign replica capability and invalidate the current credential"
   assert.equal(result.payload.role, "POS_REPLICA");
   assert.equal(DB.devices.get("device-a").device_role, "POS_REPLICA");
   assert.ok(DB.writes.some((write) => write.sql.includes("credential_jws = NULL")));
+});
+
+
+test("Owner cannot rename a device whose lifecycle state or role is unknown", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-a");
+  const before = DB.writes.length;
+
+  device.status = "FUTURE_DEVICE_STATE";
+  const unknownStatus = await invoke(env, "devices/device-a/rename", {
+    method: "POST", body: { displayLabel: "Tidak boleh diubah" }
+  });
+  assert.equal(unknownStatus.response.status, 409);
+  assert.match(unknownStatus.payload.error, /tidak dikenali/i);
+  assert.equal(DB.writes.length, before);
+
+  device.status = "APPROVED";
+  device.device_role = "FUTURE_DEVICE_ROLE";
+  const unknownRole = await invoke(env, "devices/device-a/rename", {
+    method: "POST", body: { displayLabel: "Tidak boleh diubah" }
+  });
+  assert.equal(unknownRole.response.status, 409);
+  assert.match(unknownRole.payload.error, /tidak dikenali/i);
+  assert.equal(DB.writes.length, before);
+});
+
+test("Device lifecycle and role presentation fail closed for unknown server values", () => {
+  const unknownStatus = deviceStatusPresentation("FUTURE_DEVICE_STATE");
+  assert.equal(unknownStatus.known, false);
+  assert.equal(unknownStatus.canRename, false);
+  assert.match(unknownStatus.label, /tidak dikenali/i);
+
+  const unknownRole = deviceRolePresentation("FUTURE_DEVICE_ROLE");
+  assert.equal(unknownRole.known, false);
+  assert.match(unknownRole.label, /tidak dikenali/i);
+
+  assert.equal(deviceStatusPresentation("PENDING_APPROVAL").canRename, true);
+  assert.equal(deviceStatusPresentation("REVOKED").canRename, false);
+});
+
+test("Key rotation presentation covers every backend state and allows decisions only while pending", () => {
+  const statuses = [
+    "CHALLENGE_ISSUED", "PENDING_OWNER_APPROVAL", "OWNER_APPROVED", "PREPARED",
+    "ACTIVATED", "DENIED", "EXPIRED", "CANCELLED"
+  ];
+  for (const status of statuses) {
+    const presentation = keyRotationStatusPresentation(status);
+    assert.equal(presentation.known, true, status);
+    assert.ok(presentation.label.length > 0, status);
+    assert.equal(presentation.canDecide, status === "PENDING_OWNER_APPROVAL", status);
+  }
+  const unknown = keyRotationStatusPresentation("FUTURE_ROTATION_STATE");
+  assert.equal(unknown.known, false);
+  assert.equal(unknown.canDecide, false);
+});
+
+test("Changing store context invalidates older requests and clears invitation state", () => {
+  const state = new DeviceRegistryUiState();
+  state.setInvitation("opaque-invitation-id", 5000);
+  const firstContext = state.contextVersion;
+  const nextContext = state.beginContextChange();
+
+  assert.equal(nextContext, firstContext + 1);
+  assert.equal(state.isCurrentContext(firstContext), false);
+  assert.equal(state.isCurrentContext(nextContext), true);
+  assert.equal(state.invitationId, null);
+  assert.equal(state.invitationExpiry, 0);
+});
+
+test("Invitation expiry uses the server deadline and clears one-time invitation state", () => {
+  const state = new DeviceRegistryUiState();
+  state.setInvitation("opaque-invitation-id", 5000);
+  assert.equal(state.isInvitationExpired(4999), false);
+  assert.equal(state.isInvitationExpired(5000), true);
+  state.clearInvitation();
+  assert.equal(state.invitationId, null);
+  assert.equal(state.invitationExpiry, 0);
+  assert.equal(state.isInvitationExpired(6000), false);
 });

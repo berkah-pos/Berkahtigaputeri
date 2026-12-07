@@ -145,14 +145,20 @@
 </main>
 
 <script>
+  import {
+    DeviceRegistryUiState,
+    deviceRolePresentation,
+    deviceStatusPresentation,
+    keyRotationStatusPresentation
+  } from "../../lib/admin-device-registry-state.mjs";
+  const registryUiState = new DeviceRegistryUiState();
   const $ = (id) => document.getElementById(id);
   const statusBox = $("status");
   let activeUser = null;
   let activeMerchantId = "";
   let activeStore = null;
   let canManageDevices = false;
-  let activeInvitationId = null;
-  let activeInvitationExpiry = 0;
+  let invitationExpiryTimer = null;
   const setStatus = (message, error = false) => {
     statusBox.textContent = message;
     statusBox.classList.toggle("error", error);
@@ -181,15 +187,45 @@
     if (!Number.isFinite(time) || time <= 0) return "Belum tercatat";
     return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(time));
   };
-  const statusText = (value) => ({
-    PENDING_APPROVAL: "Menunggu persetujuan", APPROVED: "Disetujui", SUSPENDED: "Ditangguhkan",
-    REVOKED: "Dicabut", DENIED: "Ditolak", EXPIRED: "Kedaluwarsa"
-  })[value] ?? value;
-  const statusClass = (value) => ({
-    PENDING_APPROVAL: "pending", APPROVED: "approved", SUSPENDED: "suspended",
-    REVOKED: "revoked", DENIED: "denied", EXPIRED: "expired"
-  })[value] ?? "";
-  const roleText = (value) => value === "INVENTORY_AUTHORITY" ? "Inventory Authority" : "POS Replica";
+  const roleText = (value) => deviceRolePresentation(value).label;
+
+  function clearInvitation(message = "", visible = false) {
+    if (invitationExpiryTimer !== null) {
+      window.clearInterval(invitationExpiryTimer);
+      invitationExpiryTimer = null;
+    }
+    registryUiState.clearInvitation();
+    $("invitation-qr").replaceChildren();
+    $("invitation-summary").textContent = message;
+    $("invitation-output").hidden = !visible;
+    $("revoke-invitation").disabled = true;
+  }
+  function expireInvitationIfNeeded() {
+    if (!registryUiState.isInvitationExpired()) return false;
+    clearInvitation(
+      "Status: kedaluwarsa. QR dan data undangan sekali pakai telah dihapus dari sesi ini.",
+      true
+    );
+    setStatus("Undangan kedaluwarsa. QR lama telah dihapus; buat undangan baru.", true);
+    return true;
+  }
+  function resetRegistryContext(message = "Pilih toko untuk melihat registri perangkat.") {
+    const revision = registryUiState.beginContextChange();
+    clearInvitation();
+    activeStore = null;
+    canManageDevices = false;
+    $("owner-tools").hidden = true;
+    $("create-controls").hidden = true;
+    $("authority-panel").hidden = true;
+    $("registry-context").textContent = "";
+    $("store-permission").textContent = "Hak akses sedang diverifikasi untuk konteks terpilih.";
+    $("devices-output").replaceChildren(make("div", "empty", message));
+    $("audit-output").textContent = "Pilih toko untuk menampilkan audit.";
+    $("authority-target").replaceChildren(make("option", "", "Pilih POS Replica approved"));
+    return revision;
+  }
+  document.addEventListener("visibilitychange", expireInvitationIfNeeded);
+  window.addEventListener("focus", expireInvitationIfNeeded);
 
   async function refreshSession() {
     try {
@@ -202,12 +238,14 @@
       await loadMerchants();
     } catch {
       activeUser = null;
+      resetRegistryContext("Sesi administrasi tidak tersedia.");
       $("login-card").hidden = false;
       $("dashboard").hidden = true;
       setStatus("Belum login atau sesi tidak berlaku. Masuk kembali untuk mengakses registri.", true);
     }
   }
   async function loadMerchants(selectId = "") {
+    resetRegistryContext("Memuat daftar usaha…");
     const result = await api("merchants");
     const select = $("merchant-select");
     select.replaceChildren(make("option", "", "Pilih usaha"));
@@ -228,55 +266,81 @@
     await loadStores();
   }
   async function loadStores() {
-    activeMerchantId = $("merchant-select").value;
-    activeStore = null;
-    $("devices-output").replaceChildren(make("div", "empty", "Memuat daftar toko…"));
-    $("store-select").disabled = true;
-    if (!activeMerchantId) return;
+    const merchantId = $("merchant-select").value;
+    activeMerchantId = merchantId;
+    const revision = resetRegistryContext(
+      merchantId ? "Memuat daftar toko…" : "Pilih usaha untuk melihat registri perangkat."
+    );
+    const storeSelect = $("store-select");
+    storeSelect.replaceChildren(make("option", "", merchantId ? "Memuat toko…" : "Pilih usaha terlebih dahulu"));
+    storeSelect.disabled = true;
+    if (!merchantId) {
+      $("create-controls").hidden = !(activeUser && activeUser.role === "PLATFORM_ADMIN");
+      return false;
+    }
     try {
-      const result = await api("merchants/" + encodeURIComponent(activeMerchantId) + "/stores");
+      const result = await api("merchants/" + encodeURIComponent(merchantId) + "/stores");
+      if (!registryUiState.isCurrentContext(revision) || $("merchant-select").value !== merchantId) return false;
       canManageDevices = Boolean(result.canManageDevices);
       $("owner-tools").hidden = !canManageDevices;
       $("create-controls").hidden = !canManageDevices;
-      const select = $("store-select");
-      select.replaceChildren(make("option", "", "Pilih toko"));
-      for (const store of result.stores ?? []) {
+      storeSelect.replaceChildren(make("option", "", "Pilih toko"));
+      const stores = Array.isArray(result.stores) ? result.stores : [];
+      for (const store of stores) {
         const option = make("option", "", store.display_name + " · " + store.status);
         option.value = store.id;
-        select.append(option);
+        storeSelect.append(option);
       }
-      select.disabled = false;
+      storeSelect.disabled = stores.length === 0;
       $("store-permission").textContent = canManageDevices
         ? "Hak Owner tersedia untuk merchant ini. Setiap perubahan tetap diperiksa ulang oleh server."
         : "Akses hanya untuk melihat status perangkat dan audit. Tindakan Owner tidak tersedia untuk membership ini.";
-      if (result.stores?.length) {
-        select.value = result.stores[0].id;
-        await loadSelectedStore();
-        setStatus("Daftar toko dimuat.");
-      } else {
-        $("devices-output").replaceChildren(make("div", "empty", canManageDevices
-          ? "Belum ada toko. Buat toko baru untuk memulai registri."
-          : "Belum ada toko yang dapat ditampilkan."));
-        $("registry-context").textContent = "";
-        $("audit-output").textContent = "Belum ada toko yang dipilih.";
-        $("authority-panel").hidden = true;
-        setStatus("Usaha ini belum memiliki toko.");
+      if (stores.length) {
+        storeSelect.value = stores[0].id;
+        const loaded = await loadSelectedStore();
+        if (loaded) setStatus("Daftar toko dimuat.");
+        return loaded;
       }
+      $("devices-output").replaceChildren(make("div", "empty", canManageDevices
+        ? "Belum ada toko. Buat toko baru untuk memulai registri."
+        : "Belum ada toko yang dapat ditampilkan."));
+      $("registry-context").textContent = "";
+      $("audit-output").textContent = "Belum ada toko yang dipilih.";
+      $("authority-panel").hidden = true;
+      setStatus("Usaha ini belum memiliki toko.");
+      return true;
     } catch (error) {
-      setStatus(error.message, true);
+      if (!registryUiState.isCurrentContext(revision) || $("merchant-select").value !== merchantId) return false;
+      storeSelect.replaceChildren(make("option", "", "Daftar toko tidak dapat dimuat"));
+      storeSelect.disabled = true;
       $("devices-output").replaceChildren(make("div", "empty", "Daftar toko tidak dapat dimuat."));
+      setStatus(error.message, true);
+      return false;
     }
   }
   async function loadSelectedStore() {
     const storeId = $("store-select").value;
-    activeStore = null;
-    if (!storeId) return;
-    $("devices-output").replaceChildren(make("div", "empty", "Memuat registri perangkat…"));
+    const merchantId = $("merchant-select").value;
+    const revision = resetRegistryContext(
+      storeId ? "Memuat registri perangkat…" : "Pilih toko untuk melihat registri perangkat."
+    );
+    if (!storeId) return false;
     try {
       const value = await api("stores/" + encodeURIComponent(storeId));
+      if (!registryUiState.isCurrentContext(revision) ||
+          $("merchant-select").value !== merchantId ||
+          $("store-select").value !== storeId) return false;
+      if (!value.store || value.store.storeId !== storeId || value.store.merchantId !== merchantId) {
+        setStatus("Respons registri tidak sesuai dengan usaha dan toko yang dipilih.", true);
+        return false;
+      }
       activeStore = value.store;
       canManageDevices = Boolean(value.canManageDevices);
       $("owner-tools").hidden = !canManageDevices;
+      $("create-controls").hidden = !canManageDevices;
+      $("store-permission").textContent = canManageDevices
+        ? "Hak Owner tersedia untuk merchant ini. Setiap perubahan tetap diperiksa ulang oleh server."
+        : "Akses hanya untuk melihat status perangkat dan audit. Tindakan Owner tidak tersedia untuk membership ini.";
       $("registry-context").textContent = activeStore.displayName + " · Authority epoch " + activeStore.authorityEpoch;
       const authorityOption = $("device-role").querySelector('option[value="INVENTORY_AUTHORITY"]');
       authorityOption.disabled = Boolean(activeStore.authorityDeviceId);
@@ -284,9 +348,14 @@
       renderDevices(value.devices ?? []);
       $("audit-output").textContent = "Pilih “Muat audit” untuk menampilkan riwayat administratif.";
       setStatus("Registri perangkat berhasil dimuat.");
+      return true;
     } catch (error) {
-      setStatus(error.message, true);
+      if (!registryUiState.isCurrentContext(revision) ||
+          $("merchant-select").value !== merchantId ||
+          $("store-select").value !== storeId) return false;
       $("devices-output").replaceChildren(make("div", "empty", "Registri tidak dapat dimuat. Periksa akses dan konfigurasi control plane."));
+      setStatus(error.message, true);
+      return false;
     }
   }
   function addAction(host, label, action, style = "secondary") {
@@ -298,12 +367,34 @@
   }
   async function runDeviceAction(device, action, body, confirmMessage, successMessage) {
     if (confirmMessage && !window.confirm(confirmMessage)) return;
+    const storeId = activeStore?.storeId;
+    const revision = registryUiState.contextVersion;
+    if (!storeId) return;
     try {
       await api("devices/" + encodeURIComponent(device.deviceId) + "/" + action, {
         method: "POST", body: JSON.stringify(body ?? {})
       });
-      await loadSelectedStore();
-      setStatus(successMessage);
+      if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      const refreshed = await loadSelectedStore();
+      setStatus(refreshed ? successMessage : "Tindakan berhasil, tetapi registri belum dapat dimuat ulang. Tekan Muat ulang untuk memeriksa status.", !refreshed);
+    } catch (error) { setStatus(error.message, true); }
+  }
+  async function runRotationDecision(device, action) {
+    if (!device.keyRotationId || !activeStore) return;
+    const confirmation = action === "approve"
+      ? "Setujui rotasi kunci terminal ini? Terminal tetap harus menyelesaikan tahap aktivasi."
+      : "Tolak permintaan rotasi kunci terminal ini?";
+    if (!window.confirm(confirmation)) return;
+    const storeId = activeStore.storeId;
+    const revision = registryUiState.contextVersion;
+    try {
+      await api("devices/" + encodeURIComponent(device.deviceId) + "/key-rotation/" +
+        encodeURIComponent(device.keyRotationId) + "/" + action, { method: "POST", body: "{}" });
+      if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      const refreshed = await loadSelectedStore();
+      setStatus(refreshed
+        ? (action === "approve" ? "Rotasi kunci disetujui Owner. Aktivasi terminal masih diperlukan." : "Rotasi kunci ditolak Owner.")
+        : "Keputusan rotasi tersimpan, tetapi registri belum dapat dimuat ulang.", !refreshed);
     } catch (error) { setStatus(error.message, true); }
   }
   function renderDevices(devices) {
@@ -312,12 +403,14 @@
     if (!devices.length) host.append(make("div", "empty", "Belum ada perangkat terdaftar pada toko ini."));
     const replicaOptions = [];
     for (const device of devices) {
+      const statusInfo = deviceStatusPresentation(device.status);
+      const roleInfo = deviceRolePresentation(device.role);
       const card = make("article", "device");
       const top = make("div", "device-top");
       const title = make("div");
       title.append(make("h3", "device-label", device.displayLabel || "Terminal tanpa nama"));
       title.append(make("p", "small muted", "ID perangkat berakhiran …" + (device.deviceIdSuffix ?? String(device.deviceId).slice(-8))));
-      const pill = make("span", "pill " + statusClass(device.status), statusText(device.status));
+      const pill = make("span", "pill " + statusInfo.className, statusInfo.label);
       top.append(title, pill);
       card.append(top);
       const metadata = make("dl", "meta");
@@ -326,7 +419,7 @@
         group.append(make("dt", "", label), make("dd", "", value));
         metadata.append(group);
       };
-      addMeta("Peran", roleText(device.role));
+      addMeta("Peran", roleInfo.label);
       addMeta("Penetapan otoritas", device.isInventoryAuthority ? "Inventory Authority aktif" : "Bukan otoritas aktif");
       addMeta("Tanggal pendaftaran", dateText(device.claimedAtEpochMillis));
       addMeta("Check-in control plane terakhir", dateText(device.lastControlPlaneCheckinAtEpochMillis));
@@ -334,11 +427,21 @@
       addMeta("Authority epoch perangkat", String(device.authorityEpoch ?? "—"));
       card.append(metadata);
       if (device.keyRotationStatus) {
-        card.append(make("p", "small muted", "Rotasi kunci: " + device.keyRotationStatus +
+        const rotationInfo = keyRotationStatusPresentation(device.keyRotationStatus);
+        card.append(make("p", "small muted", "Rotasi kunci: " + rotationInfo.label +
           (device.pendingKeyFingerprintSuffix ? " · Fingerprint baru …" + device.pendingKeyFingerprintSuffix : "")));
+        if (canManageDevices && statusInfo.known && roleInfo.known &&
+            rotationInfo.canDecide && device.keyRotationId) {
+          const rotationActions = make("div", "actions");
+          addAction(rotationActions, "Setujui rotasi kunci",
+            () => runRotationDecision(device, "approve"), "");
+          addAction(rotationActions, "Tolak rotasi kunci",
+            () => runRotationDecision(device, "deny"));
+          card.append(rotationActions);
+        }
       }
-      if (canManageDevices) {
-        if (!["REVOKED", "DENIED", "EXPIRED"].includes(device.status)) {
+      if (canManageDevices && statusInfo.known && roleInfo.known) {
+        if (statusInfo.canRename) {
           const renameForm = make("form", "inline-form");
           const renameField = make("div", "field");
           const renameLabel = make("label", "", "Nama tampilan terminal");
@@ -453,6 +556,7 @@
     try { await api("logout", { method: "POST", body: "{}" }); } catch {}
     $("password").value = "";
     activeUser = null;
+    resetRegistryContext("Sesi administrasi telah ditutup.");
     $("dashboard").hidden = true;
     $("login-card").hidden = false;
     setStatus("Sesi administrasi telah ditutup.");
@@ -575,50 +679,65 @@
   $("invite-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!activeStore || !canManageDevices) return;
+    const storeId = activeStore.storeId;
+    const contextVersion = registryUiState.contextVersion;
+    clearInvitation();
     try {
-      const result = await api("stores/" + encodeURIComponent(activeStore.storeId) + "/invitations", {
+      const result = await api("stores/" + encodeURIComponent(storeId) + "/invitations", {
         method: "POST",
         body: JSON.stringify({ displayLabel: $("device-label").value.trim(), role: $("device-role").value })
       });
-      activeInvitationId = result.invitationId;
-      activeInvitationExpiry = Number(result.expiresAtEpochMillis);
-      if (window.invitationExpiryTimer) window.clearTimeout(window.invitationExpiryTimer);
-      renderInvitationQr(result.qrPayload);
-      window.invitationExpiryTimer = window.setTimeout(() => {
-        if (activeInvitationId && Date.now() >= activeInvitationExpiry) {
-          $("invitation-qr").replaceChildren();
-          $("invitation-summary").textContent += "\nStatus: kedaluwarsa. Buat undangan baru untuk terminal ini.";
-          $("revoke-invitation").disabled = true;
-          setStatus("Undangan kedaluwarsa. QR lama telah disembunyikan; buat undangan baru.", true);
+      if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) {
+        if (result.invitationId) {
+          await api("invitations/" + encodeURIComponent(result.invitationId) + "/revoke", {
+            method: "POST", body: "{}"
+          }).catch(() => {});
         }
-      }, Math.max(0, activeInvitationExpiry - Date.now()));
-      $("invitation-summary").textContent = "Merchant: " + result.merchantLabel +
+        return;
+      }
+      const expiresAt = Number(result.expiresAtEpochMillis);
+      if (typeof result.invitationId !== "string" || !result.invitationId ||
+          typeof result.qrPayload !== "string" ||
+          !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) {
+        throw new Error("Server tidak mengembalikan undangan aktif yang valid.");
+      }
+      registryUiState.setInvitation(result.invitationId, expiresAt);
+      renderInvitationQr(result.qrPayload);
+      $("invitation-summary").textContent = "Status: aktif" +
+        "\nMerchant: " + result.merchantLabel +
         "\nToko: " + result.storeLabel + "\nNama terminal: " + result.deviceLabel +
-        "\nPeran: " + roleText(result.role) + "\nBerlaku sampai: " + dateText(result.expiresAtEpochMillis);
+        "\nPeran: " + roleText(result.role) + "\nBerlaku sampai: " + dateText(expiresAt);
       $("invitation-output").hidden = false;
       $("revoke-invitation").disabled = false;
       $("device-label").value = "";
+      invitationExpiryTimer = window.setInterval(expireInvitationIfNeeded, 1000);
+      expireInvitationIfNeeded();
       setStatus("Undangan dibuat. Token hanya ditampilkan pada sesi ini dan kedaluwarsa dalam 10 menit.");
-    } catch (error) { setStatus(error.message, true); }
+    } catch (error) {
+      clearInvitation();
+      setStatus(error.message, true);
+    }
   });
   $("revoke-invitation").addEventListener("click", async () => {
-    if (!activeInvitationId || activeInvitationExpiry <= Date.now()) {
+    const invitationId = registryUiState.invitationId;
+    if (!invitationId || registryUiState.isInvitationExpired()) {
+      if (!expireInvitationIfNeeded()) clearInvitation(
+        "Status: tidak aktif. QR undangan tidak tersedia pada sesi ini.", true
+      );
       setStatus("Undangan sudah kedaluwarsa atau tidak lagi dapat dibatalkan. Buat undangan baru.", true);
-      $("invitation-qr").replaceChildren();
-      $("revoke-invitation").disabled = true;
       return;
     }
     if (!window.confirm("Batalkan undangan ini? Terminal tidak dapat memakai token setelah pembatalan.")) return;
+    clearInvitation("Status: pembatalan sedang diproses. QR undangan telah dihapus dari sesi ini.", true);
     try {
-      await api("invitations/" + encodeURIComponent(activeInvitationId) + "/revoke", {
+      await api("invitations/" + encodeURIComponent(invitationId) + "/revoke", {
         method: "POST", body: "{}"
       });
-      activeInvitationId = null;
-      $("invitation-output").hidden = true;
-      $("invitation-qr").replaceChildren();
+      clearInvitation("Status: dibatalkan. QR undangan dan data sekali pakai telah dihapus dari sesi ini.", true);
       setStatus("Undangan dibatalkan.");
     } catch (error) {
-      setStatus(error.message + " Bila undangan telah diklaim/kedaluwarsa, buat undangan baru.", true);
+      clearInvitation("Status: pembatalan belum dapat diverifikasi. QR telah disembunyikan; periksa status sebelum membuat undangan pengganti.", true);
+      setStatus(error.message + " QR undangan telah disembunyikan dari sesi ini.", true);
     }
   });
   $("device-role").addEventListener("change", () => {
@@ -644,11 +763,19 @@
   });
   $("load-audit").addEventListener("click", async () => {
     if (!activeStore) return;
+    const storeId = activeStore.storeId;
+    const revision = registryUiState.contextVersion;
+    $("audit-output").textContent = "Memuat audit administratif…";
     try {
-      const result = await api("stores/" + encodeURIComponent(activeStore.storeId) + "/audit");
+      const result = await api("stores/" + encodeURIComponent(storeId) + "/audit");
+      if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
       $("audit-output").textContent = JSON.stringify(result.events ?? [], null, 2);
       setStatus("Audit administratif dimuat.");
-    } catch (error) { setStatus(error.message, true); }
+    } catch (error) {
+      if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      $("audit-output").textContent = "Audit tidak dapat dimuat untuk toko ini.";
+      setStatus(error.message, true);
+    }
   });
   refreshSession();
 </script>

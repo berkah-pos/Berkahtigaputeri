@@ -1838,13 +1838,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!owner) return fail("Perangkat tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const now = Date.now();
     if (action === "rename") {
+      if (!["PENDING_APPROVAL", "APPROVED", "SUSPENDED"].includes(effectiveDeviceStatus(device)) ||
+          !["INVENTORY_AUTHORITY", "POS_REPLICA"].includes(device.device_role)) {
+        return fail("Label terminal tidak dapat diubah karena status atau peran perangkat tidak dikenali.", 409);
+      }
       const body = await readBody(request);
       const displayLabel = stringField(body, "displayLabel", 1, 64);
       const changed = await db.prepare(`
         UPDATE ocde_devices
         SET display_label = ?, updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ?
-          AND status NOT IN ('REVOKED', 'DENIED', 'EXPIRED')
+          AND status IN ('PENDING_APPROVAL', 'APPROVED')
       `).bind(displayLabel, now, deviceId, device.merchant_id, device.store_id).run();
       if ((changed.meta?.changes ?? 0) !== 1) {
         return fail("Label perangkat tidak dapat diubah pada status saat ini.", 409);
