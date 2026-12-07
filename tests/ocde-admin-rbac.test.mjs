@@ -39,19 +39,25 @@ class FakeD1 {
     this.memberships = new Map(Object.entries(memberships));
     this.writes = [];
     this.stores = new Map([
-      ["store-a", { id: "store-a", merchant_id: "merchant-a", display_name: "Toko A", merchant_display_name: "Merchant A", authority_device_id: null, authority_epoch: 0 }],
-      ["store-b", { id: "store-b", merchant_id: "merchant-b", display_name: "Toko B", merchant_display_name: "Merchant B", authority_device_id: null, authority_epoch: 0 }]
+      ["store-a", { id: "store-a", merchant_id: "merchant-a", display_name: "Toko A", merchant_display_name: "Merchant A", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }],
+      ["store-b", { id: "store-b", merchant_id: "merchant-b", display_name: "Toko B", merchant_display_name: "Merchant B", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }]
     ]);
     this.devices = new Map([
       ["device-a", {
         id: "device-a", merchant_id: "merchant-a", store_id: "store-a",
-        device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
-        public_key_spki_b64: "public-key-a", authority_epoch: 0
+        display_label: "Terminal A", device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
+        public_key_spki_b64: "public-key-a", public_key_fingerprint_sha256: "a".repeat(64),
+        protocol_version: 1, claimed_at_epoch_ms: 1000, approved_at_epoch_ms: null,
+        revoked_at_epoch_ms: null, suspended_at_epoch_ms: null, authority_epoch: 0,
+        credential_expires_at_epoch_seconds: null, last_signed_status_checkin_at_epoch_ms: null
       }],
       ["device-b", {
         id: "device-b", merchant_id: "merchant-b", store_id: "store-b",
-        device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
-        public_key_spki_b64: "public-key-b", authority_epoch: 0
+        display_label: "Terminal B", device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
+        public_key_spki_b64: "public-key-b", public_key_fingerprint_sha256: "b".repeat(64),
+        protocol_version: 1, claimed_at_epoch_ms: 1000, approved_at_epoch_ms: null,
+        revoked_at_epoch_ms: null, suspended_at_epoch_ms: null, authority_epoch: 0,
+        credential_expires_at_epoch_seconds: null, last_signed_status_checkin_at_epoch_ms: null
       }]
     ]);
   }
@@ -79,6 +85,16 @@ class FakeD1 {
       const [adminId, merchantId] = values;
       const role = this.memberships.get(`${adminId}:${merchantId}`);
       return role ? { role } : null;
+    }
+
+    if (query.startsWith("SELECT s.id, s.merchant_id, s.display_name, s.status,") &&
+        query.includes("FROM ocde_stores s WHERE s.id = ?")) {
+      const store = this.stores.get(values[0]);
+      return store ? {
+        id: store.id, merchant_id: store.merchant_id, display_name: store.display_name,
+        status: store.status, authority_device_id: store.authority_device_id,
+        authority_epoch: store.authority_epoch
+      } : null;
     }
 
     if (query.includes("FROM ocde_stores s JOIN ocde_merchants m") && query.includes("WHERE s.id = ?")) {
@@ -122,6 +138,15 @@ class FakeD1 {
     return null;
   }
 
+    if (query.includes("FROM ocde_stores") && query.includes("WHERE merchant_id = ?")) {
+      return { results: [...this.stores.values()].filter((store) => store.merchant_id === values[0]) };
+    }
+    if (query.includes("FROM ocde_devices d") && query.includes("WHERE d.store_id = ?")) {
+      const store = [...this.stores.values()].find((item) => item.id === values[0]);
+      return { results: [...this.devices.values()]
+        .filter((device) => device.store_id === values[0])
+        .map((device) => ({ ...device, authority_device_id: store?.authority_device_id ?? null })) };
+    }
   async all(sql, values) {
     const query = sql.replace(/\\s+/g, " ").trim();
     if (query.includes("FROM ocde_devices WHERE store_id = ?")) {
@@ -134,7 +159,21 @@ class FakeD1 {
   }
 
   async run(sql, values) {
-    this.writes.push({ sql: sql.replace(/\\s+/g, " ").trim(), values });
+    const normalized = sql.replace(/\\s+/g, " ").trim();
+    this.writes.push({ sql: normalized, values });
+    if (normalized.startsWith("UPDATE ocde_devices SET display_label = ?")) {
+      const [label, , id] = values;
+      const device = this.devices.get(id);
+      if (device) device.display_label = label;
+    }
+    if (normalized.startsWith("UPDATE ocde_devices SET device_role = 'POS_REPLICA'")) {
+      const [, , id] = values;
+      const device = this.devices.get(id);
+      if (device) {
+        device.device_role = "POS_REPLICA";
+        device.credential_jws = null;
+      }
+    }
     return { success: true, meta: { changes: 1 } };
   }
 
@@ -317,4 +356,100 @@ test("Platform administrator retains platform-wide merchant access", async () =>
   const { response, payload } = await invoke(env, "stores/store-b");
   assert.equal(response.status, 200);
   assert.equal(payload.ok, true);
+});
+
+
+test("Owner can list merchant stores and receive server-derived Owner capability", async () => {
+  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const local = await invoke(env, "merchants/merchant-a/stores");
+  const foreign = await invoke(env, "merchants/merchant-b/stores");
+  assert.equal(local.response.status, 200);
+  assert.equal(local.payload.canManageDevices, true);
+  assert.equal(local.payload.stores.length, 1);
+  assert.equal(foreign.response.status, 404);
+});
+
+test("Manager can list its merchant stores but does not receive Owner controls", async () => {
+  const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  const result = await invoke(env, "merchants/merchant-a/stores");
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.canManageDevices, false);
+});
+
+test("Store registry exposes only required device metadata and safe credential expiry fields", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-a");
+  device.status = "APPROVED";
+  device.device_role = "INVENTORY_AUTHORITY";
+  device.claimed_at_epoch_ms = 1700000000000;
+  device.last_signed_status_checkin_at_epoch_ms = 1700000005000;
+  device.credential_expires_at_epoch_seconds = 1800000000;
+  DB.stores.get("store-a").authority_device_id = "device-a";
+  const result = await invoke(env, "stores/store-a");
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.store.authorityEpoch, 0);
+  assert.equal(result.payload.devices[0].deviceIdSuffix, "device-a");
+  assert.equal(result.payload.devices[0].isInventoryAuthority, true);
+  assert.equal(result.payload.devices[0].claimedAtEpochMillis, 1700000000000);
+  assert.equal(result.payload.devices[0].lastControlPlaneCheckinAtEpochMillis, 1700000005000);
+  assert.equal(result.payload.devices[0].credentialExpiresAtEpochMillis, 1800000000000);
+  assert.equal("public_key_spki_b64" in result.payload.devices[0], false);
+  assert.equal("credential_jws" in result.payload.devices[0], false);
+});
+
+test("Manager cannot rename devices or assign replica capability", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  DB.devices.get("device-a").status = "APPROVED";
+  DB.devices.get("device-a").device_role = "INVENTORY_AUTHORITY";
+  const before = DB.writes.length;
+  const rename = await invoke(env, "devices/device-a/rename", {
+    method: "POST", body: { displayLabel: "Terminal Baru" }
+  });
+  const assign = await invoke(env, "devices/device-a/assign-replica", {
+    method: "POST", body: {}
+  });
+  assert.equal(rename.response.status, 404);
+  assert.equal(assign.response.status, 404);
+  assert.equal(DB.writes.length, before);
+});
+
+test("Owner can rename an enrolled device and audit the action", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  DB.devices.get("device-a").status = "APPROVED";
+  const result = await invoke(env, "devices/device-a/rename", {
+    method: "POST", body: { displayLabel: "Kasir Depan" }
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.displayLabel, "Kasir Depan");
+  assert.equal(DB.devices.get("device-a").display_label, "Kasir Depan");
+  assert.ok(DB.writes.some((write) => write.sql.includes("INSERT INTO ocde_admin_audit_events")));
+});
+
+test("Owner cannot demote the store's current Inventory Authority without handover", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-a");
+  device.status = "APPROVED";
+  device.device_role = "INVENTORY_AUTHORITY";
+  DB.stores.get("store-a").authority_device_id = "device-a";
+  const result = await invoke(env, "devices/device-a/assign-replica", {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 409);
+  assert.match(result.payload.error, /handover/i);
+});
+
+test("Owner can assign replica capability and invalidate the current credential", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-a");
+  device.status = "APPROVED";
+  device.device_role = "INVENTORY_AUTHORITY";
+  device.credential_serial = "c".repeat(32);
+  DB.stores.get("store-a").authority_device_id = null;
+  const result = await invoke(env, "devices/device-a/assign-replica", {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.role, "POS_REPLICA");
+  assert.equal(DB.devices.get("device-a").device_role, "POS_REPLICA");
+  assert.ok(DB.writes.some((write) => write.sql.includes("credential_jws = NULL")));
 });

@@ -6,155 +6,489 @@
   <meta name="robots" content="noindex,nofollow" />
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#f8f8f3" />
-  <title>Administrasi Perangkat — BERKAH POS</title>
+  <title>Registri Perangkat — BERKAH POS</title>
   <style>
-    :root{color-scheme:light;--ink:#18231e;--muted:#5e6a63;--line:#d9e0d9;--paper:#f8f8f3;--card:#fff;--green:#176b45;--red:#a33a32}
-    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-    main{width:min(920px,calc(100% - 32px));margin:40px auto}header{margin-bottom:24px}h1{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.15;margin:0 0 8px}
-    p{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0}
-    label{display:block;font-weight:650;margin:12px 0 5px}input,select{width:100%;min-height:44px;padding:10px 12px;border:1px solid #aeb9b0;border-radius:8px;font:inherit;background:white}
-    button{min-height:44px;padding:10px 16px;border:0;border-radius:8px;background:var(--green);color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:14px}
-    button.secondary{background:#e8eee9;color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6a9d7b;outline-offset:2px}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.status{padding:12px;border-radius:8px;background:#edf3ee;color:#233d2c;white-space:pre-wrap}
-    .status.error{background:#f9e9e6;color:var(--red)}.hidden{display:none}.small{font-size:.9rem;color:var(--muted)}
-    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f1;padding:12px;border-radius:8px}
-    #invitation-qr{display:grid;place-items:center;background:#fff;padding:10px;border:1px solid var(--line);border-radius:12px;max-width:300px}
-    .device-row{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}.device-row p{overflow-wrap:anywhere}
+    :root{color-scheme:light;--ink:#18231e;--muted:#58685f;--line:#d8e1d9;--paper:#f6f8f4;--card:#fff;--green:#176b45;--red:#9b302a}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    main{width:min(1080px,calc(100% - 32px));margin:36px auto 60px}
+    header{margin-bottom:22px}
+    .eyebrow{font-size:.72rem;font-weight:850;letter-spacing:.12em;color:var(--green)}
+    h1{font-size:clamp(1.9rem,4vw,2.8rem);line-height:1.12;letter-spacing:-.04em;margin:8px 0}
+    h2{margin:0 0 12px;font-size:1.22rem}
+    h3{margin:0;font-size:1.02rem}
+    p{color:var(--muted);margin:8px 0}
+    .card{padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 12px 32px rgba(22,55,37,.045);margin:16px 0}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .field{display:grid;gap:5px;margin:10px 0}
+    label{font-weight:700;font-size:.9rem}
+    input,select{width:100%;min-height:46px;padding:10px 12px;border:1px solid #a9b7ac;border-radius:9px;background:#fff;color:var(--ink);font:inherit}
+    button{min-height:44px;padding:10px 15px;border:1px solid var(--green);border-radius:9px;background:var(--green);color:#fff;font:inherit;font-weight:750;cursor:pointer;margin:7px 8px 0 0}
+    button.secondary{background:#eef3ef;color:var(--ink);border-color:#c5d1c7}
+    button.danger{background:#fff5f3;color:var(--red);border-color:#d9aaa5}
+    button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #276b4a;outline-offset:3px}
+    [hidden],.hidden{display:none!important}
+    .status{padding:13px 15px;border:1px solid #c8d9ca;border-radius:10px;background:#edf5ee;color:#1b4930;white-space:pre-wrap;margin:18px 0}
+    .status.error{border-color:#e5b8b2;background:#fff0ed;color:var(--red)}
+    .small{font-size:.88rem}.muted{color:var(--muted)}
+    .note{padding:13px 15px;border-left:4px solid #8b9e8e;background:#f1f5f1;border-radius:5px}
+    .warning{border-left-color:#bd8b35;background:#fff8e9}
+    .card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+    .device{border:1px solid var(--line);border-radius:13px;padding:16px;margin:12px 0;background:#fff}
+    .device-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .device-label{font-weight:800;font-size:1.04rem;overflow-wrap:anywhere}
+    .pill{display:inline-flex;padding:4px 9px;border-radius:999px;background:#edf2ee;color:#304b39;font-size:.76rem;font-weight:800;white-space:nowrap}
+    .pill.pending{background:#fff4df;color:#714c0b}.pill.revoked,.pill.denied,.pill.expired{background:#ffefed;color:#8d2e29}
+    .pill.suspended{background:#fff4df;color:#714c0b}.pill.approved{background:#e8f4eb;color:#185a31}
+    dl.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;margin:14px 0}
+    dl.meta div{min-width:0}
+    dl.meta dt{font-size:.76rem;font-weight:700;color:var(--muted)}
+    dl.meta dd{margin:2px 0 0;font-size:.9rem;font-weight:650;overflow-wrap:anywhere}
+    .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+    .actions button{margin:0}
+    .inline-form{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
+    .inline-form .field{flex:1 1 220px;margin:0}.inline-form button{margin:0}
+    .section-note{margin-top:14px}
+    .result-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:16px;align-items:start}
+    #invitation-qr{display:grid;place-items:center;max-width:280px;min-height:80px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:12px}
+    #invitation-summary{white-space:pre-line}
+    .empty{padding:16px;border:1px dashed #bdcbbf;border-radius:12px;color:var(--muted);background:#fbfcfa}
+    pre{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f5f2;padding:14px;border-radius:10px}
+    .toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.toolbar .field{flex:1 1 260px}
+    @media(max-width:720px){main{margin-top:22px}.grid,.result-grid{grid-template-columns:1fr}dl.meta{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:17px}}
+    @media(max-width:420px){dl.meta{grid-template-columns:1fr}.device-top{display:block}.pill{margin-top:7px}}
   </style>
 </head>
 <body>
 <main>
   <header>
-    <p><strong>BERKAH TIGA PUTERI · ADMINISTRASI</strong></p>
-    <h1>Owner-Controlled Device Enrollment</h1>
-    <p>Daftarkan dan setujui terminal BERKAH POS. Website ini hanya mengelola identitas serta otorisasi perangkat; data stok dan transaksi tetap berada di jaringan lokal toko.</p>
+    <span class="eyebrow">BERKAH TIGA PUTERI · AREA ADMINISTRASI</span>
+    <h1>Registri Perangkat</h1>
+    <p>Kelola identitas, persetujuan, dan otorisasi terminal BERKAH POS. Website hanya menyimpan metadata administrasi; data usaha operasional tetap berada pada perangkat.</p>
   </header>
-  <div id="status" class="status" role="status" aria-live="polite">Memeriksa konfigurasi control plane…</div>
-  <section id="login-card" class="card">
-    <h2>Login Owner / Admin</h2>
+  <div id="status" class="status" role="status" aria-live="polite">Memeriksa sesi administrasi…</div>
+
+  <section id="login-card" class="card" aria-labelledby="login-title">
+    <h2 id="login-title">Login Owner / Admin</h2>
     <form id="login-form">
-      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
-      <label for="password">Kata sandi</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" />
+      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required /></div>
+      <div class="field"><label for="password">Kata sandi</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required /></div>
       <button type="submit">Masuk</button>
     </form>
   </section>
-  <section id="dashboard" class="hidden">
-    <div class="card">
+
+  <section id="dashboard" hidden>
+    <section class="card">
+      <div class="card-head"><div><h2>Akun aktif</h2><p id="whoami" class="small"></p></div><button id="logout" class="secondary" type="button">Keluar</button></div>
+    </section>
+
+    <section class="card" aria-labelledby="context-title">
+      <h2 id="context-title">Pilih usaha dan toko</h2>
       <div class="grid">
-        <div><h2>Akun aktif</h2><p id="whoami" class="small"></p></div>
-        <div><button id="logout" class="secondary" type="button">Keluar</button></div>
+        <div class="field"><label for="merchant-select">Usaha / Merchant</label><select id="merchant-select" required><option value="">Memuat usaha…</option></select></div>
+        <div class="field"><label for="store-select">Toko</label><select id="store-select" required disabled><option value="">Pilih usaha terlebih dahulu</option></select></div>
       </div>
-    </div>
-    <div class="card">
-      <h2>Daftarkan merchant</h2>
-      <form id="merchant-form"><label for="merchant-name">Nama usaha</label><input id="merchant-name" required maxlength="120" /><button type="submit">Buat merchant</button></form>
-    </div>
-    <div class="card">
-      <h2>Daftarkan toko</h2>
-      <form id="store-form">
-        <label for="merchant-id">Merchant ID</label><input id="merchant-id" required maxlength="128" />
-        <label for="store-name">Nama toko</label><input id="store-name" required maxlength="120" />
-        <label for="store-city">Kota (opsional)</label><input id="store-city" maxlength="80" />
-        <button type="submit">Buat toko</button>
-      </form>
-    </div>
-    <div class="card">
-      <h2>Undangan terminal</h2>
-      <form id="invite-form">
-        <label for="store-id">Store ID</label><input id="store-id" required maxlength="128" />
-        <label for="device-label">Nama terminal</label><input id="device-label" required maxlength="64" placeholder="Terminal A" />
-        <label for="device-role">Peran</label><select id="device-role"><option value="INVENTORY_AUTHORITY">Inventory Authority</option><option value="POS_REPLICA">POS Replica</option></select>
-        <button type="submit">Buat undangan satu kali</button>
-      </form>
-      <p class="small">Undangan berlaku 10 menit dan hanya dapat diklaim sekali. QR hanya memulai pendaftaran; terminal tetap berstatus menunggu sampai Owner menyetujuinya.</p>
-      <div id="invitation-output" class="hidden">
+      <p id="store-permission" class="small note">Hak akses mengikuti membership dan otorisasi server.</p>
+      <div id="create-controls" hidden>
         <div class="grid">
-          <div>
-            <div id="invitation-qr" aria-label="QR undangan terminal"></div>
-            <p class="small">Pindai QR ini melalui menu Pendaftaran Terminal pada APK BERKAH POS.</p>
-          </div>
-          <div>
-            <h3>Verifikasi undangan</h3>
-            <p id="invitation-summary" class="small"></p>
-            <button id="revoke-invitation" class="secondary" type="button">Batalkan undangan</button>
-          </div>
+          <form id="merchant-form">
+            <div class="field"><label for="merchant-name">Nama usaha baru</label><input id="merchant-name" maxlength="120" minlength="2" required /></div>
+            <button type="submit">Buat usaha</button>
+          </form>
+          <form id="store-form">
+            <div class="field"><label for="store-name">Nama toko baru</label><input id="store-name" maxlength="120" minlength="2" required /></div>
+            <div class="field"><label for="store-city">Kota (opsional)</label><input id="store-city" maxlength="80" /></div>
+            <button type="submit">Buat toko</button>
+          </form>
         </div>
       </div>
-    </div>
-    <div class="card">
-      <h2>Perangkat terdaftar</h2>
-      <form id="devices-form"><label for="devices-store-id">Store ID</label><input id="devices-store-id" required maxlength="128" /><button type="submit">Muat daftar perangkat</button></form>
-      <div id="devices-output" aria-live="polite"></div>
-      <p class="small">Akses Manager dibatasi untuk melihat status perangkat dan audit administratif dalam merchant yang menjadi anggotanya. Undangan, persetujuan, penolakan, pencabutan, dan handover hanya dapat dilakukan oleh Owner.</p>
-      <div class="grid">
-        <div><label for="handover-device-id">Device ID tujuan handover</label><input id="handover-device-id" maxlength="128" /></div>
-        <div><label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" /></div>
-      </div>
-      <p class="small">Persetujuan dan penolakan tersedia untuk perangkat pending. Owner dapat menangguhkan, mengaktifkan kembali, atau mencabut perangkat. Inventory Authority harus di-handover sebelum ditangguhkan atau dicabut. Setiap perubahan trust memerlukan snapshot terbaru dan rotasi credential setelah aktivasi kembali.</p>
-      <button type="button" id="handover">Handover Inventory Authority</button>
-    </div>
-    <div class="card">
-      <h2>Audit administratif</h2>
-      <form id="audit-form">
-        <label for="audit-store-id">Store ID</label><input id="audit-store-id" required maxlength="128" />
-        <button type="submit" class="secondary">Muat riwayat audit</button>
-      </form>
-      <pre id="audit-output"></pre>
-    </div>
+    </section>
+
+    <section id="owner-tools" hidden>
+      <section class="card" aria-labelledby="invite-title">
+        <h2 id="invite-title">Undang terminal</h2>
+        <form id="invite-form">
+          <div class="grid">
+            <div class="field"><label for="device-label">Nama terminal</label><input id="device-label" maxlength="64" placeholder="Contoh: Kasir Depan" required /></div>
+            <div class="field"><label for="device-role">Peran awal</label><select id="device-role"><option value="INVENTORY_AUTHORITY">Inventory Authority</option><option value="POS_REPLICA">POS Replica</option></select></div>
+          </div>
+          <button type="submit">Buat undangan satu kali</button>
+        </form>
+        <p class="small">Undangan berlaku 10 menit dan hanya dapat diklaim satu kali. Perangkat baru tetap menunggu keputusan Owner. Satu toko hanya memiliki satu Inventory Authority aktif.</p>
+        <div id="invitation-output" class="result-grid section-note" hidden>
+          <div><div id="invitation-qr" aria-label="QR undangan terminal"></div><p class="small">Pindai QR dari menu Pendaftaran Terminal pada aplikasi BERKAH POS.</p></div>
+          <div><h3>Rincian undangan</h3><p id="invitation-summary" class="small"></p><button id="revoke-invitation" class="secondary" type="button">Batalkan undangan</button></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="card" aria-labelledby="registry-title">
+      <div class="card-head"><div><h2 id="registry-title">Perangkat terdaftar</h2><p id="registry-context" class="small"></p></div><button id="refresh-devices" class="secondary" type="button">Muat ulang</button></div>
+      <div id="devices-output" aria-live="polite"><div class="empty">Pilih toko untuk melihat registri perangkat.</div></div>
+      <section id="authority-panel" class="section-note" hidden aria-labelledby="authority-title">
+        <h3 id="authority-title">Handover Inventory Authority</h3>
+        <p class="small">Pilih terminal POS Replica yang sudah disetujui dalam toko yang sama. Perubahan authority epoch membatalkan credential lama dan memerlukan pembaruan trust terminal.</p>
+        <div class="toolbar">
+          <div class="field"><label for="authority-target">Terminal tujuan</label><select id="authority-target"><option value="">Pilih POS Replica approved</option></select></div>
+          <button id="handover" type="button">Pindahkan otoritas</button>
+        </div>
+      </section>
+      <p class="small note warning section-note">Status pencabutan yang tercatat di control plane tidak membuktikan bahwa setiap terminal offline telah menerima pembaruan. Konfirmasi distribusi trust/revocation pada jaringan lokal harus dilakukan terpisah. Waktu check-in di atas hanya menunjukkan bukti check-in terakhir yang ditandatangani perangkat ke control plane.</p>
+    </section>
+
+    <section class="card" aria-labelledby="audit-title">
+      <div class="card-head"><div><h2 id="audit-title">Audit administratif</h2><p class="small">Riwayat tindakan administratif untuk toko yang dipilih.</p></div><button id="load-audit" class="secondary" type="button">Muat audit</button></div>
+      <pre id="audit-output" aria-live="polite">Pilih toko untuk menampilkan audit.</pre>
+    </section>
   </section>
 </main>
+
 <script>
   const $ = (id) => document.getElementById(id);
   const statusBox = $("status");
-  const setStatus = (message, error = false) => { statusBox.textContent = message; statusBox.classList.toggle("error", error); };
+  let activeUser = null;
+  let activeMerchantId = "";
+  let activeStore = null;
+  let canManageDevices = false;
+  let activeInvitationId = null;
+  let activeInvitationExpiry = 0;
+  const setStatus = (message, error = false) => {
+    statusBox.textContent = message;
+    statusBox.classList.toggle("error", error);
+  };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("ocde_csrf="))?.slice("ocde_csrf=".length) ?? "";
   async function api(path, options = {}) {
     const method = (options.method ?? "GET").toUpperCase();
     const headers = new Headers(options.headers ?? {});
     if (options.body) headers.set("Content-Type", "application/json");
     if (method !== "GET") headers.set("X-OCDE-CSRF", decodeURIComponent(csrf()));
-    const response = await fetch("/api/ocde/" + path, { ...options, method, headers, credentials: "same-origin", cache: "no-store" });
+    const response = await fetch("/api/ocde/" + path, {
+      ...options, method, headers, credentials: "same-origin", cache: "no-store"
+    });
     const payload = await response.json().catch(() => ({ ok: false, error: "Respons server tidak valid." }));
     if (!response.ok || !payload.ok) throw new Error(payload.error ?? "Permintaan gagal.");
     return payload;
   }
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = String(text);
+    return node;
+  };
+  const dateText = (value) => {
+    const time = Number(value);
+    if (!Number.isFinite(time) || time <= 0) return "Belum tercatat";
+    return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(time));
+  };
+  const statusText = (value) => ({
+    PENDING_APPROVAL: "Menunggu persetujuan", APPROVED: "Disetujui", SUSPENDED: "Ditangguhkan",
+    REVOKED: "Dicabut", DENIED: "Ditolak", EXPIRED: "Kedaluwarsa"
+  })[value] ?? value;
+  const statusClass = (value) => ({
+    PENDING_APPROVAL: "pending", APPROVED: "approved", SUSPENDED: "suspended",
+    REVOKED: "revoked", DENIED: "denied", EXPIRED: "expired"
+  })[value] ?? "";
+  const roleText = (value) => value === "INVENTORY_AUTHORITY" ? "Inventory Authority" : "POS Replica";
+
   async function refreshSession() {
     try {
       const payload = await api("session");
-      $("login-card").classList.add("hidden");
-      $("dashboard").classList.remove("hidden");
+      activeUser = payload.user;
+      $("login-card").hidden = true;
+      $("dashboard").hidden = false;
       $("whoami").textContent = payload.user.email + " · " + payload.user.role;
-      setStatus("Login aktif. Data operasional tidak disimpan di website.");
+      setStatus("Sesi aktif. Hak administrasi diverifikasi oleh server untuk setiap usaha dan tindakan.");
+      await loadMerchants();
     } catch {
-      $("login-card").classList.remove("hidden");
-      $("dashboard").classList.add("hidden");
-      setStatus("Control plane belum terautentikasi. Pastikan D1 binding dan secret sudah diprovisikan.", true);
+      activeUser = null;
+      $("login-card").hidden = false;
+      $("dashboard").hidden = true;
+      setStatus("Belum login atau sesi tidak berlaku. Masuk kembali untuk mengakses registri.", true);
     }
   }
+  async function loadMerchants(selectId = "") {
+    const result = await api("merchants");
+    const select = $("merchant-select");
+    select.replaceChildren(make("option", "", "Pilih usaha"));
+    for (const merchant of result.merchants ?? []) {
+      const option = make("option", "", merchant.display_name);
+      option.value = merchant.id;
+      select.append(option);
+    }
+    if (!result.merchants?.length) {
+      $("store-select").replaceChildren(make("option", "", "Belum ada usaha yang dapat diakses"));
+      $("store-select").disabled = true;
+      $("owner-tools").hidden = true;
+      $("create-controls").hidden = !(activeUser && activeUser.role === "PLATFORM_ADMIN");
+      setStatus("Belum ada usaha yang dapat diakses oleh akun ini.");
+      return;
+    }
+    select.value = selectId || result.merchants[0].id;
+    await loadStores();
+  }
+  async function loadStores() {
+    activeMerchantId = $("merchant-select").value;
+    activeStore = null;
+    $("devices-output").replaceChildren(make("div", "empty", "Memuat daftar toko…"));
+    $("store-select").disabled = true;
+    if (!activeMerchantId) return;
+    try {
+      const result = await api("merchants/" + encodeURIComponent(activeMerchantId) + "/stores");
+      canManageDevices = Boolean(result.canManageDevices);
+      $("owner-tools").hidden = !canManageDevices;
+      $("create-controls").hidden = !canManageDevices;
+      const select = $("store-select");
+      select.replaceChildren(make("option", "", "Pilih toko"));
+      for (const store of result.stores ?? []) {
+        const option = make("option", "", store.display_name + " · " + store.status);
+        option.value = store.id;
+        select.append(option);
+      }
+      select.disabled = false;
+      $("store-permission").textContent = canManageDevices
+        ? "Hak Owner tersedia untuk merchant ini. Setiap perubahan tetap diperiksa ulang oleh server."
+        : "Akses hanya untuk melihat status perangkat dan audit. Tindakan Owner tidak tersedia untuk membership ini.";
+      if (result.stores?.length) {
+        select.value = result.stores[0].id;
+        await loadSelectedStore();
+        setStatus("Daftar toko dimuat.");
+      } else {
+        $("devices-output").replaceChildren(make("div", "empty", canManageDevices
+          ? "Belum ada toko. Buat toko baru untuk memulai registri."
+          : "Belum ada toko yang dapat ditampilkan."));
+        $("registry-context").textContent = "";
+        $("audit-output").textContent = "Belum ada toko yang dipilih.";
+        $("authority-panel").hidden = true;
+        setStatus("Usaha ini belum memiliki toko.");
+      }
+    } catch (error) {
+      setStatus(error.message, true);
+      $("devices-output").replaceChildren(make("div", "empty", "Daftar toko tidak dapat dimuat."));
+    }
+  }
+  async function loadSelectedStore() {
+    const storeId = $("store-select").value;
+    activeStore = null;
+    if (!storeId) return;
+    $("devices-output").replaceChildren(make("div", "empty", "Memuat registri perangkat…"));
+    try {
+      const value = await api("stores/" + encodeURIComponent(storeId));
+      activeStore = value.store;
+      canManageDevices = Boolean(value.canManageDevices);
+      $("owner-tools").hidden = !canManageDevices;
+      $("registry-context").textContent = activeStore.displayName + " · Authority epoch " + activeStore.authorityEpoch;
+      renderDevices(value.devices ?? []);
+      $("audit-output").textContent = "Pilih “Muat audit” untuk menampilkan riwayat administratif.";
+      setStatus("Registri perangkat berhasil dimuat.");
+    } catch (error) {
+      setStatus(error.message, true);
+      $("devices-output").replaceChildren(make("div", "empty", "Registri tidak dapat dimuat. Periksa akses dan konfigurasi control plane."));
+    }
+  }
+  function addAction(host, label, action, style = "secondary") {
+    const button = make("button", style, label);
+    button.type = "button";
+    button.addEventListener("click", action);
+    host.append(button);
+    return button;
+  }
+  async function runDeviceAction(device, action, body, confirmMessage, successMessage) {
+    if (confirmMessage && !window.confirm(confirmMessage)) return;
+    try {
+      await api("devices/" + encodeURIComponent(device.deviceId) + "/" + action, {
+        method: "POST", body: JSON.stringify(body ?? {})
+      });
+      await loadSelectedStore();
+      setStatus(successMessage);
+    } catch (error) { setStatus(error.message, true); }
+  }
+  function renderDevices(devices) {
+    const host = $("devices-output");
+    host.replaceChildren();
+    if (!devices.length) host.append(make("div", "empty", "Belum ada perangkat terdaftar pada toko ini."));
+    const replicaOptions = [];
+    for (const device of devices) {
+      const card = make("article", "device");
+      const top = make("div", "device-top");
+      const title = make("div");
+      title.append(make("h3", "device-label", device.displayLabel || "Terminal tanpa nama"));
+      title.append(make("p", "small muted", "ID perangkat berakhiran …" + (device.deviceIdSuffix ?? String(device.deviceId).slice(-8))));
+      const pill = make("span", "pill " + statusClass(device.status), statusText(device.status));
+      top.append(title, pill);
+      card.append(top);
+      const metadata = make("dl", "meta");
+      const addMeta = (label, value) => {
+        const group = make("div");
+        group.append(make("dt", "", label), make("dd", "", value));
+        metadata.append(group);
+      };
+      addMeta("Peran", roleText(device.role));
+      addMeta("Penetapan otoritas", device.isInventoryAuthority ? "Inventory Authority aktif" : "Bukan otoritas aktif");
+      addMeta("Tanggal pendaftaran", dateText(device.claimedAtEpochMillis));
+      addMeta("Check-in control plane terakhir", dateText(device.lastControlPlaneCheckinAtEpochMillis));
+      addMeta("Kredensial ES256 berlaku hingga", dateText(device.credentialExpiresAtEpochMillis));
+      addMeta("Authority epoch perangkat", String(device.authorityEpoch ?? "—"));
+      card.append(metadata);
+      if (device.keyRotationStatus) {
+        card.append(make("p", "small muted", "Rotasi kunci: " + device.keyRotationStatus +
+          (device.pendingKeyFingerprintSuffix ? " · Fingerprint baru …" + device.pendingKeyFingerprintSuffix : "")));
+      }
+      if (canManageDevices) {
+        if (!["REVOKED", "DENIED", "EXPIRED"].includes(device.status)) {
+          const renameForm = make("form", "inline-form");
+          const renameField = make("div", "field");
+          const renameLabel = make("label", "", "Nama tampilan terminal");
+          const renameInput = make("input");
+          renameInput.type = "text";
+          renameInput.maxLength = 64;
+          renameInput.required = true;
+          renameInput.value = device.displayLabel ?? "";
+          renameInput.setAttribute("aria-label", "Nama tampilan terminal berakhiran " + device.deviceIdSuffix);
+          renameField.append(renameLabel, renameInput);
+          const renameButton = make("button", "secondary", "Simpan nama");
+          renameButton.type = "submit";
+          renameForm.append(renameField, renameButton);
+          renameForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const name = renameInput.value.trim();
+            if (!name) return;
+            await runDeviceAction(device, "rename", { displayLabel: name },
+              "Ubah nama tampilan terminal ini?", "Nama terminal diperbarui.");
+          });
+          card.append(renameForm);
+        }
+        const actions = make("div", "actions");
+        if (device.status === "PENDING_APPROVAL") {
+          addAction(actions, "Setujui perangkat", () => runDeviceAction(
+            device, "approve", {},
+            "Setujui terminal " + device.displayLabel + " untuk bergabung ke toko ini?",
+            "Persetujuan Owner tercatat. Terminal harus meminta credential dengan bukti private key."
+          ), "");
+          addAction(actions, "Tolak pendaftaran", () => runDeviceAction(
+            device, "deny", {},
+            "Tolak pendaftaran terminal ini? Keputusan ini tidak mengaktifkannya.",
+            "Pendaftaran terminal ditolak."
+          ));
+        }
+        if (device.status === "APPROVED") {
+          addAction(actions, "Tangguhkan akses", () => runDeviceAction(
+            device, "suspend", {},
+            "Tangguhkan terminal ini? Terminal offline mungkin belum menerima perubahan sampai trust terbaru terdistribusi.",
+            "Akses ditangguhkan di control plane. Penerimaan lokal belum dikonfirmasi."
+          ));
+          addAction(actions, "Cabut permanen", () => runDeviceAction(
+            device, "revoke", { reasonCode: "OWNER_REVOKED_TERMINAL" },
+            "Cabut identitas terminal ini secara permanen? Tindakan tidak dapat dibatalkan. Terminal offline belum tentu menerima revocation sebelum trust terbaru sampai ke jaringan toko.",
+            "Identitas dicabut di control plane. Distribusi ke terminal offline belum terkonfirmasi."
+          ), "danger");
+        }
+        if (device.status === "SUSPENDED") {
+          addAction(actions, "Aktifkan kembali", () => runDeviceAction(
+            device, "resume", {},
+            "Aktifkan kembali terminal ini? Credential lama telah dihapus dan perangkat wajib memperoleh credential baru.",
+            "Terminal diaktifkan kembali. Credential baru tetap harus diterbitkan oleh control plane."
+          ), "");
+          addAction(actions, "Cabut permanen", () => runDeviceAction(
+            device, "revoke", { reasonCode: "OWNER_REVOKED_TERMINAL" },
+            "Cabut identitas terminal ini secara permanen? Tindakan tidak dapat dibatalkan.",
+            "Identitas dicabut di control plane. Distribusi ke terminal offline belum terkonfirmasi."
+          ), "danger");
+        }
+        if (device.role === "INVENTORY_AUTHORITY" && !device.isInventoryAuthority &&
+            ["PENDING_APPROVAL", "APPROVED"].includes(device.status)) {
+          addAction(actions, "Jadikan POS Replica", () => runDeviceAction(
+            device, "assign-replica", {},
+            "Ubah peran terminal ini menjadi POS Replica? Credential lama akan dibatalkan dan perangkat memerlukan trust/credential terbaru.",
+            "Peran POS Replica ditetapkan. Credential dan trust sebelumnya tidak lagi menjadi otorisasi aktif."
+          ));
+        }
+        card.append(actions);
+      }
+      if (device.status === "APPROVED" && device.role === "POS_REPLICA") {
+        const option = make("option", "", device.displayLabel + " · …" + device.deviceIdSuffix);
+        option.value = device.deviceId;
+        replicaOptions.push(option);
+      }
+      host.append(card);
+    }
+    const target = $("authority-target");
+    target.replaceChildren(make("option", "", "Pilih POS Replica approved"));
+    for (const option of replicaOptions) target.append(option);
+    const hasAuthority = Boolean(activeStore?.authorityDeviceId);
+    const authorityPanel = $("authority-panel");
+    authorityPanel.hidden = !canManageDevices;
+    authorityPanel.querySelector(".toolbar").hidden = !hasAuthority || replicaOptions.length === 0;
+    if (hasAuthority) {
+      authorityPanel.querySelector("p").textContent =
+        "Authority epoch saat ini " + activeStore.authorityEpoch +
+        ". Handover akan mengubah peran terminal sumber dan tujuan serta membatalkan credential lama.";
+    } else if (canManageDevices) {
+      authorityPanel.querySelector("p").textContent =
+        "Belum ada Inventory Authority. Buat undangan dengan peran Inventory Authority, lalu setujui perangkat pending untuk menetapkan otoritas pertama.";
+    }
+  }
+
   $("login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      const payload = await api("login", { method:"POST", body: JSON.stringify({email:$("email").value,password:$("password").value}) });
-      $("whoami").textContent = payload.user.email + " · " + payload.user.role;
-      $("login-card").classList.add("hidden"); $("dashboard").classList.remove("hidden");
+      const result = await api("login", { method: "POST", body: JSON.stringify({
+        email: $("email").value.trim(), password: $("password").value
+      }) });
+      activeUser = result.user;
+      $("password").value = "";
+      $("login-card").hidden = true;
+      $("dashboard").hidden = false;
+      $("whoami").textContent = result.user.email + " · " + result.user.role;
+      await loadMerchants();
       setStatus("Login berhasil.");
     } catch (error) { setStatus(error.message, true); }
   });
   $("logout").addEventListener("click", async () => {
-    try { await api("logout", {method:"POST",body:"{}"}); } catch {}
-    $("password").value = ""; refreshSession();
+    try { await api("logout", { method: "POST", body: "{}" }); } catch {}
+    $("password").value = "";
+    activeUser = null;
+    $("dashboard").hidden = true;
+    $("login-card").hidden = false;
+    setStatus("Sesi administrasi telah ditutup.");
   });
+  $("merchant-select").addEventListener("change", loadStores);
+  $("store-select").addEventListener("change", loadSelectedStore);
+  $("refresh-devices").addEventListener("click", loadSelectedStore);
+
   $("merchant-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    try { const value=await api("merchants",{method:"POST",body:JSON.stringify({displayName:$("merchant-name").value})}); $("merchant-id").value=value.merchantId; setStatus("Merchant dibuat. ID: "+value.merchantId); }
-    catch(error){setStatus(error.message,true);}
+    try {
+      const result = await api("merchants", {
+        method: "POST", body: JSON.stringify({ displayName: $("merchant-name").value.trim() })
+      });
+      $("merchant-name").value = "";
+      await loadMerchants(result.merchantId);
+      setStatus("Usaha dibuat dan dipilih.");
+    } catch (error) { setStatus(error.message, true); }
   });
   $("store-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    try { const value=await api("stores",{method:"POST",body:JSON.stringify({merchantId:$("merchant-id").value,displayName:$("store-name").value,cityLabel:$("store-city").value})}); $("store-id").value=value.storeId; $("devices-store-id").value=value.storeId; setStatus("Toko dibuat. Store ID: "+value.storeId); }
-    catch(error){setStatus(error.message,true);}
+    if (!activeMerchantId) return;
+    try {
+      const result = await api("stores", {
+        method: "POST",
+        body: JSON.stringify({
+          merchantId: activeMerchantId,
+          displayName: $("store-name").value.trim(),
+          cityLabel: $("store-city").value.trim()
+        })
+      });
+      $("store-name").value = "";
+      $("store-city").value = "";
+      await loadStores();
+      $("store-select").value = result.storeId;
+      await loadSelectedStore();
+      setStatus("Toko dibuat dan dipilih.");
+    } catch (error) { setStatus(error.message, true); }
   });
-  function renderInvitationQr(text) {
+
+    function renderInvitationQr(text) {
     const size=33, dataCodewords=80, eccCodewords=20;
     const bits=[];
     const pushBits=(value,count)=>{for(let i=count-1;i>=0;i--)bits.push((value>>>i)&1);};
@@ -232,136 +566,75 @@
     const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",dark.join(""));path.setAttribute("fill","#111");
     svg.append(background,path);$("invitation-qr").replaceChildren(svg);
   }
-  let activeInvitationId = null;
+
   $("invite-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!activeStore || !canManageDevices) return;
     try {
-      const value=await api("stores/"+encodeURIComponent($("store-id").value)+"/invitations",{
-        method:"POST",
-        body:JSON.stringify({displayLabel:$("device-label").value,role:$("device-role").value})
+      const result = await api("stores/" + encodeURIComponent(activeStore.storeId) + "/invitations", {
+        method: "POST",
+        body: JSON.stringify({ displayLabel: $("device-label").value.trim(), role: $("device-role").value })
       });
-      activeInvitationId=value.invitationId;
-      renderInvitationQr(value.qrPayload);
-      $("invitation-summary").textContent =
-        "Merchant: "+value.merchantLabel+"\nToko: "+value.storeLabel+"\nStore ID: "+value.storeId+
-        "\nNama terminal: "+value.deviceLabel+"\nPeran: "+value.role+
-        "\nBerlaku sampai: "+new Date(value.expiresAtEpochMillis).toLocaleString("id-ID");
-      $("invitation-output").classList.remove("hidden");
-      setStatus("QR undangan dibuat. Terminal tetap pending sampai disetujui Owner.");
-    } catch(error){setStatus(error.message,true);}
+      activeInvitationId = result.invitationId;
+      activeInvitationExpiry = Number(result.expiresAtEpochMillis);
+      renderInvitationQr(result.qrPayload);
+      $("invitation-summary").textContent = "Merchant: " + result.merchantLabel +
+        "\nToko: " + result.storeLabel + "\nNama terminal: " + result.deviceLabel +
+        "\nPeran: " + roleText(result.role) + "\nBerlaku sampai: " + dateText(result.expiresAtEpochMillis);
+      $("invitation-output").hidden = false;
+      $("revoke-invitation").disabled = false;
+      $("device-label").value = "";
+      setStatus("Undangan dibuat. Token hanya ditampilkan pada sesi ini dan kedaluwarsa dalam 10 menit.");
+    } catch (error) { setStatus(error.message, true); }
   });
   $("revoke-invitation").addEventListener("click", async () => {
-    if (!activeInvitationId) return;
-    try {
-      await api("invitations/"+encodeURIComponent(activeInvitationId)+"/revoke",{method:"POST",body:"{}"});
-      activeInvitationId=null;
-      $("invitation-output").classList.add("hidden");
+    if (!activeInvitationId || activeInvitationExpiry <= Date.now()) {
+      setStatus("Undangan sudah kedaluwarsa atau tidak lagi dapat dibatalkan. Buat undangan baru.", true);
       $("invitation-qr").replaceChildren();
-      setStatus("Undangan berhasil dibatalkan.");
-    } catch(error){setStatus(error.message,true);}
-  });
-  function loadDevices() {
-    return api("stores/"+encodeURIComponent($("devices-store-id").value));
-  }
-  $("devices-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    try { await renderDevices(); setStatus("Daftar perangkat dimuat."); }
-    catch(error){setStatus(error.message,true);}
-  });
-  async function renderDevices() {
-    const value=await loadDevices();
-    const host=$("devices-output");
-    host.replaceChildren();
-    if (!value.devices.length) {
-      const empty=document.createElement("p");empty.className="small";empty.textContent="Belum ada perangkat terdaftar.";host.append(empty);return;
+      $("revoke-invitation").disabled = true;
+      return;
     }
-    for (const device of value.devices) {
-      const card=document.createElement("article");card.className="device-row";
-      const heading=document.createElement("strong");heading.textContent=device.displayLabel+" · "+device.status;
-      const detail=document.createElement("p");detail.className="small";
-      detail.textContent=device.role+" · ID "+device.deviceId+" · Fingerprint …"+device.publicKeyFingerprintSuffix;
-      card.append(heading,detail);
-      if(device.keyRotationStatus){
-        const rotation=document.createElement("p");rotation.className="small";
-        rotation.textContent="Rotasi kunci: "+device.keyRotationStatus+
-          (device.pendingKeyFingerprintSuffix?" · Fingerprint baru …"+device.pendingKeyFingerprintSuffix:"");
-        card.append(rotation);
-      }
-      if(device.keyRotationStatus==="PENDING_OWNER_APPROVAL"){
-        const approveRotation=document.createElement("button");approveRotation.type="button";
-        approveRotation.textContent="Setujui rotasi kunci"; 
-        approveRotation.addEventListener("click",async()=>{
-          try{
-            await api("devices/"+encodeURIComponent(device.deviceId)+"/key-rotation/"+
-              encodeURIComponent(device.keyRotationId)+"/approve",{method:"POST",body:"{}"});
-            await renderDevices();setStatus("Owner menyetujui rotasi. Terminal harus menyelesaikan aktivasi dua fase.");
-          }catch(error){setStatus(error.message,true);}
-        });
-        const denyRotation=document.createElement("button");denyRotation.type="button";
-        denyRotation.className="secondary";denyRotation.textContent="Tolak rotasi";
-        denyRotation.addEventListener("click",async()=>{
-          try{
-            await api("devices/"+encodeURIComponent(device.deviceId)+"/key-rotation/"+
-              encodeURIComponent(device.keyRotationId)+"/deny",{method:"POST",body:"{}"});
-            await renderDevices();setStatus("Permintaan rotasi ditolak. Kunci lama tetap aktif.");
-          }catch(error){setStatus(error.message,true);}
-        });
-        card.append(approveRotation,denyRotation);
-      }
-      if(device.status==="APPROVED"){
-        const suspend=document.createElement("button");suspend.type="button";suspend.className="secondary";suspend.textContent="Tangguhkan akses";
-        suspend.addEventListener("click",async()=>{
-          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/suspend",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses terminal ditangguhkan. Trust version diperbarui; terminal harus menerima snapshot terbaru.");}
-          catch(error){setStatus(error.message,true);}
-        });
-        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut permanen";
-        revoke.addEventListener("click",async()=>{
-          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/revoke",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses perangkat dicabut Owner.");}
-          catch(error){setStatus(error.message,true);}
-        });
-        card.append(suspend,revoke);
-      }
-      if(device.status==="SUSPENDED"){
-        const resume=document.createElement("button");resume.type="button";resume.textContent="Aktifkan kembali";
-        resume.addEventListener("click",async()=>{
-          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/resume",{method:"POST",body:"{}"});await renderDevices();setStatus("Terminal diaktifkan kembali. Credential lama tidak berlaku; terminal harus refresh status untuk rotasi credential.");}
-          catch(error){setStatus(error.message,true);}
-        });
-        const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="Cabut permanen";
-        revoke.addEventListener("click",async()=>{
-          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/revoke",{method:"POST",body:"{}"});await renderDevices();setStatus("Akses terminal dicabut permanen.");}
-          catch(error){setStatus(error.message,true);}
-        });
-        card.append(resume,revoke);
-      }
-      if(device.status==="PENDING_APPROVAL"){
-        const approve=document.createElement("button");approve.type="button";approve.textContent="Setujui perangkat";
-        approve.addEventListener("click",async()=>{
-          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/approve",{method:"POST",body:"{}"});await renderDevices();setStatus("Persetujuan Owner tercatat. Terminal dapat meminta credential setelah membuktikan private key.");}
-          catch(error){setStatus(error.message,true);}
-        });
-        const deny=document.createElement("button");deny.type="button";deny.className="secondary";deny.textContent="Tolak";
-        deny.addEventListener("click",async()=>{
-          try{await api("devices/"+encodeURIComponent(device.deviceId)+"/deny",{method:"POST",body:"{}"});await renderDevices();setStatus("Pendaftaran perangkat ditolak.");}
-          catch(error){setStatus(error.message,true);}
-        });
-        card.append(approve,deny);
-      }
-      host.append(card);
-    }
-  }
-  $("audit-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
+    if (!window.confirm("Batalkan undangan ini? Terminal tidak dapat memakai token setelah pembatalan.")) return;
     try {
-      const value = await api("stores/" + encodeURIComponent($("audit-store-id").value) + "/audit");
-      $("audit-output").textContent = JSON.stringify(value.events, null, 2);
-      setStatus("Riwayat audit administratif dimuat.");
-    } catch (error) { setStatus(error.message, true); }
+      await api("invitations/" + encodeURIComponent(activeInvitationId) + "/revoke", {
+        method: "POST", body: "{}"
+      });
+      activeInvitationId = null;
+      $("invitation-output").hidden = true;
+      $("invitation-qr").replaceChildren();
+      setStatus("Undangan dibatalkan.");
+    } catch (error) {
+      setStatus(error.message + " Bila undangan telah diklaim/kedaluwarsa, buat undangan baru.", true);
+    }
+  });
+  $("device-role").addEventListener("change", () => {
+    if (activeStore?.authorityDeviceId && $("device-role").value === "INVENTORY_AUTHORITY") {
+      setStatus("Toko sudah memiliki Inventory Authority. Gunakan handover, bukan undangan Authority kedua.", true);
+      $("device-role").value = "POS_REPLICA";
+    }
   });
 
   $("handover").addEventListener("click", async () => {
-    try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)+"/authority/handover",{method:"POST",body:JSON.stringify({targetDeviceId:$("handover-device-id").value,expectedAuthorityEpoch:Number($("expected-epoch").value)})}); setStatus("Authority baru: "+value.authorityDeviceId+" · epoch "+value.authorityEpoch); }
-    catch(error){setStatus(error.message,true);}
+    if (!activeStore) return;
+    const targetDeviceId = $("authority-target").value;
+    if (!targetDeviceId) { setStatus("Pilih POS Replica approved sebagai tujuan handover.", true); return; }
+    if (!window.confirm("Pindahkan Inventory Authority ke terminal terpilih? Perubahan ini menaikkan authority epoch dan membatalkan credential lama semua perangkat toko.")) return;
+    try {
+      await api("stores/" + encodeURIComponent(activeStore.storeId) + "/authority/handover", {
+        method: "POST",
+        body: JSON.stringify({ targetDeviceId, expectedAuthorityEpoch: Number(activeStore.authorityEpoch) })
+      });
+      await loadSelectedStore();
+      setStatus("Handover selesai. Terminal harus menerima trust snapshot terbaru dan memperoleh credential sesuai authority epoch baru.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+  $("load-audit").addEventListener("click", async () => {
+    if (!activeStore) return;
+    try {
+      const result = await api("stores/" + encodeURIComponent(activeStore.storeId) + "/audit");
+      $("audit-output").textContent = JSON.stringify(result.events ?? [], null, 2);
+      setStatus("Audit administratif dimuat.");
+    } catch (error) { setStatus(error.message, true); }
   });
   refreshSession();
 </script>

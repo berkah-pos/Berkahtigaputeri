@@ -368,6 +368,29 @@ for (const [relativePath, marker] of forbiddenContent) {
 
 for (const asset of requiredAssets) await assertFile(asset);
 
+const adminRegistryPath = await assertFile("admin/perangkat/index.html");
+if (adminRegistryPath) {
+  const adminHtml = await readFile(adminRegistryPath, "utf8");
+  for (const marker of [
+    '<html lang="id">',
+    'name="robots" content="noindex,nofollow"',
+    "Registri Perangkat",
+    'id="merchant-select"',
+    'id="store-select"',
+    'id="devices-output"',
+    'aria-live="polite"',
+    "Check-in control plane terakhir",
+    "Kredensial ES256 berlaku hingga",
+    "POS Replica",
+    "Inventory Authority"
+  ]) {
+    if (!adminHtml.toLowerCase().includes(marker.toLowerCase())) {
+      failures.push("admin/perangkat/index.html: elemen registri administratif wajib tidak ditemukan: " + marker);
+    }
+  }
+}
+
+
 const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
 for (const relativePath of htmlFiles) {
   const html = await readFile(path.join(root, relativePath), "utf8");

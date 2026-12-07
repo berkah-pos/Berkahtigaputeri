@@ -521,15 +521,25 @@ async function issueTrustSnapshot(
   });
 }
 function publicDevice(row: Record<string, unknown>): Record<string, unknown> {
+  const credentialExpirySeconds = Number(row.credential_expires_at_epoch_seconds ?? 0);
+  const lastCheckin = Number(row.last_signed_status_checkin_at_epoch_ms ?? 0);
   return {
     deviceId: row.id,
+    deviceIdSuffix: String(row.id ?? "").slice(-8),
     displayLabel: row.display_label,
     role: row.device_role,
     status: effectiveDeviceStatus(row),
-    publicKeyFingerprintSuffix: String(row.public_key_fingerprint_sha256 ?? "").slice(-12),
+    isInventoryAuthority: row.authority_device_id === row.id,
+    authorityEpoch: Number(row.authority_epoch ?? 0),
     protocolVersion: row.protocol_version,
-    approvedAtEpochMillis: row.approved_at_epoch_ms,
-    revokedAtEpochMillis: row.revoked_at_epoch_ms,
+    claimedAtEpochMillis: row.claimed_at_epoch_ms ?? null,
+    approvedAtEpochMillis: row.approved_at_epoch_ms ?? null,
+    lastControlPlaneCheckinAtEpochMillis: Number.isFinite(lastCheckin) && lastCheckin > 0 ? lastCheckin : null,
+    credentialExpiresAtEpochMillis: Number.isSafeInteger(credentialExpirySeconds) && credentialExpirySeconds > 0
+      ? credentialExpirySeconds * 1000
+      : null,
+    revokedAtEpochMillis: row.revoked_at_epoch_ms ?? null,
+    publicKeyFingerprintSuffix: String(row.public_key_fingerprint_sha256 ?? "").slice(-12),
     keyRotationId: row.key_rotation_id ?? null,
     keyRotationStatus: row.key_rotation_status ?? null,
     pendingKeyFingerprintSuffix: String(row.pending_key_fingerprint_sha256 ?? "").slice(-12)
@@ -928,6 +938,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
     if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge status sudah digunakan.", 409);
+    // A check-in is recorded only after both the challenge nonce and the installation's
+    // Android Keystore proof have been verified by the control plane.
+    const checkin = await db.prepare(`
+      UPDATE ocde_devices
+      SET last_signed_status_checkin_at_epoch_ms = ?, updated_at_epoch_ms = ?
+      WHERE id = ? AND installation_id = ? AND merchant_id = ? AND store_id = ?
+    `).bind(now, now, deviceId, installationId, challenge.merchant_id, challenge.store_id).run();
+    if ((checkin.meta?.changes ?? 0) !== 1) {
+      return fail("Identitas perangkat berubah sebelum check-in dapat dicatat.", 409);
+    }
     const requester = {
       id: challenge.id,
       merchant_id: challenge.merchant_id,
@@ -1610,6 +1630,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
         `).bind(session.id).all<Record<string, unknown>>();
     return json({ ok: true, merchants: rows.results ?? [] });
   }
+  if (parts[0] === "merchants" && parts.length === 3 && parts[2] === "stores" && method === "GET") {
+    const merchantId = parts[1];
+    const reader = await requireMerchantAccess(request, env, merchantId, "READ_STATUS", false);
+    if (!reader) return fail("Usaha tidak ditemukan atau Anda tidak memiliki akses.", 404);
+    const owner = await requireOwner(request, env, merchantId, false);
+    const rows = await db.prepare(`
+      SELECT id, display_name, status, created_at_epoch_ms
+      FROM ocde_stores
+      WHERE merchant_id = ?
+      ORDER BY display_name COLLATE NOCASE, created_at_epoch_ms
+    `).bind(merchantId).all<Record<string, unknown>>();
+    return json({ ok: true, stores: rows.results ?? [], canManageDevices: Boolean(owner) });
+  }
+
   if (parts[0] === "merchants" && method === "POST") {
     const body = await readBody(request);
     const name = stringField(body, "displayName", 2, 120);
@@ -1647,18 +1681,29 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (parts[0] === "stores" && parts.length === 2 && parts[2] === undefined && method === "GET") {
-    const store = await db.prepare("SELECT id, merchant_id FROM ocde_stores WHERE id = ?")
-      .bind(parts[1]).first<{ id: string; merchant_id: string }>();
+    const store = await db.prepare(`
+      SELECT s.id, s.merchant_id, s.display_name, s.status,
+             s.authority_device_id, s.authority_epoch
+      FROM ocde_stores s
+      WHERE s.id = ? LIMIT 1
+    `).bind(parts[1]).first<{
+      id: string; merchant_id: string; display_name: string; status: string;
+      authority_device_id: string | null; authority_epoch: number;
+    }>();
     if (!store) return fail("Toko tidak ditemukan.", 404);
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
     if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
+    const owner = await requireOwner(request, env, store.merchant_id, false);
     const rows = await db.prepare(`
       SELECT d.id, d.display_label, d.device_role, d.status, d.suspended_at_epoch_ms,
              d.public_key_fingerprint_sha256, d.protocol_version, d.claimed_at_epoch_ms,
              d.approved_at_epoch_ms, d.revoked_at_epoch_ms,
+             d.last_signed_status_checkin_at_epoch_ms, d.credential_expires_at_epoch_seconds,
+             d.authority_epoch, s.authority_device_id,
              r.id AS key_rotation_id, r.rotation_status AS key_rotation_status,
              r.new_key_fingerprint_sha256 AS pending_key_fingerprint_sha256
       FROM ocde_devices d
+      JOIN ocde_stores s ON s.id = d.store_id AND s.merchant_id = d.merchant_id
       LEFT JOIN ocde_device_key_rotations r ON r.id = (
         SELECT r2.id FROM ocde_device_key_rotations r2
         WHERE r2.device_id = d.id
@@ -1671,7 +1716,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
       )
       WHERE d.store_id = ? ORDER BY d.created_at_epoch_ms DESC
     `).bind(store.id).all<Record<string, unknown>>();
-    return json({ ok: true, devices: (rows.results ?? []).map(publicDevice) });
+    return json({
+      ok: true,
+      store: {
+        storeId: store.id,
+        merchantId: store.merchant_id,
+        displayName: store.display_name,
+        status: store.status,
+        authorityDeviceId: store.authority_device_id,
+        authorityEpoch: store.authority_epoch
+      },
+      canManageDevices: Boolean(owner),
+      devices: (rows.results ?? []).map(publicDevice)
+    });
   }
 
   if (parts[0] === "stores" && parts[2] === "invitations" && method === "POST") {
@@ -1773,6 +1830,66 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const owner = await requireOwner(request, env, device.merchant_id, true);
     if (!owner) return fail("Perangkat tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const now = Date.now();
+    if (action === "rename") {
+      const body = await readBody(request);
+      const displayLabel = stringField(body, "displayLabel", 1, 64);
+      const changed = await db.prepare(`
+        UPDATE ocde_devices
+        SET display_label = ?, updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ?
+          AND status NOT IN ('REVOKED', 'DENIED', 'EXPIRED')
+      `).bind(displayLabel, now, deviceId, device.merchant_id, device.store_id).run();
+      if ((changed.meta?.changes ?? 0) !== 1) {
+        return fail("Label perangkat tidak dapat diubah pada status saat ini.", 409);
+      }
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId,
+        "DEVICE_LABEL_RENAMED", "SUCCESS", {
+          reasonCode: "OWNER_RENAMED_DEVICE_LABEL",
+          authorityEpoch: device.authority_epoch
+        });
+      return json({ ok: true, deviceId, displayLabel });
+    }
+    if (action === "assign-replica") {
+      if (!["PENDING_APPROVAL", "APPROVED"].includes(device.status)) {
+        return fail("Hanya perangkat pending atau approved yang dapat diberi peran POS Replica.", 409);
+      }
+      const store = await db.prepare(`
+        SELECT authority_device_id, authority_epoch
+        FROM ocde_stores WHERE id = ? AND merchant_id = ?
+      `).bind(device.store_id, device.merchant_id)
+        .first<{ authority_device_id: string | null; authority_epoch: number }>();
+      if (!store) return fail("Toko tidak ditemukan.", 404);
+      if (store.authority_device_id === deviceId) {
+        return fail("Inventory Authority aktif harus dipindahkan melalui handover sebelum menjadi POS Replica.", 409);
+      }
+      if (device.device_role === "POS_REPLICA") {
+        return fail("Perangkat sudah memiliki peran POS Replica.", 409);
+      }
+      const changed = await db.prepare(`
+        UPDATE ocde_devices
+        SET device_role = 'POS_REPLICA',
+            authority_epoch = ?,
+            credential_jws = NULL,
+            credential_key_id = NULL,
+            credential_serial = NULL,
+            credential_expires_at_epoch_seconds = NULL,
+            credential_challenge_id = NULL,
+            updated_at_epoch_ms = ?
+        WHERE id = ? AND merchant_id = ? AND store_id = ?
+          AND status IN ('PENDING_APPROVAL', 'APPROVED')
+          AND device_role = 'INVENTORY_AUTHORITY'
+      `).bind(store.authority_epoch, now, deviceId, device.merchant_id, device.store_id).run();
+      if ((changed.meta?.changes ?? 0) !== 1) {
+        return fail("Peran perangkat berubah. Muat ulang registri sebelum mencoba kembali.", 409);
+      }
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId,
+        "DEVICE_ROLE_ASSIGNED_REPLICA", "SUCCESS", {
+          reasonCode: "OWNER_ASSIGNED_POS_REPLICA",
+          credentialSerial: device.credential_serial ?? null,
+          authorityEpoch: store.authority_epoch
+        });
+      return json({ ok: true, deviceId, role: "POS_REPLICA", authorityEpoch: store.authority_epoch });
+    }
     if (action === "approve") {
       if (device.status !== "PENDING_APPROVAL") return fail("Status perangkat tidak lagi menunggu persetujuan.", 409);
       const isAuthority = device.device_role === "INVENTORY_AUTHORITY";
