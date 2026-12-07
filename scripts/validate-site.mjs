@@ -1,4 +1,4 @@
-import { access, readFile, stat } from "node:fs/promises";
+import { access, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = path.resolve("dist");
@@ -372,20 +372,41 @@ const adminRegistryPath = await assertFile("admin/perangkat/index.html");
 if (adminRegistryPath) {
   const adminHtml = await readFile(adminRegistryPath, "utf8");
   for (const marker of [
-    '<html lang="id">',
+    'lang="id"',
     'name="robots" content="noindex,nofollow"',
     "Registri Perangkat",
     'id="merchant-select"',
     'id="store-select"',
     'id="devices-output"',
-    'aria-live="polite"',
-    "Check-in control plane terakhir",
-    "Kredensial ES256 berlaku hingga",
-    "POS Replica",
-    "Inventory Authority"
+    'aria-live="polite"'
   ]) {
     if (!adminHtml.toLowerCase().includes(marker.toLowerCase())) {
       failures.push("admin/perangkat/index.html: elemen registri administratif wajib tidak ditemukan: " + marker);
+    }
+  }
+
+  async function collectAdminBundles(directory) {
+    const contents = [];
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        contents.push(...await collectAdminBundles(target));
+      } else if (entry.isFile() && /\\.(?:m?js)$/.test(entry.name)) {
+        contents.push(await readFile(target, "utf8"));
+      }
+    }
+    return contents;
+  }
+  const adminBundles = await collectAdminBundles(path.join(root, "_astro")).catch(() => []);
+  const adminRuntime = adminBundles.join("\\n").toLowerCase();
+  for (const marker of [
+    "check-in control plane terakhir",
+    "kredensial es256 berlaku hingga",
+    "pos replica",
+    "inventory authority"
+  ]) {
+    if (!adminRuntime.includes(marker)) {
+      failures.push("admin/perangkat JavaScript bundle: elemen registri wajib tidak ditemukan: " + marker);
     }
   }
 }
