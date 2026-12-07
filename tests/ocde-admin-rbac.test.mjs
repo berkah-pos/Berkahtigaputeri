@@ -896,3 +896,28 @@ test("foreign-merchant and nonexistent protected resources return indistinguisha
   assert.deepEqual(foreignRotation.payload, missingRotation.payload);
   assert.equal(DB.writes.length, 0);
 });
+
+test("Owner membership cannot mutate any foreign device lifecycle action by substituting its device ID", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const foreign = DB.devices.get("device-b");
+  foreign.status = "APPROVED";
+  foreign.device_role = "POS_REPLICA";
+  foreign.suspended_at_epoch_ms = null;
+  const before = DB.writes.length;
+  const actions = [
+    ["rename", { displayLabel: "Hijack" }],
+    ["assign-replica", {}],
+    ["approve", {}],
+    ["deny", {}],
+    ["suspend", {}],
+    ["resume", {}],
+    ["revoke", {}]
+  ];
+  for (const [action, body] of actions) {
+    const result = await invoke(env, `devices/device-b/${action}`, { method: "POST", body });
+    assert.equal(result.response.status, 404, action);
+    assert.equal(result.payload.error, "Perangkat tidak ditemukan atau Anda tidak memiliki hak Owner.", action);
+  }
+  assert.equal(DB.writes.length, before);
+  assert.equal(foreign.status, "APPROVED");
+});
