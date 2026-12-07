@@ -1,4 +1,4 @@
-import { canAccessMerchantAction } from "./authorization.mjs";
+import { canAccessMerchantAction, hasSingleTenantMembership } from "./authorization.mjs";
 import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 import {
   DEVICE_CREDENTIAL_TTL_SECONDS,
@@ -212,18 +212,32 @@ async function requireMerchantAccess(
   request: Request,
   env: Env,
   merchantId: string,
-  action: "READ_STATUS" | "VIEW_AUDIT" | "OWNER_ADMIN",
+  action: "READ_STATUS" | "VIEW_AUDIT" | "OWNER_ADMIN" | "READ_INVENTORY" | "READ_TRANSACTIONS",
   needsCsrf = true
 ): Promise<AdminSession | null> {
   const session = await getAdminSession(request, env, needsCsrf);
   if (!session) return null;
+
   let membershipRole: string | null = null;
   if (session.role !== "PLATFORM_ADMIN") {
-    const membership = await database(env).prepare(
-      "SELECT role FROM ocde_owner_memberships WHERE admin_user_id = ? AND merchant_id = ?"
-    ).bind(session.id, merchantId).first<{ role: string }>();
-    membershipRole = membership?.role ?? null;
+    const membership = await database(env).prepare(`
+      SELECT role,
+             (SELECT COUNT(*) FROM ocde_owner_memberships AS tenant_scope
+              WHERE tenant_scope.admin_user_id = ?) AS tenant_membership_count
+      FROM ocde_owner_memberships
+      WHERE admin_user_id = ? AND merchant_id = ?
+      LIMIT 1
+    `).bind(session.id, session.id, merchantId).first<{
+      role: string;
+      tenant_membership_count: number;
+    }>();
+    if (!membership ||
+        !hasSingleTenantMembership(Number(membership.tenant_membership_count))) {
+      return null;
+    }
+    membershipRole = membership.role;
   }
+
   return canAccessMerchantAction(session.role, membershipRole, action) ? session : null;
 }
 
@@ -1639,13 +1653,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (parts[0] === "merchants" && parts.length === 1 && method === "GET") {
-    const rows = session.role === "PLATFORM_ADMIN"
-      ? await db.prepare("SELECT id, display_name, status, created_at_epoch_ms FROM ocde_merchants ORDER BY display_name").all<Record<string, unknown>>()
-      : await db.prepare(`
-          SELECT m.id, m.display_name, m.status, m.created_at_epoch_ms
-          FROM ocde_merchants m JOIN ocde_owner_memberships o ON o.merchant_id = m.id
-          WHERE o.admin_user_id = ? ORDER BY m.display_name
-        `).bind(session.id).all<Record<string, unknown>>();
+    if (session.role !== "PLATFORM_ADMIN") {
+      return fail("Daftar tenant hanya tersedia untuk administrator platform.", 404);
+    }
+    const rows = await db.prepare(
+      "SELECT id, display_name, status, created_at_epoch_ms FROM ocde_merchants ORDER BY display_name"
+    ).all<Record<string, unknown>>();
     return json({ ok: true, merchants: rows.results ?? [] });
   }
   if (parts[0] === "merchants" && parts.length === 3 && parts[2] === "stores" && method === "GET") {
@@ -1663,6 +1676,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (parts[0] === "merchants" && method === "POST") {
+    if (session.role !== "PLATFORM_ADMIN") {
+      return fail("Pembuatan tenant hanya tersedia untuk administrator platform.", 404);
+    }
     const body = await readBody(request);
     const name = stringField(body, "displayName", 2, 120);
     const merchantId = crypto.randomUUID().replace(/-/g, "");
