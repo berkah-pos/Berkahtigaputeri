@@ -64,21 +64,28 @@
 <body>
 <main>
   <header>
-    <span class="eyebrow">BERKAH TIGA PUTERI · AREA ADMINISTRASI</span>
+    <span class="eyebrow">BERKAH TIGA PUTERI · ADMINISTRASI APPLICATION OWNER</span>
     <h1>Registri Perangkat</h1>
-    <p>Kelola identitas, persetujuan, dan otorisasi terminal BERKAH POS. Website hanya menyimpan metadata administrasi; data usaha operasional tetap berada pada perangkat.</p>
+    <p>Panel ini khusus Application Owner untuk administrasi control-plane terminal. Akun Store Owner dan Store Manager tidak memperoleh akses ke registri perangkat, audit administratif, atau kendali perangkat.</p>
   </header>
   <div id="status" class="status" aria-live="off">Memeriksa sesi administrasi…</div>
   <p id="status-announcement" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
   <p id="error-announcement" class="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true"></p>
 
   <section id="login-card" class="card" aria-labelledby="login-title">
-    <h2 id="login-title" tabindex="-1">Login Owner / Admin</h2>
+    <h2 id="login-title" tabindex="-1">Login Administrator Platform</h2>
     <form id="login-form">
       <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required /></div>
       <div class="field"><label for="password">Kata sandi</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required /></div>
       <button type="submit">Masuk</button>
     </form>
+  </section>
+
+  <section id="restricted-access" class="card" hidden aria-labelledby="restricted-title">
+    <h2 id="restricted-title" tabindex="-1">Akun tenant — akses terbatas</h2>
+    <p>Akun Store Owner dan Store Manager hanya ditujukan untuk membaca stok persediaan dan riwayat transaksi pada portal data tenant. Akun ini tidak dapat membuka registri perangkat, audit administratif, pengaturan, ataupun kendali terminal.</p>
+    <p class="note warning">Portal baca stok dan riwayat transaksi belum tersedia pada website ini karena belum ada sumber data operasional yang disetujui dan terhubung. Website tidak akan mengambil data dari sesi, layar, atau perangkat karyawan.</p>
+    <button id="restricted-logout" class="secondary" type="button">Keluar</button>
   </section>
 
   <section id="dashboard" hidden>
@@ -250,18 +257,33 @@
   document.addEventListener("visibilitychange", expireInvitationIfNeeded);
   window.addEventListener("focus", expireInvitationIfNeeded);
 
+  function showRestrictedAccess() {
+    resetRegistryContext("Akses registri tidak tersedia untuk akun tenant.");
+    $("login-card").hidden = true;
+    $("dashboard").hidden = true;
+    $("restricted-access").hidden = false;
+    setStatus("Akses ditolak. Registri dan control-plane hanya tersedia untuk Application Owner.", true);
+    focusElementById("restricted-title");
+  }
+
   async function refreshSession() {
+    $("restricted-access").hidden = true;
     try {
       const payload = await api("session");
       activeUser = payload.user;
+      if (payload.user.role !== "PLATFORM_ADMIN") {
+        showRestrictedAccess();
+        return;
+      }
       $("login-card").hidden = true;
       $("dashboard").hidden = false;
-      $("whoami").textContent = payload.user.email + " · " + payload.user.role;
-      setStatus("Sesi aktif. Hak administrasi diverifikasi oleh server untuk setiap usaha dan tindakan.");
+      $("whoami").textContent = payload.user.email + " · Application Owner";
+      setStatus("Sesi Application Owner aktif. Otorisasi server tetap diperiksa pada setiap permintaan.");
       await loadMerchants();
     } catch {
       activeUser = null;
       resetRegistryContext("Sesi administrasi tidak tersedia.");
+      $("restricted-access").hidden = true;
       $("login-card").hidden = false;
       $("dashboard").hidden = true;
       setStatus("Belum login atau sesi tidak berlaku. Masuk kembali untuk mengakses registri.", true);
@@ -578,27 +600,35 @@
       }) });
       activeUser = result.user;
       $("password").value = "";
+      if (result.user.role !== "PLATFORM_ADMIN") {
+        showRestrictedAccess();
+        return;
+      }
+      $("restricted-access").hidden = true;
       $("login-card").hidden = true;
       $("dashboard").hidden = false;
-      $("whoami").textContent = result.user.email + " · " + result.user.role;
+      $("whoami").textContent = result.user.email + " · Application Owner";
       await loadMerchants();
       focusElementById("context-title");
-      setStatus("Login berhasil.");
+      setStatus("Login Application Owner berhasil.");
     } catch (error) {
       setStatus(error.message, true);
       if (activeUser && !$("dashboard").hidden) focusElementById("context-title");
     }
   });
-  $("logout").addEventListener("click", async () => {
+  async function closeAdminSession() {
     try { await api("logout", { method: "POST", body: "{}" }); } catch {}
     $("password").value = "";
     activeUser = null;
     resetRegistryContext("Sesi administrasi telah ditutup.");
+    $("restricted-access").hidden = true;
     $("dashboard").hidden = true;
     $("login-card").hidden = false;
     focusElementById("login-title");
     setStatus("Sesi administrasi telah ditutup.");
-  });
+  }
+  $("logout").addEventListener("click", closeAdminSession);
+  $("restricted-logout").addEventListener("click", closeAdminSession);
   $("merchant-select").addEventListener("change", loadStores);
   $("store-select").addEventListener("change", loadSelectedStore);
   $("refresh-devices").addEventListener("click", loadSelectedStore);
