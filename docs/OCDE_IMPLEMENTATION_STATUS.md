@@ -1,7 +1,7 @@
 # OCDE Website Control Plane — Current Implementation Status
 
-**Current phase:** 06 — Owner-Controlled Device Enrollment and Approval  
-**State:** Website CI, Android CI and Android API 36 instrumentation pass. Physical-device QR and Cloudflare D1 Preview/production integration remain unverified.
+**Current phase:** 08 — Device Certificate Issuance And Revocation  
+**State:** FAIL — credential lifecycle foundations are on draft PRs; rapid LAN revocation transport and durable Room replay-state integration remain incomplete. Android CI rerun is pending.
 
 ## Source locations
 
@@ -37,3 +37,19 @@ The control plane remains administrative metadata only. It is not an operational
 ## Gate
 
 **Source CI for Phase 06 passes, but production enrollment is not yet enabled or verified.** Keep both PRs open for review and require physical QR plus Preview D1 end-to-end verification before production use. Phase 07 LAN inventory transport has not started.
+
+
+## Phase 08 current status — 6 December 2026
+
+- Android branch `feat/ocde-phase-08-device-credential-lifecycle`, draft PR [#66](https://github.com/berkah-pos/btp/pull/66), inspected head `130851b943a93554ae078aee98d369cab3a46365`.
+- Website branch `feat/ocde-phase-08-device-credential-lifecycle`, draft PR [#41](https://github.com/berkah-pos/Berkahtigaputeri/pull/41), implementation head before report update `47ef8bf0383f0d6ab721ea69a17a8fcd031bc9ac`; Phase 08 report is the subsequent documentation commit.
+- Website CI #47615658847 and PR validation #47615658854 passed: dependency audit, Astro build and static output validation.
+- Android CI #47615926010 and POS/Room instrumentation #47615925970 were in progress after a compiler fix. No Android pass is claimed in the Phase 08 report.
+- Added 7-day ES256 credential serial/version rotation, Owner suspend/resume/revoke, 5-minute signed same-store trust snapshots, Android issuer verification and monotonic fail-closed cache policy.
+- Migration `0005_ocde_credential_lifecycle.sql` is committed but not applied to D1 in this phase run. Issuer secrets and public JWK build variable remain unconfigured/unverified here.
+- **Phase gate: FAIL.** The Authority relay acceptance policy exists, but there is no LAN transport/broadcast adapter. Nonce/sequence replay evaluation exists as a pure policy, but no atomic Room persistence or stock-command handler enforcement exists. Physical Preview/device testing also remains outstanding.
+
+Full report: `docs/OCDE_PHASE_08_DEVICE_CERTIFICATE_ISSUANCE_AND_REVOCATION_REPORT.md`.
+
+**Do not merge Phase 08 as complete or advance to Phase 09 until these blockers are resolved and all CI/Preview/physical-device checks pass.**
+
