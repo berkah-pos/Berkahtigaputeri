@@ -45,6 +45,7 @@ class FakeD1 {
     this.memberships = new Map(Object.entries(memberships));
     this.sessionState = sessionState;
     this.writes = [];
+    this.reads = [];
     this.batches = 0;
     this.rotations = new Map();
     this.invitations = new Map();
@@ -175,6 +176,7 @@ class FakeD1 {
 
   async all(sql, values) {
     const query = sql.replace(/\s+/g, " ").trim();
+    this.reads.push({ sql: query, values });
     if (query.includes("FROM ocde_stores") && query.includes("WHERE merchant_id = ?")) {
       return { results: [...this.stores.values()].filter((store) => store.merchant_id === values[0]) };
     }
@@ -920,4 +922,14 @@ test("Owner membership cannot mutate any foreign device lifecycle action by subs
   }
   assert.equal(DB.writes.length, before);
   assert.equal(foreign.status, "APPROVED");
+});
+
+test("administrative audit read selects metadata only and never returns details_json", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const result = await invoke(env, "stores/store-a/audit");
+  assert.equal(result.response.status, 200);
+  const auditRead = DB.reads.find((read) => read.sql.includes("FROM ocde_admin_audit_events"));
+  assert.ok(auditRead);
+  assert.doesNotMatch(auditRead.sql, /details_json|private_key|credential_jws|public_key_spki_b64/i);
+  assert.doesNotMatch(JSON.stringify(result.payload), /details_json|private_key|credential_jws|public_key_spki_b64/i);
 });
