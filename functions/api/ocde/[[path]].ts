@@ -1821,10 +1821,23 @@ async function handle(request: Request, env: Env): Promise<Response> {
       UPDATE ocde_device_key_rotations
       SET rotation_status = ?, approved_by_admin_id = ?, approved_at_epoch_ms = ?,
           updated_at_epoch_ms = ?
-      WHERE id = ? AND device_id = ? AND rotation_status = 'PENDING_OWNER_APPROVAL'
-        AND old_key_fingerprint_sha256 = ?
-    `).bind(nextStatus, owner.id, now, now, rotationId, deviceId,
-      rotation.old_key_fingerprint_sha256).run();
+      WHERE id = ? AND device_id = ? AND merchant_id = ? AND store_id = ?
+        AND rotation_status = 'PENDING_OWNER_APPROVAL'
+        AND installation_id = ? AND old_key_fingerprint_sha256 = ?
+        AND EXISTS (
+          SELECT 1 FROM ocde_devices current_device
+          WHERE current_device.id = ? AND current_device.merchant_id = ?
+            AND current_device.store_id = ? AND current_device.installation_id = ?
+            AND current_device.status = 'APPROVED'
+            AND current_device.suspended_at_epoch_ms IS NULL
+            AND current_device.public_key_fingerprint_sha256 = ?
+        )
+    `).bind(
+      nextStatus, owner.id, now, now, rotationId, deviceId,
+      device.merchant_id, device.store_id, rotation.installation_id,
+      rotation.old_key_fingerprint_sha256, deviceId, device.merchant_id,
+      device.store_id, rotation.installation_id, rotation.old_key_fingerprint_sha256
+    ).run();
     if ((changed.meta?.changes ?? 0) !== 1) {
       return fail("Keputusan Owner berkonflik dengan perubahan rotasi lainnya.", 409);
     }
