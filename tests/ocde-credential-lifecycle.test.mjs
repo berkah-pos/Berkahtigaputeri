@@ -6,6 +6,7 @@ import {
   TRUST_SNAPSHOT_AUDIENCE,
   REVOCATION_REASON_CODES,
   createDeviceCredentialClaims,
+  createRevocationStatementClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
   isCredentialAuthorizedBySnapshot,
@@ -161,7 +162,7 @@ test("trust snapshot is issuer-signed, scoped and includes only bounded identity
   assert.equal("sales" in payload, false);
 });
 
-test("signed trust snapshot binds revoked target, serial, key, reason, version and effective time", async () => {
+test("trust snapshot embeds a separately issuer-signed revocation statement bound to identity and monotonic version", async () => {
   const issuer = await makeIssuer();
   const now = 1_800_000_000;
   const authority = sampleDevice({
@@ -179,13 +180,31 @@ test("signed trust snapshot binds revoked target, serial, key, reason, version a
     revocation_effective_at_epoch_ms: now * 1000,
     revoked_at_epoch_ms: now * 1000
   });
+  const store = sampleStore({ trust_version: 13 });
+  const statementClaims = createRevocationStatementClaims({
+    device: revoked,
+    store,
+    statementId: "revocation-statement-0001",
+    reasonCode: "DEVICE_LOST",
+    revocationVersion: 13,
+    credentialAuthorityEpoch: 7,
+    effectiveAtEpochMillis: now * 1000,
+    nowSeconds: now
+  });
+  const revocationJws = await signEs256Jws({
+    privateJwkJson: JSON.stringify(issuer.privateJwk),
+    keyId: "ocde-issuer-test",
+    typ: "ocde-revocation-statement+jwt",
+    claims: statementClaims
+  });
   const claims = createTrustSnapshotClaims({
     requester: authority,
-    store: sampleStore({ trust_version: 13 }),
+    store,
     devices: [authority, revoked],
     challengeId: "status-challenge-002",
     nonceHash: "status-nonce-hash-2",
-    nowSeconds: now
+    nowSeconds: now,
+    revocationStatements: [revocationJws]
   });
   const jws = await signEs256Jws({
     privateJwkJson: JSON.stringify(issuer.privateJwk),
@@ -194,7 +213,9 @@ test("signed trust snapshot binds revoked target, serial, key, reason, version a
     claims
   });
   assert.equal(await verifyJws(jws, issuer.pair.publicKey), true);
+  assert.equal(await verifyJws(revocationJws, issuer.pair.publicKey), true);
   const payload = decode(jws.split(".")[1]);
+  const statement = decode(revocationJws.split(".")[1]);
   const entry = payload.devices.find((item) => item.device_id === revoked.id);
   assert.equal(payload.iss, ISSUER);
   assert.ok(payload.jti);
@@ -202,12 +223,52 @@ test("signed trust snapshot binds revoked target, serial, key, reason, version a
   assert.equal(payload.store_id, revoked.store_id);
   assert.equal(payload.authority_epoch, revoked.authority_epoch);
   assert.equal(payload.trust_version, 13);
+  assert.equal(payload.revocation_version, 13);
+  assert.deepEqual(payload.revocation_statements, [revocationJws]);
   assert.equal(entry.status, "REVOKED");
   assert.equal(entry.credential_serial, revoked.credential_serial);
   assert.equal(entry.device_key_sha256, revoked.public_key_fingerprint_sha256);
   assert.equal(entry.revocation_reason_code, "DEVICE_LOST");
   assert.equal(entry.revocation_version, 13);
   assert.equal(entry.revocation_effective_at_epoch_seconds, now);
+  assert.equal(statement.aud, "berkah-pos-revocation-statement");
+  assert.equal(statement.device_id, revoked.id);
+  assert.equal(statement.installation_id, revoked.installation_id);
+  assert.equal(statement.credential_serial, revoked.credential_serial);
+  assert.equal(statement.device_key_sha256, revoked.public_key_fingerprint_sha256);
+  assert.equal(statement.reason_code, "DEVICE_LOST");
+  assert.equal(statement.revocation_version, 13);
+  assert.equal(statement.credential_authority_epoch, 7);
+  assert.equal(statement.effective_at, now);
+});
+
+test("suspended-device revocation statement uses the fixed Owner suspension reason", () => {
+  const now = 1_800_000_000;
+  const suspended = sampleDevice({ suspended_at_epoch_ms: now * 1000 });
+  const claims = createRevocationStatementClaims({
+    device: suspended,
+    store: sampleStore({ trust_version: 13 }),
+    statementId: "suspension-statement-0001",
+    reasonCode: "OWNER_SUSPENDED_TERMINAL",
+    revocationVersion: 13,
+    credentialAuthorityEpoch: 7,
+    effectiveAtEpochMillis: now * 1000,
+    nowSeconds: now
+  });
+  assert.equal(claims.revocation_status, "SUSPENDED");
+  assert.equal(claims.reason_code, "OWNER_SUSPENDED_TERMINAL");
+  assert.equal(claims.revocation_version, 13);
+  assert.equal(claims.credential_authority_epoch, 7);
+  assert.throws(() => createRevocationStatementClaims({
+    device: suspended,
+    store: sampleStore({ trust_version: 13 }),
+    statementId: "suspension-statement-0002",
+    reasonCode: "DEVICE_LOST",
+    revocationVersion: 13,
+    credentialAuthorityEpoch: 7,
+    effectiveAtEpochMillis: now * 1000,
+    nowSeconds: now
+  }));
 });
 
 test("trust snapshot refuses incomplete or conflicting revocation metadata", () => {
