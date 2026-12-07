@@ -73,7 +73,7 @@
   <p id="error-announcement" class="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true"></p>
 
   <section id="login-card" class="card" aria-labelledby="login-title">
-    <h2 id="login-title">Login Owner / Admin</h2>
+    <h2 id="login-title" tabindex="-1">Login Owner / Admin</h2>
     <form id="login-form">
       <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required /></div>
       <div class="field"><label for="password">Kata sandi</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required /></div>
@@ -582,11 +582,11 @@
       $("dashboard").hidden = false;
       $("whoami").textContent = result.user.email + " · " + result.user.role;
       await loadMerchants();
-      focusElementById("merchant-select");
+      focusElementById("context-title");
       setStatus("Login berhasil.");
     } catch (error) {
       setStatus(error.message, true);
-      if (activeUser && !$("dashboard").hidden) focusElementById("merchant-select");
+      if (activeUser && !$("dashboard").hidden) focusElementById("context-title");
     }
   });
   $("logout").addEventListener("click", async () => {
@@ -596,7 +596,7 @@
     resetRegistryContext("Sesi administrasi telah ditutup.");
     $("dashboard").hidden = true;
     $("login-card").hidden = false;
-    focusElementById("email");
+    focusElementById("login-title");
     setStatus("Sesi administrasi telah ditutup.");
   });
   $("merchant-select").addEventListener("change", loadStores);
