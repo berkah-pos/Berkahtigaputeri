@@ -138,6 +138,8 @@ class FakeD1 {
     return null;
   }
 
+  async all(sql, values) {
+    const query = sql.replace(/\\s+/g, " ").trim();
     if (query.includes("FROM ocde_stores") && query.includes("WHERE merchant_id = ?")) {
       return { results: [...this.stores.values()].filter((store) => store.merchant_id === values[0]) };
     }
@@ -147,8 +149,6 @@ class FakeD1 {
         .filter((device) => device.store_id === values[0])
         .map((device) => ({ ...device, authority_device_id: store?.authority_device_id ?? null })) };
     }
-  async all(sql, values) {
-    const query = sql.replace(/\\s+/g, " ").trim();
     if (query.includes("FROM ocde_devices WHERE store_id = ?")) {
       return { results: [...this.devices.values()].filter((device) => device.store_id === values[0]) };
     }
