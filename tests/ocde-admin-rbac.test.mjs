@@ -531,9 +531,19 @@ test("Invitation expiry uses the server deadline and clears one-time invitation 
   const state = new DeviceRegistryUiState();
   state.setInvitation("opaque-invitation-id", 5000);
   assert.equal(state.isInvitationExpired(4999), false);
-  assert.equal(state.isInvitationExpired(5000), true);
-  state.clearInvitation();
+  assert.equal(state.expireInvitation(4999), false);
+  assert.equal(state.invitationId, "opaque-invitation-id");
+  assert.equal(state.expireInvitation(5000), true);
   assert.equal(state.invitationId, null);
   assert.equal(state.invitationExpiry, 0);
   assert.equal(state.isInvitationExpired(6000), false);
+});
+
+
+test("Prototype property names are not accepted as device lifecycle, role, or rotation states", () => {
+  for (const value of ["__proto__", "constructor", "toString"]) {
+    assert.equal(deviceStatusPresentation(value).known, false, value);
+    assert.equal(deviceRolePresentation(value).known, false, value);
+    assert.equal(keyRotationStatusPresentation(value).known, false, value);
+  }
 });

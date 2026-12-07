@@ -201,7 +201,7 @@
     $("revoke-invitation").disabled = true;
   }
   function expireInvitationIfNeeded() {
-    if (!registryUiState.isInvitationExpired()) return false;
+    if (!registryUiState.expireInvitation()) return false;
     clearInvitation(
       "Status: kedaluwarsa. QR dan data undangan sekali pakai telah dihapus dari sesi ini.",
       true

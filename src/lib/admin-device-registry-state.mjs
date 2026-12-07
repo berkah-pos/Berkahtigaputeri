@@ -24,21 +24,27 @@ const KEY_ROTATION_STATUSES = Object.freeze({
 });
 
 export function deviceStatusPresentation(status) {
-  const presentation = DEVICE_STATUSES[status];
+  const presentation = typeof status === "string" && Object.hasOwn(DEVICE_STATUSES, status)
+    ? DEVICE_STATUSES[status]
+    : null;
   return presentation
     ? { ...presentation, known: true }
     : { label: "Status tidak dikenali — tindakan dinonaktifkan", className: "", known: false, canRename: false };
 }
 
 export function deviceRolePresentation(role) {
-  const label = DEVICE_ROLES[role];
+  const label = typeof role === "string" && Object.hasOwn(DEVICE_ROLES, role)
+    ? DEVICE_ROLES[role]
+    : null;
   return label
     ? { label, known: true }
     : { label: "Peran tidak dikenali — tindakan dinonaktifkan", known: false };
 }
 
 export function keyRotationStatusPresentation(status) {
-  const presentation = KEY_ROTATION_STATUSES[status];
+  const presentation = typeof status === "string" && Object.hasOwn(KEY_ROTATION_STATUSES, status)
+    ? KEY_ROTATION_STATUSES[status]
+    : null;
   return presentation
     ? { ...presentation, known: true }
     : { label: "Status rotasi tidak dikenali — tindakan dinonaktifkan", known: false, canDecide: false };
@@ -82,6 +88,12 @@ export class DeviceRegistryUiState {
 
   isInvitationExpired(nowEpochMillis = Date.now()) {
     return Boolean(this._invitation && nowEpochMillis >= this._invitation.expiresAtEpochMillis);
+  }
+
+  expireInvitation(nowEpochMillis = Date.now()) {
+    if (!this.isInvitationExpired(nowEpochMillis)) return false;
+    this.clearInvitation();
+    return true;
   }
 
   clearInvitation() {
