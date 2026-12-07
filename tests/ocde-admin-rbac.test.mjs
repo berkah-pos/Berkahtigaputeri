@@ -750,6 +750,65 @@ test("A tenant account with memberships in multiple merchants is denied rather t
   assert.equal(foreign.response.status, 404);
 });
 
+
+test("Store Owner and Store Manager are denied every OCDE device and authority mutation", async () => {
+  for (const membershipRole of ["OWNER", "MANAGER"]) {
+    const { env, DB } = makeEnv({
+      accountRole: "OWNER",
+      memberships: { "admin-1:merchant-a": membershipRole }
+    });
+    DB.devices.get("device-a").status = "APPROVED";
+    DB.devices.get("device-a").device_role = "POS_REPLICA";
+    DB.rotations.set("rotation-tenant", {
+      id: "rotation-tenant",
+      device_id: "device-a",
+      installation_id: "installation-a",
+      merchant_id: "merchant-a",
+      store_id: "store-a",
+      rotation_status: "PENDING_OWNER_APPROVAL",
+      old_key_fingerprint_sha256: DB.devices.get("device-a").public_key_fingerprint_sha256
+    });
+    const invitationTokenHash = "t".repeat(43);
+    DB.invitations.set(invitationTokenHash, {
+      merchant_id: "merchant-a",
+      store_id: "store-a",
+      status: "ISSUED",
+      expires_at_epoch_ms: Date.now() + 60_000
+    });
+
+    const before = DB.writes.length;
+    const routes = [
+      ["stores/store-a/invitations", { displayLabel: "Terminal", role: "POS_REPLICA" }],
+      ["devices/device-a/rename", { displayLabel: "Tidak boleh" }],
+      ["devices/device-a/assign-replica", {}],
+      ["devices/device-a/approve", {}],
+      ["devices/device-a/deny", {}],
+      ["devices/device-a/suspend", {}],
+      ["devices/device-a/resume", {}],
+      ["devices/device-a/revoke", {}],
+      ["devices/device-a/key-rotation/rotation-tenant/approve", {}],
+      ["devices/device-a/key-rotation/rotation-tenant/deny", {}],
+      ["stores/store-a/authority/handover", { targetDeviceId: "replica-a", expectedAuthorityEpoch: 1 }],
+      ["invitations/" + invitationTokenHash + "/revoke", {}],
+      ["stores/store-a/audit", null],
+      ["stores/store-a", null]
+    ];
+    for (const [route, body] of routes) {
+      const result = await invoke(env, route, body === null
+        ? { method: "GET" }
+        : { method: "POST", body });
+      assert.equal(result.response.status, 404, membershipRole + " " + route);
+      assert.equal(result.payload.ok, false, membershipRole + " " + route);
+    }
+
+    assert.equal(DB.writes.length, before, membershipRole + " must not produce writes");
+    assert.equal(DB.devices.get("device-a").status, "APPROVED");
+    assert.equal(DB.devices.get("device-a").display_label, "Terminal A");
+    assert.equal(DB.rotations.get("rotation-tenant").rotation_status, "PENDING_OWNER_APPROVAL");
+    assert.equal(DB.invitations.get(invitationTokenHash).status, "ISSUED");
+  }
+});
+
 test("missing, expired, revoked, and disabled admin sessions cannot read protected registry data", async () => {
   for (const sessionState of ["MISSING", "EXPIRED", "REVOKED", "DISABLED"]) {
     const { env, DB } = makeEnv({ sessionState });
