@@ -74,7 +74,7 @@ class CheckinDatabase {
   }
 
   async first(sql, values) {
-    const query = sql.replace(/\\s+/g, " ").trim();
+    const query = sql.replace(/\s+/g, " ").trim();
     if (query.includes("FROM ocde_device_challenges c JOIN ocde_devices d ON d.id = c.device_id")) {
       const [challengeId, deviceId] = values;
       if (challengeId !== this.challenge.id || deviceId !== this.device.id) return null;
@@ -104,7 +104,7 @@ class CheckinDatabase {
   }
 
   async run(sql, values) {
-    const query = sql.replace(/\\s+/g, " ").trim();
+    const query = sql.replace(/\s+/g, " ").trim();
     if (query.startsWith("UPDATE ocde_device_challenges SET consumed_at_epoch_ms")) {
       const [now, challengeId, deviceId, expiresAfter] = values;
       if (challengeId !== this.challenge.id || deviceId !== this.device.id ||
