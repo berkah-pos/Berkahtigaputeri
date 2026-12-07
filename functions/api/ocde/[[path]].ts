@@ -1850,7 +1850,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return json({ ok: true, deviceId, displayLabel });
     }
     if (action === "assign-replica") {
-      if (!["PENDING_APPROVAL", "APPROVED"].includes(device.status)) {
+      if (!["PENDING_APPROVAL", "APPROVED"].includes(effectiveDeviceStatus(device))) {
         return fail("Hanya perangkat pending atau approved yang dapat diberi peran POS Replica.", 409);
       }
       const store = await db.prepare(`
@@ -1877,6 +1877,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
             updated_at_epoch_ms = ?
         WHERE id = ? AND merchant_id = ? AND store_id = ?
           AND status IN ('PENDING_APPROVAL', 'APPROVED')
+          AND suspended_at_epoch_ms IS NULL
           AND device_role = 'INVENTORY_AUTHORITY'
       `).bind(store.authority_epoch, now, deviceId, device.merchant_id, device.store_id).run();
       if ((changed.meta?.changes ?? 0) !== 1) {

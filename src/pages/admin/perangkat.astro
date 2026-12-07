@@ -278,6 +278,9 @@
       canManageDevices = Boolean(value.canManageDevices);
       $("owner-tools").hidden = !canManageDevices;
       $("registry-context").textContent = activeStore.displayName + " · Authority epoch " + activeStore.authorityEpoch;
+      const authorityOption = $("device-role").querySelector('option[value="INVENTORY_AUTHORITY"]');
+      authorityOption.disabled = Boolean(activeStore.authorityDeviceId);
+      if (authorityOption.disabled) $("device-role").value = "POS_REPLICA";
       renderDevices(value.devices ?? []);
       $("audit-output").textContent = "Pilih “Muat audit” untuk menampilkan riwayat administratif.";
       setStatus("Registri perangkat berhasil dimuat.");
@@ -340,6 +343,8 @@
           const renameField = make("div", "field");
           const renameLabel = make("label", "", "Nama tampilan terminal");
           const renameInput = make("input");
+          renameInput.id = "rename-device-" + String(device.deviceIdSuffix ?? device.deviceId).slice(-8);
+          renameLabel.htmlFor = renameInput.id;
           renameInput.type = "text";
           renameInput.maxLength = 64;
           renameInput.required = true;
@@ -577,7 +582,16 @@
       });
       activeInvitationId = result.invitationId;
       activeInvitationExpiry = Number(result.expiresAtEpochMillis);
+      if (window.invitationExpiryTimer) window.clearTimeout(window.invitationExpiryTimer);
       renderInvitationQr(result.qrPayload);
+      window.invitationExpiryTimer = window.setTimeout(() => {
+        if (activeInvitationId && Date.now() >= activeInvitationExpiry) {
+          $("invitation-qr").replaceChildren();
+          $("invitation-summary").textContent += "\nStatus: kedaluwarsa. Buat undangan baru untuk terminal ini.";
+          $("revoke-invitation").disabled = true;
+          setStatus("Undangan kedaluwarsa. QR lama telah disembunyikan; buat undangan baru.", true);
+        }
+      }, Math.max(0, activeInvitationExpiry - Date.now()));
       $("invitation-summary").textContent = "Merchant: " + result.merchantLabel +
         "\nToko: " + result.storeLabel + "\nNama terminal: " + result.deviceLabel +
         "\nPeran: " + roleText(result.role) + "\nBerlaku sampai: " + dateText(result.expiresAtEpochMillis);
