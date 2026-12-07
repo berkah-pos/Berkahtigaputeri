@@ -958,7 +958,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
       UPDATE ocde_devices
       SET last_signed_status_checkin_at_epoch_ms = ?, updated_at_epoch_ms = ?
       WHERE id = ? AND installation_id = ? AND merchant_id = ? AND store_id = ?
-    `).bind(now, now, deviceId, installationId, challenge.merchant_id, challenge.store_id).run();
+        AND public_key_fingerprint_sha256 = ?
+    `).bind(
+      now, now, deviceId, installationId, challenge.merchant_id, challenge.store_id,
+      challenge.public_key_fingerprint_sha256
+    ).run();
     if ((checkin.meta?.changes ?? 0) !== 1) {
       return fail("Identitas perangkat berubah sebelum check-in dapat dicatat.", 409);
     }
