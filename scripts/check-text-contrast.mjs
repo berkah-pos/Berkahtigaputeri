@@ -89,33 +89,31 @@ for (const check of checks) {
 }
 
 
+
 const adminPage = await readFile(path.resolve("src/pages/admin/perangkat.astro"), "utf8");
-const adminCss = adminPage.match(/<style>([\\s\\S]*?)<\\/style>/)?.[1];
+const adminCss = adminPage.match(/<style>([\s\S]*?)<\/style>/)?.[1];
 if (!adminCss) throw new Error("Style admin registry tidak ditemukan.");
 
 function getAdminBlock(selector) {
-  const escaped = selector.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\if (failures.length) {
-  console.error("Kontras teks gagal WCAG AA (minimum 4.5:1):");");
-  const match = adminCss.match(new RegExp(`(?:^|\\\\})\\\\s*${escaped}\\\\s*\\\\{([^}]*)\\\\}`));
-  if (!match) throw new Error(`Selector admin wajib tidak ditemukan: ${selector}`);
+  const escaped = selector.replaceAll(".", "\\.");
+  const match = adminCss.match(new RegExp("(?:^|})\\s*" + escaped + "\\s*\\{([^}]*)\\}"));
+  if (!match) throw new Error("Selector admin wajib tidak ditemukan: " + selector);
   return match[1];
 }
 
 function getAdminDeclaration(selector, property) {
   const block = getAdminBlock(selector);
-  const escaped = property.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\if (failures.length) {
-  console.error("Kontras teks gagal WCAG AA (minimum 4.5:1):");");
-  const match = block.match(new RegExp(`(?:^|;)\\\\s*${escaped}\\\\s*:\\\\s*([^;]+)`));
-  if (!match) throw new Error(`Deklarasi ${property} tidak ditemukan pada admin ${selector}`);
+  const match = block.match(new RegExp("(?:^|;)\\s*" + property + "\\s*:\\s*([^;]+)"));
+  if (!match) throw new Error("Deklarasi " + property + " tidak ditemukan pada admin " + selector);
   return match[1].trim();
 }
 
 const adminRoot = getAdminBlock(":root");
 const adminVariables = Object.fromEntries(
-  [...adminRoot.matchAll(/(--[\\w-]+)\\s*:\\s*([^;]+)/g)].map((match) => [match[1], match[2].trim()])
+  [...adminRoot.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].map((match) => [match[1], match[2].trim()])
 );
 function resolveAdminColor(value) {
-  const variable = value.match(/^var\\((--[\\w-]+)\\)$/);
+  const variable = value.match(/^var\((--[\w-]+)\)$/);
   return parseColor(variable ? adminVariables[variable[1]] : value);
 }
 
@@ -143,7 +141,7 @@ for (const [label, foregroundValue, backgroundValue] of adminPairs) {
   const foreground = resolveAdminColor(foregroundValue);
   const background = resolveAdminColor(backgroundValue);
   const ratio = contrastRatio(composite(foreground, background), background.rgb);
-  const result = `${label}: ${ratio.toFixed(2)}:1`;
+  const result = label + ": " + ratio.toFixed(2) + ":1";
   console.log(result);
   if (ratio < 4.5) failures.push(result);
 }
