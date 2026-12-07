@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { onRequest } from "../functions/api/ocde/[[path]].ts";
+import { canAccessMerchantAction, hasSingleTenantMembership } from "../functions/api/ocde/authorization.mjs";
 import {
   DeviceRegistryUiState,
   deviceRolePresentation,
@@ -98,10 +99,13 @@ class FakeD1 {
       };
     }
 
-    if (query.startsWith("SELECT role FROM ocde_owner_memberships")) {
-      const [adminId, merchantId] = values;
-      const role = this.memberships.get(`${adminId}:${merchantId}`);
-      return role ? { role } : null;
+    if (query.includes("tenant_membership_count") &&
+        query.includes("FROM ocde_owner_memberships")) {
+      const [scopeAdminId, adminId, merchantId] = values;
+      const role = this.memberships.get(adminId + ":" + merchantId);
+      const tenantMembershipCount = [...this.memberships.keys()]
+        .filter((key) => key.startsWith(scopeAdminId + ":")).length;
+      return role ? { role, tenant_membership_count: tenantMembershipCount } : null;
     }
 
     if (query.startsWith("SELECT s.id, s.merchant_id, s.display_name, s.status,") &&
@@ -329,12 +333,11 @@ test("Owner cannot issue invitations or transfer authority in another merchant",
   assert.equal(DB.writes.length, 0);
 });
 
-test("Manager can read only its own merchant's device status", async () => {
+test("Store Manager cannot read the device registry", async () => {
   const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
   const { response, payload } = await invoke(env, "stores/store-a");
-  assert.equal(response.status, 200);
-  assert.equal(payload.ok, true);
-  assert.ok(Array.isArray(payload.devices));
+  assert.equal(response.status, 404);
+  assert.equal(payload.ok, false);
 });
 
 test("Manager cannot issue invitations or approve devices", async () => {
@@ -376,18 +379,17 @@ test("Manager cannot create stores or perform Owner-only device and authority ac
   assert.equal(DB.writes.length, 0);
 });
 
-test("Manager can inspect audit only within its own merchant scope", async () => {
+test("Store Manager cannot read administrative audit", async () => {
   const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
   const local = await invoke(env, "stores/store-a/audit");
   const foreign = await invoke(env, "stores/store-b/audit");
-  assert.equal(local.response.status, 200);
-  assert.equal(local.payload.ok, true);
-  assert.deepEqual(local.payload.events, []);
+  assert.equal(local.response.status, 404);
+  assert.equal(local.payload.ok, false);
   assert.equal(foreign.response.status, 404);
 });
 
-test("Owner cannot approve a POS replica before the store Inventory Authority is approved", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Application Owner cannot approve a POS replica before the store Inventory Authority is approved", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const { response, payload } = await invoke(env, "devices/device-a/approve", {
     method: "POST",
     body: {}
@@ -398,8 +400,8 @@ test("Owner cannot approve a POS replica before the store Inventory Authority is
   assert.equal(DB.writes.length, 0);
 });
 
-test("Owner can issue an invitation inside its own merchant scope", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Owner can issue an invitation inside its own merchant scope", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const { response, payload } = await invoke(env, "stores/store-a/invitations", {
     method: "POST",
     body: { displayLabel: "Terminal B", role: "POS_REPLICA" }
@@ -446,7 +448,7 @@ test("Platform administrator retains platform-wide merchant access", async () =>
 });
 
 
-test("Owner can list merchant stores and receive server-derived Owner capability", async () => {
+test("Application Owner can list tenants and stores for platform administration", async () => {
   const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
   const local = await invoke(env, "merchants/merchant-a/stores");
   const foreign = await invoke(env, "merchants/merchant-b/stores");
@@ -456,7 +458,7 @@ test("Owner can list merchant stores and receive server-derived Owner capability
   assert.equal(foreign.response.status, 404);
 });
 
-test("Manager can list its merchant stores but does not receive Owner controls", async () => {
+test("Store Manager cannot enumerate tenant or store metadata", async () => {
   const { env } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
   const result = await invoke(env, "merchants/merchant-a/stores");
   assert.equal(result.response.status, 200);
@@ -464,7 +466,7 @@ test("Manager can list its merchant stores but does not receive Owner controls",
 });
 
 test("Store registry exposes only required device metadata and safe credential expiry fields", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   device.status = "APPROVED";
   device.device_role = "INVENTORY_AUTHORITY";
@@ -500,8 +502,8 @@ test("Manager cannot rename devices or assign replica capability", async () => {
   assert.equal(DB.writes.length, before);
 });
 
-test("Owner can rename an enrolled device and audit the action", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Owner can rename an enrolled device and audit the action", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   DB.devices.get("device-a").status = "APPROVED";
   const result = await invoke(env, "devices/device-a/rename", {
     method: "POST", body: { displayLabel: "Kasir Depan" }
@@ -512,8 +514,8 @@ test("Owner can rename an enrolled device and audit the action", async () => {
   assert.ok(DB.writes.some((write) => write.sql.includes("INSERT INTO ocde_admin_audit_events")));
 });
 
-test("Owner cannot demote the store's current Inventory Authority without handover", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Application Owner cannot demote the store's current Inventory Authority without handover", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   device.status = "APPROVED";
   device.device_role = "INVENTORY_AUTHORITY";
@@ -525,8 +527,8 @@ test("Owner cannot demote the store's current Inventory Authority without handov
   assert.match(result.payload.error, /handover/i);
 });
 
-test("Owner can assign replica capability and invalidate the current credential", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Owner can assign replica capability and invalidate the current credential", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   device.status = "APPROVED";
   device.device_role = "INVENTORY_AUTHORITY";
@@ -542,8 +544,8 @@ test("Owner can assign replica capability and invalidate the current credential"
 });
 
 
-test("Owner cannot rename a device whose lifecycle state or role is unknown", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Application Owner cannot rename a device whose lifecycle state or role is unknown", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   const before = DB.writes.length;
 
@@ -629,7 +631,7 @@ test("Prototype property names are not accepted as device lifecycle, role, or ro
   }
 });
 
-test("READ_ONLY_ADMIN can read its merchant registry but cannot read audit or mutate devices", async () => {
+test("READ_ONLY_ADMIN cannot access the device registry or administrative audit", async () => {
   const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "READ_ONLY_ADMIN" } });
   const registry = await invoke(env, "stores/store-a");
   const audit = await invoke(env, "stores/store-a/audit");
@@ -639,7 +641,7 @@ test("READ_ONLY_ADMIN can read its merchant registry but cannot read audit or mu
   const rename = await invoke(env, "devices/device-a/rename", {
     method: "POST", body: { displayLabel: "Tidak boleh" }
   });
-  assert.equal(registry.response.status, 200);
+  assert.equal(registry.response.status, 404);
   assert.equal(audit.response.status, 404);
   assert.equal(invitation.response.status, 404);
   assert.equal(rename.response.status, 404);
@@ -678,6 +680,75 @@ test("READ_ONLY_ADMIN can read its merchant registry but cannot read audit or mu
   assert.equal(DB.writes.length, 0);
 });
 
+
+test("Store Owner and Store Manager receive exactly inventory and transaction read capabilities", () => {
+  for (const membershipRole of ["OWNER", "MANAGER"]) {
+    assert.equal(canAccessMerchantAction("OWNER", membershipRole, "READ_INVENTORY"), true);
+    assert.equal(canAccessMerchantAction("OWNER", membershipRole, "READ_TRANSACTIONS"), true);
+    for (const forbidden of ["READ_STATUS", "VIEW_AUDIT", "OWNER_ADMIN", "CREATE_STORE", "REMOTE_CONTROL"]) {
+      assert.equal(canAccessMerchantAction("OWNER", membershipRole, forbidden), false, membershipRole + ":" + forbidden);
+    }
+  }
+  for (const membershipRole of ["READ_ONLY_ADMIN", "UNKNOWN", null]) {
+    assert.equal(canAccessMerchantAction("OWNER", membershipRole, "READ_INVENTORY"), false);
+    assert.equal(canAccessMerchantAction("OWNER", membershipRole, "READ_TRANSACTIONS"), false);
+  }
+  assert.equal(canAccessMerchantAction("PLATFORM_ADMIN", null, "READ_INVENTORY"), false);
+  assert.equal(canAccessMerchantAction("PLATFORM_ADMIN", null, "READ_TRANSACTIONS"), false);
+  assert.equal(canAccessMerchantAction("PLATFORM_ADMIN", null, "OWNER_ADMIN"), true);
+});
+
+test("Restricted website accounts require exactly one tenant membership", () => {
+  assert.equal(hasSingleTenantMembership(1), true);
+  assert.equal(hasSingleTenantMembership(0), false);
+  assert.equal(hasSingleTenantMembership(2), false);
+  assert.equal(hasSingleTenantMembership(-1), false);
+  assert.equal(hasSingleTenantMembership(1.5), false);
+  assert.equal(hasSingleTenantMembership(Number.NaN), false);
+});
+
+test("Store Owner, Store Manager, and legacy read-only roles cannot access admin registry or tenant-management routes", async () => {
+  for (const membershipRole of ["OWNER", "MANAGER", "READ_ONLY_ADMIN"]) {
+    const { env, DB } = makeEnv({
+      accountRole: "OWNER",
+      memberships: { "admin-1:merchant-a": membershipRole }
+    });
+    const attempts = [
+      await invoke(env, "merchants"),
+      await invoke(env, "merchants/merchant-a/stores"),
+      await invoke(env, "stores/store-a"),
+      await invoke(env, "stores/store-a/audit"),
+      await invoke(env, "merchants", { method: "POST", body: { displayName: "Tenant lain" } }),
+      await invoke(env, "stores", { method: "POST", body: { merchantId: "merchant-a", displayName: "Toko baru" } }),
+      await invoke(env, "stores/store-a/invitations", {
+        method: "POST", body: { displayLabel: "Terminal", role: "POS_REPLICA" }
+      }),
+      await invoke(env, "devices/device-a/rename", {
+        method: "POST", body: { displayLabel: "Tidak boleh" }
+      }),
+      await invoke(env, "stores/store-a/authority/handover", {
+        method: "POST", body: { targetDeviceId: "replica-a", expectedAuthorityEpoch: 1 }
+      })
+    ];
+    for (const attempt of attempts) assert.equal(attempt.response.status, 404, membershipRole);
+    assert.equal(DB.writes.length, 0, membershipRole);
+  }
+});
+
+test("A tenant account with memberships in multiple merchants is denied rather than given a multi-tenant scope", async () => {
+  const { env } = makeEnv({
+    accountRole: "OWNER",
+    memberships: {
+      "admin-1:merchant-a": "OWNER",
+      "admin-1:merchant-b": "MANAGER"
+    }
+  });
+  const local = await invoke(env, "merchants/merchant-a/stores");
+  const foreign = await invoke(env, "merchants/merchant-b/stores");
+  assert.equal(local.response.status, 404);
+  assert.equal(foreign.response.status, 404);
+});
+
 test("missing, expired, revoked, and disabled admin sessions cannot read protected registry data", async () => {
   for (const sessionState of ["MISSING", "EXPIRED", "REVOKED", "DISABLED"]) {
     const { env, DB } = makeEnv({ sessionState });
@@ -693,8 +764,8 @@ test("missing, expired, revoked, and disabled admin sessions cannot read protect
   }
 });
 
-test("key rotation Owner decision records a schema-valid ADMIN audit actor", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Owner key-rotation decision records a schema-valid ADMIN audit actor", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   device.status = "APPROVED";
   device.installation_id = "installation-a";
@@ -768,8 +839,8 @@ test("Manager cannot approve or deny key rotations", async () => {
   assert.equal(DB.writes.length, before);
 });
 
-test("Owner handover uses one store compare-and-swap statement, not a multi-write batch", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Owner handover uses one store compare-and-swap statement, not a multi-write batch", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const authority = DB.devices.get("device-a");
   authority.status = "APPROVED";
   authority.device_role = "INVENTORY_AUTHORITY";
@@ -801,8 +872,8 @@ test("Owner handover uses one store compare-and-swap statement, not a multi-writ
   assert.match(handoverWrites[0].sql, /candidate\.suspended_at_epoch_ms IS NULL/);
 });
 
-test("Owner cannot hand over Authority to a suspended replica or use a stale epoch", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Application Owner cannot hand over Authority to a suspended replica or use a stale epoch", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const authority = DB.devices.get("device-a");
   authority.status = "APPROVED";
   authority.device_role = "INVENTORY_AUTHORITY";
@@ -991,7 +1062,7 @@ test("Owner membership cannot mutate any foreign device lifecycle action by subs
 });
 
 test("administrative audit read selects metadata only and never returns details_json", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const result = await invoke(env, "stores/store-a/audit");
   assert.equal(result.response.status, 200);
   const auditRead = DB.reads.find((read) => read.sql.includes("FROM ocde_admin_audit_events"));
@@ -1000,8 +1071,8 @@ test("administrative audit read selects metadata only and never returns details_
   assert.doesNotMatch(JSON.stringify(result.payload), /details_json|private_key|credential_jws|public_key_spki_b64/i);
 });
 
-test("Owner key-rotation decision fails if the device becomes suspended before the conditional write", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+test("Application Owner key-rotation decision fails if the device becomes suspended before the conditional write", async () => {
+  const { env, DB } = makeEnv({ accountRole: "PLATFORM_ADMIN" });
   const device = DB.devices.get("device-a");
   device.status = "APPROVED";
   DB.rotations.set("rotation-a", {
