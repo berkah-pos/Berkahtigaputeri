@@ -20,14 +20,19 @@ The platform-level **Application Owner** is the only human role allowed to admin
 - The registry page presents a restricted account state and explicitly does not expose employee sessions, live screens, screenshots, keystrokes, or remote commands.
 - The registry continues to disclose no operational POS data. Signed control-plane check-in remains distinct from LAN revocation delivery; credentials remain ES256 JWS rather than X.509.
 
-## Outstanding functional blocker
+## Outstanding functional blockers
 
-The current website branch has no operational inventory or transaction data tables, read routes, or approved source/synchronization contract. Its OCDE health response explicitly reports `operationalDataStored: false`. The two tenant read permissions are defined, but the corresponding read-only business portal is not functional yet.
+The intended capability is **on-demand read-through from the installed Android application**, not an operational database on the website. The website must never receive or persist a copy of the Room database, inventory, transaction history, or other operational records.
 
-The current API also has no dedicated tenant-user provisioning route: bootstrap creates only the initial platform administrator, and merchant creation adds a membership to the authenticated Application Owner account. The single-tenant guard limits an existing restricted account to one membership, but does not issue separate Store Owner/Store Manager credentials. Dedicated account provisioning and recovery remain open and must not reuse or expose the Application Owner account.
+The authorization action scopes `READ_INVENTORY` and `READ_TRANSACTIONS` are defined. The app-to-browser request/response transport is not implemented yet. It must expose exactly two fixed read operations, query Room locally, and return a temporary response to the authorized browser. It must not persist, sync, replicate, log, or cache operational payloads.
 
-No remote stock/transaction storage, sync mechanism, backend redesign, Android change, or third-party trust dependency was added. A compatible operational-data source must be explicitly approved before the two data views can be implemented. This blocker must not be masked by presenting device registry metadata as business data.
+For remote viewing, an ephemeral relay with end-to-end encrypted response data is required. Same-LAN direct access is an alternative only when the Store Owner/Manager must be connected to the store network. The selected topology remains a product decision. When the installed app is offline or unreachable, the live website view is unavailable; this must not block local POS operation or fall back to stale data.
 
+The Android manifest already contains Internet and network-state permissions for enrollment/credential traffic, while Room remains the local operational data authority. No website operational database or synchronization system is to be added.
+
+The current API also has no dedicated tenant-user provisioning route: bootstrap creates only the initial platform administrator, and merchant creation adds a membership to the authenticated Application Owner account. The single-tenant guard is authorization hardening, not account provisioning. Separate Store Owner/Store Manager account issuance and recovery remain open.
+
+See `docs/OCDE_READ_ONLY_APP_READ_THROUGH.md` for the proposed read protocol, purchase activation flow, transport alternatives, and acceptance criteria.
 ## Validation and operational boundaries
 
 - Targeted RBAC and accessibility regression tests were updated; final pass/fail must be taken from GitHub Actions for the final branch head.
