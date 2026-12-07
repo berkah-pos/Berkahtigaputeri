@@ -822,3 +822,77 @@ test("Manager cannot suspend or resume an approved device by crafting lifecycle 
   assert.equal(resume.response.status, 404);
   assert.equal(DB.writes.length, before);
 });
+
+test("foreign-merchant and nonexistent protected resources return indistinguishable 404 bodies", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+
+  const foreignStore = await invoke(env, "stores/store-b");
+  const missingStore = await invoke(env, "stores/store-missing");
+  assert.equal(foreignStore.response.status, 404);
+  assert.deepEqual(foreignStore.payload, missingStore.payload);
+
+  const foreignAudit = await invoke(env, "stores/store-b/audit");
+  const missingAudit = await invoke(env, "stores/store-missing/audit");
+  assert.equal(foreignAudit.response.status, 404);
+  assert.deepEqual(foreignAudit.payload, missingAudit.payload);
+
+  const foreignDevice = await invoke(env, "devices/device-b/approve", {
+    method: "POST", body: {}
+  });
+  const missingDevice = await invoke(env, "devices/device-missing/approve", {
+    method: "POST", body: {}
+  });
+  assert.equal(foreignDevice.response.status, 404);
+  assert.deepEqual(foreignDevice.payload, missingDevice.payload);
+
+  const foreignInviteToken = "d".repeat(43);
+  const missingInviteToken = "e".repeat(43);
+  DB.invitations.set(foreignInviteToken, {
+    merchant_id: "merchant-b", store_id: "store-b",
+    status: "ISSUED", expires_at_epoch_ms: Date.now() + 60_000
+  });
+  const foreignInvite = await invoke(env, `invitations/${foreignInviteToken}/revoke`, {
+    method: "POST", body: {}
+  });
+  const missingInvite = await invoke(env, `invitations/${missingInviteToken}/revoke`, {
+    method: "POST", body: {}
+  });
+  assert.equal(foreignInvite.response.status, 404);
+  assert.deepEqual(foreignInvite.payload, missingInvite.payload);
+
+  const foreignStoreInvite = await invoke(env, "stores/store-b/invitations", {
+    method: "POST", body: { displayLabel: "Terminal X", role: "POS_REPLICA" }
+  });
+  const missingStoreInvite = await invoke(env, "stores/store-missing/invitations", {
+    method: "POST", body: { displayLabel: "Terminal X", role: "POS_REPLICA" }
+  });
+  assert.equal(foreignStoreInvite.response.status, 404);
+  assert.deepEqual(foreignStoreInvite.payload, missingStoreInvite.payload);
+
+  const foreignHandover = await invoke(env, "stores/store-b/authority/handover", {
+    method: "POST", body: { targetDeviceId: "device-b", expectedAuthorityEpoch: 1 }
+  });
+  const missingHandover = await invoke(env, "stores/store-missing/authority/handover", {
+    method: "POST", body: { targetDeviceId: "device-b", expectedAuthorityEpoch: 1 }
+  });
+  assert.equal(foreignHandover.response.status, 404);
+  assert.deepEqual(foreignHandover.payload, missingHandover.payload);
+
+  DB.devices.get("device-b").status = "APPROVED";
+  DB.rotations.set("rotation-b", {
+    id: "rotation-b",
+    device_id: "device-b",
+    installation_id: "installation-b",
+    rotation_status: "PENDING_OWNER_APPROVAL",
+    old_key_fingerprint_sha256: DB.devices.get("device-b").public_key_fingerprint_sha256
+  });
+  const foreignRotation = await invoke(env, "devices/device-b/key-rotation/rotation-b/approve", {
+    method: "POST", body: {}
+  });
+  const missingRotation = await invoke(env, "devices/device-missing/key-rotation/rotation-missing/approve", {
+    method: "POST", body: {}
+  });
+  assert.equal(foreignRotation.response.status, 404);
+  assert.deepEqual(foreignRotation.payload, missingRotation.payload);
+  assert.equal(DB.writes.length, 0);
+});
