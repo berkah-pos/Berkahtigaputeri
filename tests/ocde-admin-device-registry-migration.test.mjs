@@ -287,13 +287,13 @@ test("pending Authority approval cannot commit using a stale role after concurre
 
     // Simulate the other Owner request winning first: the pending Authority candidate
     // is reclassified as a replica before the approval UPDATE reaches SQLite.
-    db.prepare(\`
+    db.prepare(`
       UPDATE ocde_devices
       SET device_role = 'POS_REPLICA', updated_at_epoch_ms = 250
       WHERE id = ? AND status = 'PENDING_APPROVAL'
-    \`).run("device-approval-race");
+    `).run("device-approval-race");
 
-    const staleApproval = db.prepare(\`
+    const staleApproval = db.prepare(`
       UPDATE ocde_devices
       SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?,
           authority_epoch = (SELECT authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?),
@@ -318,7 +318,7 @@ test("pending Authority approval cannot commit using a stale role after concurre
               )
             )
         )
-    \`).run(
+    `).run(
       300, "admin-00000001", "store-00000001", "merchant-0000001", 300,
       "device-approval-race", "merchant-0000001", "store-00000001",
       "INVENTORY_AUTHORITY", "store-00000001", "merchant-0000001",
@@ -344,7 +344,7 @@ test("pending Authority approval cannot commit using a stale role after concurre
       role: "INVENTORY_AUTHORITY",
       status: "PENDING_APPROVAL"
     });
-    const validApproval = db.prepare(\`
+    const validApproval = db.prepare(`
       UPDATE ocde_devices
       SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?,
           authority_epoch = (SELECT authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?),
@@ -356,7 +356,7 @@ test("pending Authority approval cannot commit using a stale role after concurre
           WHERE s.id = ? AND s.merchant_id = ?
             AND s.authority_device_id IS NULL
         )
-    \`).run(
+    `).run(
       400, "admin-00000001", "store-00000001", "merchant-0000001", 400,
       "device-approval-valid", "merchant-0000001", "store-00000001",
       "INVENTORY_AUTHORITY", "store-00000001", "merchant-0000001"
