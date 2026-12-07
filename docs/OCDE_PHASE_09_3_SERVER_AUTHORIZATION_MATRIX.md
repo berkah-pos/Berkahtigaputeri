@@ -72,6 +72,8 @@ Consequently:
 - No Store Owner or Store Manager is given a route that returns device metadata or administrative records as a substitute for business data.
 - A future implementation may add separate read-only inventory and transaction routes only after an explicit, compatible operational-data source and its data lifecycle are approved. Such routes must call the tenant authorization guard with exactly `READ_INVENTORY` or `READ_TRANSACTIONS`, derive tenant scope from the authenticated membership, and return no write or device-control methods.
 
+The current API also does not yet expose a safe tenant-user provisioning workflow. In the inspected route handler, the only `INSERT INTO ocde_admin_users` is the one-time bootstrap creation of the initial `PLATFORM_ADMIN`; the merchant-creation path inserts a membership for the currently authenticated Application Owner account, not a separate Store Owner or Store Manager login. The single-membership guard prevents an existing restricted account from being used across tenants, but it does not itself create or invite separate tenant credentials. Dedicated Store Owner/Store Manager account issuance and recovery therefore remain unimplemented and must use an explicitly approved credential-provisioning flow; do not share the Application Owner account or invent a tenant password-invitation process implicitly.
+
 The absence of those source routes is an outstanding functional blocker, not permission to add remote data storage implicitly.
 
 ## 5. Data and monitoring boundary
