@@ -46,3 +46,15 @@ test("visible focus indicators cover all interactive controls and programmatic h
   assert.match(page, /:where\(button,input,select,textarea,a\[href\],\[tabindex\]\):focus-visible\{outline:3px solid #276b4a;outline-offset:3px\}/);
   assert.match(page, /h2\[tabindex="-1"\]:focus\{outline:3px solid #276b4a;outline-offset:5px/);
 });
+
+test("tenant accounts are routed away from the administrative registry with an accessible denial state", () => {
+  assert.match(page, /id="restricted-access"[^>]*aria-labelledby="restricted-title"/);
+  assert.match(page, /<h2 id="restricted-title" tabindex="-1">/);
+  assert.match(page, /id="restricted-logout"[^>]*type="button"/);
+  assert.match(page, /payload\.user\.role !== "PLATFORM_ADMIN"/);
+  assert.match(page, /result\.user\.role !== "PLATFORM_ADMIN"/);
+  assert.match(page, /focusElementById\("restricted-title"\)/);
+  assert.match(page, /id="status-announcement"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(page, /id="error-announcement"[^>]*role="alert"[^>]*aria-live="assertive"/);
+  assert.match(page, /Portal baca stok dan riwayat transaksi belum tersedia/);
+});
