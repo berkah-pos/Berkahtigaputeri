@@ -13,7 +13,7 @@ The admin account role and merchant membership role are separate dimensions:
 - `OWNER` is a merchant-scoped membership role. It is the only merchant membership with device mutation authority.
 - `MANAGER` is merchant-scoped. It may read device status and administrative audit, but cannot mutate devices or authority.
 - `READ_ONLY_ADMIN` is merchant-scoped. It may read device status, but cannot read administrative audit or mutate devices.
-- Unknown account roles, membership roles, and action identifiers fail closed in `canAccessMerchantAction`.
+- Unknown membership roles and action identifiers fail closed in `canAccessMerchantAction`. The admin-user table independently constrains account roles to `PLATFORM_ADMIN` or `OWNER`.
 
 The admin-user schema currently permits `PLATFORM_ADMIN` and `OWNER` account roles. Manager and Read Only are membership roles, not account roles.
 
@@ -61,7 +61,7 @@ Enrollment, status challenge/proof, credential challenge/issuance, and key-rotat
 
 The registry may return device-administration metadata needed by the current UI: display label, device identifier/suffix for targeting actions, role/status, enrollment and approval timestamps, signed control-plane check-in timestamp, credential expiry, Authority designation/epoch, and the minimal key-rotation presentation fields. It must not return private key material, full signed credential payloads, raw SPKI blobs, or merchant operational data. Audit reads return selected audit metadata only; they do not return `details_json`.
 
-Credential identity is an ES256 JWS. It is not an X.509 certificate and does not prove revocation delivery to offline LAN peers. `last_signed_status_checkin_at_epoch_ms` is updated only after the fresh status challenge and device signature are verified; it is not an LAN-delivery acknowledgement.
+Credential identity is an ES256 JWS. It is not an X.509 certificate and does not prove revocation delivery to offline LAN peers. `last_signed_status_checkin_at_epoch_ms` is updated only after the fresh status challenge and device signature are verified; it is not a LAN-delivery acknowledgement.
 
 ## 6. Regression-test map
 
