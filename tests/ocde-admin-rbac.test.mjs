@@ -643,6 +643,38 @@ test("READ_ONLY_ADMIN can read its merchant registry but cannot read audit or mu
   assert.equal(audit.response.status, 404);
   assert.equal(invitation.response.status, 404);
   assert.equal(rename.response.status, 404);
+
+  DB.devices.get("device-a").status = "APPROVED";
+  DB.rotations.set("rotation-readonly", {
+    id: "rotation-readonly",
+    device_id: "device-a",
+    installation_id: "installation-a",
+    merchant_id: "merchant-a",
+    store_id: "store-a",
+    rotation_status: "PENDING_OWNER_APPROVAL",
+    old_key_fingerprint_sha256: DB.devices.get("device-a").public_key_fingerprint_sha256
+  });
+  DB.invitations.set("f".repeat(43), {
+    merchant_id: "merchant-a", store_id: "store-a",
+    status: "ISSUED", expires_at_epoch_ms: Date.now() + 60_000
+  });
+  const mutations = [
+    ["devices/device-a/assign-replica", {}],
+    ["devices/device-a/approve", {}],
+    ["devices/device-a/deny", {}],
+    ["devices/device-a/suspend", {}],
+    ["devices/device-a/resume", {}],
+    ["devices/device-a/revoke", {}],
+    ["devices/device-a/key-rotation/rotation-readonly/approve", {}],
+    ["stores/store-a/authority/handover", { targetDeviceId: "replica-a", expectedAuthorityEpoch: 1 }],
+    [`invitations/${"f".repeat(43)}/revoke`, {}]
+  ];
+  for (const [route, body] of mutations) {
+    const result = await invoke(env, route, { method: "POST", body });
+    assert.equal(result.response.status, 404, route);
+  }
+  assert.equal(DB.rotations.get("rotation-readonly").rotation_status, "PENDING_OWNER_APPROVAL");
+  assert.equal(DB.invitations.get("f".repeat(43)).status, "ISSUED");
   assert.equal(DB.writes.length, 0);
 });
 
@@ -650,8 +682,13 @@ test("missing, expired, revoked, and disabled admin sessions cannot read protect
   for (const sessionState of ["MISSING", "EXPIRED", "REVOKED", "DISABLED"]) {
     const { env, DB } = makeEnv({ sessionState });
     const result = await invoke(env, "stores/store-a");
+    const mutation = await invoke(env, "devices/device-a/approve", {
+      method: "POST", body: {}
+    });
     assert.equal(result.response.status, 401, sessionState);
     assert.equal(result.payload.ok, false, sessionState);
+    assert.equal(mutation.response.status, 401, `${sessionState} mutation`);
+    assert.equal(mutation.payload.ok, false, `${sessionState} mutation`);
     assert.equal(DB.writes.length, 0, sessionState);
   }
 });
