@@ -584,34 +584,23 @@
   });
   $("store-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const merchantId = activeMerchantId;
-    const contextVersion = registryUiState.contextVersion;
-    if (!merchantId) return;
+    if (!activeMerchantId) return;
     try {
       const result = await api("stores", {
         method: "POST",
         body: JSON.stringify({
-          merchantId,
+          merchantId: activeMerchantId,
           displayName: $("store-name").value.trim(),
           cityLabel: $("store-city").value.trim()
         })
       });
-      if (!registryUiState.isCurrentContext(contextVersion) ||
-          activeMerchantId !== merchantId ||
-          $("merchant-select").value !== merchantId) return;
       $("store-name").value = "";
       $("store-city").value = "";
       await loadStores();
-      if (activeMerchantId !== merchantId || $("merchant-select").value !== merchantId) return;
       $("store-select").value = result.storeId;
-      const selected = await loadSelectedStore();
-      if (selected && activeStore?.storeId === result.storeId) setStatus("Toko dibuat dan dipilih.");
-    } catch (error) {
-      if (!registryUiState.isCurrentContext(contextVersion) ||
-          activeMerchantId !== merchantId ||
-          $("merchant-select").value !== merchantId) return;
-      setStatus(error.message, true);
-    }
+      await loadSelectedStore();
+      setStatus("Toko dibuat dan dipilih.");
+    } catch (error) { setStatus(error.message, true); }
   });
 
     function renderInvitationQr(text) {
