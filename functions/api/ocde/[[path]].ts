@@ -4,6 +4,7 @@ import {
   DEVICE_CREDENTIAL_TTL_SECONDS,
   REVOCATION_REASON_CODES,
   canReturnIdempotentCredentialRetry,
+  createRevocationStatementClaims,
   createTrustSnapshotClaims,
   effectiveDeviceStatus,
   isCredentialRenewalDue,
@@ -240,6 +241,11 @@ type AuditMetadata = {
   reasonCode?: string | null;
   credentialSerial?: string | null;
   authorityEpoch?: number | null;
+  revocationVersion?: number | null;
+  credentialAuthorityEpoch?: number | null;
+  deviceKeySha256?: string | null;
+  installationId?: string | null;
+  effectiveAtEpochMillis?: number | null;
 };
 
 async function audit(
@@ -251,19 +257,22 @@ async function audit(
   action: string,
   outcome: "SUCCESS" | "DENIED" | "FAILURE",
   metadata: AuditMetadata = {}
-): Promise<void> {
+): Promise<string> {
+  const eventId = crypto.randomUUID();
+  const createdAt = Date.now();
   await db.prepare(`
     INSERT INTO ocde_admin_audit_events
       (id, actor_admin_id, merchant_id, store_id, subject_device_id, action, outcome,
        correlation_id, details_json, created_at_epoch_ms, actor_type, actor_device_id,
        reason_code, credential_serial, authority_epoch)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
-    crypto.randomUUID(), actorId, merchantId, storeId, deviceId, action, outcome,
-    crypto.randomUUID(), Date.now(), metadata.actorType ?? "ADMIN",
+    eventId, actorId, merchantId, storeId, deviceId, action, outcome,
+    crypto.randomUUID(), JSON.stringify(metadata), createdAt, metadata.actorType ?? "ADMIN",
     metadata.actorDeviceId ?? null, metadata.reasonCode ?? null,
     metadata.credentialSerial ?? null, metadata.authorityEpoch ?? null
   ).run();
+  return eventId;
 }
 function derEcdsaToRaw(signature: Uint8Array): Uint8Array {
   // Android JCA emits ASN.1 DER; WebCrypto ECDSA verification expects fixed-width r||s.
@@ -405,13 +414,104 @@ async function issueTrustSnapshot(
   `).bind(normalizedRequester.store_id, normalizedRequester.merchant_id)
     .first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number; trust_version: number }>();
   if (!store) throw new Error("Store trust scope is unavailable.");
+
+  const lifecycleEvents = await db.prepare(`
+    SELECT id, subject_device_id, action, outcome, reason_code, credential_serial,
+           authority_epoch, details_json, created_at_epoch_ms
+    FROM ocde_admin_audit_events
+    WHERE merchant_id = ? AND store_id = ? AND outcome = 'SUCCESS'
+      AND action IN ('DEVICE_SUSPENDED', 'DEVICE_RESUMED', 'DEVICE_REVOKED')
+    ORDER BY created_at_epoch_ms DESC, id DESC
+    LIMIT 512
+  `).bind(requester.merchant_id, requester.store_id).all<{
+    id: string;
+    subject_device_id: string | null;
+    action: string;
+    outcome: string;
+    reason_code: string | null;
+    credential_serial: string | null;
+    authority_epoch: number | null;
+    details_json: string;
+    created_at_epoch_ms: number;
+  }>();
+  const latestLifecycleEvent = new Map<string, (typeof lifecycleEvents.results extends Array<infer T> ? T : never)>();
+  for (const event of lifecycleEvents.results ?? []) {
+    if (event.subject_device_id && !latestLifecycleEvent.has(event.subject_device_id)) {
+      latestLifecycleEvent.set(event.subject_device_id, event);
+    }
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const revocationStatements: string[] = [];
+  for (const device of devices) {
+    const status = effectiveDeviceStatus(device);
+    if (status !== "SUSPENDED" && status !== "REVOKED") continue;
+
+    const event = latestLifecycleEvent.get(String(device.id));
+    const expectedAction = status === "REVOKED" ? "DEVICE_REVOKED" : "DEVICE_SUSPENDED";
+    if (event && event.action !== expectedAction) {
+      throw new Error("The latest Owner lifecycle event does not match the current device state.");
+    }
+    if (!event && status !== "REVOKED") {
+      throw new Error("A suspended device is missing its canonical Owner lifecycle audit event.");
+    }
+
+    let details: Record<string, unknown> = {};
+    if (event) {
+      try {
+        details = JSON.parse(event.details_json) as Record<string, unknown>;
+      } catch {
+        throw new Error("A revocation audit event has malformed canonical details.");
+      }
+    }
+
+    const reasonCode = status === "REVOKED"
+      ? (device.revocation_reason_code ?? event?.reason_code ?? details.reasonCode)
+      : "OWNER_SUSPENDED_TERMINAL";
+    const revocationVersion = status === "REVOKED"
+      ? Number(device.revocation_version)
+      : Number(details.revocationVersion ?? store.trust_version);
+    const effectiveAtEpochMillis = status === "REVOKED"
+      ? Number(device.revocation_effective_at_epoch_ms ?? device.revoked_at_epoch_ms)
+      : Number(details.effectiveAtEpochMillis ?? event?.created_at_epoch_ms);
+    const credentialAuthorityEpoch = Number(
+      details.credentialAuthorityEpoch ?? event?.authority_epoch ?? device.authority_epoch
+    );
+    if (event && (
+      (event.credential_serial ?? details.credentialSerial ?? null) !== (device.credential_serial ?? null) ||
+      (details.deviceKeySha256 !== undefined &&
+        details.deviceKeySha256 !== device.public_key_fingerprint_sha256) ||
+      (details.installationId !== undefined && details.installationId !== device.installation_id)
+    )) {
+      throw new Error("A revocation audit event does not match the current device credential binding.");
+    }
+
+    const statementClaims = createRevocationStatementClaims({
+      device,
+      store,
+      statementId: event?.id ?? `legacy-${device.id}-${revocationVersion}`,
+      reasonCode,
+      revocationVersion,
+      credentialAuthorityEpoch,
+      effectiveAtEpochMillis,
+      nowSeconds
+    });
+    revocationStatements.push(await signEs256Jws({
+      privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON!,
+      keyId: configuredIssuerKeyId(env),
+      typ: "ocde-revocation-statement+jwt",
+      claims: statementClaims
+    }));
+  }
+
   const claims = createTrustSnapshotClaims({
     requester: normalizedRequester,
     store,
     devices,
     challengeId,
     nonceHash: await sha256Url(nonce),
-    nowSeconds: Math.floor(Date.now() / 1000)
+    nowSeconds,
+    revocationStatements
   });
   return signEs256Jws({
     privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
@@ -1736,10 +1836,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
           AND suspended_at_epoch_ms IS NULL
       `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((suspended.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
+      const trustState = await db.prepare(
+        "SELECT trust_version FROM ocde_stores WHERE id = ? AND merchant_id = ?"
+      ).bind(device.store_id, device.merchant_id).first<{ trust_version: number }>();
+      if (!trustState) throw new Error("Store revocation version is unavailable.");
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_SUSPENDED", "SUCCESS", {
-        reasonCode: "OWNER_SUSPENDED",
+        reasonCode: "OWNER_SUSPENDED_TERMINAL",
         credentialSerial: device.credential_serial ?? null,
-        authorityEpoch: device.authority_epoch
+        authorityEpoch: device.authority_epoch,
+        credentialAuthorityEpoch: device.authority_epoch,
+        revocationVersion: trustState.trust_version,
+        deviceKeySha256: device.public_key_fingerprint_sha256,
+        installationId: device.installation_id,
+        effectiveAtEpochMillis: now
       });
       return json({ ok: true, deviceId, status: "SUSPENDED" });
     }
@@ -1804,10 +1913,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
         deviceId, device.merchant_id, device.store_id
       ).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
+      const trustState = await db.prepare(
+        "SELECT trust_version FROM ocde_stores WHERE id = ? AND merchant_id = ?"
+      ).bind(device.store_id, device.merchant_id).first<{ trust_version: number }>();
+      if (!trustState) throw new Error("Store revocation version is unavailable.");
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS", {
         reasonCode: requestedReason,
         credentialSerial: device.credential_serial ?? null,
-        authorityEpoch: device.authority_epoch
+        authorityEpoch: device.authority_epoch,
+        credentialAuthorityEpoch: device.authority_epoch,
+        revocationVersion: trustState.trust_version,
+        deviceKeySha256: device.public_key_fingerprint_sha256,
+        installationId: device.installation_id,
+        effectiveAtEpochMillis: now
       });
       return json({ ok: true, deviceId, status: "REVOKED" });
     }
