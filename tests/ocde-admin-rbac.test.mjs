@@ -40,17 +40,20 @@ class FakeStatement {
 }
 
 class FakeD1 {
-  constructor({ accountRole = "OWNER", memberships = {} } = {}) {
+  constructor({ accountRole = "OWNER", memberships = {}, sessionState = "ACTIVE" } = {}) {
     this.accountRole = accountRole;
     this.memberships = new Map(Object.entries(memberships));
+    this.sessionState = sessionState;
     this.writes = [];
+    this.batches = 0;
+    this.rotations = new Map();
     this.stores = new Map([
       ["store-a", { id: "store-a", merchant_id: "merchant-a", display_name: "Toko A", merchant_display_name: "Merchant A", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }],
       ["store-b", { id: "store-b", merchant_id: "merchant-b", display_name: "Toko B", merchant_display_name: "Merchant B", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }]
     ]);
     this.devices = new Map([
       ["device-a", {
-        id: "device-a", merchant_id: "merchant-a", store_id: "store-a",
+        id: "device-a", merchant_id: "merchant-a", store_id: "store-a", installation_id: "installation-a",
         display_label: "Terminal A", device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
         public_key_spki_b64: "public-key-a", public_key_fingerprint_sha256: "a".repeat(64),
         protocol_version: 1, claimed_at_epoch_ms: 1000, approved_at_epoch_ms: null,
@@ -58,7 +61,7 @@ class FakeD1 {
         credential_expires_at_epoch_seconds: null, last_signed_status_checkin_at_epoch_ms: null
       }],
       ["device-b", {
-        id: "device-b", merchant_id: "merchant-b", store_id: "store-b",
+        id: "device-b", merchant_id: "merchant-b", store_id: "store-b", installation_id: "installation-b",
         display_label: "Terminal B", device_role: "POS_REPLICA", status: "PENDING_APPROVAL",
         public_key_spki_b64: "public-key-b", public_key_fingerprint_sha256: "b".repeat(64),
         protocol_version: 1, claimed_at_epoch_ms: 1000, approved_at_epoch_ms: null,
@@ -76,14 +79,15 @@ class FakeD1 {
     const query = sql.replace(/\s+/g, " ").trim();
 
     if (query.includes("FROM ocde_admin_sessions AS s")) {
+      if (this.sessionState === "MISSING") return null;
       return {
         csrf_token_hash: CSRF_HASH,
-        expires_at_epoch_ms: Date.now() + 60 * 60 * 1000,
-        revoked_at_epoch_ms: null,
+        expires_at_epoch_ms: this.sessionState === "EXPIRED" ? Date.now() - 1 : Date.now() + 60 * 60 * 1000,
+        revoked_at_epoch_ms: this.sessionState === "REVOKED" ? Date.now() : null,
         id: "admin-1",
         email: "admin@example.com",
         role: this.accountRole,
-        status: "ACTIVE"
+        status: this.sessionState === "DISABLED" ? "DISABLED" : "ACTIVE"
       };
     }
 
@@ -124,6 +128,26 @@ class FakeD1 {
 
     if (query.startsWith("SELECT * FROM ocde_devices WHERE id = ?")) {
       return this.devices.get(values[0]) ?? null;
+    }
+
+    if (query.startsWith("SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ?")) {
+      const rotation = this.rotations.get(values[0]);
+      return rotation && rotation.device_id === values[1] ? rotation : null;
+    }
+
+    if (query.startsWith("SELECT id, status, device_role, suspended_at_epoch_ms, authority_epoch FROM ocde_devices WHERE id = ?")) {
+      const device = this.devices.get(values[0]);
+      return device && device.store_id === values[1] && device.merchant_id === values[2]
+        ? { id: device.id, status: device.status, device_role: device.device_role,
+            suspended_at_epoch_ms: device.suspended_at_epoch_ms, authority_epoch: device.authority_epoch }
+        : null;
+    }
+
+    if (query.startsWith("SELECT credential_serial FROM ocde_devices WHERE id = ? AND merchant_id = ? AND store_id = ?")) {
+      const device = this.devices.get(values[0]);
+      return device && device.merchant_id === values[1] && device.store_id === values[2]
+        ? { credential_serial: device.credential_serial ?? null }
+        : null;
     }
 
     if (query.startsWith("SELECT authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?")) {
@@ -167,6 +191,26 @@ class FakeD1 {
   async run(sql, values) {
     const normalized = sql.replace(/\s+/g, " ").trim();
     this.writes.push({ sql: normalized, values });
+    if (normalized.startsWith("UPDATE ocde_device_key_rotations SET rotation_status = ?")) {
+      const [status, , , , rotationId, deviceId] = values;
+      const rotation = this.rotations.get(rotationId);
+      if (!rotation || rotation.device_id !== deviceId || rotation.rotation_status !== "PENDING_OWNER_APPROVAL") {
+        return { success: true, meta: { changes: 0 } };
+      }
+      rotation.rotation_status = status;
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (normalized.startsWith("UPDATE ocde_stores SET authority_device_id = ?, authority_epoch = ?, updated_at_epoch_ms = ?")) {
+      const [targetId, nextEpoch, , storeId, merchantId, expectedEpoch, priorAuthority] = values;
+      const store = this.stores.get(storeId);
+      if (!store || store.merchant_id !== merchantId || store.authority_epoch !== expectedEpoch ||
+          store.authority_device_id !== priorAuthority) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      store.authority_device_id = targetId;
+      store.authority_epoch = nextEpoch;
+      return { success: true, meta: { changes: 1 } };
+    }
     if (normalized.startsWith("UPDATE ocde_devices SET display_label = ?")) {
       const [label, , id] = values;
       const device = this.devices.get(id);
@@ -184,6 +228,7 @@ class FakeD1 {
   }
 
   async batch(statements) {
+    this.batches += 1;
     const results = [];
     for (const statement of statements) results.push(await statement.run());
     return results;
