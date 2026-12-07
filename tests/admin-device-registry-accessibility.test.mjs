@@ -31,11 +31,12 @@ test("large changing registry and audit content are not announced as whole live 
 });
 
 test("keyboard focus is restored to stable destinations after login, logout, and destructive updates", () => {
+  assert.match(page, /<h2 id="login-title" tabindex="-1">/);
   assert.match(page, /<h2 id="context-title" tabindex="-1">/);
   assert.match(page, /<h2 id="invite-title" tabindex="-1">/);
   assert.match(page, /<h2 id="registry-title" tabindex="-1">/);
-  assert.match(page, /focusElementById\("merchant-select"\)/);
-  assert.match(page, /focusElementById\("email"\)/);
+  assert.match(page, /focusElementById\("context-title"\)/);
+  assert.match(page, /focusElementById\("login-title"\)/);
   assert.match(page, /focusElementById\("invite-title"\)/);
   assert.equal((page.match(/focusElementById\("registry-title"\);\s*const refreshed = await loadSelectedStore\(\);/g) ?? []).length, 3);
   assert.match(page, /function focusElementById\(id\)[\s\S]*?target\.focus\(\)/);
