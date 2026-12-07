@@ -125,7 +125,7 @@
           </div>
           <button type="submit">Buat undangan satu kali</button>
         </form>
-        <p class="small">Undangan berlaku 10 menit dan hanya dapat diklaim satu kali. Perangkat baru tetap menunggu keputusan Owner. Satu toko hanya memiliki satu Inventory Authority aktif.</p>
+        <p class="small">Undangan berlaku 10 menit dan hanya dapat diklaim satu kali. Perangkat baru tetap menunggu keputusan Application Owner. Satu toko hanya memiliki satu Inventory Authority aktif.</p>
         <div id="invitation-output" class="result-grid section-note" hidden>
           <div><div id="invitation-qr" aria-label="QR undangan terminal"></div><p class="small">Pindai QR dari menu Pendaftaran Terminal pada aplikasi BERKAH POS.</p></div>
           <div><h3>Rincian undangan</h3><p id="invitation-summary" class="small"></p><button id="revoke-invitation" class="secondary" type="button">Batalkan undangan</button></div>
@@ -338,8 +338,8 @@
       }
       storeSelect.disabled = stores.length === 0;
       $("store-permission").textContent = canManageDevices
-        ? "Hak Owner tersedia untuk merchant ini. Setiap perubahan tetap diperiksa ulang oleh server."
-        : "Akses hanya untuk melihat status perangkat dan audit. Tindakan Owner tidak tersedia untuk membership ini.";
+        ? "Hak administrasi control-plane hanya tersedia untuk Application Owner dan diperiksa ulang oleh server."
+        : "Akun tenant tidak memiliki akses ke registri perangkat atau audit. Hak tenant terbatas pada pembacaan stok dan riwayat transaksi.";
       if (stores.length) {
         storeSelect.value = stores[0].id;
         const loaded = await loadSelectedStore();
@@ -384,8 +384,8 @@
       $("owner-tools").hidden = !canManageDevices;
       $("create-controls").hidden = !canManageDevices;
       $("store-permission").textContent = canManageDevices
-        ? "Hak Owner tersedia untuk merchant ini. Setiap perubahan tetap diperiksa ulang oleh server."
-        : "Akses hanya untuk melihat status perangkat dan audit. Tindakan Owner tidak tersedia untuk membership ini.";
+        ? "Hak administrasi control-plane hanya tersedia untuk Application Owner dan diperiksa ulang oleh server."
+        : "Akun tenant tidak memiliki akses ke registri perangkat atau audit. Hak tenant terbatas pada pembacaan stok dan riwayat transaksi.";
       $("registry-context").textContent = activeStore.displayName + " · Authority epoch " + activeStore.authorityEpoch;
       const authorityOption = $("device-role").querySelector('option[value="INVENTORY_AUTHORITY"]');
       authorityOption.disabled = Boolean(activeStore.authorityDeviceId);
@@ -445,7 +445,7 @@
       focusElementById("registry-title");
       const refreshed = await loadSelectedStore();
       setStatus(refreshed
-        ? (action === "approve" ? "Rotasi kunci disetujui Owner. Aktivasi terminal masih diperlukan." : "Rotasi kunci ditolak Owner.")
+        ? (action === "approve" ? "Rotasi kunci disetujui Application Owner. Aktivasi terminal masih diperlukan." : "Rotasi kunci ditolak Application Owner.")
         : "Keputusan rotasi tersimpan, tetapi registri belum dapat dimuat ulang.", !refreshed);
     } catch (error) {
       if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
@@ -526,7 +526,7 @@
           addAction(actions, "Setujui perangkat", () => runDeviceAction(
             device, "approve", {},
             "Setujui terminal " + device.displayLabel + " untuk bergabung ke toko ini?",
-            "Persetujuan Owner tercatat. Terminal harus meminta credential dengan bukti private key."
+            "Persetujuan Application Owner tercatat. Terminal harus meminta credential dengan bukti private key."
           ), "");
           addAction(actions, "Tolak pendaftaran", () => runDeviceAction(
             device, "deny", {},
