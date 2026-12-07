@@ -47,6 +47,7 @@ class FakeD1 {
     this.writes = [];
     this.batches = 0;
     this.rotations = new Map();
+    this.invitations = new Map();
     this.stores = new Map([
       ["store-a", { id: "store-a", merchant_id: "merchant-a", display_name: "Toko A", merchant_display_name: "Merchant A", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }],
       ["store-b", { id: "store-b", merchant_id: "merchant-b", display_name: "Toko B", merchant_display_name: "Merchant B", status: "ACTIVE", authority_device_id: null, authority_epoch: 0 }]
@@ -77,6 +78,10 @@ class FakeD1 {
 
   async first(sql, values) {
     const query = sql.replace(/\s+/g, " ").trim();
+
+    if (query.startsWith("SELECT merchant_id, store_id FROM ocde_enrollment_invites WHERE token_hash = ?")) {
+      return this.invitations.get(values[0]) ?? null;
+    }
 
     if (query.includes("FROM ocde_admin_sessions AS s")) {
       if (this.sessionState === "MISSING") return null;
@@ -191,6 +196,14 @@ class FakeD1 {
   async run(sql, values) {
     const normalized = sql.replace(/\s+/g, " ").trim();
     this.writes.push({ sql: normalized, values });
+    if (normalized.startsWith("UPDATE ocde_enrollment_invites SET status = 'REVOKED'")) {
+      const invite = this.invitations.get(values[0]);
+      if (!invite || invite.status !== "ISSUED" || invite.expires_at_epoch_ms <= values[1]) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      invite.status = "REVOKED";
+      return { success: true, meta: { changes: 1 } };
+    }
     if (normalized.startsWith("UPDATE ocde_device_key_rotations SET rotation_status = ?")) {
       const [status, , , , rotationId, deviceId] = values;
       const rotation = this.rotations.get(rotationId);
@@ -752,4 +765,49 @@ test("Owner cannot hand over Authority to a suspended replica or use a stale epo
   assert.equal(stale.response.status, 409);
   assert.equal(DB.stores.get("store-a").authority_device_id, "device-a");
   assert.equal(DB.writes.length, before);
+});
+
+test("Owner can revoke only an invitation belonging to the Owner's merchant", async () => {
+  const token = "a".repeat(43);
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  DB.invitations.set(token, {
+    merchant_id: "merchant-b", store_id: "store-b",
+    status: "ISSUED", expires_at_epoch_ms: Date.now() + 60_000
+  });
+  const result = await invoke(env, `invitations/${token}/revoke`, {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 404);
+  assert.equal(DB.invitations.get(token).status, "ISSUED");
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Manager cannot revoke an invitation in its own merchant", async () => {
+  const token = "b".repeat(43);
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  DB.invitations.set(token, {
+    merchant_id: "merchant-a", store_id: "store-a",
+    status: "ISSUED", expires_at_epoch_ms: Date.now() + 60_000
+  });
+  const result = await invoke(env, `invitations/${token}/revoke`, {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 404);
+  assert.equal(DB.invitations.get(token).status, "ISSUED");
+  assert.equal(DB.writes.length, 0);
+});
+
+test("Owner can revoke an issued invitation within its own merchant", async () => {
+  const token = "c".repeat(43);
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  DB.invitations.set(token, {
+    merchant_id: "merchant-a", store_id: "store-a",
+    status: "ISSUED", expires_at_epoch_ms: Date.now() + 60_000
+  });
+  const result = await invoke(env, `invitations/${token}/revoke`, {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.status, "REVOKED");
+  assert.equal(DB.invitations.get(token).status, "REVOKED");
 });
