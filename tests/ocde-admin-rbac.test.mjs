@@ -811,3 +811,14 @@ test("Owner can revoke an issued invitation within its own merchant", async () =
   assert.equal(result.payload.status, "REVOKED");
   assert.equal(DB.invitations.get(token).status, "REVOKED");
 });
+
+test("Manager cannot suspend or resume an approved device by crafting lifecycle requests", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  DB.devices.get("device-a").status = "APPROVED";
+  const before = DB.writes.length;
+  const suspend = await invoke(env, "devices/device-a/suspend", { method: "POST", body: {} });
+  const resume = await invoke(env, "devices/device-a/resume", { method: "POST", body: {} });
+  assert.equal(suspend.response.status, 404);
+  assert.equal(resume.response.status, 404);
+  assert.equal(DB.writes.length, before);
+});
