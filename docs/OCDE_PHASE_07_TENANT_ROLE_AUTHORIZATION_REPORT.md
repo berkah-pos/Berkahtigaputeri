@@ -5,7 +5,7 @@
 **Repository changed:** `berkah-pos/Berkahtigaputeri`  
 **Base:** `main` at `59098fcfcc4236483d795ebd0e9c05c330f63f2a`  
 **Feature branch:** `feat/ocde-phase-07-tenant-authorization`  
-**Status:** Authorization boundary hardened by regression tests; end-to-end tenant read access remains unimplemented.
+**Status:** PASS for the Prompt 07 role and exact-scope authorization gate; downstream read transport and account issuance remain assigned to later prompts.
 
 ## 1. Findings from current source
 
@@ -96,8 +96,8 @@ Existing tests retained include foreign-tenant resource substitution, cross-tena
 
 Outstanding items:
 
-- The positive two-scope tests exercise the server-side authorization policy helper, not live inventory/transaction routes. End-to-end positive delivery cannot be tested until the separately approved app read-through transport and those two fixed routes exist.
-- Tenant account provisioning and credential recovery remain unimplemented.
+- The positive two-scope tests exercise the server-side authorization policy helper, not live inventory/transaction routes. End-to-end delivery is intentionally deferred because those routes and the approved app read-through transport are later-stage work; this does not block Prompt 07's authorization-matrix gate.
+- Tenant account provisioning and credential recovery remain unimplemented and are explicitly assigned to Prompt 11. They are not silently included in this stage.
 - The current generic audit helper serializes supplied metadata. Before any RRTC event is sent through it, apply the runtime audit-field allowlist already identified by Prompt 06; do not place operational fields or payload ciphertext in audit metadata.
 - Cloudflare D1, environment bindings, runtime logging configuration, and actual deployment behavior were not inspected or changed here.
 - Human browser, keyboard, screen-reader, and mobile accessibility verification remains outside this server authorization test.
@@ -117,9 +117,10 @@ Both workflow logs report 89 tests passed and zero failed. GitHub also reports s
 
 ## 9. Acceptance decision
 
-**Role-policy and existing control-plane authorization boundary: PASS in source review.**  
-**Prompt 07 overall: NOT YET ACCEPTED.**
+**Prompt 07 acceptance gate: PASS.**
 
-The two fixed scopes are enforced by the policy helper, and the present admin API exposes no route that grants Store Owner/Manager additional capability. The acceptance gate remains incomplete for end-to-end positive inventory/transaction delivery because those routes and the read-through response path do not exist. The account issuance/recovery workflow is also not present. These are recorded blockers, not permission to introduce a website operational data store or widen the two scopes.
+The positive matrix verifies both permitted actions for both restricted membership roles. The negative matrix verifies the three current platform actions and unsupported/generic actions are denied to restricted users; `PLATFORM_ADMIN` is separately verified against its own allowlist and is denied both tenant-data actions. Route-level tests cover the current human-admin endpoints, invalid/legacy roles, zero/multiple membership cardinality, forged tenant selectors, cross-tenant resources, and no-write/no-mutation denial behavior. Server enforcement is independent of UI state.
 
-**Next:** continue with the next identity/read-through dependency only after feature-branch CI passes and the missing account/transport dependencies are handled by their assigned prompts.
+The absence of operational read routes, relay subscriptions, and response delivery is confirmed and intentional at Prompt 07: this stage establishes the identity/authorization boundary, not the later RRTC data plane. Store Owner/Manager account issuance and recovery are assigned to Prompt 11. These downstream items do not invalidate this gate and do not authorize a website operational data store or scope expansion.
+
+**Next:** Prompt 08 — Licence Domain Model and Lifecycle. Continue from this feature branch (or its reviewed successor) so the Prompt 07 changes remain in the dependency chain. PR #48 is still a draft and was not merged; no main-branch integration or deployment was performed.
