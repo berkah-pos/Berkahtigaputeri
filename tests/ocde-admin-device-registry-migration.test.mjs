@@ -273,3 +273,101 @@ test("migration 0010 rejects suspended or stale-epoch replica targets without ch
     db.close();
   }
 });
+
+test("pending Authority approval cannot commit using a stale role after concurrent replica assignment", () => {
+  const db = makePre0009Database();
+  try {
+    db.exec(migration("0009_ocde_device_control_plane_checkin.sql"));
+    db.exec(migration("0010_ocde_atomic_authority_handover.sql"));
+    addDevice(db, {
+      id: "device-approval-race",
+      role: "INVENTORY_AUTHORITY",
+      status: "PENDING_APPROVAL"
+    });
+
+    // Simulate the other Owner request winning first: the pending Authority candidate
+    // is reclassified as a replica before the approval UPDATE reaches SQLite.
+    db.prepare(\`
+      UPDATE ocde_devices
+      SET device_role = 'POS_REPLICA', updated_at_epoch_ms = 250
+      WHERE id = ? AND status = 'PENDING_APPROVAL'
+    \`).run("device-approval-race");
+
+    const staleApproval = db.prepare(\`
+      UPDATE ocde_devices
+      SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?,
+          authority_epoch = (SELECT authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?),
+          updated_at_epoch_ms = ?
+      WHERE id = ? AND merchant_id = ? AND store_id = ?
+        AND status = 'PENDING_APPROVAL' AND device_role = ?
+        AND EXISTS (
+          SELECT 1 FROM ocde_stores s
+          WHERE s.id = ? AND s.merchant_id = ?
+            AND (
+              (? = 'INVENTORY_AUTHORITY' AND s.authority_device_id IS NULL)
+              OR (
+                ? = 'POS_REPLICA' AND EXISTS (
+                  SELECT 1 FROM ocde_devices active_authority
+                  WHERE active_authority.id = s.authority_device_id
+                    AND active_authority.merchant_id = s.merchant_id
+                    AND active_authority.store_id = s.id
+                    AND active_authority.status = 'APPROVED'
+                    AND active_authority.device_role = 'INVENTORY_AUTHORITY'
+                    AND active_authority.suspended_at_epoch_ms IS NULL
+                )
+              )
+            )
+        )
+    \`).run(
+      300, "admin-00000001", "store-00000001", "merchant-0000001", 300,
+      "device-approval-race", "merchant-0000001", "store-00000001",
+      "INVENTORY_AUTHORITY", "store-00000001", "merchant-0000001",
+      "INVENTORY_AUTHORITY", "INVENTORY_AUTHORITY"
+    );
+    assert.equal(staleApproval.changes, 0);
+
+    const raced = db.prepare(
+      "SELECT status, device_role FROM ocde_devices WHERE id = ?"
+    ).get("device-approval-race");
+    assert.equal(raced.status, "PENDING_APPROVAL");
+    assert.equal(raced.device_role, "POS_REPLICA");
+    assert.equal(
+      db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
+        .get("store-00000001").authority_device_id,
+      null
+    );
+
+    // A fresh pending Authority candidate still approves normally and the existing
+    // migration 0004 trigger atomically binds it as the store's single Authority.
+    addDevice(db, {
+      id: "device-approval-valid",
+      role: "INVENTORY_AUTHORITY",
+      status: "PENDING_APPROVAL"
+    });
+    const validApproval = db.prepare(\`
+      UPDATE ocde_devices
+      SET status = 'APPROVED', approved_at_epoch_ms = ?, approved_by_admin_id = ?,
+          authority_epoch = (SELECT authority_epoch FROM ocde_stores WHERE id = ? AND merchant_id = ?),
+          updated_at_epoch_ms = ?
+      WHERE id = ? AND merchant_id = ? AND store_id = ?
+        AND status = 'PENDING_APPROVAL' AND device_role = ?
+        AND EXISTS (
+          SELECT 1 FROM ocde_stores s
+          WHERE s.id = ? AND s.merchant_id = ?
+            AND s.authority_device_id IS NULL
+        )
+    \`).run(
+      400, "admin-00000001", "store-00000001", "merchant-0000001", 400,
+      "device-approval-valid", "merchant-0000001", "store-00000001",
+      "INVENTORY_AUTHORITY", "store-00000001", "merchant-0000001"
+    );
+    assert.equal(validApproval.changes, 1);
+    assert.equal(
+      db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
+        .get("store-00000001").authority_device_id,
+      "device-approval-valid"
+    );
+  } finally {
+    db.close();
+  }
+});
