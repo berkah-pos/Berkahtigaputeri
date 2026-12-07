@@ -244,7 +244,10 @@ test("trust snapshot embeds a separately issuer-signed revocation statement boun
 
 test("suspended-device revocation statement uses the fixed Owner suspension reason", () => {
   const now = 1_800_000_000;
-  const suspended = sampleDevice({ suspended_at_epoch_ms: now * 1000 });
+  const suspended = sampleDevice({
+    suspended_at_epoch_ms: now * 1000,
+    credential_serial: "s".repeat(32)
+  });
   const claims = createRevocationStatementClaims({
     device: suspended,
     store: sampleStore({ trust_version: 13 }),
