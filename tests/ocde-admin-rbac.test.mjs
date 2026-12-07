@@ -592,3 +592,164 @@ test("Prototype property names are not accepted as device lifecycle, role, or ro
     assert.equal(keyRotationStatusPresentation(value).known, false, value);
   }
 });
+
+test("READ_ONLY_ADMIN can read its merchant registry but cannot read audit or mutate devices", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "READ_ONLY_ADMIN" } });
+  const registry = await invoke(env, "stores/store-a");
+  const audit = await invoke(env, "stores/store-a/audit");
+  const invitation = await invoke(env, "stores/store-a/invitations", {
+    method: "POST", body: { displayLabel: "Terminal Read Only", role: "POS_REPLICA" }
+  });
+  const rename = await invoke(env, "devices/device-a/rename", {
+    method: "POST", body: { displayLabel: "Tidak boleh" }
+  });
+  assert.equal(registry.response.status, 200);
+  assert.equal(audit.response.status, 404);
+  assert.equal(invitation.response.status, 404);
+  assert.equal(rename.response.status, 404);
+  assert.equal(DB.writes.length, 0);
+});
+
+test("missing, expired, revoked, and disabled admin sessions cannot read protected registry data", async () => {
+  for (const sessionState of ["MISSING", "EXPIRED", "REVOKED", "DISABLED"]) {
+    const { env, DB } = makeEnv({ sessionState });
+    const result = await invoke(env, "stores/store-a");
+    assert.equal(result.response.status, 401, sessionState);
+    assert.equal(result.payload.ok, false, sessionState);
+    assert.equal(DB.writes.length, 0, sessionState);
+  }
+});
+
+test("key rotation Owner decision records a schema-valid ADMIN audit actor", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-a");
+  device.status = "APPROVED";
+  device.installation_id = "installation-a";
+  DB.rotations.set("rotation-a", {
+    id: "rotation-a",
+    device_id: "device-a",
+    installation_id: "installation-a",
+    rotation_status: "PENDING_OWNER_APPROVAL",
+    old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
+  });
+
+  const result = await invoke(env, "devices/device-a/key-rotation/rotation-a/approve", {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.status, "OWNER_APPROVED");
+  assert.equal(DB.rotations.get("rotation-a").rotation_status, "OWNER_APPROVED");
+  const auditWrite = DB.writes.find((write) => write.sql.startsWith("INSERT INTO ocde_admin_audit_events"));
+  assert.ok(auditWrite);
+  assert.equal(auditWrite.values[10], "ADMIN");
+  assert.ok(["ADMIN", "DEVICE", "SYSTEM"].includes(auditWrite.values[10]));
+});
+
+test("Owner cannot decide a key rotation belonging to another merchant", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const device = DB.devices.get("device-b");
+  device.status = "APPROVED";
+  device.installation_id = "installation-b";
+  DB.rotations.set("rotation-b", {
+    id: "rotation-b",
+    device_id: "device-b",
+    installation_id: "installation-b",
+    rotation_status: "PENDING_OWNER_APPROVAL",
+    old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
+  });
+  const before = DB.writes.length;
+  const result = await invoke(env, "devices/device-b/key-rotation/rotation-b/approve", {
+    method: "POST", body: {}
+  });
+  assert.equal(result.response.status, 404);
+  assert.equal(DB.rotations.get("rotation-b").rotation_status, "PENDING_OWNER_APPROVAL");
+  assert.equal(DB.writes.length, before);
+});
+
+test("Manager cannot approve or deny key rotations", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "MANAGER" } });
+  const device = DB.devices.get("device-a");
+  device.status = "APPROVED";
+  device.installation_id = "installation-a";
+  DB.rotations.set("rotation-a", {
+    id: "rotation-a",
+    device_id: "device-a",
+    installation_id: "installation-a",
+    rotation_status: "PENDING_OWNER_APPROVAL",
+    old_key_fingerprint_sha256: device.public_key_fingerprint_sha256
+  });
+  const before = DB.writes.length;
+  for (const action of ["approve", "deny"]) {
+    const result = await invoke(env, `devices/device-a/key-rotation/rotation-a/${action}`, {
+      method: "POST", body: {}
+    });
+    assert.equal(result.response.status, 404, action);
+  }
+  assert.equal(DB.rotations.get("rotation-a").rotation_status, "PENDING_OWNER_APPROVAL");
+  assert.equal(DB.writes.length, before);
+});
+
+test("Owner handover uses one store compare-and-swap statement, not a multi-write batch", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const authority = DB.devices.get("device-a");
+  authority.status = "APPROVED";
+  authority.device_role = "INVENTORY_AUTHORITY";
+  authority.authority_epoch = 1;
+  DB.stores.get("store-a").authority_device_id = "device-a";
+  DB.stores.get("store-a").authority_epoch = 1;
+  DB.devices.set("replica-a", {
+    ...authority,
+    id: "replica-a",
+    display_label: "Terminal Replica",
+    device_role: "POS_REPLICA",
+    authority_epoch: 1,
+    credential_serial: "r".repeat(32),
+    suspended_at_epoch_ms: null
+  });
+
+  const result = await invoke(env, "stores/store-a/authority/handover", {
+    method: "POST", body: { targetDeviceId: "replica-a", expectedAuthorityEpoch: 1 }
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.authorityDeviceId, "replica-a");
+  assert.equal(result.payload.authorityEpoch, 2);
+  assert.equal(DB.batches, 0);
+  const handoverWrites = DB.writes.filter((write) =>
+    write.sql.startsWith("UPDATE ocde_stores SET authority_device_id = ?, authority_epoch = ?")
+  );
+  assert.equal(handoverWrites.length, 1);
+  assert.match(handoverWrites[0].sql, /authority_epoch = \?/);
+  assert.match(handoverWrites[0].sql, /candidate\.suspended_at_epoch_ms IS NULL/);
+});
+
+test("Owner cannot hand over Authority to a suspended replica or use a stale epoch", async () => {
+  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
+  const authority = DB.devices.get("device-a");
+  authority.status = "APPROVED";
+  authority.device_role = "INVENTORY_AUTHORITY";
+  authority.authority_epoch = 1;
+  DB.stores.get("store-a").authority_device_id = "device-a";
+  DB.stores.get("store-a").authority_epoch = 1;
+  DB.devices.set("replica-suspended", {
+    ...authority,
+    id: "replica-suspended",
+    device_role: "POS_REPLICA",
+    authority_epoch: 1,
+    suspended_at_epoch_ms: 2000
+  });
+  const before = DB.writes.length;
+  const suspended = await invoke(env, "stores/store-a/authority/handover", {
+    method: "POST", body: { targetDeviceId: "replica-suspended", expectedAuthorityEpoch: 1 }
+  });
+  assert.equal(suspended.response.status, 409);
+  assert.equal(DB.stores.get("store-a").authority_device_id, "device-a");
+  assert.equal(DB.writes.length, before);
+
+  DB.stores.get("store-a").authority_epoch = 2;
+  const stale = await invoke(env, "stores/store-a/authority/handover", {
+    method: "POST", body: { targetDeviceId: "replica-suspended", expectedAuthorityEpoch: 1 }
+  });
+  assert.equal(stale.response.status, 409);
+  assert.equal(DB.stores.get("store-a").authority_device_id, "device-a");
+  assert.equal(DB.writes.length, before);
+});
