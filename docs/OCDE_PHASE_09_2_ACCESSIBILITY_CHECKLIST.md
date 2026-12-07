@@ -14,7 +14,7 @@
 - [x] Visible keyboard focus styling is defined for controls and programmatic heading focus targets.
 - [x] Focus is moved to stable headings after the relevant login, context, registry, and restricted-account transitions.
 - [x] The restricted tenant-account state has a labelled section, focusable heading, visible explanation, and logout action.
-- [x] The tenant-account state does not render the device registry or audit UI. It explains that the inventory/transaction portal is not available until an approved operational-data source exists.
+- [x] The tenant-account state does not render the device registry or audit UI. It explains that on-demand read-through from the installed app is not yet implemented and that no operational data is uploaded, synchronized, or stored by the website.
 - [x] The source maintains responsive CSS breakpoints and wrapping for narrow screens, long device labels, metadata, and action groups.
 - [x] Expired invitation state is cleared from the visible session state and the QR element is emptied by the existing expiry handler.
 - [x] Destructive actions use explicit confirmation prompts; server mutations remain independently authorization-gated.
@@ -45,6 +45,6 @@
 
 These checks are not a substitute for actual browser, screen-reader, and touch-device verification. No Playwright, Puppeteer, Selenium, WebDriver, CDP, browser agent, screenshot script, or GUI automation is authorized or used for this checklist.
 
-The current website branch has no operational inventory/transaction read routes, operational data tables, or approved synchronization/source contract. The two business-data permissions are reserved in the authorization model; the portal itself is not implemented. No remote operational storage is introduced by this Phase 09 change.
+The current branch reserves the two read authorization scopes but does not yet implement the on-demand app-to-browser request/response transport. The installed app remains the operational data authority. The website must not add operational data tables, synchronization, replication, caching, or persistent response storage.
 
-The checklist records the evidence available from source and automated assertions as of this branch revision. It must be revisited after human verification and after any implementation of the separate read-only business-data portal.
+The checklist records the evidence available from source and automated assertions as of this branch revision. It must be revisited after human verification and after implementation of the separate on-demand app read-through interface.
