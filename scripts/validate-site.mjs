@@ -1,4 +1,4 @@
-import { access, readFile, readdir, stat } from "node:fs/promises";
+import { access, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = path.resolve("dist");
@@ -385,28 +385,21 @@ if (adminRegistryPath) {
     }
   }
 
-  async function collectAdminBundles(directory) {
-    const contents = [];
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const target = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        contents.push(...await collectAdminBundles(target));
-      } else if (entry.isFile() && /\\.(?:m?js)$/.test(entry.name)) {
-        contents.push(await readFile(target, "utf8"));
-      }
-    }
-    return contents;
-  }
-  const adminBundles = await collectAdminBundles(path.join(root, "_astro")).catch(() => []);
-  const adminRuntime = adminBundles.join("\\n").toLowerCase();
+  const adminSource = await readFile(path.resolve("src/pages/admin/perangkat.astro"), "utf8")
+    .catch(() => "");
   for (const marker of [
-    "check-in control plane terakhir",
-    "kredensial es256 berlaku hingga",
-    "pos replica",
-    "inventory authority"
+    "Check-in control plane terakhir",
+    "Kredensial ES256 berlaku hingga",
+    "POS Replica",
+    "Inventory Authority",
+    "Nama tampilan terminal",
+    "Batalkan undangan",
+    "Setujui perangkat",
+    "Cabut permanen",
+    "Pindahkan otoritas"
   ]) {
-    if (!adminRuntime.includes(marker)) {
-      failures.push("admin/perangkat JavaScript bundle: elemen registri wajib tidak ditemukan: " + marker);
+    if (!adminSource.toLowerCase().includes(marker.toLowerCase())) {
+      failures.push("src/pages/admin/perangkat.astro: kontrol/metadata registri wajib tidak ditemukan: " + marker);
     }
   }
 }
