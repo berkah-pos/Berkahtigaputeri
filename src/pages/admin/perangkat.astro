@@ -377,7 +377,10 @@
       if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
       const refreshed = await loadSelectedStore();
       setStatus(refreshed ? successMessage : "Tindakan berhasil, tetapi registri belum dapat dimuat ulang. Tekan Muat ulang untuk memeriksa status.", !refreshed);
-    } catch (error) { setStatus(error.message, true); }
+    } catch (error) {
+      if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      setStatus(error.message, true);
+    }
   }
   async function runRotationDecision(device, action) {
     if (!device.keyRotationId || !activeStore) return;
@@ -395,7 +398,10 @@
       setStatus(refreshed
         ? (action === "approve" ? "Rotasi kunci disetujui Owner. Aktivasi terminal masih diperlukan." : "Rotasi kunci ditolak Owner.")
         : "Keputusan rotasi tersimpan, tetapi registri belum dapat dimuat ulang.", !refreshed);
-    } catch (error) { setStatus(error.message, true); }
+    } catch (error) {
+      if (!registryUiState.isCurrentContext(revision) || activeStore?.storeId !== storeId) return;
+      setStatus(error.message, true);
+    }
   }
   function renderDevices(devices) {
     const host = $("devices-output");
@@ -714,6 +720,7 @@
       expireInvitationIfNeeded();
       setStatus("Undangan dibuat. Token hanya ditampilkan pada sesi ini dan kedaluwarsa dalam 10 menit.");
     } catch (error) {
+      if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) return;
       clearInvitation();
       setStatus(error.message, true);
     }
@@ -728,14 +735,18 @@
       return;
     }
     if (!window.confirm("Batalkan undangan ini? Terminal tidak dapat memakai token setelah pembatalan.")) return;
+    const storeId = activeStore?.storeId;
+    const contextVersion = registryUiState.contextVersion;
     clearInvitation("Status: pembatalan sedang diproses. QR undangan telah dihapus dari sesi ini.", true);
     try {
       await api("invitations/" + encodeURIComponent(invitationId) + "/revoke", {
         method: "POST", body: "{}"
       });
+      if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) return;
       clearInvitation("Status: dibatalkan. QR undangan dan data sekali pakai telah dihapus dari sesi ini.", true);
       setStatus("Undangan dibatalkan.");
     } catch (error) {
+      if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) return;
       clearInvitation("Status: pembatalan belum dapat diverifikasi. QR telah disembunyikan; periksa status sebelum membuat undangan pengganti.", true);
       setStatus(error.message + " QR undangan telah disembunyikan dari sesi ini.", true);
     }
@@ -749,17 +760,25 @@
 
   $("handover").addEventListener("click", async () => {
     if (!activeStore) return;
+    const storeId = activeStore.storeId;
+    const contextVersion = registryUiState.contextVersion;
     const targetDeviceId = $("authority-target").value;
     if (!targetDeviceId) { setStatus("Pilih POS Replica approved sebagai tujuan handover.", true); return; }
     if (!window.confirm("Pindahkan Inventory Authority ke terminal terpilih? Perubahan ini menaikkan authority epoch dan membatalkan credential lama semua perangkat toko.")) return;
     try {
-      await api("stores/" + encodeURIComponent(activeStore.storeId) + "/authority/handover", {
+      await api("stores/" + encodeURIComponent(storeId) + "/authority/handover", {
         method: "POST",
         body: JSON.stringify({ targetDeviceId, expectedAuthorityEpoch: Number(activeStore.authorityEpoch) })
       });
-      await loadSelectedStore();
-      setStatus("Handover selesai. Terminal harus menerima trust snapshot terbaru dan memperoleh credential sesuai authority epoch baru.");
-    } catch (error) { setStatus(error.message, true); }
+      if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) return;
+      const refreshed = await loadSelectedStore();
+      setStatus(refreshed
+        ? "Handover selesai. Terminal harus menerima trust snapshot terbaru dan memperoleh credential sesuai authority epoch baru."
+        : "Handover tersimpan, tetapi registri belum dapat dimuat ulang.", !refreshed);
+    } catch (error) {
+      if (!registryUiState.isCurrentContext(contextVersion) || activeStore?.storeId !== storeId) return;
+      setStatus(error.message, true);
+    }
   });
   $("load-audit").addEventListener("click", async () => {
     if (!activeStore) return;
