@@ -1602,11 +1602,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
  
   if (parts[0] === "invitations" && parts.length === 3 && parts[2] === "revoke" && method === "POST") {
     const invitationId = parts[1];
-    if (!/^[A-Za-z0-9_-]{43}$/.test(invitationId)) return fail("Undangan tidak ditemukan.", 404);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(invitationId)) return fail("Undangan tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const invitation = await db.prepare(
       "SELECT merchant_id, store_id FROM ocde_enrollment_invites WHERE token_hash = ? LIMIT 1"
     ).bind(invitationId).first<{ merchant_id: string; store_id: string }>();
-    if (!invitation) return fail("Undangan tidak ditemukan.", 404);
+    if (!invitation) return fail("Undangan tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const owner = await requireOwner(request, env, invitation.merchant_id, true);
     if (!owner) return fail("Undangan tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const result = await db.prepare(`
@@ -1704,7 +1704,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       id: string; merchant_id: string; display_name: string; status: string;
       authority_device_id: string | null; authority_epoch: number;
     }>();
-    if (!store) return fail("Toko tidak ditemukan.", 404);
+    if (!store) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
     if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, false);
@@ -1760,7 +1760,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       id: string; merchant_id: string; store_display_name: string;
       merchant_display_name: string; authority_device_id: string | null;
     }>();
-    if (!store) return fail("Toko tidak ditemukan.", 404);
+    if (!store) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
     if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (role === "INVENTORY_AUTHORITY" && store.authority_device_id) {
@@ -1800,7 +1800,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const rotation = await db.prepare(
       "SELECT * FROM ocde_device_key_rotations WHERE id = ? AND device_id = ? LIMIT 1"
     ).bind(rotationId, deviceId).first<Record<string, unknown>>();
-    if (!device || !rotation) return fail("Permintaan rotasi tidak ditemukan.", 404);
+    if (!device || !rotation) return fail("Permintaan rotasi tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const owner = await requireOwner(request, env, device.merchant_id, true);
     if (!owner) return fail("Permintaan rotasi tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (rotation.rotation_status !== "PENDING_OWNER_APPROVAL") {
@@ -1840,7 +1840,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const action = parts[2];
     const device = await db.prepare("SELECT * FROM ocde_devices WHERE id = ?")
       .bind(deviceId).first<DeviceRow>();
-    if (!device) return fail("Perangkat tidak ditemukan.", 404);
+    if (!device) return fail("Perangkat tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const owner = await requireOwner(request, env, device.merchant_id, true);
     if (!owner) return fail("Perangkat tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const now = Date.now();
@@ -2099,7 +2099,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!Number.isSafeInteger(expectedEpoch) || expectedEpoch < 1) return fail("Authority epoch tidak valid.");
     const store = await db.prepare("SELECT id, merchant_id, authority_device_id, authority_epoch FROM ocde_stores WHERE id = ?")
       .bind(storeId).first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number }>();
-    if (!store) return fail("Toko tidak ditemukan.", 404);
+    if (!store) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     const owner = await requireOwner(request, env, store.merchant_id, true);
     if (!owner) return fail("Toko tidak ditemukan atau Anda tidak memiliki hak Owner.", 404);
     if (!store.authority_device_id || store.authority_epoch !== expectedEpoch ||
@@ -2163,7 +2163,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (parts[0] === "stores" && parts[2] === "audit" && method === "GET") {
     const store = await db.prepare("SELECT merchant_id FROM ocde_stores WHERE id = ?")
       .bind(parts[1]).first<{ merchant_id: string }>();
-    if (!store) return fail("Toko tidak ditemukan.", 404);
+    if (!store) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "VIEW_AUDIT", false);
     if (!reader) return fail("Audit tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
