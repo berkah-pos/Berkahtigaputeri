@@ -225,6 +225,11 @@ test("migration 0010 rejects suspended or stale-epoch replica targets without ch
       authorityEpoch: 1,
       suspendedAt: 250
     });
+    addDevice(db, {
+      id: "device-stale-epoch-01",
+      role: "POS_REPLICA",
+      authorityEpoch: 0
+    });
     db.exec(migration("0009_ocde_device_control_plane_checkin.sql"));
     db.exec(migration("0010_ocde_atomic_authority_handover.sql"));
 
@@ -232,6 +237,14 @@ test("migration 0010 rejects suspended or stale-epoch replica targets without ch
       UPDATE ocde_stores
       SET authority_device_id = 'device-suspended-01',
           authority_epoch = 2, updated_at_epoch_ms = 300
+      WHERE id = 'store-00000001' AND authority_epoch = 1
+        AND authority_device_id = 'device-authority-02'
+    `).run(), /OCDE_AUTHORITY_HANDOVER_INVALID/);
+
+    assert.throws(() => db.prepare(`
+      UPDATE ocde_stores
+      SET authority_device_id = 'device-stale-epoch-01',
+          authority_epoch = 2, updated_at_epoch_ms = 301
       WHERE id = 'store-00000001' AND authority_epoch = 1
         AND authority_device_id = 'device-authority-02'
     `).run(), /OCDE_AUTHORITY_HANDOVER_INVALID/);
@@ -249,6 +262,11 @@ test("migration 0010 rejects suspended or stale-epoch replica targets without ch
     assert.equal(
       db.prepare("SELECT device_role FROM ocde_devices WHERE id = ?")
         .get("device-suspended-01").device_role,
+      "POS_REPLICA"
+    );
+    assert.equal(
+      db.prepare("SELECT device_role FROM ocde_devices WHERE id = ?")
+        .get("device-stale-epoch-01").device_role,
       "POS_REPLICA"
     );
   } finally {
