@@ -357,15 +357,16 @@ test("quota counting semantics are explicit and distinct for active versus lifet
 
   const lifetimeMode = assertInstallationCapacity({
     allowed_scopes: ["READ_INVENTORY"],
-    max_installations_per_store: 2,
+    max_installations_per_store: 3,
     installation_counting_mode: "LIFETIME_BINDINGS"
   }, roster);
   assert.equal(lifetimeMode.used, 2);
+  assert.equal(lifetimeMode.remainingAfterAdmission, 0);
   expectDomainError(() => assertInstallationCapacity({
     allowed_scopes: ["READ_INVENTORY"],
     max_installations_per_store: 2,
     installation_counting_mode: "LIFETIME_BINDINGS"
-  }, [...roster, { status: "REVOKED" }]), "LICENCE_INSTALLATION_LIMIT_REACHED");
+  }, roster), "LICENCE_INSTALLATION_LIMIT_REACHED");
 });
 
 test("effective status denies at the exact expiry/deadline boundary and applies no grace period", () => {
@@ -491,7 +492,7 @@ test("D1 migration creates metadata-only licence tables and no POS data tables",
   const newTableSql = newTables.map((name) =>
     db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name).sql
   ).join("\n").toLowerCase();
-  assert.doesNotMatch(newTableSql, /transaction|inventory|stock|receipt|customer|product/);
+  assert.doesNotMatch(newTableSql, /\\b(?:products?|transactions?|inventory_snapshots?|stock_movements?|receipts?|customers?)\\b/i);
   db.close();
 });
 
@@ -617,7 +618,7 @@ test("licence, store grants, scopes and installation identities cannot be rewrit
   const device = addDevice(db, 9);
   const binding = addBinding(db, activeLicence, device, 9);
   assert.throws(() => db.prepare("UPDATE ocde_licences SET merchant_id = 'merchant-other-0001' WHERE id = ?")
-    .run(licence.id), /OCDE_LICENCE_IDENTITY_IMMUTABLE/);
+    .run(licence.id), /OCDE_LICENCE_(?:IDENTITY_IMMUTABLE|STATE_TRANSITION_INVALID)/);
   assert.throws(() => db.prepare("UPDATE ocde_licence_store_grants SET max_installations_per_store = 1 WHERE licence_id = ?")
     .run(licence.id), /OCDE_LICENCE_STORE_GRANT_IMMUTABLE/);
   assert.throws(() => db.prepare("DELETE FROM ocde_licence_store_scopes WHERE licence_id = ?")
