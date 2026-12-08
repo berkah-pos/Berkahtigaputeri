@@ -284,10 +284,16 @@ test("installation binding rejects foreign store, unapproved device, mismatched 
   const db = makeDatabase();
   try {
     const licence = addLicence(db);
+    db.prepare(`
+      INSERT INTO ocde_stores
+        (id, merchant_id, display_name, status, created_at_epoch_ms, updated_at_epoch_ms)
+      VALUES ('store-00000002', 'merchant-0000001', 'Store B', 'ACTIVE', 100, 100)
+    `).run();
     const approved = addDevice(db, 1);
     const pending = addDevice(db, 2, { status: "PENDING_APPROVAL" });
+    const foreign = addDevice(db, 3, { storeId: "store-00000002" });
     const cases = [
-      { device: { ...approved, storeId: "store-foreign-01" }, expected: /DEVICE_MISMATCH/ },
+      { device: foreign, expected: /DEVICE_MISMATCH/ },
       { device: pending, expected: /DEVICE_MISMATCH/ },
       { device: { ...approved, installationId: "install-foreign-01" }, expected: /DEVICE_MISMATCH/ },
       { device: { ...approved, fingerprint: "f".repeat(64) }, expected: /DEVICE_MISMATCH/ }
@@ -317,11 +323,17 @@ test("one installation cannot be rebound to another licence or device and revoca
     const device = addDevice(db, 1);
     addBinding(db, licence, device, 1);
     assert.throws(() => addBinding(db, licence, device, 2), /UNIQUE constraint failed/);
-    assert.throws(() => db.prepare(`
+    const revoked = db.prepare(`
       UPDATE ocde_licence_installations SET status = 'REVOKED',
         revoked_at_epoch_ms = 400, revoked_by_admin_id = 'admin-platform-0001'
+      WHERE device_id = ? AND status = 'ACTIVE'
+    `).run(device.id);
+    assert.equal(revoked.changes, 1);
+    assert.throws(() => db.prepare(`
+      UPDATE ocde_licence_installations SET status = 'ACTIVE',
+        revoked_at_epoch_ms = NULL, revoked_by_admin_id = NULL
       WHERE device_id = ?
-    `).run(device.id), /./); // replaced below by device-driven revocation only
+    `).run(device.id), /BINDING_IMMUTABLE/);
   } finally {
     db.close();
   }
@@ -363,7 +375,7 @@ test("licence lifecycle SQL permits only legal transitions and uses optimistic s
     `).run(licence.id), /STATE_TRANSITION_INVALID/);
     assert.throws(() => db.prepare(`
       UPDATE ocde_licences
-      SET status = 'ACTIVE', state_version = 4, updated_at_epoch_ms = 2300
+      SET status = 'PENDING', state_version = 4, updated_at_epoch_ms = 2300
       WHERE id = ?
     `).run(licence.id), /STATE_TRANSITION_INVALID/);
   } finally {
@@ -382,12 +394,19 @@ test("licence renewal increments immutable entitlement history and state version
       WHERE id = ? AND status = 'ACTIVE' AND state_version = 1
     `).run(licence.id);
     assert.equal(renewed.changes, 1);
+    const stored = db.prepare(`
+      SELECT status, expires_at_epoch_ms, entitlement_version, state_version
+      FROM ocde_licences WHERE id = ?
+    `).get(licence.id);
+    assert.deepEqual(stored, {
+      status: "ACTIVE", expires_at_epoch_ms: 2000000,
+      entitlement_version: 2, state_version: 2
+    });
     assert.throws(() => db.prepare(`
       UPDATE ocde_licences
-      SET expires_at_epoch_ms = 3000000, entitlement_version = 3,
-          state_version = 3, updated_at_epoch_ms = 2100
+      SET expires_at_epoch_ms = 3000000, state_version = 3, updated_at_epoch_ms = 2100
       WHERE id = ?
-    `).run(licence.id), /./); // replaced below by explicit read and positive assertion
+    `).run(licence.id), /STATE_TRANSITION_INVALID/);
   } finally {
     db.close();
   }
@@ -498,7 +517,8 @@ test("effective expiry is time-derived, revoked remains terminal, and perpetual 
   assert.equal(effectiveLicenceStatus(baseLicence({ expires_at_epoch_ms: 2000 }), 2000), "EXPIRED");
   assert.equal(effectiveLicenceStatus(baseLicence({ status: "REVOKED", expires_at_epoch_ms: 2000 }), 2000), "REVOKED");
   assert.equal(effectiveLicenceStatus(baseLicence({
-    term_mode: "PERPETUAL", expires_at_epoch_ms: null
+    term_mode: "PERPETUAL", expires_at_epoch_ms: null,
+    activation_deadline_at_epoch_ms: null
   }), 999999999), "PENDING");
   assert.equal(effectiveLicenceStatus(baseLicence({
     status: "PENDING", activation_deadline_at_epoch_ms: 2000
@@ -639,6 +659,6 @@ test("roster-cap helper rejects invalid counts and any attempt to treat the allo
 
 test("licence state transition map has no path out of REVOKED", () => {
   assert.deepEqual(licenceStateMachine.REVOKED, []);
-  assert.deepEqual(licenceStateMachine.PENDING.sort(), ["ACTIVE", "EXPIRED", "REVOKED", "SUSPENDED"]);
-  assert.deepEqual(licenceStateMachine.EXPIRED.sort(), ["ACTIVE", "REVOKED"]);
+  assert.deepEqual([...licenceStateMachine.PENDING].sort(), ["ACTIVE", "EXPIRED", "REVOKED", "SUSPENDED"]);
+  assert.deepEqual([...licenceStateMachine.EXPIRED].sort(), ["ACTIVE", "REVOKED"]);
 });
