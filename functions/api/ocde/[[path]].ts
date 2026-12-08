@@ -2333,6 +2333,10 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
   } catch (error) {
     const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
     if (error instanceof LicenceIssuanceError) return fail(error.message, error.status);
+    if (error instanceof Error && "status" in error) {
+      const status = Number((error as Error & { status?: unknown }).status);
+      if (Number.isInteger(status) && status >= 400 && status <= 599) return fail(message, status);
+    }
     if (message.includes("OCDE_AUTHORITY_CONFLICT")) {
       return fail("Inventory Authority sudah ditetapkan oleh tindakan Owner lain. Muat ulang status toko.", 409);
     }
