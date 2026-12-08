@@ -71,7 +71,6 @@
       <h2>Perangkat terdaftar</h2>
       <form id="devices-form"><label for="devices-store-id">Store ID</label><input id="devices-store-id" required maxlength="128" /><button type="submit">Muat daftar perangkat</button></form>
       <pre id="devices-output"></pre>
-      <p class="small">Akses Manager dibatasi untuk melihat status perangkat dan audit administratif dalam merchant yang menjadi anggotanya. Undangan, persetujuan, penolakan, pencabutan, dan handover hanya dapat dilakukan oleh Owner.</p>
       <div class="grid">
         <div><label for="action-device-id">Device ID untuk persetujuan / pencabutan</label><input id="action-device-id" maxlength="128" /></div>
         <div><label for="handover-device-id">Device ID tujuan handover</label><input id="handover-device-id" maxlength="128" /></div>
@@ -81,14 +80,6 @@
       <button type="button" data-device-action="revoke" class="secondary">Cabut perangkat</button>
       <label for="expected-epoch">Authority epoch saat ini</label><input id="expected-epoch" type="number" min="1" />
       <button type="button" id="handover">Handover Inventory Authority</button>
-    </div>
-    <div class="card">
-      <h2>Audit administratif</h2>
-      <form id="audit-form">
-        <label for="audit-store-id">Store ID</label><input id="audit-store-id" required maxlength="128" />
-        <button type="submit" class="secondary">Muat riwayat audit</button>
-      </form>
-      <pre id="audit-output"></pre>
     </div>
   </section>
 </main>
@@ -150,16 +141,8 @@
   });
   $("devices-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)); $("devices-output").textContent=JSON.stringify(value.devices,null,2); setStatus("Daftar perangkat dimuat."); }
+    try { const value=await api("stores/"+encodeURIComponent($("devices-store-id").value)+"/devices"); $("devices-output").textContent=JSON.stringify(value.devices,null,2); setStatus("Daftar perangkat dimuat."); }
     catch(error){setStatus(error.message,true);}
-  });
-  $("audit-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    try {
-      const value = await api("stores/" + encodeURIComponent($("audit-store-id").value) + "/audit");
-      $("audit-output").textContent = JSON.stringify(value.events, null, 2);
-      setStatus("Riwayat audit administratif dimuat.");
-    } catch (error) { setStatus(error.message, true); }
   });
   document.querySelectorAll("[data-device-action]").forEach(button => button.addEventListener("click", async () => {
     try { const value=await api("devices/"+encodeURIComponent($("action-device-id").value)+"/"+button.dataset.deviceAction,{method:"POST",body:"{}"}); setStatus("Status perangkat: "+value.status); }
