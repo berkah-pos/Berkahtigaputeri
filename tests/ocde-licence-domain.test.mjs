@@ -173,6 +173,7 @@ function transition(licence, action, overrides = {}) {
     nowEpochMs: 2000,
     idempotencyKey: `idempotency-key-${String(licence.state_version).padStart(12, "0")}`,
     requestFingerprintSha256: "a".repeat(64),
+    purchaseReference: licence.purchase_reference,
     ...overrides
   });
 }
@@ -375,7 +376,7 @@ test("licence lifecycle SQL permits only legal transitions and uses optimistic s
     `).run(licence.id), /STATE_TRANSITION_INVALID/);
     assert.throws(() => db.prepare(`
       UPDATE ocde_licences
-      SET status = 'PENDING', state_version = 4, updated_at_epoch_ms = 2300
+      SET status = 'ACTIVE', state_version = 3, updated_at_epoch_ms = 2300
       WHERE id = ?
     `).run(licence.id), /STATE_TRANSITION_INVALID/);
   } finally {
@@ -418,11 +419,12 @@ test("licence audit idempotency key is unique and audit events are append-only",
     const licence = addLicence(db);
     const values = [
       "audit-event-0001", licence.id, "ADMIN", "admin-platform-0001", "ACTIVATE",
-      "PENDING", "ACTIVE", 1, 2, 1, "idem-key-00000001", "a".repeat(64), null, 2000
+      licence.purchaseReference, "PENDING", "ACTIVE", 1, 2, 1,
+      "idem-key-00000001", "a".repeat(64), null, 2000
     ];
     db.prepare(`
       INSERT INTO ocde_licence_audit_events (
-        id, licence_id, actor_type, actor_admin_id, action, prior_status,
+        id, licence_id, actor_type, actor_admin_id, action, purchase_reference, prior_status,
         resulting_status, expected_state_version, resulting_state_version,
         entitlement_version, idempotency_key, request_fingerprint_sha256,
         reason_code, created_at_epoch_ms
@@ -486,7 +488,8 @@ test("state machine covers activation, suspension, reinstatement, renewal, expir
     licence, action: "RENEW", actorType: "ADMIN", actorAdminId: "admin-platform-0001",
     expectedStateVersion: licence.state_version, nowEpochMs: 4000,
     idempotencyKey: "renewal-key-00000001", requestFingerprintSha256: "c".repeat(64),
-    purchaseVerified: true, newTermMode: "FIXED_TERM", newExpiresAtEpochMs: 900000
+    purchaseVerified: true, purchaseReference: "ORDER-2026-RENEW-1",
+    newTermMode: "FIXED_TERM", newExpiresAtEpochMs: 900000
   });
   licence = result.licence;
   assert.equal(licence.status, "ACTIVE");
@@ -507,7 +510,8 @@ test("suspension is not bypassed by renewal after expiry", () => {
     licence, action: "RENEW", actorType: "ADMIN", actorAdminId: "admin-platform-0001",
     expectedStateVersion: licence.state_version, nowEpochMs: 2000,
     idempotencyKey: "renewal-key-00000002", requestFingerprintSha256: "d".repeat(64),
-    purchaseVerified: true, newTermMode: "FIXED_TERM", newExpiresAtEpochMs: 900000
+    purchaseVerified: true, purchaseReference: "ORDER-2026-RENEW-2",
+    newTermMode: "FIXED_TERM", newExpiresAtEpochMs: 900000
   });
   assert.equal(renewed.licence.status, "SUSPENDED");
   assert.notEqual(renewed.licence.suspended_at_epoch_ms, null);
