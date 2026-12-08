@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS ocde_licence_audit_events (
   actor_type TEXT NOT NULL CHECK (actor_type IN ('ADMIN', 'SYSTEM')),
   actor_admin_id TEXT REFERENCES ocde_admin_users(id),
   action TEXT NOT NULL CHECK (action IN ('ISSUE', 'ACTIVATE', 'SUSPEND', 'REINSTATE', 'REVOKE', 'EXPIRE', 'RENEW')),
+  purchase_reference TEXT,
   prior_status TEXT CHECK (prior_status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED', 'EXPIRED')),
   resulting_status TEXT NOT NULL CHECK (resulting_status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED', 'EXPIRED')),
   expected_state_version INTEGER NOT NULL CHECK (expected_state_version >= 1),
@@ -180,6 +181,10 @@ CREATE TABLE IF NOT EXISTS ocde_licence_audit_events (
 
 CREATE INDEX IF NOT EXISTS index_ocde_licence_audit_timeline
   ON ocde_licence_audit_events(licence_id, created_at_epoch_ms);
+
+CREATE INDEX IF NOT EXISTS index_ocde_licence_audit_purchase_reference
+  ON ocde_licence_audit_events(purchase_reference)
+  WHERE purchase_reference IS NOT NULL;
 
 -- A retry with the same key/fingerprint reads this immutable receipt. A conflicting
 -- payload using the same key must return HTTP 409; the unique index prevents double apply.
@@ -218,21 +223,32 @@ END;
 CREATE TRIGGER IF NOT EXISTS ocde_licence_state_transition_guard
 BEFORE UPDATE ON ocde_licences
 FOR EACH ROW
-WHEN OLD.status = 'REVOKED'
-  OR (NEW.status IS NOT OLD.status AND NOT (
-    (OLD.status = 'PENDING' AND NEW.status IN ('ACTIVE', 'SUSPENDED', 'REVOKED', 'EXPIRED'))
-    OR (OLD.status = 'ACTIVE' AND NEW.status IN ('SUSPENDED', 'REVOKED', 'EXPIRED'))
-    OR (OLD.status = 'SUSPENDED' AND NEW.status IN ('ACTIVE', 'REVOKED', 'EXPIRED'))
-    OR (OLD.status = 'EXPIRED' AND NEW.status IN ('ACTIVE', 'REVOKED'))
-  ))
-  OR NEW.state_version <> OLD.state_version + 1
-  OR (
-    (NEW.term_mode IS NOT OLD.term_mode OR NEW.expires_at_epoch_ms IS NOT OLD.expires_at_epoch_ms)
-    AND NEW.entitlement_version <> OLD.entitlement_version + 1
-  )
-  OR (
-    NEW.term_mode IS OLD.term_mode AND NEW.expires_at_epoch_ms IS OLD.expires_at_epoch_ms
-    AND NEW.entitlement_version <> OLD.entitlement_version
+WHEN NEW.id IS OLD.id
+  AND NEW.purchase_reference IS OLD.purchase_reference
+  AND NEW.merchant_id IS OLD.merchant_id
+  AND NEW.store_id IS OLD.store_id
+  AND NEW.scope_profile IS OLD.scope_profile
+  AND NEW.activation_limit IS OLD.activation_limit
+  AND NEW.issued_at_epoch_ms IS OLD.issued_at_epoch_ms
+  AND NEW.activation_deadline_at_epoch_ms IS OLD.activation_deadline_at_epoch_ms
+  AND NEW.created_by_admin_id IS OLD.created_by_admin_id
+  AND (
+    OLD.status = 'REVOKED'
+    OR (NEW.status IS NOT OLD.status AND NOT (
+      (OLD.status = 'PENDING' AND NEW.status IN ('ACTIVE', 'SUSPENDED', 'REVOKED', 'EXPIRED'))
+      OR (OLD.status = 'ACTIVE' AND NEW.status IN ('SUSPENDED', 'REVOKED', 'EXPIRED'))
+      OR (OLD.status = 'SUSPENDED' AND NEW.status IN ('ACTIVE', 'REVOKED', 'EXPIRED'))
+      OR (OLD.status = 'EXPIRED' AND NEW.status IN ('ACTIVE', 'REVOKED'))
+    ))
+    OR NEW.state_version <> OLD.state_version + 1
+    OR (
+      (NEW.term_mode IS NOT OLD.term_mode OR NEW.expires_at_epoch_ms IS NOT OLD.expires_at_epoch_ms)
+      AND NEW.entitlement_version <> OLD.entitlement_version + 1
+    )
+    OR (
+      NEW.term_mode IS OLD.term_mode AND NEW.expires_at_epoch_ms IS OLD.expires_at_epoch_ms
+      AND NEW.entitlement_version <> OLD.entitlement_version
+    )
   )
 BEGIN
   SELECT RAISE(ABORT, 'OCDE_LICENCE_STATE_TRANSITION_INVALID');
