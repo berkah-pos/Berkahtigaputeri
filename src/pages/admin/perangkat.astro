@@ -82,20 +82,9 @@
   </section>
 
   <section id="restricted-access" class="card" hidden aria-labelledby="restricted-title">
-    <h2 id="restricted-title" tabindex="-1">Akses baca data usaha</h2>
-    <p>Akun Store Owner dan Store Manager hanya dapat membaca stok persediaan dan riwayat transaksi. Licence ID membuka dua izin tersebut untuk toko yang terdaftar pada usaha akun ini; tidak memberikan hak administrasi atau perubahan data.</p>
-    <form id="licence-check-form">
-      <div class="field">
-        <label for="licence-check-id">Licence ID</label>
-        <input id="licence-check-id" name="licenceId" type="text" minlength="44" maxlength="44"
-          autocomplete="off" autocapitalize="characters" spellcheck="false" required />
-      </div>
-      <button id="licence-check-button" type="submit">Periksa Licence ID</button>
-    </form>
-    <p id="licence-check-result" class="small note" role="status" aria-live="polite" aria-atomic="true">
-      Masukkan Licence ID yang diberikan untuk toko ini.
-    </p>
-    <p class="note warning">Portal baca stok dan riwayat transaksi belum tersedia sampai koneksi remote BERKAH POS terhubung. Licence ID hanya membuka izin baca yang ditentukan. Website tidak mengambil data dari layar, sesi, atau perangkat karyawan.</p>
+    <h2 id="restricted-title" tabindex="-1">Akun tenant — akses terbatas</h2>
+    <p>Akun Store Owner dan Store Manager hanya ditujukan untuk membaca stok persediaan dan riwayat transaksi pada portal data tenant. Akun ini tidak dapat membuka registri perangkat, audit administratif, pengaturan, ataupun kendali terminal.</p>
+    <p class="note warning">Portal baca stok dan riwayat transaksi belum tersedia pada website ini karena belum ada sumber data operasional yang disetujui dan terhubung. Website tidak akan mengambil data dari sesi, layar, atau perangkat karyawan.</p>
     <button id="restricted-logout" class="secondary" type="button">Keluar</button>
   </section>
 
@@ -127,12 +116,6 @@
     </section>
 
     <section id="owner-tools" hidden>
-      <section class="card" aria-labelledby="licence-issue-title">
-        <h2 id="licence-issue-title" tabindex="-1">Licence ID website</h2>
-        <p class="small">Terbitkan satu Licence ID untuk membuka izin baca stok dan riwayat transaksi pada toko yang sedang dipilih.</p>
-        <button id="issue-licence" type="button" disabled>Terbitkan Licence ID</button>
-        <pre id="licence-issued-result" hidden aria-label="Licence ID yang baru diterbitkan"></pre>
-      </section>
       <section class="card" aria-labelledby="invite-title">
         <h2 id="invite-title" tabindex="-1">Undang terminal</h2>
         <form id="invite-form">
@@ -276,8 +259,6 @@
 
   function showRestrictedAccess() {
     resetRegistryContext("Akses registri tidak tersedia untuk akun tenant.");
-    $("licence-check-result").textContent = "Masukkan Licence ID yang diberikan untuk toko ini.";
-    $("licence-check-id").value = "";
     $("login-card").hidden = true;
     $("dashboard").hidden = true;
     $("restricted-access").hidden = false;
@@ -401,7 +382,6 @@
       activeStore = value.store;
       canManageDevices = Boolean(value.canManageDevices);
       $("owner-tools").hidden = !canManageDevices;
-      $("issue-licence").disabled = !canManageDevices || !activeStore;
       $("create-controls").hidden = !canManageDevices;
       $("store-permission").textContent = canManageDevices
         ? "Hak administrasi control-plane hanya tersedia untuk Application Owner dan diperiksa ulang oleh server."
@@ -649,62 +629,9 @@
   }
   $("logout").addEventListener("click", closeAdminSession);
   $("restricted-logout").addEventListener("click", closeAdminSession);
-
-  $("licence-check-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const button = $("licence-check-button");
-    const resultBox = $("licence-check-result");
-    button.disabled = true;
-    resultBox.textContent = "Memeriksa Licence ID…";
-    try {
-      const result = await api("licences/check", {
-        method: "POST",
-        body: JSON.stringify({ licenceId: $("licence-check-id").value.trim().toUpperCase() })
-      });
-      if (!result.unlocked || !result.licence ||
-          !Array.isArray(result.licence.permissions) ||
-          result.licence.permissions.length !== 2 ||
-          !result.licence.permissions.includes("READ_INVENTORY") ||
-          !result.licence.permissions.includes("READ_TRANSACTIONS")) {
-        throw new Error("Izin baca tidak dapat diverifikasi.");
-      }
-      resultBox.textContent = "Licence ID valid. Izin baca terbuka untuk toko ini: stok persediaan dan riwayat transaksi.";
-      resultBox.classList.remove("warning");
-      setStatus("Licence ID valid. Dua izin baca telah terbuka.");
-    } catch (error) {
-      resultBox.textContent = error.message;
-      setStatus(error.message, true);
-    } finally {
-      button.disabled = false;
-    }
-  });
   $("merchant-select").addEventListener("change", loadStores);
   $("store-select").addEventListener("change", loadSelectedStore);
   $("refresh-devices").addEventListener("click", loadSelectedStore);
-
-  $("issue-licence").addEventListener("click", async () => {
-    if (!activeStore || !canManageDevices || !activeMerchantId) return;
-    const button = $("issue-licence");
-    button.disabled = true;
-    $("licence-issued-result").hidden = true;
-    try {
-      const result = await api("licences", {
-        method: "POST",
-        body: JSON.stringify({ merchantId: activeMerchantId, storeId: activeStore.storeId })
-      });
-      $("licence-issued-result").textContent =
-        "Licence ID: " + result.licenceId +
-        "\nToko: " + result.storeId +
-        "\nIzin: baca stok persediaan dan riwayat transaksi." +
-        "\nBerikan ID ini kepada pemilik usaha.";
-      $("licence-issued-result").hidden = false;
-      setStatus("Licence ID berhasil diterbitkan. Simpan dan berikan ID tersebut kepada pemilik usaha.");
-    } catch (error) {
-      setStatus(error.message, true);
-    } finally {
-      button.disabled = !activeStore || !canManageDevices;
-    }
-  });
 
   $("merchant-form").addEventListener("submit", async (event) => {
     event.preventDefault();
