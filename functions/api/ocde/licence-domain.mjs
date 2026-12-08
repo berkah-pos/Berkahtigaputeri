@@ -130,6 +130,7 @@ export function transitionLicence({
   requestFingerprintSha256,
   existingAudit = null,
   purchaseVerified = false,
+  purchaseReference = null,
   newTermMode = null,
   newExpiresAtEpochMs = null,
   reasonCode = null
@@ -194,6 +195,9 @@ export function transitionLicence({
     case "ACTIVATE": {
       if (current !== "PENDING") fail("LICENCE_TRANSITION_INVALID", "Only a pending licence can be activated.");
       if (!purchaseVerified) fail("LICENCE_PURCHASE_UNVERIFIED", "Purchase evidence must be verified before activation.", 403);
+      if (purchaseReference !== licence.purchase_reference) {
+        fail("LICENCE_PURCHASE_REFERENCE_MISMATCH", "Activation purchase reference does not match the issued licence.", 409);
+      }
       if (effective === "EXPIRED") fail("LICENCE_EXPIRED", "The pending activation window or licence term has expired.", 410);
       if (actorType !== "ADMIN") fail("LICENCE_APPROVAL_REQUIRED", "Application Owner approval is required.", 403);
       nextStatus = "ACTIVE";
@@ -242,6 +246,10 @@ export function transitionLicence({
         fail("LICENCE_TRANSITION_INVALID", "This licence state cannot be renewed.");
       }
       if (!purchaseVerified) fail("LICENCE_PURCHASE_UNVERIFIED", "Renewal purchase evidence must be verified.", 403);
+      if (typeof purchaseReference !== "string" ||
+          purchaseReference.trim().length < 1 || purchaseReference.length > 200) {
+        fail("LICENCE_PURCHASE_REFERENCE_REQUIRED", "Renewal requires a verified external purchase reference.", 422);
+      }
       validateTerm(newTermMode, newExpiresAtEpochMs, nowEpochMs);
       if (licence.term_mode === "PERPETUAL") {
         fail("LICENCE_PERPETUAL_RENEWAL_INVALID", "A perpetual licence does not require term renewal.");
@@ -287,6 +295,8 @@ export function transitionLicence({
       expected_state_version: licence.state_version,
       resulting_state_version: next.state_version,
       entitlement_version: entitlementVersion,
+      purchase_reference: action === "RENEW" ? purchaseReference :
+        (action === "ACTIVATE" ? licence.purchase_reference : null),
       idempotency_key: idempotencyKey,
       request_fingerprint_sha256: requestFingerprintSha256,
       reason_code: reasonCode,
