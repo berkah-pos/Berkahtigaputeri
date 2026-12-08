@@ -308,7 +308,7 @@ test("installation binding rejects foreign store, unapproved device, mismatched 
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'admin-platform-0001', 300, 300)
       `).run(
         `bad-binding-${i}-000000`, licence.id, licence.merchantId, licence.storeId,
-        approved.id, item.device.installationId, item.device.fingerprint
+        item.device.id, item.device.installationId, item.device.fingerprint
       ), item.expected);
     }
   } finally {
@@ -661,4 +661,35 @@ test("licence state transition map has no path out of REVOKED", () => {
   assert.deepEqual(licenceStateMachine.REVOKED, []);
   assert.deepEqual([...licenceStateMachine.PENDING].sort(), ["ACTIVE", "EXPIRED", "REVOKED", "SUSPENDED"]);
   assert.deepEqual([...licenceStateMachine.EXPIRED].sort(), ["ACTIVE", "REVOKED"]);
+});
+
+
+test("racing device approvals cannot exceed the finite 128-entry trust roster", () => {
+  const db = makeDatabase();
+  try {
+    for (let i = 1; i <= 127; i++) addDevice(db, i);
+    const candidateA = addDevice(db, 128, { status: "PENDING_APPROVAL" });
+    const candidateB = addDevice(db, 129, { status: "PENDING_APPROVAL" });
+
+    // Two Owner requests may both observe one available slot. The database trigger
+    // rechecks inside the approval write; only the first compare-and-set can win.
+    const approve = db.prepare(`
+      UPDATE ocde_devices
+      SET status = 'APPROVED', approved_at_epoch_ms = 400,
+          approved_by_admin_id = 'admin-platform-0001', updated_at_epoch_ms = 400
+      WHERE id = ? AND status = 'PENDING_APPROVAL'
+    `);
+    const first = approve.run(candidateA.id);
+    assert.equal(first.changes, 1);
+    assert.throws(() => approve.run(candidateB.id), /TRUST_ROSTER_CAPACITY_EXCEEDED/);
+
+    const count = db.prepare(`
+      SELECT COUNT(*) AS count FROM ocde_devices
+      WHERE merchant_id = 'merchant-0000001' AND store_id = 'store-00000001'
+        AND status IN ('APPROVED', 'REVOKED')
+    `).get().count;
+    assert.equal(count, 128);
+  } finally {
+    db.close();
+  }
 });
