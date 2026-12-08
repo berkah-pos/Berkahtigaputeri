@@ -1,4 +1,5 @@
 import { canAccessMerchantAction, hasSingleTenantMembership } from "./authorization.mjs";
+import { LICENCE_SCOPES, canReadWithLicence, createLicenceId, isLicenceId } from "./licence.mjs";
 import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 import {
   DEVICE_CREDENTIAL_TTL_SECONDS,
@@ -573,6 +574,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
   let migration0008Ready = false;
   let migration0009Ready = false;
   let migration0010Ready = false;
+  let migration0011Ready = false;
 
   if (privateJwkConfigured) {
     try {
@@ -603,10 +605,11 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
 
   if (env.DB) {
     try {
-      const [deviceColumns, auditColumns, rotationColumns, schemaObjects] = await Promise.all([
+      const [deviceColumns, auditColumns, rotationColumns, licenceColumns, schemaObjects] = await Promise.all([
         env.DB.prepare("PRAGMA table_info(ocde_devices)").all<{ name: string }>(),
         env.DB.prepare("PRAGMA table_info(ocde_admin_audit_events)").all<{ name: string }>(),
         env.DB.prepare("PRAGMA table_info(ocde_device_key_rotations)").all<{ name: string }>(),
+        env.DB.prepare("PRAGMA table_info(ocde_licences)").all<{ name: string }>(),
         env.DB.prepare(
           "SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')"
         ).all<{ name: string }>()
@@ -651,6 +654,10 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
         "ocde_store_authority_handover_guard",
         "ocde_store_authority_handover_apply"
       ].every((name) => objects.has(name));
+      migration0011Ready =
+        has(licenceColumns, ["licence_id_hash", "merchant_id", "store_id", "issued_by_admin_id", "issued_at_epoch_ms"]) &&
+        ["index_ocde_licences_store", "ocde_licence_requires_application_owner"]
+          .every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
       migration0007Ready = false;
@@ -661,7 +668,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
   }
 
   const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready && migration0008Ready &&
-    migration0009Ready && migration0010Ready && privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
+    migration0009Ready && migration0010Ready && migration0011Ready && privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
     issuerKeyPairMatches && issuerKeyIdConfigured;
   return json({
     ok: ready,
@@ -674,6 +681,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       migration0008Ready,
       migration0009Ready,
       migration0010Ready,
+      migration0011Ready,
       privateSigningKeyConfigured: privateJwkConfigured,
       issuerPublicKeyConfigured: publicJwkConfigured,
       issuerSignerUsable,
@@ -1650,6 +1658,104 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const headers = new Headers();
     clearCookies(headers);
     return json({ ok: true }, 200, headers);
+  }
+
+  if (parts[0] === "licences" && parts.length === 1 && method === "POST") {
+    if (session.role !== "PLATFORM_ADMIN") {
+      return fail("Penerbitan Licence ID hanya tersedia untuk Application Owner.", 404);
+    }
+    const body = await readBody(request);
+    const merchantId = stringField(body, "merchantId", 8, 128);
+    const storeId = stringField(body, "storeId", 8, 128);
+    if (!validOpaqueId(merchantId) || !validOpaqueId(storeId)) {
+      return fail("Identitas usaha atau toko tidak valid.");
+    }
+
+    const store = await db.prepare(`
+      SELECT store.id, store.merchant_id
+      FROM ocde_stores store
+      JOIN ocde_merchants merchant ON merchant.id = store.merchant_id
+      WHERE store.id = ? AND store.merchant_id = ?
+        AND store.status = 'ACTIVE' AND merchant.status = 'ACTIVE'
+      LIMIT 1
+    `).bind(storeId, merchantId).first<{ id: string; merchant_id: string }>();
+    if (!store) return fail("Toko aktif tidak ditemukan pada usaha tersebut.", 404);
+
+    const licenceId = createLicenceId();
+    const licenceIdHash = await sha256Url(licenceId);
+    const now = Date.now();
+    const results = await db.batch([
+      db.prepare(`
+        INSERT INTO ocde_licences
+          (licence_id_hash, merchant_id, store_id, issued_by_admin_id, issued_at_epoch_ms)
+        VALUES (?, ?, ?, ?, ?)
+      `).bind(licenceIdHash, merchantId, storeId, session.id, now),
+      db.prepare(`
+        INSERT INTO ocde_admin_audit_events
+          (id, actor_admin_id, merchant_id, store_id, action, outcome,
+           correlation_id, details_json, created_at_epoch_ms)
+        VALUES (?, ?, ?, ?, 'LICENCE_ISSUED', 'SUCCESS', ?, ?, ?)
+      `).bind(
+        crypto.randomUUID(), session.id, merchantId, storeId,
+        crypto.randomUUID(), JSON.stringify({ permissions: LICENCE_SCOPES }), now
+      )
+    ]);
+    if (results.length !== 2 ||
+        results.some((result) => Number(result?.meta?.changes ?? 0) !== 1)) {
+      return fail("Licence ID tidak dapat diterbitkan. Periksa status usaha dan toko.", 409);
+    }
+    return json({
+      ok: true,
+      licenceId,
+      merchantId,
+      storeId,
+      permissions: LICENCE_SCOPES,
+      issuedAtEpochMillis: now
+    }, 201);
+  }
+
+  if (parts[0] === "licences" && parts.length === 2 && parts[1] === "check" && method === "POST") {
+    const body = await readBody(request);
+    const licenceId = stringField(body, "licenceId", 44, 44).toUpperCase();
+    if (!isLicenceId(licenceId)) return fail("Licence ID tidak valid.", 404);
+
+    const licenceIdHash = await sha256Url(licenceId);
+    const licence = await db.prepare(
+      "SELECT merchant_id, store_id FROM ocde_licences WHERE licence_id_hash = ? LIMIT 1"
+    ).bind(licenceIdHash).first<{ merchant_id: string; store_id: string }>();
+    if (!licence) return fail("Licence ID tidak ditemukan atau tidak berlaku.", 404);
+
+    const inventoryReader = await requireMerchantAccess(
+      request, env, licence.merchant_id, "READ_INVENTORY", false
+    );
+    const transactionReader = await requireMerchantAccess(
+      request, env, licence.merchant_id, "READ_TRANSACTIONS", false
+    );
+    if (!inventoryReader || !transactionReader ||
+        !canReadWithLicence({
+          licence,
+          merchantId: licence.merchant_id,
+          storeId: licence.store_id,
+          scope: "READ_INVENTORY"
+        }) ||
+        !canReadWithLicence({
+          licence,
+          merchantId: licence.merchant_id,
+          storeId: licence.store_id,
+          scope: "READ_TRANSACTIONS"
+        })) {
+      return fail("Licence ID tidak ditemukan atau tidak berlaku untuk akun ini.", 404);
+    }
+
+    return json({
+      ok: true,
+      unlocked: true,
+      licence: {
+        merchantId: licence.merchant_id,
+        storeId: licence.store_id,
+        permissions: LICENCE_SCOPES
+      }
+    });
   }
 
   if (parts[0] === "merchants" && parts.length === 1 && method === "GET") {
