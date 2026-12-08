@@ -498,9 +498,16 @@ export async function redeemActivationChallenge({
   }
 
   const challenge = await db.prepare(
-    "SELECT activation_reference, licence_id, merchant_id, secret_hash_sha256, " +
-    "status, expires_at_epoch_ms, redemption_count FROM ocde_activation_challenges " +
-    "WHERE activation_reference = ? LIMIT 1"
+    "SELECT challenge.activation_reference, challenge.licence_id, challenge.merchant_id, " +
+    "challenge.secret_hash_sha256, challenge.status, challenge.expires_at_epoch_ms, " +
+    "challenge.redemption_count, licence.status AS licence_status, licence.expiry_policy, " +
+    "licence.expires_at_epoch_ms AS licence_expires_at_epoch_ms, " +
+    "licence.activation_deadline_policy, " +
+    "licence.activation_deadline_at_epoch_ms " +
+    "FROM ocde_activation_challenges challenge " +
+    "JOIN ocde_licences licence ON licence.id = challenge.licence_id " +
+    "AND licence.merchant_id = challenge.merchant_id " +
+    "WHERE challenge.activation_reference = ? LIMIT 1"
   ).bind(activationReference).first();
   if (!challenge) {
     reject("ACTIVATION_CREDENTIAL_INVALID",
@@ -509,6 +516,25 @@ export async function redeemActivationChallenge({
   if (challenge.status !== "ISSUED" || Number(challenge.redemption_count) !== 0) {
     reject("ACTIVATION_CREDENTIAL_CONSUMED",
       "Rahasia aktivasi sudah digunakan atau tidak lagi berlaku.", 409);
+  }
+
+  const licenceAtRedemption = {
+    status: challenge.licence_status,
+    expiry_policy: challenge.expiry_policy,
+    expires_at_epoch_ms: challenge.licence_expires_at_epoch_ms,
+    activation_deadline_policy: challenge.activation_deadline_policy,
+    activation_deadline_at_epoch_ms: challenge.activation_deadline_at_epoch_ms
+  };
+  const effectiveStatus = effectiveLicenceStatus(licenceAtRedemption, nowEpochMs);
+  if (effectiveStatus !== "PENDING") {
+    if (effectiveStatus === "EXPIRED") {
+      await db.prepare(
+        "UPDATE ocde_activation_challenges SET status = 'EXPIRED', updated_at_epoch_ms = ? " +
+        "WHERE activation_reference = ? AND status = 'ISSUED' AND redemption_count = 0"
+      ).bind(nowEpochMs, activationReference).run();
+    }
+    reject("LICENCE_NOT_ACTIVATABLE",
+      "Lisensi tidak lagi berada dalam status pending atau batas aktivasi telah lewat.", 409);
   }
   if (Number(challenge.expires_at_epoch_ms) <= nowEpochMs) {
     await db.prepare(
