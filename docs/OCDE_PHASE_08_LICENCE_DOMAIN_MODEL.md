@@ -4,7 +4,7 @@
 **Repository:** `berkah-pos/Berkahtigaputeri`  
 **Branch:** `feat/ocde-phase-08-licence-domain-p07`  
 **Prerequisite:** Prompt 07 tenant-role and exact-scope authorization branch.  
-**Status:** implementation and validation pending final CI evidence. This document does not assert a PASS until those gates have actually completed.
+**Status:** **PASS — Prompt 08 domain implementation and CI gate completed.** See [the execution evidence report](./OCDE_PHASE_08_EXECUTION_REPORT.md). The report identifies the exact source commit and successful workflow runs; later commits add documentation only.
 
 ## 1. Non-negotiable product boundary
 
