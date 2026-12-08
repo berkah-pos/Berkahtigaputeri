@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test:ocde-auth": "node --experimental-strip-types --test tests/ocde-admin-rbac.test.mjs tests/ocde-admin-device-registry-migration.test.mjs tests/ocde-status-checkin.test.mjs tests/ocde-enrollment.test.mjs tests/ocde-credential-lifecycle.test.mjs tests/ocde-credential-profile.test.mjs tests/ocde-signed-revocation-migration.test.mjs tests/ocde-licence-domain.test.mjs tests/admin-device-registry-accessibility.test.mjs",
+    "test:ocde-auth": "node --experimental-strip-types --test tests/ocde-admin-rbac.test.mjs tests/ocde-admin-device-registry-migration.test.mjs tests/ocde-status-checkin.test.mjs tests/ocde-enrollment.test.mjs tests/ocde-credential-lifecycle.test.mjs tests/ocde-credential-profile.test.mjs tests/ocde-signed-revocation-migration.test.mjs tests/ocde-licence-domain.test.mjs tests/ocde-licence-issuance.test.mjs tests/admin-device-registry-accessibility.test.mjs",
     "check:site": "npm run test:ocde-auth && node scripts/validate-site.mjs && node scripts/check-text-contrast.mjs"
   },
   "dependencies": {
