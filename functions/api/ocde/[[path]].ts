@@ -1,4 +1,5 @@
 import { canAccessMerchantAction, hasSingleTenantMembership } from "./authorization.mjs";
+import { LicenceIssuanceError, issueLicence, reissueActivationChallenge, revokeLicence } from "./licence-issuance.mjs";
 import { CloudflareEs256DeviceCredentialSigner } from "./credential-profile.ts";
 import {
   DEVICE_CREDENTIAL_TTL_SECONDS,
@@ -1652,6 +1653,82 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({ ok: true }, 200, headers);
   }
 
+  if (parts[0] === "licences" && parts.length === 1 && method === "POST") {
+    if (session.role !== "PLATFORM_ADMIN") {
+      return fail("Penerbitan lisensi hanya tersedia untuk Application Owner.", 404);
+    }
+    const body = await readBody(request);
+    const issued = await issueLicence({ db, actor: session, input: body });
+    await audit(db, session.id, issued.merchantId, null, null,
+      "LICENCE_ISSUED", "SUCCESS", { reasonCode: "OWNER_MANUAL_ISSUANCE" });
+    return json({
+      ok: true,
+      licenceId: issued.licenceId,
+      merchantId: issued.merchantId,
+      storeGrants: issued.storeGrants,
+      status: issued.status,
+      activationReference: issued.activationReference,
+      activationSecret: issued.activationSecret,
+      activationSecretExpiresAtEpochMs: issued.activationSecretExpiresAtEpochMs,
+      delivery: "ONE_TIME_RESPONSE",
+      notice: "Rahasia aktivasi hanya ditampilkan pada respons penerbitan ini. Salin dan kirim melalui kanal yang dipilih Application Owner; jangan masukkan ke tiket atau log."
+    }, 201);
+  }
+
+  if (parts[0] === "licences" && parts.length === 4 &&
+      parts[2] === "activation" && parts[3] === "reissue" && method === "POST") {
+    if (session.role !== "PLATFORM_ADMIN") {
+      return fail("Penerbitan ulang rahasia lisensi hanya tersedia untuk Application Owner.", 404);
+    }
+    const licenceId = parts[1];
+    const body = await readBody(request);
+    const licence = await db.prepare(
+      "SELECT merchant_id FROM ocde_licences WHERE id = ? LIMIT 1"
+    ).bind(licenceId).first<{ merchant_id: string }>();
+    if (!licence) return fail("Lisensi tidak ditemukan.", 404);
+    const issued = await reissueActivationChallenge({
+      db,
+      actor: session,
+      licenceId,
+      activationSecretExpiresAtEpochMs: body.activationSecretExpiresAtEpochMs
+    });
+    await audit(db, session.id, licence.merchant_id, null, null,
+      "LICENCE_ACTIVATION_SECRET_REISSUED", "SUCCESS", {
+        reasonCode: "OWNER_REISSUED_ACTIVATION_SECRET"
+      });
+    return json({
+      ok: true,
+      licenceId: issued.licenceId,
+      activationReference: issued.activationReference,
+      activationSecret: issued.activationSecret,
+      activationSecretExpiresAtEpochMs: issued.activationSecretExpiresAtEpochMs,
+      delivery: "ONE_TIME_RESPONSE",
+      notice: "Rahasia sebelumnya telah disupersede. Rahasia baru hanya ditampilkan pada respons ini."
+    }, 201);
+  }
+
+  if (parts[0] === "licences" && parts.length === 3 &&
+      parts[2] === "revoke" && method === "POST") {
+    if (session.role !== "PLATFORM_ADMIN") {
+      return fail("Pencabutan lisensi hanya tersedia untuk Application Owner.", 404);
+    }
+    const licenceId = parts[1];
+    const body = await readBody(request);
+    const revoked = await revokeLicence({
+      db,
+      actor: session,
+      licenceId,
+      expectedStateVersion: body.expectedStateVersion,
+      reasonCode: body.reasonCode
+    });
+    const licence = await db.prepare(
+      "SELECT merchant_id FROM ocde_licences WHERE id = ? LIMIT 1"
+    ).bind(licenceId).first<{ merchant_id: string }>();
+    await audit(db, session.id, licence?.merchant_id ?? null, null, null,
+      "LICENCE_REVOKED", "SUCCESS", { reasonCode: String(body.reasonCode ?? "") });
+    return json({ ok: true, ...revoked });
+  }
+
   if (parts[0] === "merchants" && parts.length === 1 && method === "GET") {
     if (session.role !== "PLATFORM_ADMIN") {
       return fail("Daftar tenant hanya tersedia untuk administrator platform.", 404);
@@ -2238,6 +2315,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     return await handle(context.request, context.env);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
+    if (error instanceof LicenceIssuanceError) return fail(error.message, error.status);
     if (message.includes("OCDE_AUTHORITY_CONFLICT")) {
       return fail("Inventory Authority sudah ditetapkan oleh tindakan Owner lain. Muat ulang status toko.", 409);
     }
