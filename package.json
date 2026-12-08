@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test:ocde-auth": "node --experimental-strip-types --test tests/ocde-admin-rbac.test.mjs tests/ocde-enrollment.test.mjs tests/ocde-credential-lifecycle.test.mjs",
+    "test:ocde-auth": "node --experimental-strip-types --test tests/ocde-admin-rbac.test.mjs tests/ocde-enrollment.test.mjs",
     "check:site": "npm run test:ocde-auth && node scripts/validate-site.mjs && node scripts/check-text-contrast.mjs"
   },
   "dependencies": {

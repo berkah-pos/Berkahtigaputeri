@@ -1,11 +1,4 @@
 import { canAccessMerchantAction } from "./authorization.mjs";
-import {
-  createDeviceCredentialClaims,
-  createRevocationStatementClaims,
-  createTrustSnapshotClaims,
-  effectiveDeviceStatus,
-  signEs256Jws
-} from "./credential-lifecycle.mjs";
 
 interface D1Result<T = unknown> {
   success: boolean;
@@ -43,9 +36,6 @@ interface DeviceRow {
   public_key_spki_b64: string;
   public_key_fingerprint_sha256: string;
   authority_epoch: number;
-  suspended_at_epoch_ms?: number | null;
-  credential_serial?: string | null;
-  credential_version?: number;
 }
 const encoder = new TextEncoder();
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -228,20 +218,13 @@ async function audit(
   storeId: string | null,
   deviceId: string | null,
   action: string,
-  outcome: "SUCCESS" | "DENIED" | "FAILURE",
-  details: Record<string, unknown> = {},
-  createdAtEpochMillis = Date.now()
-): Promise<string> {
-  const eventId = crypto.randomUUID();
+  outcome: "SUCCESS" | "DENIED" | "FAILURE"
+): Promise<void> {
   await db.prepare(`
     INSERT INTO ocde_admin_audit_events
       (id, actor_admin_id, merchant_id, store_id, subject_device_id, action, outcome, correlation_id, details_json, created_at_epoch_ms)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(
-    eventId, actorId, merchantId, storeId, deviceId, action, outcome,
-    crypto.randomUUID(), JSON.stringify(details), createdAtEpochMillis
-  ).run();
-  return eventId;
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)
+  `).bind(crypto.randomUUID(), actorId, merchantId, storeId, deviceId, action, outcome, crypto.randomUUID(), Date.now()).run();
 }
 function derEcdsaToRaw(signature: Uint8Array): Uint8Array {
   // Android JCA emits ASN.1 DER; WebCrypto ECDSA verification expects fixed-width r||s.
@@ -283,143 +266,41 @@ async function verifyDeviceProof(
     return false;
   }
 }
-async function issueDeviceCredential(
-  env: Env,
-  device: DeviceRow,
-  serial: string,
-  challengeId: string,
-  nonce: string
-): Promise<string> {
+async function issueDeviceCredential(env: Env, device: DeviceRow, keyId: string): Promise<string> {
   if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
     throw new Error("Issuer signing key belum dikonfigurasi.");
   }
+  const jwk = JSON.parse(env.OCDE_ISSUER_PRIVATE_JWK_JSON) as JsonWebKey;
+  const privateKey = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+  );
   const now = Math.floor(Date.now() / 1000);
-  const claims = await createDeviceCredentialClaims({
-    device,
-    serial,
-    challengeId,
-    nonceHash: await sha256Url(nonce),
-    nowSeconds: now,
-    credentialVersion: device.credential_version ?? 0
-  });
-  return signEs256Jws({
-    privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-    keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
-    typ: "JWT",
-    claims
-  });
-}
-
-async function issueTrustSnapshot(
-  env: Env,
-  db: D1Database,
-  requester: DeviceRow,
-  challengeId: string,
-  nonce: string
-): Promise<string | null> {
-  if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) return null;
-  const store = await db.prepare(`
-    SELECT id, merchant_id, authority_device_id, authority_epoch, trust_version
-    FROM ocde_stores WHERE id = ? AND merchant_id = ? LIMIT 1
-  `).bind(requester.store_id, requester.merchant_id)
-    .first<{ id: string; merchant_id: string; authority_device_id: string | null; authority_epoch: number; trust_version: number }>();
-  if (!store) throw new Error("Store trust scope is unavailable.");
-  const rows = await db.prepare(`
-    SELECT id, merchant_id, store_id, installation_id, status, device_role,
-           authority_epoch, public_key_fingerprint_sha256, credential_serial,
-           credential_version, suspended_at_epoch_ms
-    FROM ocde_devices
-    WHERE store_id = ? AND merchant_id = ?
-      AND status IN ('APPROVED', 'REVOKED')
-    ORDER BY id ASC LIMIT 129
-  `).bind(requester.store_id, requester.merchant_id).all<Record<string, unknown>>();
-  const devices = rows.results ?? [];
-  const events = await db.prepare(`
-    SELECT id, subject_device_id, action, details_json, created_at_epoch_ms
-    FROM ocde_admin_audit_events
-    WHERE merchant_id = ? AND store_id = ? AND outcome = 'SUCCESS'
-      AND action IN ('DEVICE_SUSPENDED', 'DEVICE_RESUMED', 'DEVICE_REVOKED')
-    ORDER BY created_at_epoch_ms DESC, id DESC
-    LIMIT 512
-  `).bind(requester.merchant_id, requester.store_id).all<{
-    id: string; subject_device_id: string | null; action: string;
-    details_json: string; created_at_epoch_ms: number;
-  }>();
-  const latestLifecycleEvent = new Map<string, (typeof events.results extends Array<infer T> ? T : never)>();
-  for (const event of events.results ?? []) {
-    if (event.subject_device_id && !latestLifecycleEvent.has(event.subject_device_id)) {
-      latestLifecycleEvent.set(event.subject_device_id, event);
-    }
-  }
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const revocationStatements: string[] = [];
-  for (const device of devices) {
-    const status = effectiveDeviceStatus(device);
-    if (status !== "SUSPENDED" && status !== "REVOKED") continue;
-    const event = latestLifecycleEvent.get(String(device.id));
-    const expectedAction = status === "REVOKED" ? "DEVICE_REVOKED" : "DEVICE_SUSPENDED";
-    if (!event || event.action !== expectedAction) {
-      throw new Error("A suspended/revoked device is missing its canonical Owner lifecycle audit event.");
-    }
-    let details: Record<string, unknown>;
-    try {
-      details = JSON.parse(event.details_json) as Record<string, unknown>;
-    } catch {
-      throw new Error("A revocation audit event has malformed canonical details.");
-    }
-    const reasonCode = status === "REVOKED"
-      ? "OWNER_REVOKED_TERMINAL"
-      : "OWNER_SUSPENDED_TERMINAL";
-    const effectiveAtEpochMillis = Number(details.effectiveAtEpochMillis ?? event.created_at_epoch_ms);
-    const revocationVersion = Number(details.revocationVersion);
-    if (details.reasonCode !== reasonCode ||
-        details.credentialSerial !== device.credential_serial ||
-        details.deviceKeySha256 !== device.public_key_fingerprint_sha256 ||
-        details.installationId !== device.installation_id ||
-        !Number.isSafeInteger(revocationVersion) || revocationVersion < 1 ||
-        revocationVersion > store.trust_version ||
-        !Number.isSafeInteger(effectiveAtEpochMillis) || effectiveAtEpochMillis < 0) {
-      throw new Error("A revocation audit event does not match the current device credential binding.");
-    }
-    const statementClaims = createRevocationStatementClaims({
-      device: device as DeviceRow,
-      store,
-      statementId: event.id,
-      reasonCode,
-      revocationVersion,
-      credentialAuthorityEpoch: Number(details.credentialAuthorityEpoch),
-      effectiveAtEpochMillis,
-      nowSeconds
-    });
-    revocationStatements.push(await signEs256Jws({
-      privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-      keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
-      typ: "ocde-revocation-statement+jwt",
-      claims: statementClaims
-    }));
-  }
-  const claims = createTrustSnapshotClaims({
-    requester,
-    store,
-    devices,
-    challengeId,
-    nonceHash: await sha256Url(nonce),
-    nowSeconds,
-    revocationStatements
-  });
-  return signEs256Jws({
-    privateJwkJson: env.OCDE_ISSUER_PRIVATE_JWK_JSON,
-    keyId: env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1",
-    typ: "ocde-trust-snapshot+jwt",
-    claims
-  });
+  const header = base64Url(encoder.encode(JSON.stringify({ alg: "ES256", typ: "JWT", kid: keyId })));
+  const payload = base64Url(encoder.encode(JSON.stringify({
+    iss: "https://berkahtigaputeri.co.id",
+    sub: device.id,
+    merchant_id: device.merchant_id,
+    store_id: device.store_id,
+    device_role: device.device_role,
+    authority_epoch: device.authority_epoch,
+    device_key_sha256: device.public_key_fingerprint_sha256,
+    installation_id: device.installation_id,
+    protocol_version: 1,
+    iat: now,
+    exp: now + 60 * 60 * 24 * 30
+  })));
+  const input = `${header}.${payload}`;
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, privateKey, encoder.encode(input)
+  ));
+  return `${input}.${base64Url(signature)}`;
 }
 function publicDevice(row: Record<string, unknown>): Record<string, unknown> {
   return {
     deviceId: row.id,
     displayLabel: row.display_label,
     role: row.device_role,
-    status: effectiveDeviceStatus(row),
+    status: row.status,
     publicKeyFingerprintSuffix: String(row.public_key_fingerprint_sha256 ?? "").slice(-12),
     protocolVersion: row.protocol_version,
     approvedAtEpochMillis: row.approved_at_epoch_ms,
@@ -663,10 +544,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms, purpose, installation_id)
       VALUES (?, ?, ?, ?, ?, 'ENROLLMENT_STATUS', ?)
     `).bind(challengeId, deviceId, await sha256Url(nonce), now, now + CHALLENGE_SECONDS * 1000, installationId).run();
-    return json({
-      ok: true, challengeId, nonce, issuedAtEpochMillis: now,
-      expiresAtEpochMillis: now + CHALLENGE_SECONDS * 1000
-    });
+    return json({ ok: true, challengeId, nonce, expiresAtEpochMillis: now + CHALLENGE_SECONDS * 1000 });
   }
 
   if (parts[0] === "device" && parts[1] === "enrollment" && parts[2] === "status" && method === "POST") {
@@ -679,8 +557,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const challenge = await db.prepare(`
       SELECT c.nonce_hash, c.expires_at_epoch_ms, c.consumed_at_epoch_ms, c.installation_id,
              d.id, d.merchant_id, d.store_id, d.installation_id AS device_installation_id,
-             d.display_label, d.device_role, d.status, d.public_key_spki_b64, d.authority_epoch,
-             d.suspended_at_epoch_ms, d.credential_serial, d.credential_version
+             d.display_label, d.device_role, d.status, d.public_key_spki_b64, d.authority_epoch
       FROM ocde_device_challenges c JOIN ocde_devices d ON d.id = c.device_id
       WHERE c.id = ? AND c.device_id = ? AND c.purpose = 'ENROLLMENT_STATUS'
       LIMIT 1
@@ -689,7 +566,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
       installation_id: string; id: string; merchant_id: string; store_id: string;
       device_installation_id: string; display_label: string; device_role: string; status: string;
       public_key_spki_b64: string; authority_epoch: number;
-      suspended_at_epoch_ms: number | null; credential_serial: string | null; credential_version: number;
     }>();
     const now = Date.now();
     if (!challenge || challenge.installation_id !== installationId ||
@@ -708,23 +584,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
     if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge status sudah digunakan.", 409);
-    const requester = {
-      id: challenge.id,
-      merchant_id: challenge.merchant_id,
-      store_id: challenge.store_id,
-      installation_id: challenge.device_installation_id,
-      device_role: challenge.device_role,
-      status: challenge.status,
-      public_key_spki_b64: challenge.public_key_spki_b64,
-      public_key_fingerprint_sha256: "",
-      authority_epoch: challenge.authority_epoch,
-      suspended_at_epoch_ms: challenge.suspended_at_epoch_ms,
-      credential_serial: challenge.credential_serial,
-      credential_version: challenge.credential_version
-    } as DeviceRow;
-    const trustSnapshotJws = await issueTrustSnapshot(env, db, requester, challengeId, nonce);
-    const status = challenge.status === "DENIED" ? "REJECTED" :
-      effectiveDeviceStatus({ status: challenge.status, suspended_at_epoch_ms: challenge.suspended_at_epoch_ms });
+    const status = challenge.status === "DENIED" ? "REJECTED" : challenge.status;
     return json({
       ok: true,
       deviceId,
@@ -734,8 +594,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       displayLabel: challenge.display_label,
       role: challenge.device_role,
       status,
-      authorityEpoch: challenge.authority_epoch,
-      ...(trustSnapshotJws ? { trustSnapshotJws } : {})
+      authorityEpoch: challenge.authority_epoch
     });
   }
 
@@ -744,9 +603,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const deviceId = stringField(body, "deviceId", 8, 128);
     const installationId = stringField(body, "installationId", 8, 128);
     if (!validOpaqueId(deviceId) || !validOpaqueId(installationId)) return fail("Identitas perangkat tidak valid.");
-    const device = await db.prepare("SELECT id, status, suspended_at_epoch_ms FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
-      .bind(deviceId, installationId).first<{ id: string; status: string; suspended_at_epoch_ms: number | null }>();
-    if (!device || effectiveDeviceStatus(device) !== "APPROVED") {
+    const device = await db.prepare("SELECT id, status FROM ocde_devices WHERE id = ? AND installation_id = ? LIMIT 1")
+      .bind(deviceId, installationId).first<{ id: string; status: string }>();
+    if (!device || device.status !== "APPROVED") {
       return fail("Perangkat belum disetujui Owner atau tidak aktif.", 403);
     }
     const challengeId = crypto.randomUUID();
@@ -757,10 +616,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         (id, device_id, nonce_hash, created_at_epoch_ms, expires_at_epoch_ms, purpose, installation_id)
       VALUES (?, ?, ?, ?, ?, 'CREDENTIAL', ?)
     `).bind(challengeId, deviceId, await sha256Url(nonce), now, now + CHALLENGE_SECONDS * 1000, installationId).run();
-    return json({
-      ok: true, challengeId, nonce, issuedAtEpochMillis: now,
-      expiresAtEpochMillis: now + CHALLENGE_SECONDS * 1000
-    });
+    return json({ ok: true, challengeId, nonce, expiresAtEpochMillis: now + CHALLENGE_SECONDS * 1000 });
   }
 
   if (parts[0] === "device" && parts[1] === "credential" && method === "POST") {
@@ -779,7 +635,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       nonce_hash: string; expires_at_epoch_ms: number; consumed_at_epoch_ms: number | null;
       installation_id: string; purpose: string;
     }>();
-    if (!device || !challenge || effectiveDeviceStatus(device) !== "APPROVED" || challenge.purpose !== "CREDENTIAL" ||
+    if (!device || !challenge || device.status !== "APPROVED" || challenge.purpose !== "CREDENTIAL" ||
       challenge.installation_id !== installationId || challenge.consumed_at_epoch_ms !== null ||
       challenge.expires_at_epoch_ms <= Date.now() ||
       !constantTimeEqual(await sha256Url(nonce), challenge.nonce_hash)) {
@@ -789,9 +645,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!(await verifyDeviceProof(device.public_key_spki_b64, credentialMessage, signature))) {
       return fail("Tanda tangan perangkat tidak valid.", 403);
     }
-    if (!env.OCDE_ISSUER_PRIVATE_JWK_JSON) {
-      return fail("Issuer signing key belum dikonfigurasi. Credential tidak dirotasi.", 503);
-    }
     const now = Date.now();
     const consumed = await db.prepare(`
       UPDATE ocde_device_challenges SET consumed_at_epoch_ms = ?
@@ -799,45 +652,37 @@ async function handle(request: Request, env: Env): Promise<Response> {
         AND consumed_at_epoch_ms IS NULL AND expires_at_epoch_ms > ?
     `).bind(now, challengeId, deviceId, now).run();
     if ((consumed.meta?.changes ?? 0) !== 1) return fail("Challenge credential sudah digunakan.", 409);
-
-    const serial = randomToken(24);
-    const nextCredentialVersion = (device.credential_version ?? 0) + 1;
-    const candidateDevice: DeviceRow = {
-      ...device,
-      credential_serial: serial,
-      credential_version: nextCredentialVersion
-    };
     const keyId = env.OCDE_ISSUER_KEY_ID ?? "ocde-issuer-1";
     let credential: string;
     try {
-      credential = await issueDeviceCredential(env, candidateDevice, serial, challengeId, nonce);
+      credential = await issueDeviceCredential(env, device, keyId);
     } catch {
-      return fail("Credential tidak dapat ditandatangani. Credential aktif sebelumnya tidak diubah.", 503);
+      return fail("Issuer signing key belum dikonfigurasi. Coba kembali setelah control plane siap.", 503);
     }
-
     const saved = await db.prepare(`
-      UPDATE ocde_devices
-      SET credential_serial = ?, credential_version = ?, credential_jws = ?,
-          credential_key_id = ?, updated_at_epoch_ms = ?
+      UPDATE ocde_devices SET credential_jws = ?, credential_key_id = ?, updated_at_epoch_ms = ?
       WHERE id = ? AND installation_id = ? AND status = 'APPROVED'
-        AND suspended_at_epoch_ms IS NULL AND credential_version = ?
-    `).bind(
-      serial, nextCredentialVersion, credential, keyId, now,
-      deviceId, installationId, device.credential_version ?? 0
-    ).run();
-    if ((saved.meta?.changes ?? 0) !== 1) {
-      return fail("Credential berubah oleh proses lain. Ambil challenge baru untuk rotasi.", 409);
-    }
-
-    const trustSnapshotJws = await issueTrustSnapshot(env, db, candidateDevice, challengeId, nonce);
+    `).bind(credential, keyId, now, deviceId, installationId).run();
+    if ((saved.meta?.changes ?? 0) !== 1) return fail("Perangkat berubah status sebelum credential diterbitkan.", 409);
+    const trust = await db.prepare(`
+      SELECT id, device_role, public_key_spki_b64, public_key_fingerprint_sha256, protocol_version, authority_epoch
+      FROM ocde_devices
+      WHERE store_id = ? AND merchant_id = ? AND status = 'APPROVED'
+      ORDER BY id ASC
+    `).bind(device.store_id, device.merchant_id).all<Record<string, unknown>>();
     return json({
       ok: true,
       credentialJws: credential,
       credentialKeyId: keyId,
-      credentialSerial: serial,
-      credentialVersion: nextCredentialVersion,
-      deviceKeySha256: candidateDevice.public_key_fingerprint_sha256,
-      trustSnapshotJws
+      deviceKeySha256: device.public_key_fingerprint_sha256,
+      trustBundle: (trust.results ?? []).map((entry) => ({
+        deviceId: entry.id,
+        role: entry.device_role,
+        publicKeySpkiBase64Url: entry.public_key_spki_b64,
+        publicKeyFingerprint: entry.public_key_fingerprint_sha256,
+        protocolVersion: entry.protocol_version,
+        authorityEpoch: entry.authority_epoch
+      }))
     });
   }
  
@@ -928,9 +773,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const reader = await requireMerchantAccess(request, env, store.merchant_id, "READ_STATUS", false);
     if (!reader) return fail("Toko tidak ditemukan atau Anda tidak memiliki akses.", 404);
     const rows = await db.prepare(`
-      SELECT id, display_label, device_role, status, suspended_at_epoch_ms,
-             public_key_fingerprint_sha256, protocol_version, claimed_at_epoch_ms,
-             approved_at_epoch_ms, revoked_at_epoch_ms
+      SELECT id, display_label, device_role, status, public_key_fingerprint_sha256,
+             protocol_version, claimed_at_epoch_ms, approved_at_epoch_ms, revoked_at_epoch_ms
       FROM ocde_devices WHERE store_id = ? ORDER BY created_at_epoch_ms DESC
     `).bind(store.id).all<Record<string, unknown>>();
     return json({ ok: true, devices: (rows.results ?? []).map(publicDevice) });
@@ -1031,97 +875,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
       await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_DENIED", "SUCCESS");
       return json({ ok: true, deviceId, status: "DENIED" });
     }
-    if (action === "suspend") {
-      if (effectiveDeviceStatus(device) !== "APPROVED") {
-        return fail("Hanya perangkat approved yang dapat ditangguhkan.", 409);
-      }
-      const store = await db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
-        .bind(device.store_id).first<{ authority_device_id: string | null }>();
-      if (store?.authority_device_id === deviceId) {
-        return fail("Lakukan authority handover sebelum menangguhkan Inventory Authority.", 409);
-      }
-      const suspended = await db.prepare(`
-        UPDATE ocde_devices
-        SET suspended_at_epoch_ms = ?, suspended_by_admin_id = ?, credential_jws = NULL,
-            updated_at_epoch_ms = ?
-        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
-          AND suspended_at_epoch_ms IS NULL
-      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
-      if ((suspended.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      const trustState = await db.prepare(
-        "SELECT authority_epoch, trust_version FROM ocde_stores WHERE id = ? AND merchant_id = ?"
-      ).bind(device.store_id, device.merchant_id)
-        .first<{ authority_epoch: number; trust_version: number }>();
-      if (!trustState) throw new Error("Store revocation version is unavailable.");
-      await audit(
-        db, owner.id, device.merchant_id, device.store_id, deviceId,
-        "DEVICE_SUSPENDED", "SUCCESS",
-        {
-          reasonCode: "OWNER_SUSPENDED_TERMINAL",
-          revocationVersion: trustState.trust_version,
-          authorityEpoch: trustState.authority_epoch,
-          credentialSerial: device.credential_serial,
-          credentialAuthorityEpoch: device.authority_epoch,
-          deviceKeySha256: device.public_key_fingerprint_sha256,
-          installationId: device.installation_id,
-          effectiveAtEpochMillis: now
-        },
-        now
-      );
-      return json({ ok: true, deviceId, status: "SUSPENDED" });
-    }
-    if (action === "resume") {
-      if (effectiveDeviceStatus(device) !== "SUSPENDED") {
-        return fail("Perangkat tidak sedang ditangguhkan.", 409);
-      }
-      const resumed = await db.prepare(`
-        UPDATE ocde_devices
-        SET suspended_at_epoch_ms = NULL, suspended_by_admin_id = NULL,
-            credential_jws = NULL, credential_key_id = NULL, credential_serial = NULL,
-            updated_at_epoch_ms = ?
-        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
-          AND suspended_at_epoch_ms IS NOT NULL
-      `).bind(now, deviceId, device.merchant_id, device.store_id).run();
-      if ((resumed.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_RESUMED", "SUCCESS");
-      return json({ ok: true, deviceId, status: "APPROVED", credentialRotationRequired: true });
-    }
     if (action === "revoke") {
-      if (!["APPROVED", "SUSPENDED"].includes(effectiveDeviceStatus(device))) {
-        return fail("Hanya perangkat approved atau suspended yang dapat dicabut.", 409);
-      }
+      if (device.status !== "APPROVED") return fail("Hanya perangkat approved yang dapat dicabut.", 409);
       const store = await db.prepare("SELECT authority_device_id FROM ocde_stores WHERE id = ?")
         .bind(device.store_id).first<{ authority_device_id: string | null }>();
       if (store?.authority_device_id === deviceId) {
         return fail("Lakukan authority handover sebelum mencabut perangkat Inventory Authority.", 409);
       }
-      const revoked = await db.prepare(`
-        UPDATE ocde_devices
-        SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?,
-            credential_jws = NULL, updated_at_epoch_ms = ?
-        WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'
-      `).bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
+      const revoked = await db.prepare("UPDATE ocde_devices SET status = 'REVOKED', revoked_at_epoch_ms = ?, revoked_by_admin_id = ?, updated_at_epoch_ms = ? WHERE id = ? AND merchant_id = ? AND store_id = ? AND status = 'APPROVED'")
+        .bind(now, owner.id, now, deviceId, device.merchant_id, device.store_id).run();
       if ((revoked.meta?.changes ?? 0) !== 1) return fail("Status perangkat berubah. Muat ulang daftar perangkat.", 409);
-      const trustState = await db.prepare(
-        "SELECT authority_epoch, trust_version FROM ocde_stores WHERE id = ? AND merchant_id = ?"
-      ).bind(device.store_id, device.merchant_id)
-        .first<{ authority_epoch: number; trust_version: number }>();
-      if (!trustState) throw new Error("Store revocation version is unavailable.");
-      await audit(
-        db, owner.id, device.merchant_id, device.store_id, deviceId,
-        "DEVICE_REVOKED", "SUCCESS",
-        {
-          reasonCode: "OWNER_REVOKED_TERMINAL",
-          revocationVersion: trustState.trust_version,
-          authorityEpoch: trustState.authority_epoch,
-          credentialSerial: device.credential_serial,
-          credentialAuthorityEpoch: device.authority_epoch,
-          deviceKeySha256: device.public_key_fingerprint_sha256,
-          installationId: device.installation_id,
-          effectiveAtEpochMillis: now
-        },
-        now
-      );
+      await audit(db, owner.id, device.merchant_id, device.store_id, deviceId, "DEVICE_REVOKED", "SUCCESS");
       return json({ ok: true, deviceId, status: "REVOKED" });
     }
   }
