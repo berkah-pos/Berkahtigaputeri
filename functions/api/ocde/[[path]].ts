@@ -574,6 +574,8 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
   let migration0008Ready = false;
   let migration0009Ready = false;
   let migration0010Ready = false;
+  let migration0011Ready = false;
+  let migration0012Ready = false;
 
   if (privateJwkConfigured) {
     try {
@@ -609,7 +611,7 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
         env.DB.prepare("PRAGMA table_info(ocde_admin_audit_events)").all<{ name: string }>(),
         env.DB.prepare("PRAGMA table_info(ocde_device_key_rotations)").all<{ name: string }>(),
         env.DB.prepare(
-          "SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger')"
+          "SELECT name FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')"
         ).all<{ name: string }>()
       ]);
       const has = (rows: { results?: Array<{ name: string }> }, names: string[]) => {
@@ -652,17 +654,30 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
         "ocde_store_authority_handover_guard",
         "ocde_store_authority_handover_apply"
       ].every((name) => objects.has(name));
+      migration0011Ready = [
+        "ocde_licences", "ocde_licence_store_grants", "ocde_licence_store_scopes",
+        "ocde_licence_installations", "ocde_licence_audit_events",
+        "ocde_licence_state_transition_guard"
+      ].every((name) => objects.has(name));
+      migration0012Ready = [
+        "ocde_activation_challenges", "ocde_activation_rate_limits",
+        "index_ocde_activation_one_issued_per_licence",
+        "ocde_activation_challenge_state_guard"
+      ].every((name) => objects.has(name));
     } catch {
       migration0006Ready = false;
       migration0007Ready = false;
       migration0008Ready = false;
       migration0009Ready = false;
       migration0010Ready = false;
+      migration0011Ready = false;
+      migration0012Ready = false;
     }
   }
 
   const ready = databaseBindingConfigured && migration0006Ready && migration0007Ready && migration0008Ready &&
-    migration0009Ready && migration0010Ready && privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
+    migration0009Ready && migration0010Ready && migration0011Ready && migration0012Ready &&
+    privateJwkConfigured && issuerSignerUsable && publicJwkConfigured &&
     issuerKeyPairMatches && issuerKeyIdConfigured;
   return json({
     ok: ready,
@@ -675,6 +690,8 @@ async function controlPlaneHealth(env: Env): Promise<Response> {
       migration0008Ready,
       migration0009Ready,
       migration0010Ready,
+      migration0011Ready,
+      migration0012Ready,
       privateSigningKeyConfigured: privateJwkConfigured,
       issuerPublicKeyConfigured: publicJwkConfigured,
       issuerSignerUsable,
