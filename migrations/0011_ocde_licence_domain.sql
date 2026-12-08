@@ -161,7 +161,6 @@ CREATE TABLE IF NOT EXISTS ocde_licence_audit_events (
     CHECK (resulting_status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED', 'EXPIRED')),
   expected_state_version INTEGER NOT NULL CHECK (expected_state_version >= 0),
   resulting_state_version INTEGER NOT NULL CHECK (resulting_state_version >= 1),
-  CHECK (resulting_state_version = expected_state_version + 1),
   idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 16 AND 128),
   request_fingerprint_sha256 TEXT NOT NULL
     CHECK (
@@ -170,6 +169,7 @@ CREATE TABLE IF NOT EXISTS ocde_licence_audit_events (
     ),
   reason_code TEXT,
   created_at_epoch_ms INTEGER NOT NULL CHECK (created_at_epoch_ms > 0),
+  CHECK (resulting_state_version = expected_state_version + 1),
   UNIQUE (licence_id, idempotency_key),
   UNIQUE (licence_id, expected_state_version, resulting_state_version)
 );
