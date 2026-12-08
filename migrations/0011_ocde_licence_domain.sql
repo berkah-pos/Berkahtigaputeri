@@ -161,6 +161,7 @@ CREATE TABLE IF NOT EXISTS ocde_licence_audit_events (
     CHECK (resulting_status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED', 'EXPIRED')),
   expected_state_version INTEGER NOT NULL CHECK (expected_state_version >= 0),
   resulting_state_version INTEGER NOT NULL CHECK (resulting_state_version >= 1),
+  CHECK (resulting_state_version = expected_state_version + 1),
   idempotency_key TEXT NOT NULL CHECK (length(idempotency_key) BETWEEN 16 AND 128),
   request_fingerprint_sha256 TEXT NOT NULL
     CHECK (
@@ -394,16 +395,16 @@ WHEN (
   )
 ) OR (
   NEW.action = 'ACTIVATE'
-  AND (NEW.actor_type <> 'ADMIN' OR NEW.prior_status <> 'PENDING' OR NEW.resulting_status <> 'ACTIVE')
+  AND (NEW.actor_type <> 'ADMIN' OR NEW.prior_status IS NOT 'PENDING' OR NEW.resulting_status IS NOT 'ACTIVE')
 ) OR (
   NEW.action = 'SUSPEND'
-  AND (NEW.actor_type <> 'ADMIN' OR NEW.prior_status NOT IN ('PENDING', 'ACTIVE') OR NEW.resulting_status <> 'SUSPENDED')
+  AND (NEW.actor_type <> 'ADMIN' OR NEW.prior_status IS NULL OR NEW.prior_status NOT IN ('PENDING', 'ACTIVE') OR NEW.resulting_status IS NOT 'SUSPENDED')
 ) OR (
   NEW.action = 'REVOKE'
-  AND (NEW.actor_type <> 'ADMIN' OR NEW.prior_status NOT IN ('PENDING', 'ACTIVE', 'SUSPENDED') OR NEW.resulting_status <> 'REVOKED')
+  AND (NEW.actor_type <> 'ADMIN' OR NEW.prior_status IS NULL OR NEW.prior_status NOT IN ('PENDING', 'ACTIVE', 'SUSPENDED') OR NEW.resulting_status IS NOT 'REVOKED')
 ) OR (
   NEW.action = 'EXPIRE'
-  AND (NEW.actor_type <> 'SYSTEM' OR NEW.prior_status NOT IN ('PENDING', 'ACTIVE', 'SUSPENDED') OR NEW.resulting_status <> 'EXPIRED')
+  AND (NEW.actor_type <> 'SYSTEM' OR NEW.prior_status IS NULL OR NEW.prior_status NOT IN ('PENDING', 'ACTIVE', 'SUSPENDED') OR NEW.resulting_status IS NOT 'EXPIRED')
 )
 BEGIN
   SELECT RAISE(ABORT, 'OCDE_LICENCE_AUDIT_ACTOR_OR_TRANSITION_INVALID');
