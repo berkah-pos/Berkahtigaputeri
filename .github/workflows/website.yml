@@ -3,8 +3,6 @@ name: Website CI
 on:
   push:
     branches: [main, feat/ocde-phase-08-2-owner-approved-issuance-rotation, feat/ocde-phase-08-3-signed-revocation]
-  pull_request:
-    branches: [main, feat/ocde-phase-08-2-owner-approved-issuance-rotation]
   workflow_dispatch:
 
 permissions:

@@ -58,3 +58,14 @@ test("tenant accounts are routed away from the administrative registry with an a
   assert.match(page, /id="error-announcement"[^>]*role="alert"[^>]*aria-live="assertive"/);
   assert.match(page, /Portal baca stok dan riwayat transaksi belum tersedia/);
 });
+
+
+test("Licence ID controls expose only the two read permissions", () => {
+  assert.match(page, /id="licence-check-form"/);
+  assert.match(page, /id="licence-check-id"/);
+  assert.match(page, /id="issue-licence"/);
+  assert.match(page, /api\("licences\/check"/);
+  assert.match(page, /"READ_INVENTORY"/);
+  assert.match(page, /"READ_TRANSACTIONS"/);
+  assert.doesNotMatch(page, /activationSecret|activationReference|purchaseReference/);
+});
