@@ -1,242 +1,212 @@
-# Prompt 08 — Licence Domain Model and Lifecycle
+# RRTC Prompt 08 — Licence Domain Model and Lifecycle
 
-**Project:** BERKAH POS Remote Read-Through Channel (RRTC)  
-**Stage:** 08 / 43  
+**Scope:** metadata-only domain design and database constraints for the remote read-through channel (RRTC).  
 **Repository:** `berkah-pos/Berkahtigaputeri`  
-**Feature branch:** `feat/ocde-phase-08-licence-domain-p07`  
-**Base:** Prompt 07 branch head `4d02fc9db9492370338cb9c6803439e7f176b12d`  
-**Status:** Domain model and metadata constraints defined. Live D1 migration and production activation are not performed.
+**Branch:** `feat/ocde-phase-08-licence-domain-p07`  
+**Prerequisite:** Prompt 07 tenant-role and exact-scope authorization branch.  
+**Status:** implementation and validation pending final CI evidence. This document does not assert a PASS until those gates have actually completed.
 
-## 1. Decision summary
+## 1. Non-negotiable product boundary
 
-Use an **approval-gated, store-bound licence**, not an automatically shareable bearer code and not a tier-based device package.
+The Android BERKAH POS application remains the offline-first operational system of record. RRTC is a separate, read-only authorization and transport path. This Prompt 08 domain stores licence, store-grant, device-binding and audit metadata only.
 
-- One Licence ID identifies exactly one merchant and one store.
-- A store may have many POS installations, but only one live licence in `PENDING`, `ACTIVE` or `SUSPENDED` state.
-- One licence can bind to many independently approved POS installations.
-- One installation identity can bind to only one licence. Its installation ID, device ID, key fingerprint and store association are immutable.
-- A merchant with multiple stores uses a separate licence for each store. A single purchase reference may cover multiple store licences; it is reference metadata, not an authentication secret.
-- No product tier is defined because no tier matrix has been approved.
-- Every licence uses the fixed `REMOTE_READ_V1` scope profile: exactly `READ_INVENTORY` and `READ_TRANSACTIONS`.
-- Every installation still requires Application Owner approval. An active licence does not automatically approve devices.
-- The existing finite trust-roster ceiling is retained at 128 entries per store. It is a protocol capacity limit, not a sellable product tier or unlimited-device entitlement.
+It MUST NOT receive, upload, synchronize, cache or persist POS operational data, including:
 
-This is the least-privilege interpretation of Option B: all eligible, explicitly approved installations belonging to the one licensed store participate in an on-demand read request. It does not grant a licence access to another store owned by the same merchant.
+- products, categories, product prices or cost data;
+- stock quantities, stock movements or inventory snapshots;
+- transaction headers, transaction lines, receipts or sales history;
+- customers, suppliers, employees, payments or other operational records.
 
-## 2. Separate identity and trust objects
+No API route, website UI, remote relay, Android transport, payment collection, checkout or Cloudflare deployment is implemented by this prompt. The SQL migration is source-controlled only and MUST NOT be applied to Preview or Production D1 without separate explicit authorization.
 
-| Object | Purpose | Must never be treated as |
-|---|---|---|
-| `licence_id` | Immutable formal identifier for the purchase entitlement | Password, bearer token or login |
-| `purchase_reference` | External order/invoice/purchase reference verified by the Application Owner | Payment credential or activation secret |
-| Activation secret/challenge | Separate, high-entropy, one-time activation proof; hash only at rest | Licence ID or reusable password |
-| Merchant/store binding | Defines the one business location covered by the licence | Client-selected authorization |
-| `installation_id` | Opaque Android-generated installation identity | Store or user identity |
-| Installation public-key fingerprint | Binds the approved installation to its Keystore key | Secret or reusable token |
-| Device credential/JWS | Short-lived device authorization, signed by the issuer | Commercial licence |
-| Website account/session | Authenticates Store Owner, Store Manager or Application Owner | Licence or installation identity |
-| Licence entitlement version | Identifies the current commercial grant/renewal generation | Device credential version |
-| Licence state version | Optimistic concurrency counter for lifecycle transitions | Entitlement version |
+## 2. Authorized human capabilities
 
-Formal Licence IDs use `BTP-LIC-` plus an uppercase UUIDv4. The identifier is random and immutable but intentionally not secret. Knowing or guessing it grants no access.
-
-## 3. Store and installation cardinality
-
-| Relationship | Rule |
-|---|---|
-| Merchant → stores | One merchant may have multiple stores (existing registry model) |
-| Store → live licence | Exactly zero or one live licence |
-| Licence → store | Exactly one store |
-| Licence → installations | One-to-many |
-| Installation → licence binding | Exactly one immutable binding for its installation identity |
-| Store → approved installation roster | At most 128 roster entries under the current trust protocol |
-| Purchase reference → licences | One purchase reference may identify more than one licence unit/store on a multi-store purchase |
-
-A store licence is live while `PENDING`, `ACTIVE` or `SUSPENDED`. An `EXPIRED` or `REVOKED` record is retained as history and does not prevent a separately issued later licence. The partial unique index prevents concurrent pending/active/suspended entitlements for the same store.
-
-The website read-through target set is formed only from installation bindings that match the licence's merchant/store, have status `ACTIVE`, and still match an `APPROVED`, non-suspended device and its registered key fingerprint. An existing approved OCDE device without a licence binding is not eligible until the Application Owner explicitly binds it. No automatic adoption of old devices occurs.
-
-## 4. Finite installation allowance
-
-The current website source declares `MAX_TRUSTED_DEVICES = 128`. Its signed trust-snapshot query selects device rows in `APPROVED` or `REVOKED` state and reads up to 129 rows; the snapshot builder rejects a roster larger than 128.
-
-The licence model therefore sets `activation_limit = 128` and counts installation roster entries, including revoked bindings. This choice is deliberately conservative:
-
-- No tier or paid per-device allowance is invented.
-- All approved installations in the licensed store are eligible, but no store may exceed the existing 128-entry trust-roster capacity.
-- A revoked installation remains in the roster for revocation evidence and continues to consume a roster entry.
-- Revocation does **not** silently release a slot. A future capacity/retention redesign would need a separately reviewed way to preserve signed revocation evidence while reducing the trust snapshot roster.
-- Database triggers recheck the limit during installation binding and device approval. Two approvals racing for the final slot cannot both succeed.
-- If a store already exceeds the limit, the new licence binding fails closed; the system must not omit devices or issue an incomplete trust snapshot.
-
-This does not claim that 128 is an approved commercial tier. It is the current finite protocol ceiling. Increasing it requires a separate capacity, signed-snapshot-size, performance and revocation review.
-
-## 5. Product and scope model
-
-There is deliberately no `product_tier` field. A licence created by this domain is a BERKAH POS Remote Read entitlement with a single fixed scope profile:
+The only tenant data-read scopes are:
 
 - `READ_INVENTORY`
 - `READ_TRANSACTIONS`
 
-No tier can add dashboard summaries, profit, purchases, suppliers, customer records, employee information, expenses, settings, backup, export, device administration, screen viewing or remote control. No tier can remove or rename the two approved read scopes in this version.
+Store Owner and Store Manager cannot receive any other operational or administrative capability through this licence model. The domain rejects unknown scopes, including dashboard/admin access, profit, purchases, suppliers, customer records, employee information, expenses, settings, backups, export, device administration, screen viewing or remote control.
 
-Application Owner retains licence issuance, activation approval, suspension, reinstatement, renewal and revocation authority. Store Owner and Store Manager retain their own account/session and exactly one tenant membership; they can request only the two read scopes for their licensed store(s). They cannot administer licence, installation, device, key, trust or Authority state.
+A per-store grant records the exact one or both read scopes that the Application Owner explicitly assigned. This is an entitlement configuration field, not an expansion of the allowed scope vocabulary. A missing scope row means that scope is denied. A grant with no scope rows cannot admit an installation binding and cannot authorize a read.
 
-## 6. Licence term and purchase reference
+Only an authenticated active `PLATFORM_ADMIN` (the existing website role representing the Application Owner) may issue a licence, create a store grant, grant a scope, activate/suspend/revoke a licence, expire it through the system lifecycle, or approve an installation binding. Store Owner and Store Manager are never licence or device administrators.
 
-The domain supports two explicit term modes because purchase-term duration has not been supplied:
+The read eligibility helper additionally requires an `OWNER` account, an `OWNER` or `MANAGER` membership, exactly one tenant membership, a matching merchant, one explicit store grant, the requested granted scope, an active licence, an active installation binding, and the exact approved device/installation/key-fingerprint match. Every mismatch fails closed.
 
-| Term mode | Required representation | Lifecycle |
+## 3. Identity separation
+
+| Object | Meaning | It is not |
 |---|---|---|
-| `PERPETUAL` | `expires_at_epoch_ms = NULL` | No scheduled expiry; still suspendable/revocable |
-| `FIXED_TERM` | Explicit positive `expires_at_epoch_ms` | Access is denied at/after expiry; renewal requires a new verified purchase reference and owner action |
+| Formal `licence_id` | Immutable opaque identifier with `BTP-LIC-` prefix and UUIDv4-shaped suffix | Password, bearer token, login credential or activation proof |
+| `purchase_reference` | External order/invoice/purchase reference metadata | Proof of payment by itself, a payment credential or an activation secret |
+| Activation secret/challenge | Separate high-entropy, short-lived, one-time proof handled by later activation work | Licence ID or reusable password |
+| Merchant and store grant | Explicit tenant/store coverage and read-scope entitlement | A global right to every store owned by the merchant |
+| `installation_id` | Android-generated installation identity | Person, account or store identity |
+| Installation public-key fingerprint | Immutable link to the approved Android Keystore public key | A private key or secret |
+| Device credential/JWS | Short-lived cryptographic device authorization | Commercial entitlement or user session |
+| Website account/session | Human authentication | Licence ID or device identity |
+| Licence `state_version` | Compare-and-swap lifecycle concurrency version | Device credential version or commercial term |
 
-There is no implicit 30-day, 1-year or subscription term. The Application Owner must record the expiry that is actually supported by the purchase terms. A pending activation deadline is a separate optional timestamp; it is not guessed by the domain.
+Knowing a Licence ID, purchase reference, merchant ID, store ID, installation ID or public-key fingerprint MUST NOT grant read access. The later activation prompt must use a separate high-entropy one-time activation challenge and proof-of-possession from the installation's key. No private key is sent to or stored by the website.
 
-`purchase_reference` is a reference to an external purchase record. It is not globally unique because a single order can contain multiple store licences. Duplicate issuance is controlled by an idempotency key and a server-computed request fingerprint, not by assuming one order equals one licence. This stage does not add checkout, billing, payment collection or payment-provider integration.
+## 4. Merchant, store and purchase cardinality
 
-## 7. State machine
+The schema uses the existing merchant as the legal tenant boundary and models store coverage through explicit rows in `ocde_licence_store_grants`.
 
-The persisted states are exactly:
+- One licence is associated with one merchant.
+- A licence may have one or more explicitly named store grants under that merchant.
+- A merchant's other stores do not inherit access; an unlisted store is not covered.
+- A store may have historical licences. If runtime resolution finds more than one currently active licence covering the same store, it returns `AMBIGUOUS` and denies the read instead of merging entitlements.
+- `purchase_reference` is intentionally not unique. A purchase/order reference may relate to more than one licence record; the database does not assume one purchase equals one store or one licence unit.
+- The source and procedure for verifying purchase evidence are not decided by this prompt. Prompt 09 must define the owner-controlled purchase-binding evidence and process.
+
+This representation deliberately avoids a global merchant-wide permission. Each store, scope and installation must be named and validated independently.
+
+## 5. Commercial policies are explicit inputs, not defaults
+
+The earlier draft incorrectly reused the technical 128-device trust-roster ceiling as a licence activation allowance and hard-coded commercial behavior. That draft is superseded by this model.
+
+### Term and activation deadline
+
+Every licence record must explicitly declare:
+
+- `expiry_policy`: `FIXED_EXPIRY` or `NO_EXPIRY`;
+- `expires_at_epoch_ms`: required for `FIXED_EXPIRY`, null for `NO_EXPIRY`;
+- `activation_deadline_policy`: `FIXED_DEADLINE` or `NO_DEADLINE`;
+- `activation_deadline_at_epoch_ms`: required for `FIXED_DEADLINE`, null for `NO_DEADLINE`.
+
+No 30-day, annual, subscription, perpetual or activation-window duration is inferred by the domain. The Application Owner must supply the actual policy and timestamp justified by the purchase terms. An invalid or incomplete policy is rejected and read authorization fails closed.
+
+No grace period is implemented or promised by Prompt 08. Until an owner-approved grace policy exists, authorization denies access at the exact configured expiry/deadline boundary. This is a fail-closed implementation boundary, not a representation that a commercial grace period has been agreed.
+
+### Installation allowance and counting semantics
+
+Each store grant requires an explicit finite `max_installations_per_store` and an explicit `installation_counting_mode`:
+
+- `ACTIVE_BINDINGS`: only currently active bindings consume the commercial allowance; a revoked binding remains in the audit/provenance history but does not consume this licence allowance.
+- `LIFETIME_BINDINGS`: active and revoked bindings both consume the allowance; replacing a revoked installation requires unused allowance or a new owner-approved entitlement.
+
+There is no default allowance and no sellable product tier inferred by this schema. A missing allowance or counting mode is invalid.
+
+The existing OCDE trust-snapshot implementation has a separate technical maximum of 128 roster entries per store. In this model, 128 is only the upper bound the current protocol can represent. It is NOT a default allowance, NOT a commercial entitlement, and NOT an automatically granted 128-device licence. A store grant must explicitly select a value from 1 through 128. The count mode is independently explicit. The underlying trust roster may also contain revoked device identities; therefore a freed commercial slot does not promise that the technical trust roster has room for another device.
+
+Increasing the protocol ceiling requires a separate review of signed snapshot size, device-query limits, performance, and revocation evidence. It is not changed by this prompt.
+
+## 6. Licence lifecycle
+
+Persisted states are:
 
 `PENDING`, `ACTIVE`, `SUSPENDED`, `REVOKED`, `EXPIRED`.
 
+Supported transitions in this stage:
+
 | Current state | Action | Next state | Required authority/condition |
 |---|---|---|---|
-| PENDING | ACTIVATE | ACTIVE | Application Owner; purchase verified; term and activation deadline valid |
-| PENDING | SUSPEND | SUSPENDED | Application Owner; bounded reason |
-| PENDING | REVOKE | REVOKED | Application Owner; bounded reason |
-| PENDING | EXPIRE | EXPIRED | System; fixed expiry or activation deadline reached |
-| ACTIVE | SUSPEND | SUSPENDED | Application Owner; bounded reason |
-| ACTIVE | REVOKE | REVOKED | Application Owner; bounded reason |
-| ACTIVE | EXPIRE | EXPIRED | System; fixed expiry reached |
-| ACTIVE | RENEW | ACTIVE | Application Owner; verified renewal; expiry extended; entitlement version increments |
-| SUSPENDED | REINSTATE | ACTIVE | Application Owner; entitlement not expired |
-| SUSPENDED | REVOKE | REVOKED | Application Owner; bounded reason |
-| SUSPENDED | EXPIRE | EXPIRED | System; fixed expiry reached |
-| SUSPENDED | RENEW | SUSPENDED | Application Owner; verified renewal; suspension is not silently cleared |
-| EXPIRED | RENEW | ACTIVE | Application Owner; verified renewal; expiry extended; no outstanding suspension |
-| EXPIRED | RENEW | SUSPENDED | Application Owner; verified renewal; prior suspension remains in force |
-| EXPIRED | REVOKE | REVOKED | Application Owner; bounded reason |
-| REVOKED | Any action | — | Permanently terminal; re-purchase requires a new Licence ID |
+| New | ISSUE | PENDING | Active Application Owner; explicit merchant and term policy |
+| PENDING | ACTIVATE | ACTIVE | Application Owner; verified matching purchase evidence; unexpired activation/term policy |
+| PENDING | SUSPEND | SUSPENDED | Application Owner; bounded reason code |
+| PENDING | REVOKE | REVOKED | Application Owner; bounded reason code |
+| PENDING | EXPIRE | EXPIRED | System; configured activation deadline or expiry reached |
+| ACTIVE | SUSPEND | SUSPENDED | Application Owner; bounded reason code |
+| ACTIVE | REVOKE | REVOKED | Application Owner; bounded reason code |
+| ACTIVE | EXPIRE | EXPIRED | System; configured expiry reached |
+| SUSPENDED | REVOKE | REVOKED | Application Owner; bounded reason code |
+| SUSPENDED | EXPIRE | EXPIRED | System; configured expiry reached |
+| REVOKED | Any action | — | Terminal |
+| EXPIRED | Any action | — | Terminal in this stage; no renewal/reinstatement semantics are presumed |
 
-All other transitions fail with a conflict. A suspended licence whose term expires remains access-denied; renewal does not implicitly reinstate it. A revoked licence cannot be renewed or reactivated.
+An expired or revoked licence cannot authorize new reads. Effective expiry is checked at request authorization time; a scheduled job is not required for access denial. A system expiry transition may persist `EXPIRED` and its audit evidence later.
 
-Expiry is enforced at request authorization time by comparing server time to the recorded term. A scheduled job is not required for access denial. The `EXPIRE` event persists the derived state and audit evidence when processed. `REVOKED` takes precedence and remains terminal.
+Renewal, reinstatement, grace, changes to term, and reactivation are deliberately not implemented. Prompt 08 does not choose whether a future renewal reuses an existing Licence ID or issues a new one. That is a separate owner-policy decision and must be resolved before a future prompt implements it.
 
-### Renewal semantics
+## 7. Installation binding
 
-A renewal preserves the formal Licence ID and purchase reference lineage but increments `entitlement_version`. Previous entitlement versions and audit events remain historical; the current expiry is never shortened by renewal. A renewal cannot alter merchant/store binding, allowed scopes or installation identity. No automatic recurring charge or billing action occurs.
+An installation binding is separate from the existing device trust record. A binding may be inserted only when:
 
-### Immutable and mutable fields
+1. the licence is active and not expired;
+2. a store grant explicitly covers the licence, merchant and store;
+3. the store grant contains at least one permitted read scope;
+4. the device already exists and is approved, not suspended;
+5. device merchant/store, Android installation ID and public-key fingerprint exactly match the submitted binding;
+6. an active Application Owner is recorded as approver;
+7. the selected per-store installation allowance is not exhausted under its explicitly selected counting mode.
 
-Immutable: Licence ID, purchase reference, merchant ID, store ID, scope profile, activation limit, original issue time, activation deadline and creating Application Owner.
+The binding's licence, merchant, store, device, installation ID, key fingerprint, approver and approval timestamp are immutable. Revoking a device retires its active licence binding but does not delete the binding or its provenance. The binding retains its own active/revoked state. No old approved device is automatically adopted by a new licence.
 
-Mutable only through a valid, audited state transition: state, state version, term mode/expiry on a verified renewal, entitlement version, lifecycle timestamps, bounded reason codes and updating Application Owner.
+The migration does not replace or rewrite the existing LAN replication protocol, Inventory Authority assignment, device enrollment, key rotation or device revocation machinery.
 
-## 8. Idempotency, uniqueness and concurrency
+## 8. Idempotency, audit and concurrency
 
-1. Every lifecycle command carries an opaque idempotency key and a server-computed SHA-256 request fingerprint.
-2. `UNIQUE(licence_id, idempotency_key)` stores one immutable audit receipt. An exact retry returns the original result. The same key with a different request fingerprint returns HTTP 409.
-3. State-changing SQL uses compare-and-swap: `WHERE id = ? AND status = ? AND state_version = ?`. Exactly one concurrent update may consume a given state version; the loser receives a conflict and performs no mutation.
-4. Every accepted lifecycle transition increments `state_version` by exactly one.
-5. A term renewal increments `entitlement_version` by exactly one as well as `state_version`.
-6. A partial unique index allows only one live licence per store.
-7. Unique device and installation bindings prevent one installation from being associated with multiple licences. Foreign keys and an insertion trigger verify the licence, merchant, store, device, installation and public-key fingerprint agree.
-8. The licence installation insert trigger rechecks the finite 128-entry limit inside the write. A device-approval trigger independently blocks a 129th `APPROVED` or `REVOKED` trust-roster entry. Revocation preserves its row and does not free capacity.
-9. Licence identity and installation-binding identity have database immutability triggers. Revocation is terminal. Audit rows reject UPDATE and DELETE.
-10. Security audit stores only lifecycle metadata: actor, licence ID, action, prior/result state, versions, idempotency key, request fingerprint, bounded reason code and timestamp. It does not store activation secrets, private keys, JWS payloads or POS operational records.
+- Every state-changing lifecycle action has an opaque idempotency key and a server-computed SHA-256 request fingerprint.
+- `UNIQUE(licence_id, idempotency_key)` prevents the same operation key from being applied twice. An exact retry returns the original receipt; reuse with a different fingerprint is a conflict.
+- `state_version` must advance by exactly one for a state transition.
+- A state update requires a matching prior/result state pair, expected/result version pair, action and actor in the immutable audit table.
+- The audit table rejects UPDATE and DELETE.
+- A repeated active licence for the same store is treated as ambiguous by the domain resolver and fails closed; no two licence grants are combined.
+- Store grant, scope and installation identity changes are not performed in place. A revised entitlement requires a separate owner-approved record and explicit migration path.
+- The database stores only bounded control-plane metadata. It does not store activation secrets, private keys, device payloads, signed POS data or any POS operational records.
+
+The API caller must execute the event insert and state update atomically in one D1 transaction and must compute the fingerprint server-side. Prompt 08 supplies the domain rules and SQL guards; it does not add the lifecycle API route.
 
 ## 9. Data dictionary
 
 ### `ocde_licences`
 
-| Field | Meaning |
-|---|---|
-| `id` | Formal immutable Licence ID (primary key) |
-| `purchase_reference` | External verified purchase/order reference; not a secret |
-| `merchant_id`, `store_id` | Immutable one-store tenant binding |
-| `scope_profile` | Fixed `REMOTE_READ_V1` profile |
-| `term_mode`, `expires_at_epoch_ms` | Explicit perpetual or fixed-term semantics |
-| `status` | Five-state licence lifecycle |
-| `activation_limit` | Fixed 128-entry trust-roster ceiling |
-| `entitlement_version` | Version incremented by renewal |
-| `state_version` | Optimistic concurrency version |
-| Issue/activation/suspension/revocation/expiry timestamps | Lifecycle chronology |
-| Actor IDs and reason codes | Attributable administrative lifecycle metadata |
+Stores the immutable formal Licence ID, purchase reference, merchant association, explicit expiry and activation-deadline policies, lifecycle status/version, timestamps and Application Owner attribution.
+
+### `ocde_licence_store_grants`
+
+Stores one explicit licence-to-store grant, the finite owner-supplied installation allowance, counting semantics, creator and timestamp. It does not imply access to sibling stores.
+
+### `ocde_licence_store_scopes`
+
+Stores the exact read scopes assigned to one explicit store grant. The only valid values are `READ_INVENTORY` and `READ_TRANSACTIONS`.
 
 ### `ocde_licence_installations`
 
-| Field | Meaning |
-|---|---|
-| `id` | Immutable binding row identifier |
-| `licence_id`, `merchant_id`, `store_id` | Licence/tenant binding |
-| `device_id`, `installation_id` | Exact approved Android installation identity |
-| `public_key_fingerprint_sha256` | Enrolled key binding |
-| `status` | `ACTIVE` or permanently `REVOKED` |
-| `approved_by_admin_id`, `approved_at_epoch_ms` | Application Owner approval evidence |
-| `revoked_by_admin_id`, `revoked_at_epoch_ms` | Revocation evidence |
+Stores the immutable approval binding between one licence/store grant and one already-approved Android device/installation/public-key fingerprint.
 
 ### `ocde_licence_audit_events`
 
-| Field | Meaning |
-|---|---|
-| `id` | Immutable audit event ID |
-| `licence_id` | Entitlement being changed |
-| `actor_type`, `actor_admin_id` | Application Owner or system actor |
-| `action`, `prior_status`, `resulting_status` | Lifecycle action and result |
-| `expected_state_version`, `resulting_state_version` | Concurrency evidence |
-| `entitlement_version` | Commercial entitlement generation |
-| `idempotency_key`, `request_fingerprint_sha256` | Retry/conflict protection |
-| `reason_code`, `created_at_epoch_ms` | Bounded audit context |
+Stores the actor, action, prior/result state, concurrency versions, idempotency key, request fingerprint, bounded reason code and timestamp. It does not store secret material or POS data.
 
-## 10. Read-through authorization boundary
+## 10. Option B and downstream read behavior
 
-A read is eligible only when all of these facts are true at authorization time:
+Prompt 08 defines authorization metadata only. The following owner-approved data-plane requirements remain binding on later prompts, but are NOT claimed implemented here:
 
-- authenticated Store Owner or Store Manager session;
-- exactly one authorized tenant membership resolved server-side;
-- active licence for the requested merchant/store;
-- requested scope is exactly one of the two fixed scopes;
-- active licence-installation binding for the target;
-- matching approved device, installation ID and enrolled public-key fingerprint;
-- valid current device credential/trust state and authority epoch.
+- Option B: query all authorized installations on demand and combine only permitted results; no operational database is synchronized or persisted by the website/relay.
+- Inventory: query all eligible approved installations once per logical request; only the canonical Inventory Authority supplies displayed quantities. Replica responses are consistency/freshness evidence, never summed.
+- Transaction history: query only sources with proven ownership and globally safe immutable event identity/provenance. No unsafe cross-installation deduplication.
+- Coalesce identical active logical requests or reject conflicts; do not issue duplicated subqueries for the same target/request.
+- Use encrypted remote internet transport and keep relay/website operational payloads transient and encrypted. No plaintext or POS operational payload persistence.
+- Re-check licence, membership, device trust and revocation before delivering a response. A later transport stage must cancel/discard a response if authorization becomes invalid before delivery.
+- Offline POS checkout, local Room database and existing LAN replication remain independent and operational.
 
-The Licence ID is only a lookup identifier. A separate one-time activation secret/challenge and installation-key proof are required by later issuance/activation prompts. Store Owner and Store Manager cannot approve their own installation or change licence/device state.
+## 11. Files and validation scope
 
-For a suspended, revoked or expired licence, all new read requests are denied. The later transport/revocation stages must also cancel outstanding fan-out and discard any response if the entitlement becomes invalid before delivery. That in-flight relay behavior is not claimed implemented by Prompt 08.
+Prompt 08 source changes on the feature branch:
 
-Option B remains the read topology:
-- inventory fans out once to all eligible installations, but only the current Inventory Authority contributes displayed quantities; replicas are never summed;
-- transaction history is collected from the installations required by verified source ownership, with global identity/provenance before deduplication;
-- one logical browser intent creates one query ID and at most one target-bound subrequest per eligible installation;
-- identical concurrent reads are coalesced only when authorization, tenant, scope, filters, target set and freshness policy match;
-- website/relay only holds transient encrypted frames and the active browser view; no POS data is synchronized or persisted.
+- `functions/api/ocde/licence-domain.mjs` — pure policy validation, effective term evaluation, store-grant validation, explicit quota counting, licence state transition rules, idempotency handling, exact tenant/store/scope/device read eligibility and ambiguous-active-licence fail-closed resolution.
+- `migrations/0011_ocde_licence_domain.sql` — metadata-only licence, store-grant, scope, installation-binding and audit tables plus foreign keys, constraints, owner-only inserts, immutability, revocation, idempotency and transition guards.
+- `tests/ocde-licence-domain.test.mjs` — Node built-in tests for domain policy, SQL migrations, role/scope/store boundaries, quota modes, purchase verification, lifecycle, idempotency, binding, revocation, immutability, audit and data separation.
+- `package.json` — adds the licence-domain test file to the existing `test:ocde-auth` / `check:site` validation chain.
 
-## 11. Schema and implementation impact
+No Android source, Room schema, Android permission, backend POS-data endpoint, website operational-data storage, payment integration, Cloudflare configuration/secret, D1 deployment, migration application or production deployment is part of Prompt 08.
 
-Added on the feature branch:
-- `functions/api/ocde/licence-domain.mjs`: pure lifecycle rules, fixed scope policy, effective expiry, immutable-identity checks, idempotency outcome handling, installation-cap validation and read eligibility helper.
-- `migrations/0011_ocde_licence_domain.sql`: metadata-only licence, installation-binding and append-only audit tables; uniqueness, foreign-key, immutability, transition, idempotency and finite-capacity constraints. It also rejects a device approval that would exceed the existing 128-entry trust roster.
-- `tests/ocde-licence-domain.test.mjs`: state-machine, DDL, uniqueness, no-cross-store binding, idempotency, concurrency, audit immutability, capacity and denial cases.
-- `package.json`: includes the new suite in `npm run check:site`.
+## 12. Prompt 08 acceptance gate
 
-The migration is source only. It has **not** been applied to Preview or Production D1. No API route, account provisioning, activation-secret handling, purchase checkout/payment collection, remote relay, Android source, Room schema, manifest permission, dependency, Cloudflare binding/secret, or deployment was added in Prompt 08.
+A PASS requires all of the following to be verified against the actual branch head:
 
-## 12. Remaining policy and downstream work
+1. Domain code rejects unknown scopes and requires explicit term, activation deadline, store coverage, installation allowance and quota-counting policy.
+2. The 128 trust-snapshot limit is not used as a default or commercial allowance.
+3. Store Owner/Manager access is confined to the two exact read scopes and one tenant membership; Application Owner is the only licence/device administrator.
+4. Cross-merchant/store mismatches, unscoped grants, expired/suspended/revoked entitlements, unapproved devices, key mismatches and ambiguous active licences fail closed.
+5. SQL migration applies in an in-memory test database after migrations 0001–0010; append-only audit, immutable identity/binding, transactional state version and quota semantics are tested.
+6. No POS operational table, payload, database upload, persistence or synchronization is introduced.
+7. The new test suite is part of the existing website validation command; all existing website tests, security checks, build, validator and text-contrast checks pass on the PR head.
+8. The actual GitHub Actions results for the exact branch/PR head are retrieved and inspected.
 
-No tier/device-quota decision is needed to define this domain: Option B plus the existing finite protocol ceiling resolves the allowance without inventing an unlimited entitlement.
+**Not a PASS:** source edits alone, a passing subset of local tests, a historical Prompt 07 run, or a green check on a different commit.
 
-The following are explicitly not guessed:
-- The actual purchase evidence source and manual verification procedure are defined by Prompt 09; `purchase_reference` is a metadata reference only.
-- Each issued licence must be marked `PERPETUAL` or `FIXED_TERM` from its actual purchase terms. No default duration or billing schedule is assumed.
-- A later change to the 128-entry ceiling requires a separate technical capacity review.
-- Prompt 09 defines owner issuance and purchase binding; Prompt 10 performs one-time redemption and installation binding; Prompt 11 provisions tenant accounts; later transport/data-plane prompts implement end-to-end encrypted public-internet reads, Option B fan-out and ephemeral browser presentation.
-
-## 13. Prompt 08 acceptance decision
-
-**PASS — licence domain model and lifecycle design.**
-
-The model has explicit legal transitions, immutable identifiers and bindings, fixed two-scope entitlement, finite activation/roster capacity, uniqueness constraints, exact idempotency receipts, append-only audit, optimistic state-version concurrency, and invalid-transition handling. Automated tests are wired into the existing website validation command. The PASS verdict is limited to the Prompt 08 domain stage; it does not claim the D1 migration has been applied, licence issuance/activation UI/API exists, Android remote transport is complete, or RRTC is production-ready.
-
-Next: **Prompt 09 — Licence Issuance and Purchase Binding.**
+This prompt does not authorize merge, D1 migration application, Cloudflare configuration change, infrastructure provisioning, production deployment, or the start of Prompt 09.
