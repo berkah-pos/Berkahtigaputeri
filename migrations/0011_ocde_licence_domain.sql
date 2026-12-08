@@ -253,3 +253,22 @@ WHEN NEW.activation_limit <> 128
 BEGIN
   SELECT RAISE(ABORT, 'OCDE_LICENCE_ROSTER_LIMIT_UNSUPPORTED');
 END;
+
+
+-- Keep device approval consistent with the trust-snapshot generator's existing 128-row
+-- ceiling. Check the current roster in the same SQLite write that approves the next device;
+-- racing approvals cannot both consume the final slot.
+CREATE TRIGGER IF NOT EXISTS ocde_device_approval_enforces_trust_roster_limit
+BEFORE UPDATE OF status ON ocde_devices
+FOR EACH ROW
+WHEN OLD.status <> 'APPROVED'
+  AND NEW.status = 'APPROVED'
+  AND (
+    SELECT COUNT(*) FROM ocde_devices existing
+    WHERE existing.merchant_id = NEW.merchant_id
+      AND existing.store_id = NEW.store_id
+      AND existing.status IN ('APPROVED', 'REVOKED')
+  ) >= 128
+BEGIN
+  SELECT RAISE(ABORT, 'OCDE_TRUST_ROSTER_CAPACITY_EXCEEDED');
+END;
