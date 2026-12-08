@@ -1,39 +1,31 @@
-# OCDE Website Control Plane — Current Implementation Status
+# Website OCDE Control Plane — Source Foundation Report
 
-**Current phase:** 06 — Owner-Controlled Device Enrollment and Approval  
-**State:** Website CI, Android CI and Android API 36 instrumentation pass. Physical-device QR and Cloudflare D1 Preview/production integration remain unverified.
+**Branch:** `feat/ocde-enrollment-admin`  
+**Status:** API/UI source foundation added; production operation remains blocked pending D1 and secret provisioning plus API tests.
 
-## Source locations
+## Added
 
-- Website branch: `feat/ocde-phase-06-owner-controlled-enrollment`
-- Website PR: [#40](https://github.com/berkah-pos/Berkahtigaputeri/pull/40)
-- Android branch: `feat/ocde-phase-06-owner-controlled-enrollment`
-- Android PR: [#64](https://github.com/berkah-pos/btp/pull/64)
-- Full Phase 06 report: `docs/OCDE_PHASE_06_OWNER_CONTROLLED_ENROLLMENT_REPORT.md`
+- Cloudflare Pages Functions catch-all route for owner bootstrap/login/logout/session, merchant/store metadata, one-time invitation issue/claim, device approval/denial/revocation, explicit authority handover, device proof-of-possession challenge, signed credential issuance and same-store trust bundle delivery.
+- Astro static admin page at `/admin/perangkat/` with login and basic enrollment/device actions.
+- D1 migration for credential storage, device proof challenges and login throttling.
 
-## Current verification
+## Important operational boundary
 
-- Website commit `75bee0ac4ed04bf594c2b647dc009d0ebc8ebcdb`: Website CI #47607301558 and PR validation #47607301570 PASS. Later documentation/report commit #a0a9238b484afbf7c6ea7035944968067e8483f1 also passed Website CI and PR validation.
-- Website regression suite: 18/18 pass; npm audit reports 0 vulnerabilities.
-- Android commit `273b22b9c9993d8271773bc7c5e90d3cd96a4b7c`: Android CI #47606526974 SUCCESS; CI Admission #47606527003 SUCCESS.
-- Android JVM unit tests: 223 tests, 0 failures/errors/skips.
-- Android API 36 POS/Room instrumentation run #47606526992: 112 tests, 0 failures/errors/skips; screenshots and Room reports uploaded.
-- Android lint: 0 errors, 16 warnings, 1 hint.
-- Release manifest and runtime dependency inventory: PASS. INTERNET is present for enrollment HTTPS; cleartext remains disabled. No common external HTTP client, Firebase, analytics or crash-reporting SDK was found in the captured release classpath.
-- Debug APK 16 KB alignment and unsigned AAB validation: PASS. PR workflow skipped uploading the unsigned AAB; no signed release is claimed.
-- Local SQLite smoke test of migrations 0003/0004: PASS for pre-device challenge insert, first Authority assignment and competing Authority conflict. This is not a Cloudflare D1 integration test.
+The API has no route or table to store business transactions, products, stock quantities, customer data, purchases, HPP, expenses or profit reports. Device-to-device operations remain LAN-only and are not relayed through this website.
 
-## Remaining verification and provisioning
+## Security design
 
-- Independent QR decode and physical Android enrollment scan.
-- Dedicated Cloudflare D1 database, Pages `DB` binding and migrations 0001–0004.
-- Cloudflare issuer private JWK and matching Android public-only JWK/key ID.
-- One-time bootstrap and first Owner account.
-- End-to-end Preview D1 claim → approval → credential verification → revocation test.
-- Play Console Data Safety re-review for minimal enrollment metadata against the exact release variant.
+- One-time hashed invitation tokens, short expiry and owner approval.
+- Owner-scoped merchant/store checks on all admin operations.
+- PBKDF2 password hashing, opaque hashed sessions, Secure/HttpOnly session cookie, CSRF double-submit token, Origin validation and login attempt throttle.
+- P-256 public-key proof-of-possession using challenge/nonce; issuer-signed ES256 device credential.
+- Revocation preserves local terminal data; authority revocation requires handover first.
+- Website returns approved trust identities only for the requesting device's own store.
 
-The control plane remains administrative metadata only. It is not an operational inventory or transaction backend or relay.
+## Not yet proven
 
-## Gate
-
-**Source CI for Phase 06 passes, but production enrollment is not yet enabled or verified.** Keep both PRs open for review and require physical QR plus Preview D1 end-to-end verification before production use. Phase 07 LAN inventory transport has not started.
+- Cloudflare Pages Functions/D1 runtime behavior against a provisioned D1 binding.
+- Production admin bootstrap, issuer private key, session secret and rotation.
+- Cross-language signature interoperability with the Android JCA Keystore implementation.
+- API security integration tests and full owner approval workflow on deployed preview.
+- Android LAN socket transport, persistent Room outbox/inbox, stock ledger and checkout saga.

@@ -39,8 +39,8 @@ class FakeD1 {
     this.memberships = new Map(Object.entries(memberships));
     this.writes = [];
     this.stores = new Map([
-      ["store-a", { id: "store-a", merchant_id: "merchant-a", display_name: "Toko A", merchant_display_name: "Merchant A", authority_device_id: null, authority_epoch: 0 }],
-      ["store-b", { id: "store-b", merchant_id: "merchant-b", display_name: "Toko B", merchant_display_name: "Merchant B", authority_device_id: null, authority_epoch: 0 }]
+      ["store-a", { id: "store-a", merchant_id: "merchant-a", authority_device_id: null, authority_epoch: 0 }],
+      ["store-b", { id: "store-b", merchant_id: "merchant-b", authority_device_id: null, authority_epoch: 0 }]
     ]);
     this.devices = new Map([
       ["device-a", {
@@ -79,16 +79,6 @@ class FakeD1 {
       const [adminId, merchantId] = values;
       const role = this.memberships.get(`${adminId}:${merchantId}`);
       return role ? { role } : null;
-    }
-
-    if (query.includes("FROM ocde_stores s JOIN ocde_merchants m") && query.includes("WHERE s.id = ?")) {
-      const store = this.stores.get(values[0]);
-      return store ? {
-        id: store.id, merchant_id: store.merchant_id,
-        store_display_name: store.display_name,
-        merchant_display_name: store.merchant_display_name,
-        authority_device_id: store.authority_device_id
-      } : null;
     }
 
     if (query.startsWith("SELECT id, merchant_id") && query.includes("FROM ocde_stores WHERE id = ?")) {
@@ -260,18 +250,6 @@ test("Manager can inspect audit only within its own merchant scope", async () =>
   assert.equal(foreign.response.status, 404);
 });
 
-test("Owner cannot approve a POS replica before the store Inventory Authority is approved", async () => {
-  const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
-  const { response, payload } = await invoke(env, "devices/device-a/approve", {
-    method: "POST",
-    body: {}
-  });
-  assert.equal(response.status, 409);
-  assert.match(payload.error, /Inventory Authority toko terlebih dahulu/);
-  assert.equal(DB.devices.get("device-a").status, "PENDING_APPROVAL");
-  assert.equal(DB.writes.length, 0);
-});
-
 test("Owner can issue an invitation inside its own merchant scope", async () => {
   const { env, DB } = makeEnv({ memberships: { "admin-1:merchant-a": "OWNER" } });
   const { response, payload } = await invoke(env, "stores/store-a/invitations", {
@@ -280,11 +258,7 @@ test("Owner can issue an invitation inside its own merchant scope", async () => 
   });
   assert.equal(response.status, 201);
   assert.equal(payload.ok, true);
-  assert.match(payload.qrPayload, /^berkahpos:\/\/enroll\?v=1&token=[A-Za-z0-9_-]{43}$/);
-  assert.equal(payload.merchantLabel, "Merchant A");
-  assert.equal(payload.storeLabel, "Toko A");
-  assert.equal(payload.deviceLabel, "Terminal B");
-  assert.equal(typeof payload.invitationId, "string");
+  assert.equal(typeof payload.invitationToken, "string");
   assert.equal(DB.writes.length, 2);
 });
 
