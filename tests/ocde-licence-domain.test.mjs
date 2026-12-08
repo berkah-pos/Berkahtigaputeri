@@ -544,12 +544,15 @@ test("installation binding is denied until licence is ACTIVE and a read scope is
   const device = addDevice(db, 1);
   assert.throws(() => addBinding(db, licence, device, 1), /OCDE_LICENCE_NOT_ACTIVE/);
   const activeLicence = activateLicence(db, licence);
-  const noScopeDevice = addDevice(db, 2);
-  const emptyGrant = addStoreGrant(db, activeLicence, {
-    store_id: "store-00000002",
-    allowed_scopes: ["READ_TRANSACTIONS"]
-  });
-  assert.equal(emptyGrant.store_id, "store-00000002");
+  const noScopeDevice = addDevice(db, 2, { store_id: "store-00000002" });
+  // The database may hold a staged grant before scope rows are added, but it must
+  // never create an installation binding while that grant has no permitted scope.
+  db.prepare(`
+    INSERT INTO ocde_licence_store_grants (
+      licence_id, merchant_id, store_id, max_installations_per_store,
+      installation_counting_mode, created_by_admin_id, created_at_epoch_ms
+    ) VALUES (?, ?, 'store-00000002', 2, 'ACTIVE_BINDINGS', 'admin-platform-0001', 300)
+  `).run(activeLicence.id, activeLicence.merchant_id);
   assert.throws(() => addBinding(db, activeLicence, noScopeDevice, 2), /OCDE_LICENCE_STORE_SCOPE_REQUIRED/);
   db.close();
 });
