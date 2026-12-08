@@ -3,22 +3,24 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import {
-  LICENCE_ACTIVATION_ROSTER_LIMIT,
-  LICENCE_SCOPE_PROFILE,
+  ACTIVATION_DEADLINE_POLICIES,
+  EXPIRY_POLICIES,
+  INSTALLATION_COUNTING_MODES,
   LICENCE_SCOPES,
-  LICENCE_STATUSES,
   LicenceDomainError,
-  allowedScopesForLicence,
-  assertInstallationRosterCapacity,
-  assertLicenceIdentityUnchanged,
+  MAX_TECHNICAL_TRUST_ROSTER_PER_STORE,
+  assertInstallationCapacity,
   assertLicenceId,
+  assertLicenceTermPolicy,
+  assertStoreGrantPolicy,
   canReadThroughLicence,
   effectiveLicenceStatus,
   licenceStateMachine,
+  resolveUniqueActiveLicenceForStore,
   transitionLicence
 } from "../functions/api/ocde/licence-domain.mjs";
 
-const migrations = [
+const migrationNames = [
   "0001_ocde_control_plane.sql",
   "0002_ocde_enrollment_security.sql",
   "0003_ocde_owner_enrollment.sql",
@@ -33,667 +35,696 @@ const migrations = [
 ];
 
 function sqlFile(name) {
-  return readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
+  return readFileSync(new URL("../migrations/" + name, import.meta.url), "utf8");
 }
 
 function makeDatabase() {
   const db = new DatabaseSync(":memory:");
-  for (const name of migrations) db.exec(sqlFile(name));
+  db.exec("PRAGMA foreign_keys = ON;");
+  for (const name of migrationNames) db.exec(sqlFile(name));
+
   db.prepare(`
     INSERT INTO ocde_admin_users
       (id, email, password_hash, password_salt, role, status, created_at_epoch_ms, updated_at_epoch_ms)
     VALUES ('admin-platform-0001', 'platform@example.test', 'hash', 'salt',
       'PLATFORM_ADMIN', 'ACTIVE', 100, 100)
   `).run();
+
   db.prepare(`
     INSERT INTO ocde_merchants
       (id, display_name, status, created_by_admin_id, created_at_epoch_ms, updated_at_epoch_ms)
-    VALUES ('merchant-0000001', 'Merchant Test', 'ACTIVE', 'admin-platform-0001', 100, 100)
+    VALUES ('merchant-0000001', 'Merchant Test', 'ACTIVE',
+      'admin-platform-0001', 100, 100)
   `).run();
+
+  addStore(db, "store-00000001", "Store A");
+  addStore(db, "store-00000002", "Store B");
+  return db;
+}
+
+function addStore(db, storeId, displayName, merchantId = "merchant-0000001") {
   db.prepare(`
     INSERT INTO ocde_stores
       (id, merchant_id, display_name, status, authority_device_id, authority_epoch,
        created_at_epoch_ms, updated_at_epoch_ms)
-    VALUES ('store-00000001', 'merchant-0000001', 'Store A', 'ACTIVE', NULL, 0, 100, 100)
-  `).run();
-  return db;
+    VALUES (?, ?, ?, 'ACTIVE', NULL, 0, 100, 100)
+  `).run(storeId, merchantId, displayName);
 }
 
-function licenceId(sequence = "12345678-1234-4234-8234-123456789ABC") {
-  return `BTP-LIC-${sequence}`;
+function makeLicenceId(uuid = "12345678-1234-4234-8234-123456789ABC") {
+  return "BTP-LIC-" + uuid;
 }
 
 function addLicence(db, overrides = {}) {
   const row = {
-    id: licenceId(),
-    purchaseReference: "ORDER-2026-0001",
-    merchantId: "merchant-0000001",
-    storeId: "store-00000001",
-    scopeProfile: LICENCE_SCOPE_PROFILE,
-    termMode: "FIXED_TERM",
-    status: "ACTIVE",
-    activationLimit: 128,
-    entitlementVersion: 1,
-    stateVersion: 1,
-    issuedAt: 1000,
-    activationDeadline: 5000,
-    expiresAt: 1000000,
-    createdBy: "admin-platform-0001",
-    createdAt: 1000,
-    updatedAt: 1000,
+    id: makeLicenceId(),
+    purchase_reference: "PURCHASE-REF-2026-0001",
+    merchant_id: "merchant-0000001",
+    expiry_policy: "FIXED_EXPIRY",
+    expires_at_epoch_ms: 1_000_000,
+    activation_deadline_policy: "FIXED_DEADLINE",
+    activation_deadline_at_epoch_ms: 500_000,
+    status: "PENDING",
+    state_version: 1,
+    issued_at_epoch_ms: 1_000,
+    created_by_admin_id: "admin-platform-0001",
+    created_at_epoch_ms: 1_000,
+    updated_at_epoch_ms: 1_000,
     ...overrides
   };
+
   db.prepare(`
     INSERT INTO ocde_licences (
-      id, purchase_reference, merchant_id, store_id, scope_profile, term_mode,
-      status, activation_limit, entitlement_version, state_version,
-      issued_at_epoch_ms, activation_deadline_at_epoch_ms, expires_at_epoch_ms,
-      activated_at_epoch_ms, created_by_admin_id, created_at_epoch_ms, updated_at_epoch_ms
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      id, purchase_reference, merchant_id, expiry_policy, expires_at_epoch_ms,
+      activation_deadline_policy, activation_deadline_at_epoch_ms, status,
+      state_version, issued_at_epoch_ms, created_by_admin_id,
+      created_at_epoch_ms, updated_at_epoch_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    row.id, row.purchaseReference, row.merchantId, row.storeId, row.scopeProfile,
-    row.termMode, row.status, row.activationLimit, row.entitlementVersion,
-    row.stateVersion, row.issuedAt, row.activationDeadline, row.expiresAt,
-    row.status === "ACTIVE" ? 1500 : null, row.createdBy, row.createdAt, row.updatedAt
+    row.id, row.purchase_reference, row.merchant_id, row.expiry_policy,
+    row.expires_at_epoch_ms, row.activation_deadline_policy,
+    row.activation_deadline_at_epoch_ms, row.status, row.state_version,
+    row.issued_at_epoch_ms, row.created_by_admin_id,
+    row.created_at_epoch_ms, row.updated_at_epoch_ms
   );
   return row;
+}
+
+function activateLicence(db, licence, now = 2_000) {
+  const idempotencyKey = "activate-licence-key-0001";
+  const fingerprint = "a".repeat(64);
+  db.prepare(`
+    INSERT INTO ocde_licence_audit_events (
+      id, licence_id, actor_type, actor_admin_id, action, prior_status,
+      resulting_status, expected_state_version, resulting_state_version,
+      idempotency_key, request_fingerprint_sha256, created_at_epoch_ms
+    ) VALUES (?, ?, 'ADMIN', 'admin-platform-0001', 'ACTIVATE', 'PENDING',
+      'ACTIVE', 1, 2, ?, ?, ?)
+  `).run("audit-activate-0001", licence.id, idempotencyKey, fingerprint, now);
+
+  db.prepare(`
+    UPDATE ocde_licences
+    SET status = 'ACTIVE', state_version = 2, activated_at_epoch_ms = ?,
+        updated_by_admin_id = 'admin-platform-0001', updated_at_epoch_ms = ?
+    WHERE id = ?
+  `).run(now, now, licence.id);
+
+  return {
+    ...licence,
+    status: "ACTIVE",
+    state_version: 2,
+    activated_at_epoch_ms: now,
+    updated_by_admin_id: "admin-platform-0001",
+    updated_at_epoch_ms: now
+  };
+}
+
+function addStoreGrant(db, licence, options = {}) {
+  const grant = {
+    licence_id: licence.id,
+    merchant_id: licence.merchant_id,
+    store_id: "store-00000001",
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS",
+    allowed_scopes: ["READ_INVENTORY", "READ_TRANSACTIONS"],
+    created_by_admin_id: "admin-platform-0001",
+    created_at_epoch_ms: 1_100,
+    ...options
+  };
+
+  const policy = assertStoreGrantPolicy(grant);
+  db.prepare(`
+    INSERT INTO ocde_licence_store_grants (
+      licence_id, merchant_id, store_id, max_installations_per_store,
+      installation_counting_mode, created_by_admin_id, created_at_epoch_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    grant.licence_id, grant.merchant_id, grant.store_id,
+    policy.max_installations_per_store, policy.installation_counting_mode,
+    grant.created_by_admin_id, grant.created_at_epoch_ms
+  );
+
+  for (const scope of policy.allowed_scopes) {
+    db.prepare(`
+      INSERT INTO ocde_licence_store_scopes (
+        licence_id, merchant_id, store_id, scope, created_by_admin_id, created_at_epoch_ms
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+      grant.licence_id, grant.merchant_id, grant.store_id, scope,
+      grant.created_by_admin_id, grant.created_at_epoch_ms
+    );
+  }
+  return { ...grant, ...policy };
 }
 
 function addDevice(db, sequence, overrides = {}) {
   const hex = sequence.toString(16).padStart(2, "0");
-  const id = `device-${String(sequence).padStart(8, "0")}`;
-  const installationId = `install-${String(sequence).padStart(8, "0")}`;
+  const id = "device-" + String(sequence).padStart(8, "0");
+  const installationId = "install-" + String(sequence).padStart(8, "0");
   const fingerprint = hex.repeat(32);
   const row = {
     id,
-    merchantId: "merchant-0000001",
-    storeId: "store-00000001",
-    installationId,
-    fingerprint,
+    merchant_id: "merchant-0000001",
+    store_id: "store-00000001",
+    installation_id: installationId,
+    public_key_fingerprint_sha256: fingerprint,
     status: "APPROVED",
-    role: "POS_REPLICA",
+    device_role: "POS_REPLICA",
     ...overrides
   };
+
   db.prepare(`
     INSERT INTO ocde_devices (
       id, merchant_id, store_id, display_label, device_role, status,
       public_key_spki_b64, public_key_fingerprint_sha256, installation_id,
-      protocol_version, authority_epoch, claimed_at_epoch_ms,
-      approved_at_epoch_ms, created_at_epoch_ms, updated_at_epoch_ms
-    ) VALUES (?, ?, ?, ?, ?, ?, 'c3BraS1wbGFjZWhvbGRlcg', ?, ?, 1, 0, 100, 200, 100, 200)
+      protocol_version, authority_epoch, claimed_at_epoch_ms, approved_at_epoch_ms,
+      approved_by_admin_id, created_at_epoch_ms, updated_at_epoch_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, 'c3BraS1wbGFjZWhvbGRlcg', ?, ?, 1, 0, 100, 200,
+      'admin-platform-0001', 100, 200)
   `).run(
-    row.id, row.merchantId, row.storeId, row.id, row.role, row.status,
-    row.fingerprint, row.installationId
+    row.id, row.merchant_id, row.store_id, row.id, row.device_role,
+    row.status, row.public_key_fingerprint_sha256, row.installation_id
   );
   return row;
 }
 
-function addBinding(db, licence, device, sequence) {
+function addBinding(db, licence, device, sequence, approvedAt = 3_000) {
+  const binding = {
+    id: "licence-binding-" + String(sequence).padStart(8, "0"),
+    licence_id: licence.id,
+    merchant_id: licence.merchant_id,
+    store_id: device.store_id,
+    device_id: device.id,
+    installation_id: device.installation_id,
+    public_key_fingerprint_sha256: device.public_key_fingerprint_sha256,
+    status: "ACTIVE",
+    approved_by_admin_id: "admin-platform-0001",
+    approved_at_epoch_ms: approvedAt,
+    created_at_epoch_ms: approvedAt
+  };
   db.prepare(`
     INSERT INTO ocde_licence_installations (
       id, licence_id, merchant_id, store_id, device_id, installation_id,
       public_key_fingerprint_sha256, status, approved_by_admin_id,
       approved_at_epoch_ms, created_at_epoch_ms
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'admin-platform-0001', 300, 300)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)
   `).run(
-    `licence-binding-${String(sequence).padStart(8, "0")}`,
-    licence.id, licence.merchantId, licence.storeId, device.id,
-    device.installationId, device.fingerprint
+    binding.id, binding.licence_id, binding.merchant_id, binding.store_id,
+    binding.device_id, binding.installation_id,
+    binding.public_key_fingerprint_sha256, binding.approved_by_admin_id,
+    binding.approved_at_epoch_ms, binding.created_at_epoch_ms
+  );
+  return binding;
+}
+
+function revokeDevice(db, deviceId, now = 4_000) {
+  db.prepare(`
+    UPDATE ocde_devices
+    SET status = 'REVOKED',
+        revoked_by_admin_id = 'admin-platform-0001',
+        revoked_at_epoch_ms = ?,
+        revocation_reason_code = 'DEVICE_REPLACED',
+        revocation_effective_at_epoch_ms = ?,
+        updated_at_epoch_ms = ?
+    WHERE id = ?
+  `).run(now, now, now, deviceId);
+}
+
+function expectDomainError(fn, code) {
+  assert.throws(fn, (error) =>
+    error instanceof LicenceDomainError && error.code === code
   );
 }
 
-function baseLicence(overrides = {}) {
-  return {
-    id: licenceId(),
-    purchase_reference: "ORDER-2026-0001",
-    merchant_id: "merchant-0000001",
-    store_id: "store-00000001",
-    scope_profile: LICENCE_SCOPE_PROFILE,
-    term_mode: "FIXED_TERM",
+test("Licence ID is opaque, formally prefixed and UUIDv4-shaped", () => {
+  const id = makeLicenceId();
+  assert.equal(assertLicenceId(id), id);
+  assert.throws(() => assertLicenceId("BTP-LIC-secret-token"));
+  assert.throws(() => assertLicenceId("BTP-LIC-12345678-1234-1234-8234-123456789ABC"));
+});
+
+test("expiry and activation-deadline policies must be explicit, with no inferred duration", () => {
+  assert.deepEqual(EXPIRY_POLICIES, ["FIXED_EXPIRY", "NO_EXPIRY"]);
+  assert.deepEqual(ACTIVATION_DEADLINE_POLICIES, ["FIXED_DEADLINE", "NO_DEADLINE"]);
+  assertLicenceTermPolicy({
+    issued_at_epoch_ms: 1_000,
+    expiry_policy: "FIXED_EXPIRY",
+    expires_at_epoch_ms: 10_000,
+    activation_deadline_policy: "FIXED_DEADLINE",
+    activation_deadline_at_epoch_ms: 5_000
+  });
+  assertLicenceTermPolicy({
+    issued_at_epoch_ms: 1_000,
+    expiry_policy: "NO_EXPIRY",
+    expires_at_epoch_ms: null,
+    activation_deadline_policy: "NO_DEADLINE",
+    activation_deadline_at_epoch_ms: null
+  });
+  expectDomainError(() => assertLicenceTermPolicy({
+    issued_at_epoch_ms: 1_000,
+    expires_at_epoch_ms: 10_000,
+    activation_deadline_at_epoch_ms: null
+  }), "LICENCE_EXPIRY_POLICY_REQUIRED");
+  expectDomainError(() => assertLicenceTermPolicy({
+    issued_at_epoch_ms: 1_000,
+    expiry_policy: "FIXED_EXPIRY",
+    expires_at_epoch_ms: 10_000,
+    activation_deadline_policy: "FIXED_DEADLINE",
+    activation_deadline_at_epoch_ms: 11_000
+  }), "LICENCE_ACTIVATION_DEADLINE_AFTER_EXPIRY");
+});
+
+test("only the two exact read scopes are accepted; a grant may explicitly select a subset", () => {
+  assert.deepEqual(LICENCE_SCOPES, ["READ_INVENTORY", "READ_TRANSACTIONS"]);
+  const inventoryOnly = assertStoreGrantPolicy({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  });
+  assert.deepEqual(inventoryOnly.allowed_scopes, ["READ_INVENTORY"]);
+  const both = assertStoreGrantPolicy({
+    allowed_scopes: ["READ_TRANSACTIONS", "READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "LIFETIME_BINDINGS"
+  });
+  assert.deepEqual(both.allowed_scopes, ["READ_INVENTORY", "READ_TRANSACTIONS"]);
+  expectDomainError(() => assertStoreGrantPolicy({
+    allowed_scopes: ["READ_INVENTORY", "READ_CUSTOMERS"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  }), "LICENCE_SCOPE_SET_INVALID");
+  expectDomainError(() => assertStoreGrantPolicy({
+    allowed_scopes: ["READ_INVENTORY", "READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  }), "LICENCE_SCOPE_SET_INVALID");
+  expectDomainError(() => assertStoreGrantPolicy({
+    allowed_scopes: [],
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  }), "LICENCE_SCOPE_SET_INVALID");
+});
+
+test("installation allowance is explicit and never defaults to the technical roster ceiling", () => {
+  const oneSlot = assertStoreGrantPolicy({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 1,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  });
+  assert.equal(oneSlot.max_installations_per_store, 1);
+  assert.equal(MAX_TECHNICAL_TRUST_ROSTER_PER_STORE, 128);
+  expectDomainError(() => assertStoreGrantPolicy({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: undefined,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  }), "LICENCE_INSTALLATION_LIMIT_INVALID");
+  expectDomainError(() => assertStoreGrantPolicy({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 129,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  }), "LICENCE_INSTALLATION_LIMIT_INVALID");
+});
+
+test("quota counting semantics are explicit and distinct for active versus lifetime bindings", () => {
+  const roster = [{ status: "REVOKED" }, { status: "ACTIVE" }];
+  const activeMode = assertInstallationCapacity({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  }, roster);
+  assert.equal(activeMode.used, 1);
+  assert.equal(activeMode.remainingAfterAdmission, 0);
+
+  const lifetimeMode = assertInstallationCapacity({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "LIFETIME_BINDINGS"
+  }, roster);
+  assert.equal(lifetimeMode.used, 2);
+  expectDomainError(() => assertInstallationCapacity({
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "LIFETIME_BINDINGS"
+  }, [...roster, { status: "REVOKED" }]), "LICENCE_INSTALLATION_LIMIT_REACHED");
+});
+
+test("effective status denies at the exact expiry/deadline boundary and applies no grace period", () => {
+  const fixed = {
+    status: "ACTIVE",
+    issued_at_epoch_ms: 1_000,
+    expiry_policy: "FIXED_EXPIRY",
+    expires_at_epoch_ms: 10_000,
+    activation_deadline_policy: "NO_DEADLINE",
+    activation_deadline_at_epoch_ms: null
+  };
+  assert.equal(effectiveLicenceStatus(fixed, 9_999), "ACTIVE");
+  assert.equal(effectiveLicenceStatus(fixed, 10_000), "EXPIRED");
+  const pending = {
+    ...fixed,
     status: "PENDING",
-    activation_limit: 128,
-    entitlement_version: 1,
+    expires_at_epoch_ms: 20_000,
+    activation_deadline_policy: "FIXED_DEADLINE",
+    activation_deadline_at_epoch_ms: 5_000
+  };
+  assert.equal(effectiveLicenceStatus(pending, 4_999), "PENDING");
+  assert.equal(effectiveLicenceStatus(pending, 5_000), "EXPIRED");
+  assert.equal(effectiveLicenceStatus({ ...fixed, expiry_policy: "NO_EXPIRY", expires_at_epoch_ms: null }, 50_000), "ACTIVE");
+});
+
+test("state machine does not assume renewal or reinstatement semantics", () => {
+  assert.deepEqual(licenceStateMachine.PENDING, ["ACTIVE", "SUSPENDED", "REVOKED", "EXPIRED"]);
+  assert.deepEqual(licenceStateMachine.ACTIVE, ["SUSPENDED", "REVOKED", "EXPIRED"]);
+  assert.deepEqual(licenceStateMachine.SUSPENDED, ["REVOKED", "EXPIRED"]);
+  assert.deepEqual(licenceStateMachine.REVOKED, []);
+  assert.deepEqual(licenceStateMachine.EXPIRED, []);
+});
+
+function pendingDomainLicence() {
+  return {
+    id: makeLicenceId(),
+    purchase_reference: "PURCHASE-REF-2026-0001",
+    merchant_id: "merchant-0000001",
+    expiry_policy: "FIXED_EXPIRY",
+    expires_at_epoch_ms: 1_000_000,
+    activation_deadline_policy: "FIXED_DEADLINE",
+    activation_deadline_at_epoch_ms: 500_000,
+    status: "PENDING",
     state_version: 1,
-    issued_at_epoch_ms: 1000,
-    activation_deadline_at_epoch_ms: 500000,
-    expires_at_epoch_ms: 900000,
-    activated_at_epoch_ms: null,
-    suspended_at_epoch_ms: null,
-    ...overrides
+    issued_at_epoch_ms: 1_000
   };
 }
 
-function transition(licence, action, overrides = {}) {
-  return transitionLicence({
+function transitionInput(licence, action, overrides = {}) {
+  return {
     licence,
     action,
     actorType: action === "EXPIRE" ? "SYSTEM" : "ADMIN",
+    actorAdminRole: "PLATFORM_ADMIN",
     actorAdminId: "admin-platform-0001",
     expectedStateVersion: licence.state_version,
-    nowEpochMs: 2000,
-    idempotencyKey: `idempotency-key-${String(licence.state_version).padStart(12, "0")}`,
-    requestFingerprintSha256: "a".repeat(64),
+    nowEpochMs: 2_000,
+    idempotencyKey: "idempotency-key-0000001",
+    requestFingerprintSha256: "b".repeat(64),
+    purchaseVerified: true,
     purchaseReference: licence.purchase_reference,
     ...overrides
-  });
+  };
 }
 
-test("formal Licence ID is opaque, immutable and distinct from any activation secret", () => {
-  assert.equal(assertLicenceId(licenceId()), licenceId());
-  assert.throws(() => assertLicenceId("BTP-LIC-password-like"), LicenceDomainError);
-  const before = baseLicence();
-  assert.equal(assertLicenceIdentityUnchanged(before, { ...before }), true);
-  assert.throws(() => assertLicenceIdentityUnchanged(before, {
-    ...before, id: licenceId("ABCDEF12-1234-4234-8234-123456789ABC")
-  }), /identity field id/);
-  assert.throws(() => assertLicenceIdentityUnchanged(before, {
-    ...before, store_id: "store-foreign-01"
-  }), /identity field store_id/);
+test("only Application Owner actor may activate after verified matching purchase proof", () => {
+  const licence = pendingDomainLicence();
+  const result = transitionLicence(transitionInput(licence, "ACTIVATE"));
+  assert.equal(result.licence.status, "ACTIVE");
+  assert.equal(result.licence.state_version, 2);
+  expectDomainError(() => transitionLicence(transitionInput(licence, "ACTIVATE", {
+    actorAdminRole: "OWNER"
+  })), "LICENCE_ADMIN_ACTOR_REQUIRED");
+  expectDomainError(() => transitionLicence(transitionInput(licence, "ACTIVATE", {
+    purchaseVerified: false
+  })), "LICENCE_PURCHASE_UNVERIFIED");
+  expectDomainError(() => transitionLicence(transitionInput(licence, "ACTIVATE", {
+    purchaseReference: "OTHER-REFERENCE"
+  })), "LICENCE_PURCHASE_UNVERIFIED");
 });
 
-test("licence scope profile always grants exactly the two approved read scopes", () => {
-  assert.deepEqual(allowedScopesForLicence(baseLicence()), [
-    "READ_INVENTORY", "READ_TRANSACTIONS"
-  ]);
-  assert.deepEqual(LICENCE_SCOPES, ["READ_INVENTORY", "READ_TRANSACTIONS"]);
-  assert.throws(() => allowedScopesForLicence(baseLicence({ scope_profile: "FULL_ACCESS" })));
-  assert.equal(LICENCE_STATUSES.length, 5);
-});
-
-test("store-bound model is one active licence to one store and many approved installations", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    assert.throws(() => addLicence(db, {
-      id: licenceId("ABCDEF12-1234-4234-8234-123456789ABC")
-    }), /UNIQUE constraint failed/);
-
-    const first = addDevice(db, 1);
-    const second = addDevice(db, 2);
-    addBinding(db, licence, first, 1);
-    addBinding(db, licence, second, 2);
-
-    const rows = db.prepare(`
-      SELECT licence_id, store_id, installation_id
-      FROM ocde_licence_installations ORDER BY installation_id
-    `).all();
-    assert.equal(rows.length, 2);
-    assert.ok(rows.every((row) => row.licence_id === licence.id));
-    assert.ok(rows.every((row) => row.store_id === licence.storeId));
-  } finally {
-    db.close();
-  }
-});
-
-test("same purchase reference may identify multiple licensed store units without duplicating a store entitlement", () => {
-  const db = makeDatabase();
-  try {
-    addLicence(db);
-    db.prepare(`
-      INSERT INTO ocde_stores
-        (id, merchant_id, display_name, status, created_at_epoch_ms, updated_at_epoch_ms)
-      VALUES ('store-00000002', 'merchant-0000001', 'Store B', 'ACTIVE', 100, 100)
-    `).run();
-    const second = addLicence(db, {
-      id: licenceId("ABCDEF12-1234-4234-8234-123456789ABC"),
-      storeId: "store-00000002"
-    });
-    assert.equal(second.purchaseReference, "ORDER-2026-0001");
-  } finally {
-    db.close();
-  }
-});
-
-test("product tiers are deliberately absent and unsupported scope/product profiles fail closed", () => {
-  const db = makeDatabase();
-  try {
-    const columns = db.prepare("PRAGMA table_info(ocde_licences)").all();
-    assert.equal(columns.some((column) => column.name === "product_tier"), false);
-    assert.throws(() => addLicence(db, {
-      id: licenceId("ABCDEF12-1234-4234-8234-123456789ABC"),
-      scopeProfile: "REMOTE_READ_PLUS"
-    }), /CHECK constraint failed/);
-    assert.throws(() => addLicence(db, {
-      id: licenceId("ABCDEF12-1234-4234-8234-123456789ABC"),
-      termMode: "FIXED_TERM",
-      expiresAt: null
-    }), /CHECK constraint failed/);
-  } finally {
-    db.close();
-  }
-});
-
-test("licence ID, purchase reference, scope, merchant and store binding are immutable in SQLite", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    assert.throws(() => db.prepare(
-      "UPDATE ocde_licences SET id = ? WHERE id = ?"
-    ).run(licenceId("ABCDEF12-1234-4234-8234-123456789ABC"), licence.id), /IDENTITY_IMMUTABLE/);
-    assert.throws(() => db.prepare(
-      "UPDATE ocde_licences SET purchase_reference = ? WHERE id = ?"
-    ).run("OTHER-ORDER", licence.id), /IDENTITY_IMMUTABLE/);
-    assert.throws(() => db.prepare(
-      "UPDATE ocde_licences SET store_id = ? WHERE id = ?"
-    ).run("store-foreign-01", licence.id), /IDENTITY_IMMUTABLE/);
-  } finally {
-    db.close();
-  }
-});
-
-test("installation binding rejects foreign store, unapproved device, mismatched installation and key", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    db.prepare(`
-      INSERT INTO ocde_stores
-        (id, merchant_id, display_name, status, created_at_epoch_ms, updated_at_epoch_ms)
-      VALUES ('store-00000002', 'merchant-0000001', 'Store B', 'ACTIVE', 100, 100)
-    `).run();
-    const approved = addDevice(db, 1);
-    const pending = addDevice(db, 2, { status: "PENDING_APPROVAL" });
-    const foreign = addDevice(db, 3, { storeId: "store-00000002" });
-    const cases = [
-      { device: foreign, expected: /DEVICE_MISMATCH/ },
-      { device: pending, expected: /DEVICE_MISMATCH/ },
-      { device: { ...approved, installationId: "install-foreign-01" }, expected: /DEVICE_MISMATCH/ },
-      { device: { ...approved, fingerprint: "f".repeat(64) }, expected: /DEVICE_MISMATCH/ }
-    ];
-    for (let i = 0; i < cases.length; i++) {
-      const item = cases[i];
-      assert.throws(() => db.prepare(`
-        INSERT INTO ocde_licence_installations (
-          id, licence_id, merchant_id, store_id, device_id, installation_id,
-          public_key_fingerprint_sha256, status, approved_by_admin_id,
-          approved_at_epoch_ms, created_at_epoch_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'admin-platform-0001', 300, 300)
-      `).run(
-        `bad-binding-${i}-000000`, licence.id, licence.merchantId, licence.storeId,
-        item.device.id, item.device.installationId, item.device.fingerprint
-      ), item.expected);
-    }
-  } finally {
-    db.close();
-  }
-});
-
-test("one installation cannot be rebound to another licence or device and revocation is terminal", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    const device = addDevice(db, 1);
-    addBinding(db, licence, device, 1);
-    assert.throws(() => addBinding(db, licence, device, 2), /UNIQUE constraint failed/);
-    const revoked = db.prepare(`
-      UPDATE ocde_licence_installations SET status = 'REVOKED',
-        revoked_at_epoch_ms = 400, revoked_by_admin_id = 'admin-platform-0001'
-      WHERE device_id = ? AND status = 'ACTIVE'
-    `).run(device.id);
-    assert.equal(revoked.changes, 1);
-    assert.throws(() => db.prepare(`
-      UPDATE ocde_licence_installations SET status = 'ACTIVE',
-        revoked_at_epoch_ms = NULL, revoked_by_admin_id = NULL
-      WHERE device_id = ?
-    `).run(device.id), /BINDING_IMMUTABLE/);
-  } finally {
-    db.close();
-  }
-});
-
-test("licence lifecycle SQL permits only legal transitions and uses optimistic state versions", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db, { status: "PENDING" });
-    const activate = db.prepare(`
-      UPDATE ocde_licences
-      SET status = 'ACTIVE', activated_at_epoch_ms = 2000, state_version = 2,
-          updated_by_admin_id = 'admin-platform-0001', updated_at_epoch_ms = 2000
-      WHERE id = ? AND status = 'PENDING' AND state_version = 1
-    `).run(licence.id);
-    assert.equal(activate.changes, 1);
-
-    const staleSuspend = db.prepare(`
-      UPDATE ocde_licences
-      SET status = 'SUSPENDED', suspended_at_epoch_ms = 2100, state_version = 2,
-          updated_at_epoch_ms = 2100
-      WHERE id = ? AND status = 'ACTIVE' AND state_version = 1
-    `).run(licence.id);
-    assert.equal(staleSuspend.changes, 0);
-
-    const currentSuspend = db.prepare(`
-      UPDATE ocde_licences
-      SET status = 'SUSPENDED', suspended_at_epoch_ms = 2200,
-          suspension_reason_code = 'OWNER_REQUEST', state_version = 3,
-          updated_at_epoch_ms = 2200
-      WHERE id = ? AND status = 'ACTIVE' AND state_version = 2
-    `).run(licence.id);
-    assert.equal(currentSuspend.changes, 1);
-
-    assert.throws(() => db.prepare(`
-      UPDATE ocde_licences
-      SET status = 'PENDING', state_version = 4, updated_at_epoch_ms = 2300
-      WHERE id = ?
-    `).run(licence.id), /STATE_TRANSITION_INVALID/);
-    assert.throws(() => db.prepare(`
-      UPDATE ocde_licences
-      SET status = 'ACTIVE', state_version = 3, updated_at_epoch_ms = 2300
-      WHERE id = ?
-    `).run(licence.id), /STATE_TRANSITION_INVALID/);
-  } finally {
-    db.close();
-  }
-});
-
-test("licence renewal increments immutable entitlement history and state version", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    const renewed = db.prepare(`
-      UPDATE ocde_licences
-      SET expires_at_epoch_ms = 2000000, entitlement_version = 2,
-          state_version = 2, updated_at_epoch_ms = 2000
-      WHERE id = ? AND status = 'ACTIVE' AND state_version = 1
-    `).run(licence.id);
-    assert.equal(renewed.changes, 1);
-    const stored = db.prepare(`
-      SELECT status, expires_at_epoch_ms, entitlement_version, state_version
-      FROM ocde_licences WHERE id = ?
-    `).get(licence.id);
-    assert.deepEqual(stored, {
-      status: "ACTIVE", expires_at_epoch_ms: 2000000,
-      entitlement_version: 2, state_version: 2
-    });
-    assert.throws(() => db.prepare(`
-      UPDATE ocde_licences
-      SET expires_at_epoch_ms = 3000000, state_version = 3, updated_at_epoch_ms = 2100
-      WHERE id = ?
-    `).run(licence.id), /STATE_TRANSITION_INVALID/);
-  } finally {
-    db.close();
-  }
-});
-
-test("licence audit idempotency key is unique and audit events are append-only", () => {
-  const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    const values = [
-      "audit-event-0001", licence.id, "ADMIN", "admin-platform-0001", "ACTIVATE",
-      licence.purchaseReference, "PENDING", "ACTIVE", 1, 2, 1,
-      "idem-key-00000001", "a".repeat(64), null, 2000
-    ];
-    db.prepare(`
-      INSERT INTO ocde_licence_audit_events (
-        id, licence_id, actor_type, actor_admin_id, action, purchase_reference, prior_status,
-        resulting_status, expected_state_version, resulting_state_version,
-        entitlement_version, idempotency_key, request_fingerprint_sha256,
-        reason_code, created_at_epoch_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(...values);
-    assert.throws(() => db.prepare(`
-      INSERT INTO ocde_licence_audit_events (
-        id, licence_id, actor_type, actor_admin_id, action, prior_status,
-        resulting_status, expected_state_version, resulting_state_version,
-        entitlement_version, idempotency_key, request_fingerprint_sha256,
-        reason_code, created_at_epoch_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run("audit-event-0002", ...values.slice(1)), /UNIQUE constraint failed/);
-    assert.throws(() => db.prepare(
-      "UPDATE ocde_licence_audit_events SET reason_code = 'ALTERED' WHERE id = ?"
-    ).run("audit-event-0001"), /AUDIT_APPEND_ONLY/);
-    assert.throws(() => db.prepare(
-      "DELETE FROM ocde_licence_audit_events WHERE id = ?"
-    ).run("audit-event-0001"), /AUDIT_APPEND_ONLY/);
-  } finally {
-    db.close();
-  }
-});
-
-test("Application Owner is required for activation, suspension, reinstatement, revocation and renewal", () => {
-  const pending = baseLicence();
-  assert.throws(() => transitionLicence({
-    licence: pending, action: "ACTIVATE", actorType: "SYSTEM",
-    expectedStateVersion: 1, nowEpochMs: 2000,
-    idempotencyKey: "idempotency-key-00000001",
-    requestFingerprintSha256: "a".repeat(64), purchaseVerified: true
-  }), /Application Owner|System actors/);
-  assert.throws(() => transition(pending, "ACTIVATE", { purchaseVerified: false }), /Purchase evidence/);
-});
-
-test("state machine covers activation, suspension, reinstatement, renewal, expiry and permanent revocation", () => {
-  let licence = baseLicence();
-  let result = transition(licence, "ACTIVATE", { purchaseVerified: true });
-  licence = result.licence;
-  assert.equal(licence.status, "ACTIVE");
-  assert.equal(licence.state_version, 2);
-
-  result = transition(licence, "SUSPEND", { reasonCode: "OWNER_REQUEST" });
-  licence = result.licence;
-  assert.equal(licence.status, "SUSPENDED");
-
-  result = transition(licence, "REINSTATE");
-  licence = result.licence;
-  assert.equal(licence.status, "ACTIVE");
-
-  licence = { ...licence, expires_at_epoch_ms: 3000 };
-  result = transitionLicence({
-    licence, action: "EXPIRE", actorType: "SYSTEM", expectedStateVersion: licence.state_version,
-    nowEpochMs: 3000, idempotencyKey: "expiry-key-00000001",
-    requestFingerprintSha256: "b".repeat(64)
-  });
-  licence = result.licence;
-  assert.equal(licence.status, "EXPIRED");
-
-  result = transitionLicence({
-    licence, action: "RENEW", actorType: "ADMIN", actorAdminId: "admin-platform-0001",
-    expectedStateVersion: licence.state_version, nowEpochMs: 4000,
-    idempotencyKey: "renewal-key-00000001", requestFingerprintSha256: "c".repeat(64),
-    purchaseVerified: true, purchaseReference: "ORDER-2026-RENEW-1",
-    newTermMode: "FIXED_TERM", newExpiresAtEpochMs: 900000
-  });
-  licence = result.licence;
-  assert.equal(licence.status, "ACTIVE");
-  assert.equal(licence.entitlement_version, 2);
-
-  result = transition(licence, "REVOKE", { reasonCode: "OWNER_REQUEST" });
-  licence = result.licence;
-  assert.equal(licence.status, "REVOKED");
-  assert.throws(() => transition(licence, "REINSTATE"), /revoked|transition/i);
-});
-
-test("suspension is not bypassed by renewal after expiry", () => {
-  let licence = baseLicence();
-  licence = transition(licence, "ACTIVATE", { purchaseVerified: true }).licence;
-  licence = transition(licence, "SUSPEND", { reasonCode: "SECURITY_REVIEW" }).licence;
-  licence = { ...licence, status: "EXPIRED", expires_at_epoch_ms: 1500 };
-  const renewed = transitionLicence({
-    licence, action: "RENEW", actorType: "ADMIN", actorAdminId: "admin-platform-0001",
-    expectedStateVersion: licence.state_version, nowEpochMs: 2000,
-    idempotencyKey: "renewal-key-00000002", requestFingerprintSha256: "d".repeat(64),
-    purchaseVerified: true, purchaseReference: "ORDER-2026-RENEW-2",
-    newTermMode: "FIXED_TERM", newExpiresAtEpochMs: 900000
-  });
-  assert.equal(renewed.licence.status, "SUSPENDED");
-  assert.notEqual(renewed.licence.suspended_at_epoch_ms, null);
-});
-
-test("effective expiry is time-derived, revoked remains terminal, and perpetual licences do not auto-expire", () => {
-  assert.equal(effectiveLicenceStatus(baseLicence({ expires_at_epoch_ms: 2000 }), 2000), "EXPIRED");
-  assert.equal(effectiveLicenceStatus(baseLicence({ status: "REVOKED", expires_at_epoch_ms: 2000 }), 2000), "REVOKED");
-  assert.equal(effectiveLicenceStatus(baseLicence({
-    term_mode: "PERPETUAL", expires_at_epoch_ms: null,
-    activation_deadline_at_epoch_ms: null
-  }), 999999999), "PENDING");
-  assert.equal(effectiveLicenceStatus(baseLicence({
-    status: "PENDING", activation_deadline_at_epoch_ms: 2000
-  }), 2000), "EXPIRED");
-});
-
-test("exact idempotent retry returns the recorded outcome; changed request payload conflicts", () => {
-  const licence = baseLicence();
-  const audit = {
-    id: "audit-event-0001",
+test("idempotency returns exact prior receipt and rejects a changed request fingerprint", () => {
+  const licence = pendingDomainLicence();
+  const existingAudit = {
+    id: "audit-activation-0001",
     licence_id: licence.id,
-    idempotency_key: "idempotency-key-00000001",
-    request_fingerprint_sha256: "a".repeat(64),
+    idempotency_key: "idempotency-key-0000001",
+    request_fingerprint_sha256: "b".repeat(64),
     resulting_status: "ACTIVE",
     resulting_state_version: 2
   };
-  const replay = transitionLicence({
-    licence: { ...licence, status: "ACTIVE", state_version: 2 },
-    action: "ACTIVATE", actorType: "ADMIN", actorAdminId: "admin-platform-0001",
-    expectedStateVersion: 1, nowEpochMs: 3000,
-    idempotencyKey: audit.idempotency_key,
-    requestFingerprintSha256: audit.request_fingerprint_sha256,
-    existingAudit: audit
-  });
+  const replay = transitionLicence(transitionInput(licence, "ACTIVATE", {
+    existingAudit
+  }));
   assert.equal(replay.replayed, true);
   assert.equal(replay.resultingStatus, "ACTIVE");
-  assert.throws(() => transitionLicence({
-    licence, action: "ACTIVATE", actorType: "ADMIN", actorAdminId: "admin-platform-0001",
-    expectedStateVersion: 1, nowEpochMs: 3000,
-    idempotencyKey: audit.idempotency_key,
-    requestFingerprintSha256: "f".repeat(64), existingAudit: audit
-  }), /different request/);
+  expectDomainError(() => transitionLicence(transitionInput(licence, "ACTIVATE", {
+    existingAudit,
+    requestFingerprintSha256: "c".repeat(64)
+  })), "LICENCE_IDEMPOTENCY_KEY_REUSED");
 });
 
-test("stale concurrent state transitions have exactly one compare-and-swap winner", () => {
+test("renewal, reinstatement and unknown lifecycle actions fail closed until policy is approved", () => {
+  const licence = { ...pendingDomainLicence(), status: "SUSPENDED" };
+  expectDomainError(() => transitionLicence(transitionInput(licence, "REINSTATE")), "LICENCE_ACTION_UNSUPPORTED");
+  expectDomainError(() => transitionLicence(transitionInput(licence, "RENEW")), "LICENCE_ACTION_UNSUPPORTED");
+});
+
+test("D1 migration creates metadata-only licence tables and no POS data tables", () => {
   const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    const update = db.prepare(`
-      UPDATE ocde_licences
-      SET status = 'SUSPENDED', suspended_at_epoch_ms = ?,
-          suspension_reason_code = 'OWNER_REQUEST', state_version = 2,
-          updated_at_epoch_ms = ?
-      WHERE id = ? AND status = 'ACTIVE' AND state_version = 1
-    `);
-    const first = update.run(2100, 2100, licence.id);
-    const racing = update.run(2200, 2200, licence.id);
-    assert.equal(first.changes, 1);
-    assert.equal(racing.changes, 0);
-    const stored = db.prepare("SELECT status, state_version FROM ocde_licences WHERE id = ?").get(licence.id);
-    assert.deepEqual(stored, { status: "SUSPENDED", state_version: 2 });
-  } finally {
-    db.close();
-  }
+  const newTables = db.prepare(`
+    SELECT name FROM sqlite_master
+    WHERE type = 'table' AND name LIKE 'ocde_licence%'
+    ORDER BY name
+  `).all().map((row) => row.name);
+  assert.deepEqual(newTables, [
+    "ocde_licence_audit_events",
+    "ocde_licence_installations",
+    "ocde_licence_store_grants",
+    "ocde_licence_store_scopes",
+    "ocde_licences"
+  ]);
+  const newTableSql = newTables.map((name) =>
+    db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name).sql
+  ).join("\n").toLowerCase();
+  assert.doesNotMatch(newTableSql, /transaction|inventory|stock|receipt|customer|product/);
+  db.close();
 });
 
-test("installation activation limit is finite and atomically rechecked at insertion", () => {
+test("licence must begin PENDING and must be issued by active PLATFORM_ADMIN", () => {
   const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    for (let i = 1; i <= LICENCE_ACTIVATION_ROSTER_LIMIT; i++) {
-      const device = addDevice(db, i);
-      addBinding(db, licence, device, i);
-    }
-    assert.equal(
-      db.prepare("SELECT COUNT(*) AS count FROM ocde_licence_installations WHERE licence_id = ?")
-        .get(licence.id).count,
-      128
-    );
-    const nextDevice = addDevice(db, 129);
-    assert.throws(() => addBinding(db, licence, nextDevice, 129), /ACTIVATION_LIMIT_REACHED|TRUST_ROSTER_CAPACITY_EXCEEDED/);
-  } finally {
-    db.close();
-  }
+  assert.throws(() => addLicence(db, { status: "ACTIVE" }), /OCDE_LICENCE_ISSUE_APPLICATION_OWNER_REQUIRED/);
+  assert.throws(() => addLicence(db, {
+    expiry_policy: "FIXED_EXPIRY",
+    expires_at_epoch_ms: null
+  }), /CHECK constraint failed/);
+  const licence = addLicence(db);
+  assert.equal(licence.status, "PENDING");
+  db.close();
 });
 
-test("device revocation permanently retires the licence installation binding", () => {
+test("purchase reference is not unique and carries no authentication semantics", () => {
   const db = makeDatabase();
-  try {
-    const licence = addLicence(db);
-    const device = addDevice(db, 1);
-    addBinding(db, licence, device, 1);
-    db.prepare(`
-      UPDATE ocde_devices
-      SET status = 'REVOKED', revoked_at_epoch_ms = 500,
-          updated_at_epoch_ms = 500, revocation_reason_code = 'DEVICE_LOST',
-          revocation_version = 1, revocation_effective_at_epoch_ms = 500
-      WHERE id = ?
-    `).run(device.id);
-    const binding = db.prepare(
-      "SELECT status, revoked_at_epoch_ms FROM ocde_licence_installations WHERE device_id = ?"
-    ).get(device.id);
-    assert.equal(binding.status, "REVOKED");
-    assert.equal(binding.revoked_at_epoch_ms, 500);
-    assert.throws(() => db.prepare(`
-      UPDATE ocde_licence_installations SET status = 'ACTIVE', revoked_at_epoch_ms = NULL,
-        revoked_by_admin_id = NULL WHERE device_id = ?
-    `).run(device.id), /BINDING_IMMUTABLE/);
-  } finally {
-    db.close();
-  }
+  const first = addLicence(db);
+  const second = addLicence(db, {
+    id: makeLicenceId("87654321-4321-4321-8321-ABCDEF123456")
+  });
+  assert.equal(first.purchase_reference, second.purchase_reference);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM ocde_licences WHERE purchase_reference = ?")
+    .get(first.purchase_reference).count, 2);
+  db.close();
 });
 
-test("licence entitlement requires exact tenant, store, active installation binding and approved device key", () => {
-  const licence = baseLicence({ status: "ACTIVE" });
-  const binding = {
-    id: "binding-00000001", licence_id: licence.id,
-    merchant_id: licence.merchant_id, store_id: licence.store_id,
-    device_id: "device-00000001", installation_id: "install-00000001",
-    public_key_fingerprint_sha256: "a".repeat(64), status: "ACTIVE"
+test("store grant binds only explicitly named stores and cannot cross merchant boundaries", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  const grantA = addStoreGrant(db, licence, { store_id: "store-00000001" });
+  const grantB = addStoreGrant(db, licence, {
+    store_id: "store-00000002",
+    allowed_scopes: ["READ_INVENTORY"]
+  });
+  assert.equal(grantA.store_id, "store-00000001");
+  assert.equal(grantB.store_id, "store-00000002");
+  assert.deepEqual(grantB.allowed_scopes, ["READ_INVENTORY"]);
+  assert.throws(() => addStoreGrant(db, licence, {
+    store_id: "store-outside-merchant",
+    merchant_id: "merchant-other-0001"
+  }), /FOREIGN KEY constraint failed/);
+  db.close();
+});
+
+test("installation binding is denied until licence is ACTIVE and a read scope is explicit", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  addStoreGrant(db, licence, { allowed_scopes: ["READ_INVENTORY"] });
+  const device = addDevice(db, 1);
+  assert.throws(() => addBinding(db, licence, device, 1), /OCDE_LICENCE_NOT_ACTIVE/);
+  const activeLicence = activateLicence(db, licence);
+  const noScopeDevice = addDevice(db, 2);
+  const emptyGrant = addStoreGrant(db, activeLicence, {
+    store_id: "store-00000002",
+    allowed_scopes: ["READ_TRANSACTIONS"]
+  });
+  assert.equal(emptyGrant.store_id, "store-00000002");
+  assert.throws(() => addBinding(db, activeLicence, noScopeDevice, 2), /OCDE_LICENCE_STORE_SCOPE_REQUIRED/);
+  db.close();
+});
+
+test("installation binding checks approved device, exact store, installation ID and key fingerprint", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  addStoreGrant(db, licence);
+  const activeLicence = activateLicence(db, licence);
+  const device = addDevice(db, 3);
+  const altered = { ...device, public_key_fingerprint_sha256: "f".repeat(64) };
+  assert.throws(() => addBinding(db, activeLicence, altered, 3), /OCDE_LICENCE_INSTALLATION_DEVICE_MISMATCH/);
+  const pendingDevice = addDevice(db, 4, { status: "PENDING_APPROVAL" });
+  assert.throws(() => addBinding(db, activeLicence, pendingDevice, 4), /OCDE_LICENCE_INSTALLATION_DEVICE_MISMATCH/);
+  const binding = addBinding(db, activeLicence, device, 5);
+  assert.equal(binding.status, "ACTIVE");
+  db.close();
+});
+
+test("ACTIVE_BINDINGS quota releases a revoked slot while preserving the binding record", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  addStoreGrant(db, licence, {
+    max_installations_per_store: 1,
+    installation_counting_mode: "ACTIVE_BINDINGS"
+  });
+  const activeLicence = activateLicence(db, licence);
+  const firstDevice = addDevice(db, 5);
+  addBinding(db, activeLicence, firstDevice, 5);
+  const secondDevice = addDevice(db, 6);
+  assert.throws(() => addBinding(db, activeLicence, secondDevice, 6), /OCDE_LICENCE_INSTALLATION_LIMIT_REACHED/);
+  revokeDevice(db, firstDevice.id);
+  assert.equal(db.prepare("SELECT status FROM ocde_licence_installations WHERE device_id = ?")
+    .get(firstDevice.id).status, "REVOKED");
+  addBinding(db, activeLicence, secondDevice, 7);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM ocde_licence_installations WHERE status = 'ACTIVE'")
+    .get().count, 1);
+  db.close();
+});
+
+test("LIFETIME_BINDINGS quota remains consumed after a device is revoked", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  addStoreGrant(db, licence, {
+    max_installations_per_store: 1,
+    installation_counting_mode: "LIFETIME_BINDINGS"
+  });
+  const activeLicence = activateLicence(db, licence);
+  const firstDevice = addDevice(db, 7);
+  addBinding(db, activeLicence, firstDevice, 7);
+  revokeDevice(db, firstDevice.id);
+  const secondDevice = addDevice(db, 8);
+  assert.throws(() => addBinding(db, activeLicence, secondDevice, 8), /OCDE_LICENCE_INSTALLATION_LIMIT_REACHED/);
+  db.close();
+});
+
+test("licence, store grants, scopes and installation identities cannot be rewritten", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  const grant = addStoreGrant(db, licence);
+  const activeLicence = activateLicence(db, licence);
+  const device = addDevice(db, 9);
+  const binding = addBinding(db, activeLicence, device, 9);
+  assert.throws(() => db.prepare("UPDATE ocde_licences SET merchant_id = 'merchant-other-0001' WHERE id = ?")
+    .run(licence.id), /OCDE_LICENCE_IDENTITY_IMMUTABLE/);
+  assert.throws(() => db.prepare("UPDATE ocde_licence_store_grants SET max_installations_per_store = 1 WHERE licence_id = ?")
+    .run(licence.id), /OCDE_LICENCE_STORE_GRANT_IMMUTABLE/);
+  assert.throws(() => db.prepare("DELETE FROM ocde_licence_store_scopes WHERE licence_id = ?")
+    .run(licence.id), /OCDE_LICENCE_SCOPE_APPEND_ONLY/);
+  assert.throws(() => db.prepare("UPDATE ocde_licence_installations SET installation_id = 'replacement' WHERE id = ?")
+    .run(binding.id), /OCDE_LICENCE_INSTALLATION_BINDING_IMMUTABLE/);
+  assert.equal(grant.store_id, binding.store_id);
+  db.close();
+});
+
+test("audit rows are append-only and a licence state change requires a matching audit receipt", () => {
+  const db = makeDatabase();
+  const licence = addLicence(db);
+  assert.throws(() => db.prepare(`
+    UPDATE ocde_licences SET status = 'ACTIVE', state_version = 2 WHERE id = ?
+  `).run(licence.id), /OCDE_LICENCE_STATE_TRANSITION_INVALID/);
+  const activeLicence = activateLicence(db, licence);
+  assert.equal(activeLicence.status, "ACTIVE");
+  assert.throws(() => db.prepare("UPDATE ocde_licence_audit_events SET reason_code = 'ALTERED' WHERE licence_id = ?")
+    .run(licence.id), /OCDE_LICENCE_AUDIT_APPEND_ONLY/);
+  assert.throws(() => db.prepare("DELETE FROM ocde_licence_audit_events WHERE licence_id = ?")
+    .run(licence.id), /OCDE_LICENCE_AUDIT_APPEND_ONLY/);
+  db.close();
+});
+
+test("SQL audit rejects tenant OWNER as licence administrator", () => {
+  const db = makeDatabase();
+  db.prepare(`
+    INSERT INTO ocde_admin_users
+      (id, email, password_hash, password_salt, role, status, created_at_epoch_ms, updated_at_epoch_ms)
+    VALUES ('tenant-owner-0001', 'tenant@example.test', 'hash', 'salt',
+      'OWNER', 'ACTIVE', 100, 100)
+  `).run();
+  assert.throws(() => db.prepare(`
+    INSERT INTO ocde_licences (
+      id, purchase_reference, merchant_id, expiry_policy, expires_at_epoch_ms,
+      activation_deadline_policy, activation_deadline_at_epoch_ms, status,
+      state_version, issued_at_epoch_ms, created_by_admin_id, created_at_epoch_ms, updated_at_epoch_ms
+    ) VALUES (?, 'REF', 'merchant-0000001', 'NO_EXPIRY', NULL,
+      'NO_DEADLINE', NULL, 'PENDING', 1, 1000, 'tenant-owner-0001', 1000, 1000)
+  `).run(makeLicenceId("AAAAAAAA-1111-4111-8111-111111111111")),
+  /OCDE_LICENCE_ISSUE_APPLICATION_OWNER_REQUIRED/);
+  db.close();
+});
+
+test("read authorization requires exact tenant role, one membership, scoped store grant and bound device", () => {
+  const db = makeDatabase();
+  const licenceRow = addLicence(db);
+  addStoreGrant(db, licenceRow, { allowed_scopes: ["READ_INVENTORY"] });
+  const licence = activateLicence(db, licenceRow);
+  const device = addDevice(db, 10);
+  const installationBinding = addBinding(db, licence, device, 10);
+  const storeGrant = {
+    licence_id: licence.id,
+    merchant_id: licence.merchant_id,
+    store_id: device.store_id,
+    allowed_scopes: ["READ_INVENTORY"],
+    max_installations_per_store: 2,
+    installation_counting_mode: "ACTIVE_BINDINGS"
   };
-  const device = {
-    id: binding.device_id, merchant_id: licence.merchant_id, store_id: licence.store_id,
-    installation_id: binding.installation_id, public_key_fingerprint_sha256: binding.public_key_fingerprint_sha256,
-    status: "APPROVED", suspended_at_epoch_ms: null
+  const base = {
+    licence,
+    storeGrant,
+    installationBinding,
+    device,
+    accountRole: "OWNER",
+    membershipRole: "MANAGER",
+    membershipCount: 1,
+    membershipMerchantId: "merchant-0000001",
+    merchantId: "merchant-0000001",
+    storeId: "store-00000001",
+    scope: "READ_INVENTORY",
+    nowEpochMs: 5_000
   };
-  const input = {
-    licence, installationBinding: binding, device,
-    merchantId: licence.merchant_id, storeId: licence.store_id,
-    scope: "READ_INVENTORY", nowEpochMs: 2000
+  assert.equal(canReadThroughLicence(base), true);
+  assert.equal(canReadThroughLicence({ ...base, scope: "READ_TRANSACTIONS" }), false);
+  assert.equal(canReadThroughLicence({ ...base, scope: "OWNER_ADMIN" }), false);
+  assert.equal(canReadThroughLicence({ ...base, membershipCount: 2 }), false);
+  assert.equal(canReadThroughLicence({ ...base, membershipRole: "READ_ONLY_ADMIN" }), false);
+  assert.equal(canReadThroughLicence({ ...base, accountRole: "PLATFORM_ADMIN" }), false);
+  assert.equal(canReadThroughLicence({ ...base, storeId: "store-00000002" }), false);
+  db.close();
+});
+
+test("more than one active licence covering a store is ambiguous and must fail closed", () => {
+  const first = {
+    id: makeLicenceId(),
+    merchant_id: "merchant-0000001",
+    status: "ACTIVE",
+    issued_at_epoch_ms: 1_000,
+    expiry_policy: "NO_EXPIRY",
+    expires_at_epoch_ms: null,
+    activation_deadline_policy: "NO_DEADLINE",
+    activation_deadline_at_epoch_ms: null
   };
-  assert.equal(canReadThroughLicence(input), true);
-  assert.equal(canReadThroughLicence({ ...input, scope: "READ_ALL" }), false);
-  assert.equal(canReadThroughLicence({ ...input, storeId: "store-foreign-01" }), false);
-  assert.equal(canReadThroughLicence({ ...input, device: { ...device, status: "REVOKED" } }), false);
-  assert.equal(canReadThroughLicence({ ...input, installationBinding: { ...binding, status: "REVOKED" } }), false);
-  assert.equal(canReadThroughLicence({
-    ...input, licence: { ...licence, status: "SUSPENDED" }
-  }), false);
-});
-
-test("roster-cap helper rejects invalid counts and any attempt to treat the allowance as unlimited", () => {
-  assert.equal(assertInstallationRosterCapacity(127, { activation_limit: 128 }), true);
-  assert.throws(() => assertInstallationRosterCapacity(128, { activation_limit: 128 }), /capacity/);
-  assert.throws(() => assertInstallationRosterCapacity(0, { activation_limit: 0 }), /does not match/);
-  assert.throws(() => assertInstallationRosterCapacity(Number.NaN, { activation_limit: 128 }), /count is invalid/);
-});
-
-test("licence state transition map has no path out of REVOKED", () => {
-  assert.deepEqual(licenceStateMachine.REVOKED, []);
-  assert.deepEqual([...licenceStateMachine.PENDING].sort(), ["ACTIVE", "EXPIRED", "REVOKED", "SUSPENDED"]);
-  assert.deepEqual([...licenceStateMachine.EXPIRED].sort(), ["ACTIVE", "REVOKED"]);
-});
-
-
-test("racing device approvals cannot exceed the finite 128-entry trust roster", () => {
-  const db = makeDatabase();
-  try {
-    for (let i = 1; i <= 127; i++) addDevice(db, i);
-    const candidateA = addDevice(db, 128, { status: "PENDING_APPROVAL" });
-    const candidateB = addDevice(db, 129, { status: "PENDING_APPROVAL" });
-
-    // Two Owner requests may both observe one available slot. The database trigger
-    // rechecks inside the approval write; only the first compare-and-set can win.
-    const approve = db.prepare(`
-      UPDATE ocde_devices
-      SET status = 'APPROVED', approved_at_epoch_ms = 400,
-          approved_by_admin_id = 'admin-platform-0001', updated_at_epoch_ms = 400
-      WHERE id = ? AND status = 'PENDING_APPROVAL'
-    `);
-    const first = approve.run(candidateA.id);
-    assert.equal(first.changes, 1);
-    assert.throws(() => approve.run(candidateB.id), /TRUST_ROSTER_CAPACITY_EXCEEDED/);
-
-    const count = db.prepare(`
-      SELECT COUNT(*) AS count FROM ocde_devices
-      WHERE merchant_id = 'merchant-0000001' AND store_id = 'store-00000001'
-        AND status IN ('APPROVED', 'REVOKED')
-    `).get().count;
-    assert.equal(count, 128);
-  } finally {
-    db.close();
-  }
+  const second = {
+    ...first,
+    id: makeLicenceId("87654321-4321-4321-8321-ABCDEF123456")
+  };
+  const storeGrants = [
+    { licence_id: first.id, merchant_id: first.merchant_id, store_id: "store-00000001" },
+    { licence_id: second.id, merchant_id: second.merchant_id, store_id: "store-00000001" }
+  ];
+  const resolved = resolveUniqueActiveLicenceForStore({
+    licences: [first, second],
+    storeGrants,
+    merchantId: first.merchant_id,
+    storeId: "store-00000001",
+    nowEpochMs: 2_000
+  });
+  assert.equal(resolved.status, "AMBIGUOUS");
+  assert.equal(resolved.licence, null);
 });
