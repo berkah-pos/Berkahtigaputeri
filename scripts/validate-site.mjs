@@ -194,9 +194,8 @@ const requiredContent = [
     "seluruh data POS lokal yang aktif",
     "Baca Kebijakan Privasi lengkap di website",
     "Baca Syarat dan Ketentuan",
-    "izin internet aplikasi digunakan khusus untuk pendaftaran terminal",
-    "metadata administrasi terbatas",
-    "Private key tetap disimpan di Android Keystore",
+    "tidak mengirim data POS lokal atau hasil analisis ke server Berkah Tiga Puteri",
+    "tidak memerlukan akun atau backend POS",
     "Syarat dan Ketentuan",
     'id="produk"',
     'id="barcode"',
@@ -263,20 +262,20 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.6",
-    "Terakhir diperbarui:</strong> 6 Desember 2026",
+    "Versi:</strong> 1.5",
+    "Terakhir diperbarui:</strong> 5 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "Area tersebut tidak menyimpan data operasional POS",
+    "tidak mengirim data POS lokal",
     "File JSON tidak dienkripsi oleh aplikasi",
     "cadangan versi lama",
     "pemilih dokumen Android",
     "Konfigurasi QRIS Statis disimpan terpisah pada perangkat"
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.5",
-    "Tanggal berlaku:</strong> 6 Desember 2026",
+    "Versi:</strong> 1.4",
+    "Tanggal berlaku:</strong> 5 Desember 2026",
     "file JSON saat ini tidak dienkripsi oleh aplikasi",
     "pemilih file Android",
     "Konfigurasi QRIS Statis disimpan terpisah",
@@ -367,43 +366,6 @@ for (const [relativePath, marker] of forbiddenContent) {
 }
 
 for (const asset of requiredAssets) await assertFile(asset);
-
-const adminRegistryPath = await assertFile("admin/perangkat/index.html");
-if (adminRegistryPath) {
-  const adminHtml = await readFile(adminRegistryPath, "utf8");
-  for (const marker of [
-    'lang="id"',
-    'name="robots" content="noindex,nofollow"',
-    "Registri Perangkat",
-    'id="merchant-select"',
-    'id="store-select"',
-    'id="devices-output"',
-    'aria-live="polite"'
-  ]) {
-    if (!adminHtml.toLowerCase().includes(marker.toLowerCase())) {
-      failures.push("admin/perangkat/index.html: elemen registri administratif wajib tidak ditemukan: " + marker);
-    }
-  }
-
-  const adminSource = await readFile(path.resolve("src/pages/admin/perangkat.astro"), "utf8")
-    .catch(() => "");
-  for (const marker of [
-    "Check-in control plane terakhir",
-    "Kredensial ES256 berlaku hingga",
-    "POS Replica",
-    "Inventory Authority",
-    "Nama tampilan terminal",
-    "Batalkan undangan",
-    "Setujui perangkat",
-    "Cabut permanen",
-    "Pindahkan otoritas"
-  ]) {
-    if (!adminSource.toLowerCase().includes(marker.toLowerCase())) {
-      failures.push("src/pages/admin/perangkat.astro: kontrol/metadata registri wajib tidak ditemukan: " + marker);
-    }
-  }
-}
-
 
 const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
 for (const relativePath of htmlFiles) {

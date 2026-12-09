@@ -2,7 +2,7 @@ name: Pull request website validation
 
 on:
   pull_request:
-    branches: [main, feat/ocde-phase-08-2-owner-approved-issuance-rotation]
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:

@@ -3,17 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22.23.4"
-  },
-  "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "test:ocde-auth": "node --experimental-strip-types --test tests/ocde-admin-rbac.test.mjs tests/ocde-admin-device-registry-migration.test.mjs tests/ocde-status-checkin.test.mjs tests/ocde-enrollment.test.mjs tests/ocde-credential-lifecycle.test.mjs tests/ocde-credential-profile.test.mjs tests/ocde-signed-revocation-migration.test.mjs tests/admin-device-registry-accessibility.test.mjs tests/ocde-licence.test.mjs",
-    "check:site": "npm run test:ocde-auth && node scripts/validate-site.mjs && node scripts/check-text-contrast.mjs"
-  },
-  "dependencies": {
-    "astro": "7.4.13"
-  }
+  "engines": { "node": ">=22.23.4" },
+  "scripts": { "dev": "astro dev", "build": "astro build", "preview": "astro preview", "check:site": "node scripts/validate-site.mjs && node scripts/check-text-contrast.mjs" },
+  "dependencies": { "astro": "7.4.13" }
 }
