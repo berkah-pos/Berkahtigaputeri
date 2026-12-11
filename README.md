@@ -46,7 +46,7 @@ Source Android pada snapshot tersebut mencakup:
 - **Prediksi omzet tujuh hari:** horizon tujuh hari kalender lokal lengkap berikutnya; memerlukan sedikitnya 56 hari kalender lengkap dan berurutan. Kandidat metode dievaluasi melalui rolling-origin backtesting kronologis memakai MAE.
 - **Sales velocity dan estimasi cakupan stok bersyarat:** menggunakan unit pada transaksi `PAID` selama 28 hari kalender lokal lengkap. Sales velocity tidak mengurangi kuantitas barang yang diretur. Estimasi coverage hanya ditampilkan jika syarat data terpenuhi; bukan tanggal pasti stok habis atau rekomendasi jumlah pembelian.
 - **Kandidat anomali statistik:** omzet dan jumlah transaksi dianalisis terpisah menggunakan baseline hari dalam minggu yang sama dan modified Z-score. Hasil adalah kandidat untuk ditinjau manusia, bukan deteksi fraud atau kesimpulan penyebab.
-- **Backup dan pemulihan lokal:** file JSON `BERKAH_POS_BACKUP` menggunakan schema backup versi 8, maksimum 25 MB, tidak dienkripsi oleh aplikasi, dan restore mendukung versi 2–8. Backup mencakup data retur dan riwayat statement/rekonsiliasi QRIS. Ini berbeda dari versi schema Room database, yang saat ini versi 7.
+- **Backup dan pemulihan lokal:** file JSON `BERKAH_POS_BACKUP` menggunakan schema backup versi 8, maksimum 25 MB, tidak dienkripsi oleh aplikasi, dan restore mendukung versi 2–8. Backup mencakup data retur (`salesReturns`, `salesReturnItems`) dan riwayat statement/rekonsiliasi QRIS (`qrisStatementBatches`, `qrisStatementEntries`, `qrisReconciliations`). Ini berbeda dari versi schema Room database, yang saat ini versi 7.
 
 ## Metode dan batas klaim analitik
 
