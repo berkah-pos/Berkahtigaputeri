@@ -542,7 +542,7 @@ try {
     "tidak menerima callback pembayaran",
     "Status CSV BRI — belum diverifikasi pada ekspor merchant asli",
     "fixture CSV sintetis",
-    "tidak ada file ekspor merchant BRI asli yang tersedia sebagai fixture",
+    "Tidak ada file ekspor merchant BRI asli yang tersedia sebagai fixture",
     "BRImerchant Transaction Report",
     "BRImerchant Settlement Report",
     "spesifikasi header CSV lengkap",
