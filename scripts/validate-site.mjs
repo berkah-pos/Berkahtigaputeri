@@ -248,7 +248,23 @@ const requiredContent = [
   ]],
   ["berkah-pos/index.html", [
     'href="/panduan/"',
+    "Kasir dan transaksi",
+    "Dashboard dan laporan PDF",
+    "enam kartu ringkasan",
+    "tagihan QRIS yang menunggu verifikasi",
+    "Pembelian dan persediaan",
+    "kehilangan stok beserta alasannya",
+    "Retur penjualan dan restock",
+    "pengembalian uang kepada pelanggan tetap dilakukan oleh toko di luar aplikasi",
+    "Laporan laba-rugi",
+    "penjualan bersih setelah retur tercatat",
+    "QRIS Statis dan rekonsiliasi offline",
+    "menunggu verifikasi",
+    "statement QRIS",
+    "tidak menerima konfirmasi bank otomatis",
     "Sales Growth Candle",
+    "tidak mengurangi pembalikan penjualan dari retur",
+    "tidak dikurangi kuantitas retur",
     "Insight Penjualan",
     "Prediksi omzet tujuh hari",
     "56 hari kalender lengkap",
@@ -316,6 +332,7 @@ const requiredContent = [
   ]]
 ];
 const forbiddenContent = [
+  ["berkah-pos/index.html", "Aplikasi saat ini belum memiliki pencatatan status retur/refund."],
   ["panduan/index.html", "<strong>Total nilai transaksi hari ini (termasuk pajak)</strong>"],
   ["panduan/index.html", "Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi."],
   ["index.html", "model multi-tenant"],
