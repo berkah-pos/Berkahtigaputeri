@@ -84,7 +84,7 @@ const requiredContent = [
     "Kembalian Rp0",
     "stok tetap dikurangi dalam transaksi penyimpanan yang sama",
     "tidak masuk omzet atau laba",
-    "Riwayat → Rekonsiliasi QRIS",
+    "Rekonsiliasi QRIS",
     "Transaksi tersimpan",
     "Riwayat transaksi",
     "Cari nomor transaksi",
