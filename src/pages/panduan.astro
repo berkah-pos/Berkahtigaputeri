@@ -327,25 +327,24 @@ const pathways = [
       <div class="content-grid">
         <article class="prose">
           <h3>A. Membaca kartu ringkasan</h3>
-          <p><strong>Tujuan:</strong> Memahami arti setiap angka utama yang ditampilkan pada layar pertama.</p>
-          <p><strong>Sebelum mulai:</strong> Buka menu <strong>Ringkasan</strong>. Jika data sedang dibaca dari penyimpanan lokal, aplikasi menampilkan indikator pemuatan.</p>
-          <p><strong>Langkah:</strong></p>
+          <p><strong>Tujuan:</strong> Memahami enam angka utama pada layar <strong>Ringkasan usaha</strong> dan membedakan transaksi yang sudah terkonfirmasi dari tagihan QRIS yang masih menunggu verifikasi.</p>
+          <p><strong>Sebelum mulai:</strong> Buka menu <strong>Ringkasan</strong>. Data yang ditampilkan berasal langsung dari database lokal perangkat. Saat ringkasan sedang dimuat, aplikasi menampilkan indikator pemuatan.</p>
+          <p><strong>Enam kartu ringkasan:</strong></p>
           <ol>
-            <li>Pastikan judul layar adalah <strong>Ringkasan usaha</strong> dan bagian waktu menampilkan <strong>Hari ini</strong>.</li>
-            <li>Baca empat kartu berikut:
-              <ul>
-                <li><strong>Total nilai transaksi hari ini (termasuk pajak)</strong> — jumlah nilai transaksi hari ini berdasarkan total transaksi yang sudah mencakup pajak.</li>
-                <li><strong>Transaksi hari ini</strong> — jumlah transaksi yang tersimpan pada hari lokal berjalan.</li>
-                <li><strong>Total produk</strong> — jumlah produk pada katalog.</li>
-                <li><strong>Stok rendah</strong> — jumlah produk yang stoknya sama dengan atau di bawah ambang stok rendah yang diatur.</li>
-              </ul>
-            </li>
-            <li>Gulir untuk melihat bagian <strong>Keuangan usaha</strong>, <strong>Analisis Pertumbuhan Penjualan</strong>, <strong>Prediksi &amp; Pemantauan</strong>, <strong>Produk dengan stok rendah</strong>, dan <strong>Transaksi terbaru</strong>.</li>
-            <li>Pada daftar <strong>Produk dengan stok rendah</strong>, periksa nama produk serta jumlah unitnya. Ambang stok dapat diperiksa atau diubah melalui <strong>Pengaturan</strong> → <strong>Pengaturan stok</strong>.</li>
-            <li>Pada <strong>Transaksi terbaru</strong>, periksa nomor transaksi, tanggal dan waktu, serta nilai transaksi yang tersimpan.</li>
+            <li><strong>Total nilai transaksi terkonfirmasi hari ini (termasuk pajak)</strong> — jumlah <code>totalRupiah</code> dari transaksi berstatus <code>PAID</code> pada hari kalender lokal berjalan. Nilai ini sudah mencakup pajak.</li>
+            <li><strong>Transaksi terkonfirmasi hari ini</strong> — jumlah transaksi berstatus <code>PAID</code> pada hari kalender lokal berjalan.</li>
+            <li><strong>Total produk</strong> — jumlah produk yang tercatat dalam katalog pada perangkat.</li>
+            <li><strong>Stok rendah</strong> — jumlah produk dengan stok sama dengan atau di bawah ambang stok rendah yang sedang diatur.</li>
+            <li><strong>QRIS menunggu verifikasi</strong> — jumlah seluruh transaksi QRIS berstatus <code>PENDING_VERIFICATION</code>, termasuk transaksi dari hari sebelumnya.</li>
+            <li><strong>Total tagihan QRIS menunggu verifikasi</strong> — jumlah nilai tagihan (<code>totalRupiah</code>) dari seluruh transaksi QRIS yang masih pending tersebut. Angka ini adalah tagihan yang belum terkonfirmasi, bukan dana yang sudah diterima.</li>
           </ol>
-          <p><strong>Hasil yang diharapkan:</strong> Anda dapat membedakan nilai transaksi harian, jumlah transaksi, jumlah produk, dan jumlah produk yang perlu diperiksa stoknya.</p>
-          <p><strong>Catatan:</strong> Kartu nilai transaksi menggunakan jumlah <code>totalRupiah</code>, termasuk pajak. Kartu tersebut bukan laba dan bukan definisi omzet yang dipakai pada analisis pertumbuhan penjualan.</p>
+          <p><strong>Memahami QRIS pending:</strong> Dua kartu QRIS menampilkan semua transaksi yang masih menunggu verifikasi, bukan hanya transaksi hari ini. Transaksi pending sudah tersimpan dan stoknya sudah dikurangi ketika checkout berhasil disimpan, tetapi nilainya tidak masuk omzet atau laba sampai pembayaran dikonfirmasi melalui proses rekonsiliasi QRIS. Karena itu, jangan menjumlahkan total tagihan pending ke nilai transaksi terkonfirmasi atau menganggap tagihan pending sebagai uang yang sudah diterima.</p>
+          <p><strong>Bagian berikutnya:</strong> Gulir untuk melihat <strong>Keuangan usaha</strong>, <strong>Analisis Pertumbuhan Penjualan</strong>, <strong>Prediksi &amp; Pemantauan</strong>, <strong>Produk dengan stok rendah</strong>, dan <strong>Transaksi terbaru</strong>.</p>
+          <ol>
+            <li>Pada <strong>Produk dengan stok rendah</strong>, periksa nama produk dan jumlah unitnya. Ambang stok dapat diperiksa atau diubah melalui <strong>Pengaturan</strong> → <strong>Pengaturan stok</strong>.</li>
+            <li>Pada <strong>Transaksi terbaru</strong>, periksa nomor transaksi, tanggal dan waktu, nilai tagihan, serta status pembayaran. Status ditampilkan sebagai <strong>Lunas</strong> untuk <code>PAID</code> atau <strong>Menunggu verifikasi QRIS</strong> untuk <code>PENDING_VERIFICATION</code>.</li>
+          </ol>
+          <p><strong>Perbedaan nilai:</strong> Kartu nilai transaksi terkonfirmasi memakai <code>totalRupiah</code>, termasuk pajak, dan hanya menghitung transaksi <code>PAID</code>. Analisis pertumbuhan penjualan memakai omzet setelah diskon dan sebelum pajak. Kedua angka tersebut bukan laba dan tidak boleh dipertukarkan.</p>
           <p><strong>Masalah umum:</strong> Jika belum ada produk atau transaksi, bagian Ringkasan menampilkan keadaan kosong yang sesuai. Pesan kosong tersebut tidak dengan sendirinya berarti pemuatan data gagal.</p>
 
           <h3 id="analisis">B. Memahami Analisis Pertumbuhan Penjualan</h3>
@@ -398,6 +397,18 @@ const pathways = [
           <p><strong>Batas interpretasi:</strong> Kandidat bukan peringatan fraud, deteksi pencurian, bukti ketidakjujuran kasir, bukti pelanggaran, atau penjelasan penyebab perubahan. Kandidat tidak otomatis menjelaskan apakah perubahan berkaitan dengan promosi, hari libur, toko tutup, gangguan pasokan, atau keadaan lain. Tidak munculnya kandidat juga bukan jaminan bahwa semua pola penjualan normal.</p>
           <p><strong>Catatan umum Level 2:</strong> Seluruh hasil merupakan analisis statistik deterministik di perangkat berdasarkan data yang tersimpan. Tidak ada prediksi profit, skor keyakinan buatan, jaminan omzet, atau keputusan bisnis otomatis. Untuk menafsirkan laba, HPP, dan biaya usaha, lanjutkan ke topik <a href="#profit">Keuangan dan Profit Intelligence</a>.</p>
           <p><strong>Pendalaman metode:</strong> Baca <a href="/ai-insight/#level-1">metodologi Descriptive Intelligence</a> dan <a href="/ai-insight/#level-2">metodologi Predictive Intelligence</a> untuk melihat penjelasan metode serta batas teknologi AI Insight.</p>
+
+          <h3>D. Membagikan Ringkasan sebagai PDF</h3>
+          <p><strong>Tujuan:</strong> Membuat laporan PDF dari data yang sedang tersedia pada halaman Ringkasan dan membagikannya melalui aplikasi tujuan yang dipilih pengguna.</p>
+          <ol>
+            <li>Buka <strong>Ringkasan</strong> dan tunggu sampai kartu ringkasan tersedia. Periksa nilai enam kartu serta periode yang dipilih pada Analisis Pertumbuhan Penjualan.</li>
+            <li>Tekan <strong>Bagikan Ringkasan</strong>. Aplikasi menyiapkan PDF dan sementara menampilkan status <strong>Menyiapkan Ringkasan…</strong>. Tombol tidak aktif ketika ringkasan belum tersedia atau proses pembuatan sedang berjalan.</li>
+            <li>Setelah PDF berhasil dibuat, Android menampilkan menu berbagi (<strong>Sharesheet</strong>) dengan judul <strong>Bagikan Ringkasan</strong>. Pilih aplikasi tujuan yang tersedia untuk mengirim atau menyimpan PDF. Pengiriman hanya dilakukan melalui aplikasi tujuan yang dipilih; BERKAH POS tidak mengirim laporan secara otomatis.</li>
+          </ol>
+          <p><strong>Isi laporan:</strong> PDF memuat waktu pembuatan dan periode laporan, sumber data lokal, enam angka ringkasan termasuk jumlah dan total tagihan QRIS pending, catatan bahwa pending belum termasuk omzet atau laba, analisis pertumbuhan penjualan untuk periode yang dipilih, keluaran prediksi dan pemantauan yang tersedia, daftar produk stok rendah, serta hingga lima transaksi terbaru beserta nilai tagihan dan status pembayarannya.</p>
+          <p><strong>Catatan status:</strong> Transaksi terbaru di dalam PDF membedakan <strong>Lunas</strong> dan <strong>Menunggu verifikasi QRIS</strong>. Jumlah serta total tagihan pending mencakup seluruh transaksi QRIS yang masih pending, termasuk hari sebelumnya; nilainya bukan penerimaan dana dan tidak masuk omzet atau laba sampai pembayaran dikonfirmasi. Bagian analisis dapat menyatakan data belum cukup atau tidak tersedia bila kondisi data saat PDF dibuat memang demikian.</p>
+          <p><strong>Penyimpanan dan akses:</strong> PDF dibuat secara lokal di direktori cache aplikasi <code>cache/reports</code>. Saat dibagikan, file diberikan sebagai content URI melalui AndroidX <code>FileProvider</code> non-exported dengan izin baca sementara. Pembatasan ini hanya mengizinkan file PDF pada direktori laporan tersebut untuk dibagikan. BERKAH POS tidak mengunggah PDF ke server Berkah Tiga Puteri secara otomatis; aplikasi tujuan yang dipilih pengguna dapat memproses file sesuai perilakunya sendiri.</p>
+          <p><strong>Jika gagal:</strong> Baca pesan status pada halaman Ringkasan. Pesan kegagalan dapat menunjukkan masalah saat membuat PDF atau saat membuka menu berbagi. Pastikan ringkasan telah selesai dimuat lalu coba kembali; bila menu berbagi sudah terbuka, pilih aplikasi tujuan dari daftar Android.</p>
 
           </article>
 
