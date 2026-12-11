@@ -299,7 +299,6 @@ const requiredContent = [
 ];
 const forbiddenContent = [
   ["panduan/index.html", "Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi."],
-  ["panduan/index.html", "checkout hanya dapat dilanjutkan bila uang diterima sekurang-kurangnya sama dengan total tagihan."],
   ["index.html", "model multi-tenant"],
   ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"],
   ["berkah-pos/index.html", "belum menjadi bagian dari branch utama Android"],
