@@ -260,7 +260,7 @@ const requiredContent = [
     "penjualan bersih setelah retur tercatat",
     "QRIS Statis dan rekonsiliasi offline",
     "menunggu verifikasi",
-    "impor CSV BRI dalam format yang didukung",
+    "Adapter impor CSV BRI masih provisional dan belum divalidasi terhadap ekspor merchant asli",
     "tidak menerima konfirmasi bank otomatis",
     "Sales Growth Candle",
     "tidak mengurangi pembalikan penjualan dari retur",
