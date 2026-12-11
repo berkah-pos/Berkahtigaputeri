@@ -76,7 +76,15 @@ const requiredContent = [
     "konfirmasi manual kasir",
     "tidak menerima callback pembayaran",
     "Nomor referensi BRI (opsional)",
-    "Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi.",
+    "Konfirmasi sekarang",
+    "Simpan menunggu verifikasi",
+    "PENDING_VERIFICATION",
+    "Menunggu verifikasi",
+    "Dibayar Rp0",
+    "Kembalian Rp0",
+    "stok tetap dikurangi dalam transaksi penyimpanan yang sama",
+    "tidak masuk omzet atau laba",
+    "Riwayat → Rekonsiliasi QRIS",
     "Transaksi tersimpan",
     "Riwayat transaksi",
     "Cari nomor transaksi",
@@ -290,6 +298,8 @@ const requiredContent = [
   ]]
 ];
 const forbiddenContent = [
+  ["panduan/index.html", "Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi."],
+  ["panduan/index.html", "checkout hanya dapat dilanjutkan bila uang diterima sekurang-kurangnya sama dengan total tagihan."],
   ["index.html", "model multi-tenant"],
   ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"],
   ["berkah-pos/index.html", "belum menjadi bagian dari branch utama Android"],
