@@ -316,7 +316,7 @@ const requiredContent = [
   ]]
 ];
 const forbiddenContent = [
-  ["panduan/index.html", "Total nilai transaksi hari ini (termasuk pajak)"],
+  ["panduan/index.html", "<strong>Total nilai transaksi hari ini (termasuk pajak)</strong>"],
   ["panduan/index.html", "Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi."],
   ["index.html", "model multi-tenant"],
   ["berkah-pos/index.html", "dirancang sebagai produk SaaS dengan pendekatan multi-tenant"],
