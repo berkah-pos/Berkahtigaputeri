@@ -288,8 +288,8 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.5",
-    "Terakhir diperbarui:</strong> 5 Desember 2026",
+    "Versi:</strong> 1.6",
+    "Terakhir diperbarui:</strong> 11 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
@@ -297,11 +297,24 @@ const requiredContent = [
     "File JSON tidak dienkripsi oleh aplikasi",
     "cadangan versi lama",
     "pemilih dokumen Android",
-    "Konfigurasi QRIS Statis disimpan terpisah pada perangkat"
+    "Konfigurasi QRIS Statis disimpan terpisah pada perangkat",
+    "QRIS Statis dan rekonsiliasi",
+    "PENDING_VERIFICATION",
+    "hash SHA-256",
+    "File CSV dibaca dan diproses di perangkat",
+    "tidak menyimpan byte atau salinan isi file CSV asli",
+    "tidak menyimpan kredensial login bank",
+    "qrisStatementBatches",
+    "qrisStatementEntries",
+    "qrisReconciliations",
+    "BERKAH_POS_BACKUP",
+    "schema versi 8",
+    "25 MB",
+    "tidak termasuk file JSON"
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.4",
-    "Tanggal berlaku:</strong> 5 Desember 2026",
+    "Versi:</strong> 1.5",
+    "Tanggal berlaku:</strong> 11 Desember 2026",
     "file JSON saat ini tidak dienkripsi oleh aplikasi",
     "pemilih file Android",
     "Konfigurasi QRIS Statis disimpan terpisah",
@@ -312,7 +325,19 @@ const requiredContent = [
     "Hukum Republik Indonesia",
     "hak konsumen",
     "admin@berkahtigaputeri.co.id",
-    "+6288298980621"
+    "+6288298980621",
+    "QRIS Statis dan rekonsiliasi statement",
+    "tidak menghubungi API bank",
+    "PENDING_VERIFICATION",
+    "konfirmasi eksplisit kasir",
+    "hash SHA-256",
+    "qrisStatementBatches",
+    "qrisStatementEntries",
+    "qrisReconciliations",
+    "BERKAH_POS_BACKUP",
+    "schema versi 8",
+    "mendukung pemulihan file backup versi 2 sampai 8",
+    "tidak termasuk file JSON"
   ]]
 ];
 const forbiddenContent = [
