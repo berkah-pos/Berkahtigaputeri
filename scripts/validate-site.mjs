@@ -540,13 +540,21 @@ try {
     "schema Room database, yang saat ini versi 7",
     "tidak dienkripsi oleh aplikasi",
     "tidak menerima callback pembayaran",
-    "variasi file ekspor merchant harus diverifikasi menggunakan contoh ekspor asli"
+    "Status CSV BRI — belum diverifikasi pada ekspor merchant asli",
+    "fixture CSV sintetis",
+    "Tidak ada file ekspor merchant BRI asli yang tersedia sebagai fixture",
+    "BRImerchant Transaction Report",
+    "BRImerchant Settlement Report",
+    "spesifikasi header CSV lengkap",
+    "contoh ekspor merchant asli yang telah disamarkan diuji"
   ];
   for (const marker of requiredReadmeContent) {
     if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
   }
 
   const forbiddenReadmeContent = [
+    "kompatibel dengan semua format CSV BRI",
+    "mendukung semua ekspor BRImerchant",
     "5889ecb6b894511e1fe5ef7ef3ae570f8d8d0517",
     "Android CI #218",
     "Instrumentation #162",
