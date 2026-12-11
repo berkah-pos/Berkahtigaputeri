@@ -692,10 +692,11 @@ const pathways = [
           <p><strong>Hasil yang diharapkan:</strong> Aplikasi mencatat nilai pembayaran tunai dan menghitung <strong>Kembalian = Uang diterima − Total</strong>. Bila uang yang dimasukkan kurang, transaksi tidak dapat disimpan.</p>
           <p><strong>Catatan:</strong> Pembayaran <strong>Tunai</strong> dicatat di aplikasi; fungsi ini bukan koneksi ke bank dan tidak memproses transfer elektronik.</p>
 
-          <h3 id="qris-statis">D. QRIS Statis — pemeriksaan dana oleh kasir wajib dilakukan</h3>
+          <h3 id="qris-statis">D. QRIS Statis — pilih cara pencatatan pembayaran</h3>
           <div class="notice" role="note">
             <strong>PERHATIAN — BERKAH POS tidak memverifikasi pembayaran QRIS secara otomatis.</strong>
-            <p>Centang konfirmasi hanya setelah kasir melihat dana masuk pada aplikasi atau kanal resmi merchant BRI. Screenshot dari pelanggan bukan bukti penerimaan dana atau settlement.</p>
+            <p>Status <strong>PAID</strong> hanya boleh dicatat setelah kasir memeriksa dana pada aplikasi atau kanal resmi merchant BRI. Jika dana belum terlihat atau belum dapat diperiksa, gunakan opsi <strong>Simpan menunggu verifikasi</strong>; transaksi tersebut tetap berstatus pending dan bukan pembayaran lunas.</p>
+            <p>Screenshot dari pelanggan bukan bukti penerimaan dana atau settlement.</p>
           </div>
           <p><strong>Menyiapkan QRIS merchant:</strong></p>
           <ol>
@@ -705,22 +706,41 @@ const pathways = [
             <li>Periksa pratinjau gambar. Pastikan QR yang ditampilkan adalah QR merchant yang benar dan nama/identitas penerima cocok dengan data resmi BRI. Nama yang diketik di aplikasi tidak membuktikan keaslian QR.</li>
             <li>Aktifkan <strong>Aktifkan QRIS di Kasir</strong> hanya sesudah pemeriksaan selesai. Gambar yang baru diunggah disimpan dalam keadaan nonaktif sampai merchant mengaktifkannya.</li>
           </ol>
-          <p><strong>Menerima pembayaran QRIS:</strong></p>
+          <p><strong>Memulai checkout QRIS:</strong></p>
           <ol>
             <li>Di <strong>Kasir</strong>, tambahkan produk dan periksa total tagihan seperti biasa. Pilih metode <strong>QRIS Statis</strong> bila konfigurasi merchant sudah aktif.</li>
             <li>Tunjukkan QR yang ditampilkan BERKAH POS kepada pelanggan. Minta pelanggan memindai QR dan memasukkan nominal yang <strong>persis sama</strong> dengan total tagihan pada layar kasir.</li>
-            <li>Kasir memeriksa transaksi/dana masuk melalui aplikasi atau kanal resmi merchant BRI. Periksa kecocokan nominal dan penerimaan dana pada kanal merchant; jangan menggunakan screenshot pelanggan sebagai dasar konfirmasi.</li>
-            <li>Hanya setelah dana dengan nominal yang benar terlihat pada kanal resmi merchant, centang kotak <strong>Saya sudah memeriksa kanal merchant BRI dan memastikan dana dengan nominal ini diterima.</strong></li>
-            <li>Nomor referensi BRI dapat dicatat pada kolom <strong>Nomor referensi BRI (opsional)</strong> bila tersedia. Kolom ini hanya menyimpan teks referensi yang dimasukkan kasir; bukan pemeriksaan pembayaran.</li>
-            <li>Tekan checkout setelah konfirmasi diberikan. Untuk QRIS, nilai pembayaran yang dicatat harus sama persis dengan total tagihan dan lebih dari nol; pembayaran kurang atau lebih tidak diterima sebagai transaksi QRIS.</li>
+            <li>Periksa nominal tagihan. Pilih salah satu dari dua cara pencatatan di bawah ini sesuai bukti pembayaran yang tersedia.</li>
           </ol>
-          <p><strong>Yang sebenarnya dilakukan aplikasi:</strong> BERKAH POS menyimpan dan menampilkan gambar QR lokal. Aplikasi tidak menghubungi BRI, tidak membaca atau memverifikasi payload QR, tidak menerima callback pembayaran, dan tidak memeriksa settlement secara otomatis. Kotak centang adalah <strong>konfirmasi manual kasir</strong>, bukan status settlement yang diverifikasi bank.</p>
-          <p><strong>Perangkat offline:</strong> QR lokal mungkin tetap dapat ditampilkan saat perangkat POS offline. Namun kasir tidak boleh menganggap pembayaran berhasil atau menyelesaikan checkout sampai dana dapat diperiksa melalui kanal resmi merchant. Bila kanal tersebut belum dapat diakses atau transaksi belum terlihat, jangan centang konfirmasi.</p>
+
+          <h4>1. Konfirmasi sekarang — PAID</h4>
+          <p>Gunakan pilihan ini hanya setelah kasir melihat dana dengan nominal yang benar telah diterima pada aplikasi atau kanal resmi merchant BRI.</p>
+          <ol>
+            <li>Periksa transaksi/dana masuk melalui kanal resmi merchant BRI. Jangan menggunakan screenshot pelanggan sebagai dasar konfirmasi.</li>
+            <li>Centang kotak <strong>Saya sudah memeriksa kanal merchant BRI dan memastikan dana dengan nominal ini diterima.</strong></li>
+            <li>Nomor referensi BRI dapat dicatat pada kolom <strong>Nomor referensi BRI (opsional)</strong> bila tersedia. Referensi yang diketik kasir bukan pemeriksaan pembayaran.</li>
+            <li>Pilih <strong>Konfirmasi sekarang</strong>. Opsi ini hanya aktif setelah konfirmasi kasir dipilih.</li>
+          </ol>
+          <p><strong>Hasil:</strong> Transaksi disimpan dengan status <code>PAID</code>. Nilai <strong>Dibayar</strong> sama dengan total tagihan, kembalian Rp0, dan waktu konfirmasi kasir dicatat. Pembayaran QRIS yang kurang atau lebih dari total tagihan tidak diterima sebagai pembayaran lunas.</p>
+
+          <h4>2. Simpan menunggu verifikasi — PENDING_VERIFICATION</h4>
+          <p>Gunakan pilihan ini ketika transaksi perlu dicatat sekarang, tetapi kasir belum dapat memastikan dana telah diterima melalui kanal resmi merchant BRI.</p>
+          <ol>
+            <li>Jangan centang konfirmasi pembayaran kasir.</li>
+            <li>Pilih <strong>Simpan menunggu verifikasi</strong>.</li>
+            <li>Periksa dialog <strong>Transaksi tersimpan</strong> dan pastikan status pembayaran ditampilkan sebagai <strong>Menunggu verifikasi</strong>.</li>
+          </ol>
+          <p><strong>Hasil:</strong> Transaksi tersimpan dengan status <code>PENDING_VERIFICATION</code>, nilai <strong>Dibayar Rp0</strong>, <strong>Kembalian Rp0</strong>, dan tanpa waktu konfirmasi pembayaran. Ini adalah tagihan yang belum dikonfirmasi, bukan transaksi lunas.</p>
+          <p><strong>Perubahan stok:</strong> Setelah transaksi pending berhasil disimpan, stok tetap dikurangi dalam transaksi penyimpanan yang sama. Catatan pending tidak masuk omzet atau laba sampai status pembayarannya berhasil dikonfirmasi.</p>
+          <p><strong>Verifikasi berikutnya:</strong> Buka <strong>Riwayat</strong> → <strong>Riwayat transaksi</strong> → <strong>Rekonsiliasi QRIS</strong> untuk meninjau transaksi pending dan mencocokkannya dengan bukti transaksi penyedia yang tersedia. Jangan mengubah status menjadi lunas hanya berdasarkan screenshot pelanggan atau perkiraan.</p>
+
+          <p><strong>Yang sebenarnya dilakukan aplikasi:</strong> BERKAH POS menyimpan dan menampilkan gambar QR lokal. Aplikasi tidak menghubungi BRI, tidak membaca atau memverifikasi payload QR, tidak menerima callback pembayaran, dan tidak memeriksa settlement secara otomatis. <strong>Konfirmasi sekarang</strong> adalah konfirmasi manual kasir; <strong>Simpan menunggu verifikasi</strong> mencatat transaksi sebagai pending tanpa mengklaim pembayaran telah diterima.</p>
+          <p><strong>Perangkat offline:</strong> Gambar QR lokal mungkin tetap dapat ditampilkan saat perangkat POS offline. Jika kasir tidak dapat memeriksa dana melalui kanal resmi merchant, jangan pilih <strong>Konfirmasi sekarang</strong>. Pilih <strong>Simpan menunggu verifikasi</strong> hanya ketika memang perlu menyimpan transaksi sebagai tagihan pending. Statusnya tetap pending sampai verifikasi berhasil dilakukan.</p>
           <p><strong>Penyimpanan QR:</strong> Gambar QR disimpan pada perangkat ini dan tidak disertakan dalam backup POS. Saat menggunakan perangkat baru atau setelah instalasi baru, merchant perlu mengunggah ulang QR resmi dan memeriksa identitas merchant sebelum mengaktifkannya kembali.</p>
-          <p><strong>Pengaman transaksi:</strong> Jika konfirmasi QRIS belum diberikan atau nominal tidak tepat, repository menolak checkout. Tidak ada transaksi QRIS tersimpan dan stok tidak dikurangi. Jangan melewati pemeriksaan pembayaran dengan memilih Tunai atau metode lain kecuali pelanggan benar-benar membayar menggunakan metode tersebut.</p>
+          <p><strong>Pengaman transaksi:</strong> Kedua pilihan tetap memerlukan QRIS Statis aktif, total tagihan yang valid, dan stok yang mencukupi. Jangan memilih metode Tunai atau menandai pembayaran QRIS sebagai lunas kecuali pembayaran dengan metode tersebut benar-benar diterima.</p>
 
           <h3>E. Setelah checkout berhasil</h3>
-          <p>Setelah transaksi disimpan, kasir menampilkan dialog <strong>Transaksi tersimpan</strong>. Periksa nomor transaksi, daftar produk, total, metode pembayaran, jumlah dibayar, dan kembalian. Untuk QRIS, referensi BRI dan waktu konfirmasi kasir dapat muncul bila tersedia. Pilih <strong>Selesai</strong> untuk menutup dialog dan kembali ke halaman Kasir.</p>
+          <p>Setelah transaksi disimpan, kasir menampilkan dialog <strong>Transaksi tersimpan</strong>. Periksa nomor transaksi, daftar produk, total, metode pembayaran, dan status pembayaran. Untuk QRIS berstatus <code>PAID</code>, nilai dibayar sama dengan total dan waktu konfirmasi kasir dicatat. Untuk QRIS berstatus <code>PENDING_VERIFICATION</code>, status <strong>Menunggu verifikasi</strong> ditampilkan dengan nilai dibayar Rp0 dan kembalian Rp0; pembayaran belum dikonfirmasi. Pilih <strong>Selesai</strong> untuk menutup dialog dan kembali ke halaman Kasir.</p>
           <p>Transaksi yang berhasil disimpan akan tercatat di Riwayat, dan stok produk diperbarui dalam transaksi penyimpanan yang sama. Dialog sukses ini tidak memiliki tombol berbagi struk; gunakan menu <strong>Riwayat</strong> untuk membuka rincian lengkap dan membagikan struk.</p>
 
           <h3 id="riwayat-struk">F. Mencari transaksi, membuka, dan membagikan struk</h3>
@@ -744,7 +764,7 @@ const pathways = [
             <li><strong>Stok tidak mencukupi:</strong> kurangi kuantitas ke jumlah stok yang tersedia atau catat pembelian/penerimaan stok melalui alur persediaan yang benar. Jangan memaksa checkout dengan jumlah melebihi stok.</li>
             <li><strong>QRIS tidak muncul di Kasir:</strong> periksa <strong>Pengaturan</strong> → <strong>Pembayaran QRIS Statis</strong>. Pastikan nama merchant dan gambar resmi sudah disimpan serta QRIS diaktifkan. QRIS nyata dinonaktifkan selama mode demonstrasi; keluar dari mode demo untuk mengatur QR merchant utama.</li>
             <li><strong>Nominal QRIS berbeda dari tagihan:</strong> minta pelanggan memperbaiki nominal menjadi tepat sama dengan total kasir. Jangan centang konfirmasi dan jangan menyimpan transaksi dengan nominal kurang atau lebih.</li>
-            <li><strong>Pembayaran belum terlihat di kanal merchant:</strong> jangan centang konfirmasi, jangan menyelesaikan checkout, dan jangan mengurangi stok secara manual. Periksa kembali melalui kanal resmi merchant BRI. Screenshot pelanggan tidak menggantikan bukti dana masuk.</li>
+            <li><strong>Pembayaran belum terlihat di kanal merchant:</strong> jangan pilih <strong>Konfirmasi sekarang</strong> dan jangan tandai transaksi sebagai lunas. Jika transaksi perlu dicatat sebagai tagihan yang belum terkonfirmasi, pilih <strong>Simpan menunggu verifikasi</strong>; transaksi akan disimpan dengan nilai dibayar Rp0 dan stok dikurangi. Lanjutkan pemeriksaan melalui kanal resmi merchant dan menu <strong>Riwayat</strong> → <strong>Rekonsiliasi QRIS</strong>. Screenshot pelanggan tidak menggantikan bukti transaksi penyedia.</li>
           </ul>
         </article>
 
