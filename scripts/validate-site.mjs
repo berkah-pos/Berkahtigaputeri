@@ -335,6 +335,15 @@ const forbiddenContent = [
   ["syarat-ketentuan/index.html", "PBKDF2-HMAC-SHA256"],
   ["syarat-ketentuan/index.html", ".btpbackup"]
 ];
+// Pinned Android source snapshot. Update this and README.md together only after
+// confirming the actual head SHA and tree SHA of berkah-pos/btp:main.
+const ANDROID_MAIN_SOURCE = {
+  repository: "berkah-pos/btp",
+  branch: "main",
+  commit: "257d7a247fe634b48fc7db7dcf14c18d10cb3411",
+  tree: "41c5ce9a97d3106d9a733cd3718679a88c0e9271"
+};
+
 const failures = [];
 const htmlFiles = [];
 
@@ -509,6 +518,59 @@ try {
   failures.push("panduan/index.html: tidak dapat dibaca untuk pemeriksaan struktur, anchor, dan SEO.");
 }
 
+const readmePath = path.resolve("README.md");
+try {
+  const readme = await readFile(readmePath, "utf8");
+  const requiredReadmeContent = [
+    "Sumber kebenaran fitur Android",
+    "`berkah-pos/btp`, branch `main`",
+    ANDROID_MAIN_SOURCE.commit,
+    ANDROID_MAIN_SOURCE.tree,
+    "Android CI #886",
+    "POS / Room Instrumentation #701",
+    "Retur penjualan",
+    "QRIS Statis dan rekonsiliasi offline",
+    "PENDING_VERIFICATION",
+    "qrisStatementBatches",
+    "Sales Growth Candle",
+    "tidak mengurangi pembalikan penjualan dari retur",
+    "Laporan laba-rugi",
+    "Sales velocity tidak mengurangi kuantitas barang yang diretur",
+    "schema backup versi 8",
+    "schema Room database, yang saat ini versi 7",
+    "tidak dienkripsi oleh aplikasi",
+    "tidak menerima callback pembayaran",
+    "variasi file ekspor merchant harus diverifikasi menggunakan contoh ekspor asli"
+  ];
+  for (const marker of requiredReadmeContent) {
+    if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
+  }
+
+  const forbiddenReadmeContent = [
+    "5889ecb6b894511e1fe5ef7ef3ae570f8d8d0517",
+    "Android CI #218",
+    "Instrumentation #162",
+    "Skema saat ini tidak menyimpan stock movement ledger",
+    "status retur/refund, atau tanggal pembuatan produk",
+    "Aplikasi saat ini belum memiliki pencatatan status retur/refund"
+  ];
+  for (const marker of forbiddenReadmeContent) {
+    if (readme.includes(marker)) failures.push("README.md: informasi Android yang sudah usang masih ditemukan: " + marker);
+  }
+
+  if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
+    failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
+  }
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/48744998300")) {
+    failures.push("README.md: tautan Android CI #886 tidak ditemukan.");
+  }
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/48742412787")) {
+    failures.push("README.md: tautan POS / Room #701 tidak ditemukan.");
+  }
+} catch {
+  failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
+}
+
 const guideStyle = await readFile(path.resolve("src/styles/global.css"), "utf8").catch(() => "");
 if (!guideStyle.includes(":focus-visible")) failures.push("global.css: gaya keyboard focus-visible tidak ditemukan.");
 if (!guideStyle.includes("prefers-reduced-motion:reduce")) failures.push("global.css: preferensi reduced motion tidak ditemukan.");
@@ -518,5 +580,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, fitur Android Level 1 & 2, sitemap, dan tautan internal diperiksa.`);
+  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, README Android main ${ANDROID_MAIN_SOURCE.commit.slice(0, 7)}, fitur website, sitemap, dan tautan internal diperiksa.`);
 }

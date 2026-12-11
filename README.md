@@ -26,30 +26,45 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 ## Sumber kebenaran fitur Android
 
-Halaman produk website harus mengikuti fitur yang telah masuk ke branch `main` repository Android `berkah-pos/btp`, bukan semua fitur yang masih berada pada branch pengembangan.
+Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-Pada merge commit Android `5889ecb6b894511e1fe5ef7ef3ae570f8d8d0517` (29 November 2026), PR Android #5 Level 2 telah merged ke `main`. Source utama kini mencakup:
-- POS Android offline-first dengan katalog produk, kategori, stok, kasir, checkout, transaksi, struk, dan backup/restore JSON lokal.
-- Dashboard penjualan dan ringkasan operasional.
-- **Sales Growth Candle** untuk perbandingan harian, mingguan, dan bulanan dengan Open–Close.
-- **Insight Penjualan** lokal berbasis aturan deterministik yang menginterpretasikan omzet, jumlah transaksi, rata-rata omzet per transaksi, dan arah historis yang tersedia.
-- **Prediksi omzet tujuh hari**: horizon tujuh hari kalender lokal lengkap berikutnya; memerlukan sedikitnya 56 hari kalender lengkap dan berurutan. Kandidat metode dievaluasi melalui rolling-origin backtesting kronologis memakai MAE.
-- **Sales velocity dan estimasi cakupan stok bersyarat**: berdasarkan penjualan item pada 28 hari kalender lokal lengkap. Coverage hanya ditampilkan ketika bukti data mencukupi, produk aktif memiliki stok positif, dan penjualan muncul pada sedikitnya tiga tanggal berbeda. Tidak ada rekomendasi jumlah pembelian atau tanggal reorder.
-- **Kandidat anomali statistik**: omzet dan jumlah transaksi dianalisis terpisah memakai baseline hari dalam minggu yang sama dan modified Z-score. Kandidat merupakan sinyal untuk ditinjau manusia, bukan deteksi fraud atau kesimpulan penyebab.
-- Definisi omzet analitik tetap `subtotalRupiah - discountRupiah` (setelah diskon, sebelum pajak). Nilai ini bukan laba dan belum memperhitungkan retur/refund.
+**Snapshot Android main yang diverifikasi pada 11 Desember 2026:**
+- Commit: [`257d7a247fe634b48fc7db7dcf14c18d10cb3411`](https://github.com/berkah-pos/btp/commit/257d7a247fe634b48fc7db7dcf14c18d10cb3411).
+- Git tree: `41c5ce9a97d3106d9a733cd3718679a88c0e9271`.
+- Commit tersebut adalah head branch `main` setelah PR Android #88 digabung. Validator website memeriksa pin commit dan tree ini; ketika Android `main` bergerak, perbarui pin pada README dan validator setelah memeriksa branch Android yang sebenarnya.
 
-## Metode dan batas klaim Level 2
+Source Android pada snapshot tersebut mencakup:
 
-Level 2 menggunakan perhitungan statistik Kotlin yang deterministik dan berjalan pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Data yang digunakan berasal dari transaksi dan produk lokal di Room. Aplikasi tidak memerlukan izin `INTERNET`, backend analitik, atau upload data untuk menghitung hasil tersebut.
+- **POS offline-first:** profil usaha, kategori, produk, harga pokok, barcode, persediaan, kasir, checkout, transaksi, struk, pembelian stok, biaya perolehan tambahan, biaya operasional, dan pencatatan kehilangan persediaan.
+- **Retur penjualan:** retur dicatat dari transaksi berstatus `PAID`; kasir memilih item dan kuantitas yang belum diretur, lalu dapat memilih restock untuk barang yang layak jual. Aplikasi mencatat pembalikan penjualan dan pajak serta nilai pengembalian kas. Restock otomatis memerlukan produk dan HPP yang masih tersedia; pembalikan HPP dicatat untuk kuantitas yang direstok. Aplikasi mencatat nilai pengembalian, tetapi tidak mengirim uang atau menjalankan transfer refund kepada pelanggan.
+- **Laporan laba-rugi:** menghitung penjualan bersih setelah pembalikan penjualan dari retur yang tercatat, HPP, laba kotor, biaya operasional, kerugian persediaan, dan laba bersih. Pembalikan HPP dari retur hanya diperhitungkan sesuai data biaya dan kuantitas yang direstok.
+- **QRIS Statis dan rekonsiliasi offline:** checkout dapat dikonfirmasi manual oleh kasir setelah pembayaran diperiksa atau disimpan sebagai `PENDING_VERIFICATION`. Transaksi pending tersimpan dengan nilai dibayar dan kembalian nol; status tersebut bukan bukti dana telah diterima dan tidak masuk omzet/laba sampai dikonfirmasi. Statement dapat diimpor secara lokal atau dicatat manual; pencocokan menyarankan kandidat, sedangkan konfirmasi akhir memerlukan validasi dan tindakan eksplisit kasir. Aplikasi tidak menerima callback pembayaran atau konfirmasi otomatis dari bank.
+- **Parser statement BRI:** source memuat adapter BRI dengan daftar alias header yang dinyatakan secara eksplisit. Kolom wajib yang tidak dikenali atau ambigu tidak ditebak berdasarkan posisi kolom. Dukungan setiap variasi file ekspor merchant harus diverifikasi menggunakan contoh ekspor asli; jangan mengklaim semua format BRI kompatibel tanpa pengujian tersebut.
+- **Dashboard dan PDF:** enam kartu ringkasan mencakup nilai/jumlah transaksi lunas hari ini, total produk, stok rendah, jumlah QRIS pending, dan total tagihan QRIS pending. Dua angka pending mencakup semua transaksi yang masih pending, termasuk hari sebelumnya. PDF Ringkasan menggunakan state dashboard, menampilkan status pembayaran transaksi terbaru, dibuat di cache lokal, dan dibagikan melalui Android Sharesheet menggunakan FileProvider dengan izin baca sementara.
+- **Sales Growth Candle:** perbandingan harian, mingguan, dan bulanan menggunakan Open–Close.
+- **Insight Penjualan:** interpretasi deterministik di perangkat atas omzet, jumlah transaksi, rata-rata omzet per transaksi, dan arah historis yang tersedia.
+- **Prediksi omzet tujuh hari:** horizon tujuh hari kalender lokal lengkap berikutnya; memerlukan sedikitnya 56 hari kalender lengkap dan berurutan. Kandidat metode dievaluasi melalui rolling-origin backtesting kronologis memakai MAE.
+- **Sales velocity dan estimasi cakupan stok bersyarat:** menggunakan unit pada transaksi `PAID` selama 28 hari kalender lokal lengkap. Sales velocity tidak mengurangi kuantitas barang yang diretur. Estimasi coverage hanya ditampilkan jika syarat data terpenuhi; bukan tanggal pasti stok habis atau rekomendasi jumlah pembelian.
+- **Kandidat anomali statistik:** omzet dan jumlah transaksi dianalisis terpisah menggunakan baseline hari dalam minggu yang sama dan modified Z-score. Hasil adalah kandidat untuk ditinjau manusia, bukan deteksi fraud atau kesimpulan penyebab.
+- **Backup dan pemulihan lokal:** file JSON `BERKAH_POS_BACKUP` menggunakan schema backup versi 8, maksimum 25 MB, tidak dienkripsi oleh aplikasi, dan restore mendukung versi 2–8. Backup mencakup data retur (`salesReturns`, `salesReturnItems`) dan riwayat statement/rekonsiliasi QRIS (`qrisStatementBatches`, `qrisStatementEntries`, `qrisReconciliations`). Ini berbeda dari versi schema Room database, yang saat ini versi 7.
 
-- Prediksi omzet tidak ditampilkan sebelum tersedia 56 hari kalender lengkap berurutan; hari berjalan tidak digunakan sebagai observasi.
-- Kandidat metode prediksi adalah seasonal-naive, median hingga delapan observasi terbaru pada weekday yang sama, dan rata-rata bergerak tujuh hari. Seleksi memakai MAE dari empat jendela validasi mingguan pada data minimum. MAE adalah kesalahan historis Rupiah per hari, bukan persentase akurasi.
-- Estimasi cakupan stok adalah estimasi bersyarat dari penjualan tercatat. Skema saat ini tidak menyimpan stock movement ledger, stok historis, supplier lead-time, status retur/refund, atau tanggal pembuatan produk; karena itu sistem tidak menyimpulkan tanggal stockout, permintaan laten, atau jumlah pembelian.
-- Anomali adalah kandidat pencilan statistik pada omzet atau jumlah transaksi. Nilai tersebut perlu diperiksa manusia dan bukan bukti fraud, pelanggaran, atau penyebab perubahan.
+## Metode dan batas klaim analitik
 
-Pada head PR Android #5, Android CI #218 melaporkan 101 JVM unit tests lulus serta build/lint/AAB checks berhasil. Instrumentation #162 melaporkan 27 tes pada emulator API 36 lulus, termasuk tes Room/repository dan Compose. Catatan tersebut adalah bukti pada head PR yang diuji; status CI setelah merge harus dilihat langsung pada workflow commit `main`.
+Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android yang diperiksa tidak mendeklarasikan izin Android `INTERNET`; pemrosesan POS, analitik, dan rekonsiliasi yang dijelaskan di atas berjalan pada data lokal.
 
-**Status rilis pengguna harus diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
+- **Omzet Sales Growth Candle** adalah `subtotalRupiah - discountRupiah`: setelah diskon dan sebelum pajak, hanya dari transaksi `PAID`. Metrik ini tidak mengurangi pembalikan penjualan dari retur. Karena itu, omzet Candle bukan penjualan bersih pada laporan laba-rugi dan bukan laba.
+- **Laporan laba-rugi** memperhitungkan pembalikan penjualan retur yang tercatat. HPP direvisi sesuai data HPP dan kuantitas retur yang benar-benar direstok; jangan menganggap semua barang retur otomatis masuk stok.
+- **Sales velocity** menghitung unit dari transaksi lunas selama 28 hari kalender lokal lengkap dan tidak mengurangi unit yang diretur. Hasil ini bukan perhitungan permintaan bersih setelah retur.
+- **Prediksi omzet** tidak ditampilkan sebelum tersedia 56 hari kalender lengkap berurutan; hari berjalan tidak digunakan sebagai observasi. Kandidat metode prediksi adalah seasonal-naive, median hingga delapan observasi terbaru pada weekday yang sama, dan rata-rata bergerak tujuh hari. Seleksi memakai MAE dari empat jendela validasi mingguan pada data minimum. MAE adalah kesalahan historis Rupiah per hari, bukan persentase akurasi.
+- **Estimasi cakupan stok** merupakan estimasi bersyarat dari penjualan tercatat. Fitur tidak menyimpulkan tanggal stockout, lead-time pemasok, atau jumlah pembelian hanya dari cakupan tersebut.
+- **Anomali statistik** adalah kandidat pencilan pada omzet atau jumlah transaksi. Nilai tersebut perlu diperiksa manusia dan bukan bukti fraud, pelanggaran, atau penyebab perubahan.
+
+## Validasi Android main yang dirujuk
+
+- **Android CI #886** berhasil pada push ke Android `main` dan commit `257d7a247fe634b48fc7db7dcf14c18d10cb3411`: [workflow Android CI #886](https://github.com/berkah-pos/btp/actions/runs/48744998300).
+- **POS / Room Instrumentation #701** berhasil pada emulator API 36. Job tersebut berjalan pada commit `1537e7b7cd552332036df9a43ed1f90fb2da151f`, dengan Git tree `41c5ce9a97d3106d9a733cd3718679a88c0e9271` yang sama persis dengan Android `main` pada snapshot ini: [workflow POS / Room #701](https://github.com/berkah-pos/btp/actions/runs/48742412787).
+- Android CI #886 adalah pemeriksaan pada commit head `main`; POS / Room #701 adalah bukti instrumentation pada tree yang identik, bukan commit SHA yang identik. Keduanya bukan bukti signing atau penerbitan aplikasi.
+- **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
 ## Branch dan alur kerja
 
