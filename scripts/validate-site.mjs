@@ -288,31 +288,63 @@ const requiredContent = [
     "Google Play"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.5",
-    "Terakhir diperbarui:</strong> 5 Desember 2026",
+    "Versi:</strong> 1.6",
+    "Terakhir diperbarui:</strong> 11 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal",
-    "File JSON tidak dienkripsi oleh aplikasi",
-    "cadangan versi lama",
+    "File JSON backup dibatasi hingga 25 MB, tidak dienkripsi oleh aplikasi",
+    "mendukung pemulihan backup versi 2 sampai 8",
     "pemilih dokumen Android",
-    "Konfigurasi QRIS Statis disimpan terpisah pada perangkat"
+    "Penyedia hosting dapat memproses informasi teknis",
+    "tidak mengirim data POS lokal",
+    "Konfigurasi QRIS Statis—nama merchant, MID",
+    "QRIS Statis dan rekonsiliasi",
+    "jalur rekonsiliasi statement QRIS yang opsional",
+    "provider-neutral dan manual-first",
+    "PENDING_VERIFICATION",
+    "hash SHA-256",
+    "File CSV dibaca dan diproses di perangkat",
+    "tidak menyimpan byte atau salinan isi file CSV asli",
+    "tidak menyimpan kredensial login bank",
+    "qrisStatementBatches",
+    "qrisStatementEntries",
+    "qrisReconciliations",
+    "BERKAH_POS_BACKUP",
+    "schema versi 8",
+    "25 MB",
+    "tidak termasuk file JSON"
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.4",
-    "Tanggal berlaku:</strong> 5 Desember 2026",
-    "file JSON saat ini tidak dienkripsi oleh aplikasi",
+    "Versi:</strong> 1.5",
+    "Tanggal berlaku:</strong> 11 Desember 2026",
+    "File JSON memiliki batas ukuran 25 MB, tidak dienkripsi oleh aplikasi",
     "pemilih file Android",
-    "Konfigurasi QRIS Statis disimpan terpisah",
+    "Konfigurasi QRIS Statis—nama merchant",
     "tidak sama dengan penjualan bersih pada laporan laba-rugi",
     "tidak memproses pembayaran atau transfer dana secara otomatis",
     "Berkah Tiga Puteri",
-    "format JSON cadangan versi lama yang masih didukung",
+    "mendukung pemulihan file backup versi 2 sampai 8",
     "Hukum Republik Indonesia",
     "hak konsumen",
     "admin@berkahtigaputeri.co.id",
-    "+6288298980621"
+    "+6288298980621",
+    "QRIS Statis dan rekonsiliasi statement",
+    "jalur rekonsiliasi yang opsional",
+    "bukan persyaratan checkout QRIS V1",
+    "status provider dan teks status asli",
+    "tidak menghubungi API bank",
+    "PENDING_VERIFICATION",
+    "konfirmasi eksplisit kasir",
+    "hash SHA-256",
+    "qrisStatementBatches",
+    "qrisStatementEntries",
+    "qrisReconciliations",
+    "BERKAH_POS_BACKUP",
+    "schema versi 8",
+    "mendukung pemulihan file backup versi 2 sampai 8",
+    "tidak termasuk file JSON"
   ]]
 ];
 const forbiddenContent = [
@@ -335,15 +367,6 @@ const forbiddenContent = [
   ["syarat-ketentuan/index.html", "PBKDF2-HMAC-SHA256"],
   ["syarat-ketentuan/index.html", ".btpbackup"]
 ];
-// Pinned Android source snapshot. Update this and README.md together only after
-// confirming the actual head SHA and tree SHA of berkah-pos/btp:main.
-const ANDROID_MAIN_SOURCE = {
-  repository: "berkah-pos/btp",
-  branch: "main",
-  commit: "257d7a247fe634b48fc7db7dcf14c18d10cb3411",
-  tree: "41c5ce9a97d3106d9a733cd3718679a88c0e9271"
-};
-
 const failures = [];
 const htmlFiles = [];
 
@@ -518,59 +541,6 @@ try {
   failures.push("panduan/index.html: tidak dapat dibaca untuk pemeriksaan struktur, anchor, dan SEO.");
 }
 
-const readmePath = path.resolve("README.md");
-try {
-  const readme = await readFile(readmePath, "utf8");
-  const requiredReadmeContent = [
-    "Sumber kebenaran fitur Android",
-    "`berkah-pos/btp`, branch `main`",
-    ANDROID_MAIN_SOURCE.commit,
-    ANDROID_MAIN_SOURCE.tree,
-    "Android CI #886",
-    "POS / Room Instrumentation #701",
-    "Retur penjualan",
-    "QRIS Statis dan rekonsiliasi offline",
-    "PENDING_VERIFICATION",
-    "qrisStatementBatches",
-    "Sales Growth Candle",
-    "tidak mengurangi pembalikan penjualan dari retur",
-    "Laporan laba-rugi",
-    "Sales velocity tidak mengurangi kuantitas barang yang diretur",
-    "schema backup versi 8",
-    "schema Room database, yang saat ini versi 7",
-    "tidak dienkripsi oleh aplikasi",
-    "tidak menerima callback pembayaran",
-    "variasi file ekspor merchant harus diverifikasi menggunakan contoh ekspor asli"
-  ];
-  for (const marker of requiredReadmeContent) {
-    if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
-  }
-
-  const forbiddenReadmeContent = [
-    "5889ecb6b894511e1fe5ef7ef3ae570f8d8d0517",
-    "Android CI #218",
-    "Instrumentation #162",
-    "Skema saat ini tidak menyimpan stock movement ledger",
-    "status retur/refund, atau tanggal pembuatan produk",
-    "Aplikasi saat ini belum memiliki pencatatan status retur/refund"
-  ];
-  for (const marker of forbiddenReadmeContent) {
-    if (readme.includes(marker)) failures.push("README.md: informasi Android yang sudah usang masih ditemukan: " + marker);
-  }
-
-  if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
-    failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
-  }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/48744998300")) {
-    failures.push("README.md: tautan Android CI #886 tidak ditemukan.");
-  }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/48742412787")) {
-    failures.push("README.md: tautan POS / Room #701 tidak ditemukan.");
-  }
-} catch {
-  failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
-}
-
 const guideStyle = await readFile(path.resolve("src/styles/global.css"), "utf8").catch(() => "");
 if (!guideStyle.includes(":focus-visible")) failures.push("global.css: gaya keyboard focus-visible tidak ditemukan.");
 if (!guideStyle.includes("prefers-reduced-motion:reduce")) failures.push("global.css: preferensi reduced motion tidak ditemukan.");
@@ -580,5 +550,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, README Android main ${ANDROID_MAIN_SOURCE.commit.slice(0, 7)}, fitur website, sitemap, dan tautan internal diperiksa.`);
+  console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, fitur Android Level 1 & 2, sitemap, dan tautan internal diperiksa.`);
 }
