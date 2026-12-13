@@ -28,7 +28,7 @@ Rekonsiliasi QRIS V1 menggunakan pencatatan statement secara manual; tidak ada i
 <li>profil toko, ambang stok rendah, kategori, produk, SKU/barcode, harga, stok, dan nilai persediaan;</li>
 <li>transaksi serta rincian item/struk, snapshot transaksi, metode pembayaran, referensi, status <code>PAID</code>/<code>PENDING_VERIFICATION</code>, jumlah dibayar, kembalian, dan waktu konfirmasi;</li>
 <li>pembelian beserta item, biaya operasional, penyesuaian persediaan, retur beserta item retur;</li>
-<li>batch statement QRIS, entri statement yang dinormalisasi, dan catatan rekonsiliasi yang sudah tersimpan;</li>
+<li>batch statement QRIS <code>qrisStatementBatches</code>, entri statement yang dinormalisasi <code>qrisStatementEntries</code>, dan catatan rekonsiliasi <code>qrisReconciliations</code> yang sudah tersimpan;</li>
 <li>pengaturan <code>settings.lowStockThreshold</code>.</li>
 </ul>
 <p>Catatan batch statement lama dapat mempertahankan metadata historis seperti provider, jenis sumber lama, nama file, hash SHA-256, waktu, label, dan jumlah baris total/valid/tidak valid. Entri statement tersimpan dapat memuat referensi provider, RRN/MID bila tersedia, nominal Rupiah, mata uang, waktu transaksi, status provider yang dinormalisasi, dan teks status provider asli. Byte atau salinan isi file CSV asli tidak disertakan dalam backup dan QRIS V1 saat ini tidak menyediakan impor file statement aktif. Konfigurasi QRIS merchant—nama, MID bila diisi, status aktif/nonaktif, dan gambar QR—serta pilihan tema terang/gelap disimpan terpisah dan tidak termasuk file JSON.</p>
