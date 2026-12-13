@@ -86,14 +86,22 @@ const requiredContent = [
     "Metode pembayaran",
     "QRIS Statis",
     "Pengaturan → Pembayaran QRIS Statis",
-    "Nama merchant sesuai registrasi BRI",
+    "Nama merchant sesuai data pendaftaran QRIS",
     "PNG, JPEG, atau WebP",
+    "V1 tidak mengimpor file CSV/XLS/XLSX",
+    "Mencatat retur barang dan pengembalian dana",
+    "Retur hanya dapat dicatat dari transaksi yang sudah berstatus",
+    "Nilai tersebut bukan bukti transfer uang",
+    "25 MiB",
+    "schema versi 8",
+    "mendukung restore versi 2 sampai 8",
+    "tidak menyediakan pemulihan kata sandi",
     "8 MB",
     "96 sampai 4.096 piksel",
     "Screenshot dari pelanggan bukan bukti",
     "konfirmasi manual kasir",
     "tidak menerima callback pembayaran",
-    "Nomor referensi BRI (opsional)",
+    "Nomor referensi provider (opsional)",
     "Konfirmasi sekarang",
     "Simpan menunggu verifikasi",
     "PENDING_VERIFICATION",
@@ -206,12 +214,12 @@ const requiredContent = [
     "tidak memprediksi laba masa depan",
     "Tampilan aplikasi",
     "Ambang stok rendah (unit)",
-    "Nama merchant sesuai registrasi BRI",
+    "Nama merchant sesuai data pendaftaran QRIS",
     "Ekspor backup JSON",
     "Pulihkan dari file JSON",
     "berkah-pos-backup.json",
-    "25 MB",
-    "File JSON backup yang diekspor saat ini",
+    "25 MiB",
+    "File JSON backup yang diekspor",
     "tidak dienkripsi oleh aplikasi",
     "biaya operasional",
     "penyesuaian persediaan",
@@ -256,6 +264,14 @@ const requiredContent = [
     "Sales velocity",
     "cakupan stok",
     "kandidat pencilan statistik",
+    "Retur dan restock",
+    "pembalikan penjualan dan pajak",
+    "Nilai pengembalian kas adalah catatan retur",
+    "tidak mengirim uang atau menjalankan transfer refund",
+    "QRIS Statis V1 — provider-neutral dan manual-first",
+    "pencatatan statement secara manual",
+    "tidak mengimpor file CSV",
+    "PENDING_VERIFICATION",
     "offline-first",
     "tidak mengirim transaksi",
     "AI Insight",
@@ -294,31 +310,33 @@ const requiredContent = [
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal",
-    "File JSON backup dibatasi hingga 25 MB, tidak dienkripsi oleh aplikasi",
+    "File JSON tidak dienkripsi oleh BERKAH POS",
     "mendukung pemulihan backup versi 2 sampai 8",
     "pemilih dokumen Android",
     "Penyedia hosting dapat memproses informasi teknis",
     "Konfigurasi QRIS Statis—nama merchant, MID",
     "QRIS Statis dan rekonsiliasi",
-    "jalur rekonsiliasi statement QRIS yang opsional",
+    "QRIS V1 saat ini menggunakan pencatatan statement secara manual",
     "provider-neutral dan manual-first",
     "PENDING_VERIFICATION",
     "hash SHA-256",
-    "File CSV dibaca dan diproses di perangkat",
-    "tidak menyimpan byte atau salinan isi file CSV asli",
+    "Tidak ada alur impor file CSV/XLS/XLSX atau parser file statement yang aktif pada V1",
+    "Byte atau salinan isi file CSV asli tidak disimpan",
     "tidak menyimpan kredensial login bank",
     "qrisStatementBatches",
     "qrisStatementEntries",
     "qrisReconciliations",
     "BERKAH_POS_BACKUP",
     "schema versi 8",
-    "25 MB",
+    "25 MiB",
+    "tidak menyediakan pemulihan kata sandi",
+    "tidak dienkripsi oleh BERKAH POS",
     "tidak termasuk file JSON"
   ]],
   ["syarat-ketentuan/index.html", [
     "Versi:</strong> 1.5",
     "Tanggal berlaku:</strong> 11 Desember 2026",
-    "File JSON memiliki batas ukuran 25 MB, tidak dienkripsi oleh aplikasi",
+    "File JSON tidak dienkripsi oleh aplikasi",
     "pemilih file Android",
     "Konfigurasi QRIS Statis—nama merchant",
     "tidak sama dengan penjualan bersih pada laporan laba-rugi",
@@ -330,9 +348,9 @@ const requiredContent = [
     "admin@berkahtigaputeri.co.id",
     "+6288298980621",
     "QRIS Statis dan rekonsiliasi statement",
-    "jalur rekonsiliasi yang opsional",
+    "Rekonsiliasi QRIS V1 menggunakan pencatatan statement secara manual",
     "bukan persyaratan checkout QRIS V1",
-    "status provider dan teks status asli",
+    "status provider yang dinormalisasi dan teks status provider asli",
     "tidak menghubungi API bank",
     "PENDING_VERIFICATION",
     "konfirmasi eksplisit kasir",
@@ -342,7 +360,12 @@ const requiredContent = [
     "qrisReconciliations",
     "BERKAH_POS_BACKUP",
     "schema versi 8",
-    "25 MB",
+    "25 MiB",
+    "hash SHA-256",
+    "status provider yang dinormalisasi",
+    "teks status provider asli",
+    "tidak dienkripsi oleh aplikasi",
+    "tidak diberi kata sandi",
     "tidak termasuk file JSON"
   ]]
 ];
@@ -364,15 +387,22 @@ const forbiddenContent = [
   ["kebijakan-privasi/index.html", ".btpbackup"],
   ["syarat-ketentuan/index.html", "AES-256-GCM"],
   ["syarat-ketentuan/index.html", "PBKDF2-HMAC-SHA256"],
-  ["syarat-ketentuan/index.html", ".btpbackup"]
+  ["syarat-ketentuan/index.html", ".btpbackup"],
+  ["panduan/index.html", "Nama merchant sesuai registrasi BRI"],
+  ["panduan/index.html", "Nomor referensi BRI (opsional)"],
+  ["panduan/index.html", "kanal resmi merchant BRI"],
+  ["kebijakan-privasi/index.html", "File CSV dibaca dan diproses di perangkat"],
+  ["kebijakan-privasi/index.html", "pengguna dapat memilih file statement melalui pemilih dokumen Android"],
+  ["syarat-ketentuan/index.html", "mengimpor file statement melalui pemilih dokumen Android"],
+  ["berkah-pos/index.html", "Aplikasi saat ini belum memiliki pencatatan status retur/refund"]
 ];
 // Pinned Android source snapshot. Update this and README.md together only after
 // confirming the actual head SHA and tree SHA of berkah-pos/btp:main.
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "257d7a247fe634b48fc7db7dcf14c18d10cb3411",
-  tree: "41c5ce9a97d3106d9a733cd3718679a88c0e9271"
+  commit: "7fc7f71fbb3df061abb040901ce8064ecf2680ee",
+  tree: "9b933b8db3c96d5acca00f844d639949761f61dd"
 };
 
 const failures = [];
@@ -557,8 +587,8 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #886",
-    "POS / Room Instrumentation #701",
+    "Android CI #939",
+    "POS / Room Instrumentation #741",
     "Retur penjualan",
     "QRIS Statis dan rekonsiliasi offline",
     "PENDING_VERIFICATION",
@@ -566,12 +596,15 @@ try {
     "Sales Growth Candle",
     "tidak mengurangi pembalikan penjualan dari retur",
     "Laporan laba-rugi",
-    "Sales velocity tidak mengurangi kuantitas barang yang diretur",
+    "Sales velocity tidak mengurangi kuantitas yang diretur",
     "schema backup versi 8",
     "schema Room database, yang saat ini versi 7",
     "tidak dienkripsi oleh aplikasi",
+    "tidak memerlukan kata sandi",
+    "tidak memiliki pemulihan kata sandi",
+    "Tidak ada impor file CSV/XLS/XLSX aktif",
     "tidak menerima callback pembayaran",
-    "variasi file ekspor merchant harus diverifikasi menggunakan contoh ekspor asli"
+    "Rekonsiliasi V1 memakai pencatatan statement manual"
   ];
   for (const marker of requiredReadmeContent) {
     if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
@@ -583,7 +616,9 @@ try {
     "Instrumentation #162",
     "Skema saat ini tidak menyimpan stock movement ledger",
     "status retur/refund, atau tanggal pembuatan produk",
-    "Aplikasi saat ini belum memiliki pencatatan status retur/refund"
+    "Aplikasi saat ini belum memiliki pencatatan status retur/refund",
+    "Parser statement BRI",
+    "Statement dapat diimpor secara lokal"
   ];
   for (const marker of forbiddenReadmeContent) {
     if (readme.includes(marker)) failures.push("README.md: informasi Android yang sudah usang masih ditemukan: " + marker);
@@ -592,11 +627,11 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/48744998300")) {
-    failures.push("README.md: tautan Android CI #886 tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49047890481")) {
+    failures.push("README.md: tautan Android CI #939 tidak ditemukan.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/48742412787")) {
-    failures.push("README.md: tautan POS / Room #701 tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49047181875")) {
+    failures.push("README.md: tautan POS / Room #741 tidak ditemukan.");
   }
 } catch {
   failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
