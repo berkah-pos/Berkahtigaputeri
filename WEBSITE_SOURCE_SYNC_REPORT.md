@@ -145,3 +145,14 @@ The initial PR validation run #244 failed because several newly added validator 
 - No deployment settings or production release actions were changed.
 
 PR #59 remains open and unmerged pending owner review/authorization.
+
+
+## 10. Report-inclusive validation
+
+The report file was added in commit `c82035791eb00eb6da64c259c5addfd722548fc5`. That report-inclusive PR head then passed:
+
+- Pull request website validation run #246 on the report-inclusive commit: https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/49050183172
+- Build/validation job: https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/49050183172/job/150877133813
+- Cloudflare Pages status check: SUCCESS — https://github.com/berkah-pos/Berkahtigaputeri/runs/150877300778
+
+The run #246 job completed successfully with every workflow step successful. It reran the Actions security policy check, Node/npm verification, `npm ci`, high-severity `npm audit` threshold, Astro build, and static/contrast validation. The four moderate transitive `css-what` advisories described above were still reported; no breaking dependency downgrade was applied.
