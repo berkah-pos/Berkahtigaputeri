@@ -43,10 +43,17 @@ function getBlock(source, selector) {
 }
 
 function getDeclaration(source, selector, property) {
-  const block = getBlock(source, selector);
-  const match = block.match(new RegExp("(?:^|;)\\s*" + property + "\\s*:\\s*([^;]+)"));
-  if (!match) throw new Error("Deklarasi " + property + " tidak ditemukan pada " + selector);
-  return match[1].trim();
+  let declaration = null;
+  const pattern = new RegExp("(?:^|;)\\s*" + property + "\\s*:\\s*([^;]+)");
+  for (const match of source.matchAll(/([^{}]+)\\{([^{}]*)\\}/gs)) {
+    if (!splitSelectorList(match[1].trim()).includes(selector)) continue;
+    const found = match[2].match(pattern);
+    if (found) declaration = found[1].trim();
+  }
+  if (declaration === null) {
+    throw new Error("Deklarasi " + property + " tidak ditemukan pada " + selector);
+  }
+  return declaration;
 }
 
 function parseColor(value) {
