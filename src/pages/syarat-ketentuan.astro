@@ -4,7 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <BaseLayout title="Syarat dan Ketentuan BERKAH POS" description="Syarat dan Ketentuan penggunaan website Berkah Tiga Puteri dan aplikasi BERKAH POS.">
 <section class="page-hero"><div class="container page-heading"><span class="eyebrow">Ketentuan penggunaan</span><h1>Syarat dan Ketentuan.</h1><p class="lead">Ketentuan penggunaan website resmi dan aplikasi BERKAH POS.</p></div></section>
 <section class="section"><div class="container content-grid"><article class="prose">
-<p><strong>Pengelola:</strong> Berkah Tiga Puteri<br><strong>Versi:</strong> 1.5<br><strong>Tanggal berlaku:</strong> 11 Desember 2026</p>
+<p><strong>Pengelola:</strong> Berkah Tiga Puteri<br><strong>Versi:</strong> 1.6<br><strong>Tanggal berlaku:</strong> 15 Desember 2026</p>
 <p>Harap membaca ketentuan ini sebelum mengakses website atau menggunakan BERKAH POS. Dengan mengakses website atau menggunakan aplikasi, Anda menyatakan telah membaca dan memahami ketentuan yang berlaku untuk layanan yang sedang digunakan. Apabila Anda tidak menyetujui ketentuan ini, hentikan penggunaan layanan terkait.</p>
 
 <h2>1. Pengelola dan ruang lingkup</h2>
@@ -23,7 +23,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <h2>4. Penyimpanan data dan backup</h2>
 <p>Pada versi aplikasi saat ini, data POS disimpan secara lokal pada perangkat menggunakan penyimpanan aplikasi. Pengelola tidak menerima atau menyimpan salinan data POS pada server dan tidak dapat melihat, mengubah, atau memulihkannya dari jarak jauh.</p>
-<p>Backup manual menggunakan file JSON <code>BERKAH_POS_BACKUP</code> schema versi 8, maksimal <strong>25 MiB</strong>, melalui pemilih dokumen Android. Restore mendukung backup versi 2 sampai 8. File JSON dapat memuat:</p>
+<p>Backup baru menggunakan file <code>.btpbackup</code> berisi payload JSON <code>BERKAH_POS_BACKUP</code> schema versi 10, yang dienkripsi AES-256-GCM. Kunci diturunkan melalui PBKDF2-HMAC-SHA256 600.000 iterasi dengan salt dan IV acak per file. Pengguna memilih kata sandi 12–128 karakter; aplikasi tidak menyimpan atau memulihkan kata sandi. Payload JSON dibatasi maksimum <strong>25 MiB</strong> dan diekspor atau dipulihkan melalui pemilih dokumen Android. Restore mendukung schema versi 2 sampai 10, termasuk file JSON plaintext legacy yang tidak dienkripsi.</p>
 <ul>
 <li>profil toko, ambang stok rendah, kategori, produk, SKU/barcode, harga, stok, dan nilai persediaan;</li>
 <li>transaksi serta rincian item/struk, snapshot transaksi, metode pembayaran, referensi, status <code>PAID</code>/<code>PENDING_VERIFICATION</code>, jumlah dibayar, kembalian, dan waktu konfirmasi;</li>
@@ -31,8 +31,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <li>batch statement QRIS <code>qrisStatementBatches</code>, entri statement yang dinormalisasi <code>qrisStatementEntries</code>, dan catatan rekonsiliasi <code>qrisReconciliations</code> yang sudah tersimpan;</li>
 <li>pengaturan <code>settings.lowStockThreshold</code>.</li>
 </ul>
+<p>Kompatibilitas ekspor CSV BRImerchant Transaction Report atau Settlement Report belum diverifikasi terhadap file merchant asli. V1 tidak menyediakan impor CSV aktif dan tidak menjanjikan dukungan format ekspor BRI tertentu.</p>
 <p>Catatan batch statement lama dapat mempertahankan metadata historis seperti provider, jenis sumber lama, nama file, hash SHA-256, waktu, label, dan jumlah baris total/valid/tidak valid. Entri statement tersimpan dapat memuat referensi provider, RRN/MID bila tersedia, nominal Rupiah, mata uang, waktu transaksi, status provider yang dinormalisasi, dan teks status provider asli. Byte atau salinan isi file CSV asli tidak disertakan dalam backup dan QRIS V1 saat ini tidak menyediakan impor file statement aktif. Konfigurasi QRIS merchant—nama, MID bila diisi, status aktif/nonaktif, dan gambar QR—serta pilihan tema terang/gelap disimpan terpisah dan tidak termasuk file JSON.</p>
-<p>File JSON <strong>tidak dienkripsi oleh aplikasi</strong>, tidak diberi kata sandi, dan aplikasi tidak menyediakan pemulihan kata sandi. Siapa pun yang memperoleh file mungkin dapat membaca atau mengubah isinya. Pengguna bertanggung jawab membatasi akses, menyimpan file di lokasi tepercaya, dan menghapus salinan yang tidak diperlukan. Transaksi legacy tanpa field <code>paymentStatus</code> dipulihkan sebagai <code>PAID</code>.</p>
+<p>File backup baru <code>.btpbackup</code> dienkripsi dan integritasnya diverifikasi saat restore. Restore mendukung schema backup versi 2 sampai 10. Kata sandi tidak disimpan dan tidak dapat dipulihkan; pengguna harus menyimpan file dan kata sandi secara terpisah. File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi dan perlu diamankan secara terpisah. Transaksi legacy tanpa field <code>paymentStatus</code> dipulihkan sebagai <code>PAID</code>.</p>
 <p>Pengguna hanya boleh memasukkan atau memproses data pribadi apabila memiliki dasar dan kewenangan yang diperlukan. Pengguna bertanggung jawab memberikan pemberitahuan serta memperoleh persetujuan atau dasar pemrosesan lain yang diwajibkan hukum bagi data pelanggan, pegawai, atau pihak lain yang dimasukkan ke aplikasi.</p>
 
 <h2>5. Analisis dan informasi penjualan</h2>
