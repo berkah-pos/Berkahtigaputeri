@@ -319,7 +319,7 @@ const requiredContent = [
     "kandidat pencilan statistik",
     "tidak mengirim data POS lokal",
     "File JSON plaintext dari versi lama tetap dapat dipulihkan",
-    "pemulihan backup versi 2 sampai 10",
+    "Pemulihan mendukung schema backup versi 2 sampai 10",
     "AES-256-GCM",
     "PBKDF2-HMAC-SHA256 sebanyak 600.000 iterasi",
     "BRImerchant Transaction Report",
@@ -377,8 +377,8 @@ const requiredContent = [
     "hash SHA-256",
     "status provider yang dinormalisasi",
     "teks status provider asli",
-    "legacy tidak dienkripsi",
-    "tidak diberi kata sandi",
+    "File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi",
+    "Kata sandi tidak disimpan",
     "tidak termasuk file JSON"
   ]]
 ];
