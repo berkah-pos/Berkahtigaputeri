@@ -404,8 +404,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "7fc7f71fbb3df061abb040901ce8064ecf2680ee",
-  tree: "9b933b8db3c96d5acca00f844d639949761f61dd"
+  commit: "0863298d2a6b1f9e878ffabba0ba454d44de8d4d",
+  tree: "a262a6d8f6600171c3622cc3ee62ac08561d76f1"
 };
 
 const failures = [];
@@ -590,8 +590,7 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #939",
-    "POS / Room Instrumentation #741",
+    "Android CI #1022",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
     "PENDING_VERIFICATION",
@@ -607,7 +606,8 @@ try {
     "tidak memiliki pemulihan kata sandi",
     "Tidak ada impor file CSV/XLS/XLSX aktif",
     "tidak menerima callback pembayaran",
-    "Rekonsiliasi V1 memakai pencatatan statement manual"
+    "Rekonsiliasi V1 memakai pencatatan statement manual",
+    "Bukti instrumentasi perangkat/Room tidak diklaim untuk snapshot ini."
   ];
   for (const marker of requiredReadmeContent) {
     if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
@@ -630,11 +630,8 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49047890481")) {
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49442074600")) {
     failures.push("README.md: tautan Android CI #939 tidak ditemukan.");
-  }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49047181875")) {
-    failures.push("README.md: tautan POS / Room #741 tidak ditemukan.");
   }
 } catch {
   failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
