@@ -29,7 +29,7 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
 **Snapshot Android main yang diverifikasi pada 15 Desember 2026:**
-- Commit: [`0863298d2a6b1f9e878ffabba0ba454d44de8d4d`](https://github.com/berkah-pos/btp/commit/7fc7f71fbb3df061abb040901ce8064ecf2680ee).
+- Commit: [`0863298d2a6b1f9e878ffabba0ba454d44de8d4d`](https://github.com/berkah-pos/btp/commit/0863298d2a6b1f9e878ffabba0ba454d44de8d4d).
 - Git tree: `a262a6d8f6600171c3622cc3ee62ac08561d76f1`.
 - Snapshot ini adalah Android `main` setelah Prompt 10 di-merge melalui PR #102. Validator website memeriksa pin commit dan tree ini; saat Android `main` bergerak lagi, perbarui README dan validator hanya setelah memverifikasi ref serta tree aktual.
 
