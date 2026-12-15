@@ -360,7 +360,13 @@ const requiredContent = [
     "URL WhatsApp yang telah diisi sebelumnya",
     "website tidak mengirim pesan secara otomatis",
     "tidak memiliki implementasi enkripsi app-layer",
-    "aplikasi penerima yang dipilih pengguna"
+    "aplikasi penerima yang dipilih pengguna",
+    "Izin kamera Android digunakan ketika pengguna membuka pemindai barcode/QR",
+    "Bluetooth Classic RFCOMM/SPP",
+    "halaman tes ESC/POS",
+    "Pencetakan otomatis struk penjualan belum tersedia",
+    "tidak ada model printer yang disertifikasi",
+    "bukan klaim dukungan BLE atau USB"
   ]],
   ["syarat-ketentuan/index.html", [
     "Versi:</strong> 1.6",
