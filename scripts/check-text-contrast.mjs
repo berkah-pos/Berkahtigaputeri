@@ -34,10 +34,12 @@ function splitSelectorList(value) {
 }
 
 function getBlock(source, selector) {
-  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/gs)) {
-    if (splitSelectorList(match[1].trim()).includes(selector)) return match[2];
+  let matchingBlock = null;
+  for (const match of source.matchAll(/([^{}]+)\\{([^{}]*)\\}/gs)) {
+    if (splitSelectorList(match[1].trim()).includes(selector)) matchingBlock = match[2];
   }
-  throw new Error("Selector wajib tidak ditemukan: " + selector);
+  if (matchingBlock === null) throw new Error("Selector wajib tidak ditemukan: " + selector);
+  return matchingBlock;
 }
 
 function getDeclaration(source, selector, property) {
@@ -277,16 +279,16 @@ checkFocus("src/styles/global.css", globalCss, darkFocusSelector, "box-shadow", 
 
 const savingsDarkFocus = ".savings-results :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible";
 const homeAiDarkFocus = ".home-ai__card--level2 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible";
-for (const selector of [savingsDarkFocus, homeAiDarkFocus]) {
-  checkFocus("src/pages/index.astro", homepageCss, selector, "outline", [
-    ...savingsSurfaces,
-    ...homeAiSurfaces
-  ]);
-  checkFocus("src/pages/index.astro", homepageCss, selector, "box-shadow", [
-    paper,
-    candidate("savings section light surface", resolveColor("#edf4e9"))
-  ]);
-}
+checkFocus("src/pages/index.astro", homepageCss, savingsDarkFocus, "outline", savingsSurfaces);
+checkFocus("src/pages/index.astro", homepageCss, savingsDarkFocus, "box-shadow", [
+  paper,
+  candidate("savings section light surface", resolveColor("#edf4e9"))
+]);
+checkFocus("src/pages/index.astro", homepageCss, homeAiDarkFocus, "outline", homeAiSurfaces);
+checkFocus("src/pages/index.astro", homepageCss, homeAiDarkFocus, "box-shadow", [
+  paper,
+  candidate("savings section light surface", resolveColor("#edf4e9"))
+]);
 
 for (const selector of [":where(.savings-results,.home-ai__card--level2):focus-within"]) {
   checkFocus("src/pages/index.astro", homepageCss, selector, "outline", [
