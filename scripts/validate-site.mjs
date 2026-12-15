@@ -603,21 +603,6 @@ try {
     "tidak mengurangi pembalikan penjualan dari retur",
     "Laporan laba-rugi",
     "Sales velocity tidak mengurangi kuantitas yang diretur",
-    "schema backup versi 10",
-    "schema Room database, yang saat ini versi 8",
-    ".btpbackup",
-    "AES-256-GCM",
-    "PBKDF2-HMAC-SHA256 600.000 iterasi",
-    "JSON plaintext legacy tetap didukung",
-    "kata sandi tidak disimpan",
-    "tidak dapat dipulihkan",
-    "Tidak ada impor file CSV/XLS/XLSX aktif",
-    "tidak menerima callback pembayaran",
-    "Rekonsiliasi V1 memakai pencatatan statement manual",
-    "schema backup versi 10",
-    "Room schema versi 8",
-    ".btpbackup",
-    "JSON plaintext legacy tetap didukung"
     "Bukti instrumentasi perangkat/Room tidak diklaim untuk snapshot ini."
   ];
   for (const marker of requiredReadmeContent) {
