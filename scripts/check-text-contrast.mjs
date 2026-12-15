@@ -288,7 +288,7 @@ for (const selector of [savingsDarkFocus, homeAiDarkFocus]) {
   ]);
 }
 
-for (const selector of [".savings-results:focus-within", ".home-ai__card--level2:focus-within"]) {
+for (const selector of [":where(.savings-results,.home-ai__card--level2):focus-within"]) {
   checkFocus("src/pages/index.astro", homepageCss, selector, "outline", [
     paper,
     candidate("light green section surface", resolveColor("#edf4e9"))
