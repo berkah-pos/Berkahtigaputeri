@@ -379,7 +379,7 @@ const requiredContent = [
     "teks status provider asli",
     "File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi",
     "Kata sandi tidak disimpan",
-    "tidak termasuk payload JSON"
+    "tidak termasuk file JSON"
   ]]
 ];
 const forbiddenContent = [
