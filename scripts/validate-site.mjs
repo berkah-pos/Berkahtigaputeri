@@ -98,7 +98,7 @@ const requiredContent = [
     "AES-256-GCM",
     "PBKDF2-HMAC-SHA256 600.000 iterasi",
     "JSON plaintext dari versi lama tetap dapat dipulihkan",
-    "tidak menyediakan pemulihan kata sandi",
+    "tidak dapat dipulihkan",
     "8 MB",
     "96 sampai 4.096 piksel",
     "Screenshot dari pelanggan bukan bukti",
@@ -341,9 +341,9 @@ const requiredContent = [
     "BERKAH_POS_BACKUP",
     "schema versi 10",
     "25 MiB",
-    "tidak menyediakan pemulihan kata sandi",
+    "tidak dapat dipulihkan",
     "JSON plaintext legacy v2–v10",
-    "tidak termasuk file JSON"
+    "tidak termasuk payload JSON"
   ]],
   ["syarat-ketentuan/index.html", [
     "Versi:</strong> 1.6",
@@ -379,7 +379,7 @@ const requiredContent = [
     "teks status provider asli",
     "File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi",
     "Kata sandi tidak disimpan",
-    "tidak termasuk file JSON"
+    "tidak termasuk payload JSON"
   ]]
 ];
 const forbiddenContent = [
