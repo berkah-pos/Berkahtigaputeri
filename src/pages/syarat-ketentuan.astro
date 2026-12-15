@@ -23,7 +23,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <h2>4. Penyimpanan data dan backup</h2>
 <p>Pada versi aplikasi saat ini, data POS disimpan secara lokal pada perangkat menggunakan penyimpanan aplikasi. Pengelola tidak menerima atau menyimpan salinan data POS pada server dan tidak dapat melihat, mengubah, atau memulihkannya dari jarak jauh.</p>
-<p>Backup baru menggunakan file <code>.btpbackup</code> berisi payload JSON <code>BERKAH_POS_BACKUP</code> schema versi 10, yang dienkripsi AES-256-GCM. Kunci diturunkan melalui PBKDF2-HMAC-SHA256 600.000 iterasi dengan salt dan IV acak per file. Pengguna memilih kata sandi 12–128 karakter; aplikasi tidak menyimpan atau memulihkan kata sandi. Payload JSON dibatasi maksimum <strong>25 MiB</strong>. Restore mendukung schema versi 2 sampai 10, termasuk file JSON plaintext legacy yang tidak dienkripsi.</p>
+<p>Backup baru menggunakan file <code>.btpbackup</code> berisi payload JSON <code>BERKAH_POS_BACKUP</code> schema versi 10, yang dienkripsi AES-256-GCM. Kunci diturunkan melalui PBKDF2-HMAC-SHA256 600.000 iterasi dengan salt dan IV acak per file. Pengguna memilih kata sandi 12–128 karakter; aplikasi tidak menyimpan atau memulihkan kata sandi. Payload JSON dibatasi maksimum <strong>25 MiB</strong> dan diekspor atau dipulihkan melalui pemilih dokumen Android. Restore mendukung schema versi 2 sampai 10, termasuk file JSON plaintext legacy yang tidak dienkripsi.</p>
 <ul>
 <li>profil toko, ambang stok rendah, kategori, produk, SKU/barcode, harga, stok, dan nilai persediaan;</li>
 <li>transaksi serta rincian item/struk, snapshot transaksi, metode pembayaran, referensi, status <code>PAID</code>/<code>PENDING_VERIFICATION</code>, jumlah dibayar, kembalian, dan waktu konfirmasi;</li>
