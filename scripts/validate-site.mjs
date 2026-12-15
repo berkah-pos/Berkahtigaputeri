@@ -25,23 +25,19 @@ const requiredContent = [
     "AI Insight",
     "Level 1",
     "Level 2",
-    "Bluetooth Classic RFCOMM/SPP",
-    "halaman tes ESC/POS",
-    "pencetakan otomatis struk penjualan belum tersedia",
-    "tidak ada model printer yang disertifikasi",
     "Kalkulator biaya",
     "Lisensi beli putus",
     "Langganan SaaS per bulan",
     "https://wa.me/6288298980621",
     "href=\"/panduan/\"",
+    "href=\"/#simulasi-biaya\""
+  ]],
+  ["panduan/index.html", [
     "Menghubungkan printer thermal Bluetooth",
     "sudah dipasangkan melalui pengaturan Android",
     "halaman tes ESC/POS",
     "pencetakan otomatis struk dari transaksi selesai belum tersedia",
     "Bluetooth Classic RFCOMM/SPP",
-    "href=\"/#simulasi-biaya\""
-  ]],
-  ["panduan/index.html", [
     "Panduan Pengguna",
     "Mulai dari Sini",
     "Mulai Menggunakan BERKAH POS",
@@ -268,6 +264,10 @@ const requiredContent = [
     'href="/panduan/"'
   ]],
   ["berkah-pos/index.html", [
+    "Bluetooth Classic RFCOMM/SPP",
+    "halaman tes ESC/POS",
+    "pencetakan otomatis struk penjualan belum tersedia",
+    "tidak ada model printer yang disertifikasi",
     'href="/panduan/"',
     "Sales Growth Candle",
     "Insight Penjualan",
