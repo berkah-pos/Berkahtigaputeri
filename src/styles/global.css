@@ -16,6 +16,6 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #176b4b;outline-offset:3px}
-:where(.site-footer a,.ai-level--dark a,.ai-trust a):focus-visible{outline-color:#d6f36b}
+:where(.site-footer,.ai-level--dark,.ai-trust) :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #d6f36b;outline-offset:3px;box-shadow:0 0 0 6px #102b21}
 :where(h2[id],h3[id]){scroll-margin-top:110px}
 .prose code,.side-note code{white-space:normal;overflow-wrap:anywhere;word-break:break-word}

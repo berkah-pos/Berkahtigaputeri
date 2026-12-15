@@ -22,7 +22,7 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 - Domain Pages: https://berkahtigaputeri.pages.dev
 - Status deployment ditampilkan sebagai check `Cloudflare Pages` pada commit/pull request terkait.
 
-GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, bukan deployment. Workflow `.github/workflows/pull-request-check.yml` memvalidasi perubahan pull request; workflow `.github/workflows/website.yml` memvalidasi push ke `main` dan dapat dijalankan manual. Keduanya membangun Astro, menjalankan `npm run check:site`, dan menyimpan artefak validasi. Tidak ada workflow publikasi ke branch deployment terpisah. Cloudflare Pages mengelola publikasi website secara langsung dari repository.
+GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, bukan deployment. Workflow `.github/workflows/pull-request-check.yml` memvalidasi perubahan pull request; workflow `.github/workflows/website.yml` memvalidasi push ke `main` dan dapat dijalankan manual. Keduanya membangun Astro dan menjalankan `npm run check:site`; keduanya tidak mengunggah atau menyimpan artefak build/validasi. Tidak ada workflow publikasi ke branch deployment terpisah. Cloudflare Pages mengelola publikasi website secara langsung dari repository.
 
 ## Sumber kebenaran fitur Android
 
