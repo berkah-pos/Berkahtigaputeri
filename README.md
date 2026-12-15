@@ -28,17 +28,19 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-**Snapshot Android main yang diverifikasi pada 13 Desember 2026:**
-- Commit: [`7fc7f71fbb3df061abb040901ce8064ecf2680ee`](https://github.com/berkah-pos/btp/commit/7fc7f71fbb3df061abb040901ce8064ecf2680ee).
-- Git tree: `9b933b8db3c96d5acca00f844d639949761f61dd`.
+**Snapshot Android main yang diverifikasi pada 15 Desember 2026:**
+- Commit: [`0863298d2a6b1f9e878ffabba0ba454d44de8d4d`](https://github.com/berkah-pos/btp/commit/7fc7f71fbb3df061abb040901ce8064ecf2680ee).
+- Git tree: `a262a6d8f6600171c3622cc3ee62ac08561d76f1`.
 - Snapshot ini adalah Android `main` setelah Prompt 10 di-merge melalui PR #102. Validator website memeriksa pin commit dan tree ini; saat Android `main` bergerak lagi, perbarui README dan validator hanya setelah memverifikasi ref serta tree aktual.
 
 Source Android pada snapshot tersebut mencakup:
 
 - **POS offline-first:** profil usaha, kategori, produk, harga pokok, barcode, persediaan, kasir, checkout, transaksi, struk, pembelian stok, biaya perolehan tambahan, biaya operasional, dan pencatatan kehilangan persediaan.
+- **Printer thermal Bluetooth:** aplikasi membaca perangkat yang telah dipasangkan dan menggunakan Bluetooth Classic RFCOMM/SPP untuk mengirim byte ESC/POS. Kompatibilitas dengan setiap model printer tidak dijamin hanya dari jenis koneksi dan tetap memerlukan pengujian perangkat fisik.
 - **Retur penjualan:** retur dicatat dari transaksi berstatus `PAID`; kasir memilih item dan kuantitas yang belum diretur, lalu dapat memilih restock untuk barang yang layak jual bila produk asal dan HPP historis tersedia. Aplikasi mencatat pembalikan penjualan dan pajak serta nilai pengembalian kas. Nilai pengembalian adalah catatan; aplikasi tidak mengirim uang atau menjalankan transfer refund.
 - **Laporan laba-rugi dan Profit Intelligence:** penjualan bersih mengurangi pembalikan penjualan retur yang tercatat pada periode retur. Pembalikan HPP hanya diperhitungkan untuk kuantitas yang benar-benar direstock dengan data biaya historis. HPP atau nilai kerugian yang tidak diketahui tidak diperlakukan sebagai nol; estimasi laba operasional hanya tersedia bila bukti kelengkapannya terpenuhi.
 - **QRIS Statis provider-neutral dan rekonsiliasi offline:** kasir dapat mengonfirmasi setelah memeriksa dana melalui kanal resmi merchant atau menyimpan transaksi sebagai `PENDING_VERIFICATION`. Transaksi pending menyimpan nilai dibayar dan kembalian nol; status pending bukan bukti dana diterima dan tidak masuk omzet/laba sampai dikonfirmasi. Rekonsiliasi V1 memakai pencatatan statement manual dan tindakan konfirmasi eksplisit kasir. Tidak ada impor file CSV/XLS/XLSX aktif, API bank/PJP, gateway, atau konfirmasi otomatis; aplikasi tidak menerima callback pembayaran.
+- **QRIS Transfer personal (pemindaian QR dinamis):** kasir memindai QR penerimaan yang dibuat di BRImo dan menyetujui pernyataan manual bahwa QR baru dibuat dalam 30 detik terakhir sebelum kamera diaktifkan. Aplikasi memvalidasi struktur QR dan nominal secara lokal. Pernyataan tersebut bukan verifikasi independen waktu pembuatan atau bukti dana diterima. Sesi QR bersifat sementara di memori proses dan tidak membuat/mengubah transaksi penjualan atau stok serta tidak disimpan ke Room maupun backup.
 - **Metadata QRIS historis:** batch atau entri lama yang sudah tersimpan dapat mempertahankan metadata sumber lama, termasuk penanda CSV, nama file, hash, dan jumlah baris bila tersedia. Hal tersebut bukan dukungan impor file pada V1. Byte atau salinan isi CSV asli tidak disimpan.
 - **Dashboard dan PDF:** enam kartu ringkasan mencakup nilai/jumlah transaksi lunas hari ini, total produk, stok rendah, jumlah QRIS pending, dan total tagihan QRIS pending. Dua angka pending mencakup seluruh transaksi yang masih pending, termasuk hari sebelumnya. PDF Ringkasan menampilkan jumlah serta total tagihan pending, catatan bahwa pending belum masuk omzet/laba, dan status pembayaran transaksi terbaru; PDF dibuat di cache lokal dan dibagikan melalui Android Sharesheet menggunakan FileProvider dengan izin baca sementara.
 - **Sales Growth Candle:** perbandingan harian, mingguan, dan bulanan memakai Open–Close. Omzet adalah `subtotalRupiah - discountRupiah`, setelah diskon dan sebelum pajak, hanya dari transaksi `PAID`, dan tidak mengurangi pembalikan penjualan dari retur.
@@ -61,9 +63,8 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Validasi Android main yang dirujuk
 
-- **Android CI #939** berhasil pada Android `main` commit `7fc7f71fbb3df061abb040901ce8064ecf2680ee`: [workflow Android CI #939](https://github.com/berkah-pos/btp/actions/runs/49047890481).
-- **POS / Room Instrumentation #741** berhasil pada commit `ed584b4e7bc53639418bccc9f8e59f15d72bf04e`. Commit uji tersebut memiliki Git tree `9b933b8db3c96d5acca00f844d639949761f61dd` yang sama persis dengan Android `main` pada snapshot ini: [workflow POS / Room #741](https://github.com/berkah-pos/btp/actions/runs/49047181875).
-- Android CI #939 memverifikasi commit head `main`; POS / Room #741 adalah bukti instrumentation pada tree yang identik, bukan commit SHA yang identik. Hasil tersebut bukan bukti signing rilis atau publikasi aplikasi.
+- **Android CI #1022** berhasil pada Android `main` commit `0863298d2a6b1f9e878ffabba0ba454d44de8d4d`: [workflow Android CI #1022](https://github.com/berkah-pos/btp/actions/runs/49442074600). Run ini menunjukkan job *unit tests, lint, and debug build* berhasil pada commit tersebut.
+- **Bukti instrumentasi perangkat/Room tidak diklaim untuk snapshot ini.** Workflow Android CI #1022 tidak mencatat hasil instrumentasi Room. Hasil CI ini juga bukan bukti signing rilis atau publikasi aplikasi.
 - **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
 ## Branch dan alur kerja
