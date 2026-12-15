@@ -266,7 +266,7 @@ const requiredContent = [
   ["berkah-pos/index.html", [
     "Bluetooth Classic RFCOMM/SPP",
     "halaman tes ESC/POS",
-    "pencetakan otomatis struk penjualan belum tersedia",
+    "Pencetakan otomatis struk dari transaksi yang selesai belum diimplementasikan.",
     "tidak ada model printer yang disertifikasi",
     'href="/panduan/"',
     "Sales Growth Candle",
