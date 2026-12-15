@@ -408,8 +408,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "0863298d2a6b1f9e878ffabba0ba454d44de8d4d",
-  tree: "a262a6d8f6600171c3622cc3ee62ac08561d76f1"
+  commit: "6a2589b3a11980ae6cbbfc7727adc248bb63d3dd",
+  tree: "8f3c84255d28d73a164b3f236cf3876a4004d2c4"
 };
 
 const failures = [];
@@ -594,7 +594,8 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #1022",
+    "Android CI #1059",
+    "POS/Room Instrumentation #832",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
     "PENDING_VERIFICATION",
@@ -603,7 +604,7 @@ try {
     "tidak mengurangi pembalikan penjualan dari retur",
     "Laporan laba-rugi",
     "Sales velocity tidak mengurangi kuantitas yang diretur",
-    "Bukti instrumentasi perangkat/Room tidak diklaim untuk snapshot ini."
+    "Seluruh 220 instrumentation tests lulus."
   ];
   for (const marker of requiredReadmeContent) {
     if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
@@ -626,8 +627,11 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49442074600")) {
-    failures.push("README.md: tautan Android CI #939 tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49548820072")) {
+    failures.push("README.md: tautan Android CI #1059 tidak ditemukan.");
+  }
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49548822188")) {
+    failures.push("README.md: tautan POS/Room Instrumentation #832 tidak ditemukan.");
   }
 } catch {
   failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
