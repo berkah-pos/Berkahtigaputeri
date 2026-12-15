@@ -804,6 +804,37 @@ const pathways = [
     </div>
   </section>
 
+  <section class="section section--white" aria-labelledby="printer-bluetooth">
+    <div class="container content-grid">
+      <article class="prose">
+        <span class="eyebrow">Perangkat tambahan · Printer</span>
+        <h2 id="printer-bluetooth">Menghubungkan printer thermal Bluetooth</h2>
+        <p>BERKAH POS saat ini mendukung koneksi ke printer Bluetooth Classic yang sudah dipasangkan melalui pengaturan Android. Koneksi menggunakan RFCOMM dengan profil Serial Port Profile (SPP).</p>
+        <ol>
+          <li>Pasangkan printer melalui pengaturan Bluetooth Android terlebih dahulu. Proses pencarian dan pairing perangkat dilakukan oleh Android, bukan oleh BERKAH POS.</li>
+          <li>Pastikan Bluetooth aktif, lalu buka fitur printer pada aplikasi dan izinkan akses Bluetooth bila Android memintanya.</li>
+          <li>Pilih perangkat printer yang sudah dipasangkan, lalu sambungkan.</li>
+          <li>Gunakan tindakan tes cetak untuk mengirim halaman tes ESC/POS.</li>
+          <li>Periksa hasil pada printer fisik. Keberhasilan membuka koneksi atau mengirim data tidak menjamin kertas keluar atau hasil cetak benar.</li>
+        </ol>
+        <div class="notice" role="note">
+          <strong>Batas kemampuan saat ini:</strong> aplikasi hanya mengirim halaman tes ESC/POS. Pencetakan otomatis struk dari transaksi selesai belum tersedia. Tidak ada model printer tertentu yang disertifikasi oleh audit source; kompatibilitas dan hasil perlu diuji pada perangkat serta printer yang benar-benar digunakan.
+        </div>
+        <p>Fitur ini menggunakan Bluetooth Classic RFCOMM/SPP, bukan klaim dukungan BLE atau USB. Tidak ada koneksi printer melalui cloud.</p>
+      </article>
+      <aside class="side-note">
+        <h3>Jika printer tidak tersambung</h3>
+        <ul>
+          <li>Pastikan printer sudah dipasangkan pada pengaturan Android.</li>
+          <li>Pastikan Bluetooth aktif dan izin Bluetooth diberikan.</li>
+          <li>Putuskan koneksi lama, lalu coba sambungkan kembali.</li>
+          <li>Uji dengan halaman tes pada printer fisik.</li>
+        </ul>
+        <p>Jika masih gagal, kirimkan jenis perangkat Android, nama/model printer, dan uraian hasil tes ke dukungan. Informasi model yang dikirim tidak berarti model tersebut telah disertifikasi.</p>
+      </aside>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="topik-panduan">
     <div class="container">
       <div class="section-heading">

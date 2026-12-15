@@ -33,6 +33,11 @@ const requiredContent = [
     "href=\"/#simulasi-biaya\""
   ]],
   ["panduan/index.html", [
+    "Menghubungkan printer thermal Bluetooth",
+    "sudah dipasangkan melalui pengaturan Android",
+    "halaman tes ESC/POS",
+    "pencetakan otomatis struk dari transaksi selesai belum tersedia",
+    "Bluetooth Classic RFCOMM/SPP",
     "Panduan Pengguna",
     "Mulai dari Sini",
     "Mulai Menggunakan BERKAH POS",
@@ -259,6 +264,10 @@ const requiredContent = [
     'href="/panduan/"'
   ]],
   ["berkah-pos/index.html", [
+    "Bluetooth Classic RFCOMM/SPP",
+    "halaman tes ESC/POS",
+    "Pencetakan otomatis struk dari transaksi yang selesai belum diimplementasikan.",
+    "tidak ada model printer yang disertifikasi",
     'href="/panduan/"',
     "Sales Growth Candle",
     "Insight Penjualan",
@@ -309,7 +318,10 @@ const requiredContent = [
     "sales velocity",
     "kandidat pencilan statistik",
     "branch utama repository Android",
-    "Google Play"
+    "Google Play",
+    "Bluetooth Classic RFCOMM/SPP",
+    "halaman tes ESC/POS",
+    "tidak ada model printer yang disertifikasi"
   ]],
   ["kebijakan-privasi/index.html", [
     "Versi:</strong> 1.7",
@@ -343,7 +355,18 @@ const requiredContent = [
     "25 MiB",
     "tidak dapat dipulihkan",
     "JSON plaintext legacy v2–v10",
-    "tidak termasuk payload JSON"
+    "tidak termasuk payload JSON",
+    "Kalkulator biaya pada website berjalan di browser pengunjung",
+    "URL WhatsApp yang telah diisi sebelumnya",
+    "website tidak mengirim pesan secara otomatis",
+    "tidak memiliki implementasi enkripsi app-layer",
+    "aplikasi penerima yang dipilih pengguna",
+    "Izin kamera Android digunakan ketika pengguna membuka pemindai barcode/QR",
+    "Bluetooth Classic RFCOMM/SPP",
+    "halaman tes ESC/POS",
+    "Pencetakan otomatis struk penjualan belum tersedia",
+    "tidak ada model printer yang disertifikasi",
+    "bukan klaim dukungan BLE atau USB"
   ]],
   ["syarat-ketentuan/index.html", [
     "Versi:</strong> 1.6",
