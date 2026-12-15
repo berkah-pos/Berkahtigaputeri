@@ -29,9 +29,9 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
 **Snapshot Android main yang diverifikasi pada 15 Desember 2026:**
-- Commit: [`0863298d2a6b1f9e878ffabba0ba454d44de8d4d`](https://github.com/berkah-pos/btp/commit/0863298d2a6b1f9e878ffabba0ba454d44de8d4d).
-- Git tree: `a262a6d8f6600171c3622cc3ee62ac08561d76f1`.
-- Snapshot ini adalah Android `main` setelah Prompt 10 di-merge melalui PR #102. Validator website memeriksa pin commit dan tree ini; saat Android `main` bergerak lagi, perbarui README dan validator hanya setelah memverifikasi ref serta tree aktual.
+- Commit: [`6a2589b3a11980ae6cbbfc7727adc248bb63d3dd`](https://github.com/berkah-pos/btp/commit/6a2589b3a11980ae6cbbfc7727adc248bb63d3dd).
+- Git tree: `8f3c84255d28d73a164b3f236cf3876a4004d2c4`.
+- Snapshot ini mencakup encrypted backup schema v10 dari PR #129 dan perbaikan assertion instrumentasi dari PR #131. Android CI #1059 dan POS/Room Instrumentation #832 lulus pada PR head `b633f83fa3037a88ed46a32f7604413cb1cb4733`, yang memiliki Git tree identik dengan commit `main` ini. Validator memeriksa pin commit/tree serta kedua bukti workflow tersebut.
 
 Source Android pada snapshot tersebut mencakup:
 
@@ -48,7 +48,7 @@ Source Android pada snapshot tersebut mencakup:
 - **Prediksi omzet tujuh hari:** horizon tujuh hari kalender lokal lengkap berikutnya; memerlukan sedikitnya 56 hari kalender lengkap dan berurutan. Kandidat metode dievaluasi melalui rolling-origin backtesting kronologis memakai MAE. MAE adalah kesalahan historis Rupiah per hari, bukan persentase akurasi.
 - **Sales velocity dan estimasi cakupan stok bersyarat:** menggunakan kuantitas item pada transaksi `PAID` selama 28 hari kalender lokal lengkap. Sales velocity tidak mengurangi kuantitas yang diretur. Estimasi coverage hanya ditampilkan bila syarat data terpenuhi; bukan tanggal pasti stok habis atau rekomendasi jumlah pembelian.
 - **Kandidat anomali statistik:** omzet dan jumlah transaksi dianalisis terpisah menggunakan baseline hari dalam minggu yang sama dan modified Z-score. Hasil adalah kandidat untuk ditinjau manusia, bukan deteksi fraud atau kesimpulan penyebab.
-- **Backup dan pemulihan lokal:** file JSON `BERKAH_POS_BACKUP` menggunakan schema backup versi 8, batas maksimum 25 MiB, tidak dienkripsi oleh aplikasi, tidak memerlukan kata sandi, dan tidak memiliki pemulihan kata sandi. Restore mendukung versi 2–8; transaksi legacy tanpa `paymentStatus` dipulihkan sebagai `PAID`. Backup mencakup data POS dan retur, serta batch statement QRIS (`qrisStatementBatches`), entri statement QRIS (`qrisStatementEntries`), rekonsiliasi (`qrisReconciliations`), dan ambang stok rendah. Byte CSV asli, konfigurasi QRIS merchant/gambar QR, dan pilihan tema tidak termasuk. Schema backup v8 berbeda dari schema Room database, yang saat ini versi 7.
+- **Backup dan pemulihan lokal:** ekspor baru menggunakan file `.btpbackup` dengan payload JSON `BERKAH_POS_BACKUP` schema versi 10 yang dienkripsi AES-256-GCM. Kunci diturunkan dengan PBKDF2-HMAC-SHA256 sebanyak 600.000 iterasi dari kata sandi pengguna 12–128 karakter; aplikasi tidak menyimpan atau memulihkan kata sandi. Payload JSON dibatasi 25 MiB. Restore mendukung schema versi 2–10 dan JSON plaintext legacy; file legacy tetap tidak dienkripsi. Transaksi legacy tanpa `paymentStatus` dipulihkan sebagai `PAID`. Backup mencakup data POS dan retur, batch statement QRIS (`qrisStatementBatches`), entri statement QRIS (`qrisStatementEntries`), rekonsiliasi (`qrisReconciliations`), nilai carrying persediaan, dan ambang stok rendah. Byte CSV asli, konfigurasi QRIS merchant/gambar QR, dan pilihan tema tidak termasuk. Schema backup v10 berbeda dari Room database schema v8.
 
 ## Metode dan batas klaim analitik
 
@@ -63,8 +63,9 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Validasi Android main yang dirujuk
 
-- **Android CI #1022** berhasil pada Android `main` commit `0863298d2a6b1f9e878ffabba0ba454d44de8d4d`: [workflow Android CI #1022](https://github.com/berkah-pos/btp/actions/runs/49442074600). Run ini menunjukkan job *unit tests, lint, and debug build* berhasil pada commit tersebut.
-- **Bukti instrumentasi perangkat/Room tidak diklaim untuk snapshot ini.** Workflow Android CI #1022 tidak mencatat hasil instrumentasi Room. Hasil CI ini juga bukan bukti signing rilis atau publikasi aplikasi.
+- **Android CI #1059** berhasil pada source tree `8f3c84255d28d73a164b3f236cf3876a4004d2c4`: [workflow Android CI #1059](https://github.com/berkah-pos/btp/actions/runs/49548820072). Unit tests, lint, dan debug build lulus.
+- **POS/Room Instrumentation #832** berhasil pada source tree yang sama: [workflow POS/Room Instrumentation #832](https://github.com/berkah-pos/btp/actions/runs/49548822188). Seluruh 220 instrumentation tests lulus.
+- Kedua workflow tersebut memvalidasi source tree yang identik dengan Android `main` commit di atas. Signed release AAB, signing produksi, dan publikasi aplikasi tidak dibuktikan oleh kedua hasil tersebut.
 - **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
 ## Branch dan alur kerja
@@ -93,7 +94,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
 - Website membedakan fitur yang telah merged ke Android `main` dari fitur yang masih dalam review atau pengembangan.
-- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, berbagi struk yang dimulai pengguna, serta backup JSON yang tidak dienkripsi aplikasi.
+- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, berbagi struk yang dimulai pengguna, serta backup baru terenkripsi dan kompatibilitas restore JSON legacy yang tetap plaintext.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
 - Fitur online, akun, sinkronisasi, backend SaaS, atau layanan AI eksternal membutuhkan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
