@@ -35,7 +35,7 @@ function splitSelectorList(value) {
 
 function getBlock(source, selector) {
   let matchingBlock = null;
-  for (const match of source.matchAll(/([^{}]+)\\{([^{}]*)\\}/gs)) {
+  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/gs)) {
     if (splitSelectorList(match[1].trim()).includes(selector)) matchingBlock = match[2];
   }
   if (matchingBlock === null) throw new Error("Selector wajib tidak ditemukan: " + selector);
@@ -45,7 +45,7 @@ function getBlock(source, selector) {
 function getDeclaration(source, selector, property) {
   let declaration = null;
   const pattern = new RegExp("(?:^|;)\\s*" + property + "\\s*:\\s*([^;]+)");
-  for (const match of source.matchAll(/([^{}]+)\\{([^{}]*)\\}/gs)) {
+  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/gs)) {
     if (!splitSelectorList(match[1].trim()).includes(selector)) continue;
     const found = match[2].match(pattern);
     if (found) declaration = found[1].trim();
@@ -55,7 +55,6 @@ function getDeclaration(source, selector, property) {
   }
   return declaration;
 }
-
 function parseColor(value) {
   const normalized = value.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(normalized)) {
