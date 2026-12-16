@@ -589,7 +589,7 @@ for (const [relativePath, html] of htmlByRoute) {
       const resolved = new URL(reference, routeBase);
       if (resolved.origin !== "https://berkahtigaputeri.co.id" || !resolved.hash) continue;
       const pathname = decodeURIComponent(resolved.pathname);
-      const normalizedPath = pathname.replace(/^\\/+|\\/+$/g, "");
+      const normalizedPath = pathname.replace(/^\/+|\/+$/g, "");
       const targetRoute = normalizedPath === "404"
         ? "404.html"
         : normalizedPath === ""
