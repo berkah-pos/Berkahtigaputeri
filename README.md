@@ -28,10 +28,10 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-**Snapshot Android main yang diverifikasi pada 15 Desember 2026:**
-- Commit: [`6a2589b3a11980ae6cbbfc7727adc248bb63d3dd`](https://github.com/berkah-pos/btp/commit/6a2589b3a11980ae6cbbfc7727adc248bb63d3dd).
-- Git tree: `8f3c84255d28d73a164b3f236cf3876a4004d2c4`.
-- Snapshot ini mencakup encrypted backup schema v10 dari PR #129 dan perbaikan assertion instrumentasi dari PR #131. Android CI #1059 dan POS/Room Instrumentation #832 lulus pada PR head `b633f83fa3037a88ed46a32f7604413cb1cb4733`, yang memiliki Git tree identik dengan commit `main` ini. Validator memeriksa pin commit/tree serta kedua bukti workflow tersebut.
+**Snapshot Android main yang diverifikasi pada 16 Desember 2026:**
+- Commit: [`638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6`](https://github.com/berkah-pos/btp/commit/638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6).
+- Git tree: `11a86a471a7517ed78011198e38a19667420e322`.
+- Android CI #1101 selesai **success** pada commit dan tree yang sama: [workflow run #1101](https://github.com/berkah-pos/btp/actions/runs/49700398424). POS/Room Instrumentation #832 dan Android CI #1059 adalah bukti historis dari source tree terdahulu; keduanya bukan validasi untuk snapshot ini. Source main memakai Room schema v8 dengan migrasi 1→8.
 
 Source Android pada snapshot tersebut mencakup:
 
@@ -42,7 +42,8 @@ Source Android pada snapshot tersebut mencakup:
 - **QRIS Statis provider-neutral dan rekonsiliasi offline:** kasir dapat mengonfirmasi setelah memeriksa dana melalui kanal resmi merchant atau menyimpan transaksi sebagai `PENDING_VERIFICATION`. Transaksi pending menyimpan nilai dibayar dan kembalian nol; status pending bukan bukti dana diterima dan tidak masuk omzet/laba sampai dikonfirmasi. Rekonsiliasi V1 memakai pencatatan statement manual dan tindakan konfirmasi eksplisit kasir. Tidak ada impor file CSV/XLS/XLSX aktif, API bank/PJP, gateway, atau konfirmasi otomatis; aplikasi tidak menerima callback pembayaran.
 - **QRIS Transfer personal (pemindaian QR dinamis):** kasir memindai QR penerimaan yang dibuat di BRImo dan menyetujui pernyataan manual bahwa QR baru dibuat dalam 30 detik terakhir sebelum kamera diaktifkan. Aplikasi memvalidasi struktur QR dan nominal secara lokal. Pernyataan tersebut bukan verifikasi independen waktu pembuatan atau bukti dana diterima. Sesi QR bersifat sementara di memori proses dan tidak membuat/mengubah transaksi penjualan atau stok serta tidak disimpan ke Room maupun backup.
 - **Metadata QRIS historis:** batch atau entri lama yang sudah tersimpan dapat mempertahankan metadata sumber lama, termasuk penanda CSV, nama file, hash, dan jumlah baris bila tersedia. Hal tersebut bukan dukungan impor file pada V1. Byte atau salinan isi CSV asli tidak disimpan.
-- **Dashboard dan PDF:** enam kartu ringkasan mencakup nilai/jumlah transaksi lunas hari ini, total produk, stok rendah, jumlah QRIS pending, dan total tagihan QRIS pending. Dua angka pending mencakup seluruh transaksi yang masih pending, termasuk hari sebelumnya. PDF Ringkasan menampilkan jumlah serta total tagihan pending, catatan bahwa pending belum masuk omzet/laba, dan status pembayaran transaksi terbaru; PDF dibuat di cache lokal dan dibagikan melalui Android Sharesheet menggunakan FileProvider dengan izin baca sementara.
+- **Dashboard dan PDF:** enam kartu ringkasan mencakup nilai/jumlah transaksi lunas hari ini, total produk, stok rendah, jumlah QRIS pending, dan total tagihan QRIS pending. Dua angka pending mencakup seluruh transaksi yang masih pending, termasuk hari sebelumnya. PDF Ringkasan menampilkan jumlah serta total tagihan pending, catatan bahwa pending belum masuk omzet/laba, dan status pembayaran transaksi terbaru; PDF dibuat di `cache/reports` dan dibagikan melalui Android Sharesheet menggunakan FileProvider dengan izin baca sementara. Startup cleanup hanya menghapus PDF laporan yang cocok pola nama dan berumur sedikitnya 30 hari.
+- **Riwayat transaksi:** tampilan riwayat memuat data secara bertahap dalam batas 50 transaksi dan menyediakan tindakan muat lebih banyak. Pengurutan stabil memakai waktu transaksi menurun dan ID sebagai tie-breaker; seluruh hasil pencarian tetap dihitung terpisah dari halaman yang sedang ditampilkan.
 - **Sales Growth Candle:** perbandingan harian, mingguan, dan bulanan memakai Open–Close. Omzet adalah `subtotalRupiah - discountRupiah`, setelah diskon dan sebelum pajak, hanya dari transaksi `PAID`, dan tidak mengurangi pembalikan penjualan dari retur.
 - **Insight Penjualan:** interpretasi deterministik di perangkat atas omzet, jumlah transaksi, rata-rata omzet per transaksi, dan arah historis yang tersedia.
 - **Prediksi omzet tujuh hari:** horizon tujuh hari kalender lokal lengkap berikutnya; memerlukan sedikitnya 56 hari kalender lengkap dan berurutan. Kandidat metode dievaluasi melalui rolling-origin backtesting kronologis memakai MAE. MAE adalah kesalahan historis Rupiah per hari, bukan persentase akurasi.
@@ -52,7 +53,7 @@ Source Android pada snapshot tersebut mencakup:
 
 ## Metode dan batas klaim analitik
 
-Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android yang diperiksa tidak mendeklarasikan izin Android `INTERNET`; pemrosesan POS, analitik, dan rekonsiliasi yang dijelaskan di atas berjalan pada data lokal.
+Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android pada snapshot yang dirujuk tidak mendeklarasikan izin Android `INTERNET`; source yang diperiksa tidak menunjukkan upload otomatis POS/analitik ke backend Berkah Tiga Puteri. Tindakan berbagi atau ekspor yang dipilih pengguna dapat menyerahkan konten kepada aplikasi/layanan eksternal.
 
 - **Omzet Sales Growth Candle** adalah `subtotalRupiah - discountRupiah`: setelah diskon dan sebelum pajak, hanya dari transaksi `PAID`. Metrik ini tidak mengurangi pembalikan penjualan dari retur. Karena itu, omzet Candle bukan penjualan bersih pada laporan laba-rugi dan bukan laba.
 - **Laporan laba-rugi** memperhitungkan pembalikan penjualan retur yang tercatat. HPP direvisi sesuai data HPP dan kuantitas retur yang benar-benar direstok; jangan menganggap semua barang retur otomatis masuk stok.
@@ -63,9 +64,9 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Validasi Android main yang dirujuk
 
-- **Android CI #1059** berhasil pada source tree `8f3c84255d28d73a164b3f236cf3876a4004d2c4`: [workflow Android CI #1059](https://github.com/berkah-pos/btp/actions/runs/49548820072). Unit tests, lint, dan debug build lulus.
-- **POS/Room Instrumentation #832** berhasil pada source tree yang sama: [workflow POS/Room Instrumentation #832](https://github.com/berkah-pos/btp/actions/runs/49548822188). Seluruh 220 instrumentation tests lulus.
-- Kedua workflow tersebut memvalidasi source tree yang identik dengan Android `main` commit di atas. Signed release AAB, signing produksi, dan publikasi aplikasi tidak dibuktikan oleh kedua hasil tersebut.
+- **Android CI #1101** berhasil pada source tree `11a86a471a7517ed78011198e38a19667420e322`: [workflow Android CI #1101](https://github.com/berkah-pos/btp/actions/runs/49700398424). Workflow selesai sukses pada commit main yang dipin di atas.
+- **POS/Room Instrumentation #832** dan **Android CI #1059** adalah bukti historis untuk tree sebelumnya; referensinya dipertahankan dalam riwayat proyek tetapi tidak dianggap sebagai acceptance evidence untuk tree saat ini.
+- Signed release AAB, signing produksi, publikasi aplikasi, dan uji pada perangkat fisik tidak dibuktikan oleh Android CI #1101.
 - **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
 ## Branch dan alur kerja
@@ -94,7 +95,8 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
 - Website membedakan fitur yang telah merged ke Android `main` dari fitur yang masih dalam review atau pengembangan.
-- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, berbagi struk yang dimulai pengguna, serta backup baru terenkripsi dan kompatibilitas restore JSON legacy yang tetap plaintext.
+- Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, penyerahan konten melalui Sharesheet yang dimulai pengguna, retensi PDF sementara, serta backup baru terenkripsi dan kompatibilitas restore JSON legacy yang tetap plaintext.
+- Penerimaan website menggunakan Node built-in tests serta pemeriksaan hasil build statis. Tidak ada browser automation; pengujian ini tidak mengklaim validasi rendering visual atau sertifikasi aksesibilitas manual.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
 - Fitur online, akun, sinkronisasi, backend SaaS, atau layanan AI eksternal membutuhkan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
