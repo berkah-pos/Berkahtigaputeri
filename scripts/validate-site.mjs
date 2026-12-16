@@ -14,6 +14,49 @@ const pages = [
   ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
   ["404.html", "Halaman ini tidak tersedia"]
 ];
+
+const pageMetadata = new Map([
+  ["index.html", {
+    title: "BERKAH POS — Simulasi Biaya dan AI Insight untuk Usaha | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/"
+  }],
+  ["panduan/index.html", {
+    title: "Panduan Pengguna BERKAH POS — Produk, Kasir, Persediaan, dan Laporan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/panduan/"
+  }],
+  ["tentang-kami/index.html", {
+    title: "Tentang Kami | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/tentang-kami/"
+  }],
+  ["berkah-pos/index.html", {
+    title: "BERKAH POS — POS Android Offline, QRIS, Retur, dan Profit Intelligence | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/berkah-pos/"
+  }],
+  ["ai-insight/index.html", {
+    title: "BERKAH POS AI Insight — Analisis Penjualan dan Prediksi Lokal | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/ai-insight/"
+  }],
+  ["dukungan/index.html", {
+    title: "Pusat Dukungan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/dukungan/"
+  }],
+  ["kontak/index.html", {
+    title: "Kontak | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/kontak/"
+  }],
+  ["kebijakan-privasi/index.html", {
+    title: "Kebijakan Privasi BERKAH POS | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/kebijakan-privasi/"
+  }],
+  ["syarat-ketentuan/index.html", {
+    title: "Syarat dan Ketentuan BERKAH POS | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/syarat-ketentuan/"
+  }],
+  ["404.html", {
+    title: "Halaman Tidak Ditemukan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/404/"
+  }]
+]);
 const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
 const requiredContent = [
   ["index.html", [
@@ -237,8 +280,9 @@ const requiredContent = [
     "seluruh data POS lokal yang aktif",
     "Baca Kebijakan Privasi lengkap di website",
     "Baca Syarat dan Ketentuan",
-    "tidak mengirim data POS lokal atau hasil analisis ke server Berkah Tiga Puteri",
-    "tidak memerlukan akun atau backend POS",
+    "source tidak menunjukkan alur otomatis untuk mengunggah data POS atau hasil analisis ke server Berkah Tiga Puteri",
+    "konten dapat diteruskan ke aplikasi atau layanan eksternal yang Anda pilih",
+    "Fitur POS inti tidak memerlukan akun atau backend POS",
     "Syarat dan Ketentuan",
     'id="produk"',
     'id="barcode"',
@@ -324,12 +368,14 @@ const requiredContent = [
     "tidak ada model printer yang disertifikasi"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.7",
-    "Terakhir diperbarui:</strong> 15 Desember 2026",
+    "Versi:</strong> 1.8",
+    "Terakhir diperbarui:</strong> 16 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "tidak mengirim data POS lokal",
+    "tidak menunjukkan alur otomatis untuk mengunggah data POS lokal",
+    "cache/reports",
+    "sedikitnya 30 hari",
     "File JSON plaintext dari versi lama tetap dapat dipulihkan",
     "Pemulihan mendukung schema backup versi 2 sampai 10",
     "AES-256-GCM",
@@ -360,7 +406,7 @@ const requiredContent = [
     "URL WhatsApp yang telah diisi sebelumnya",
     "website tidak mengirim pesan secara otomatis",
     "tidak memiliki implementasi enkripsi app-layer",
-    "aplikasi penerima yang dipilih pengguna",
+    "konten diserahkan kepada aplikasi tersebut",
     "Izin kamera Android digunakan ketika pengguna membuka pemindai barcode/QR",
     "Bluetooth Classic RFCOMM/SPP",
     "halaman tes ESC/POS",
@@ -431,8 +477,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "6a2589b3a11980ae6cbbfc7727adc248bb63d3dd",
-  tree: "8f3c84255d28d73a164b3f236cf3876a4004d2c4"
+  commit: "638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6",
+  tree: "11a86a471a7517ed78011198e38a19667420e322"
 };
 
 const failures = [];
@@ -475,6 +521,20 @@ for (const [relativePath, expectedText] of pages) {
   for (const marker of ['<html lang="id">', 'rel="canonical"', 'name="description"', expectedText]) {
     if (!html.includes(marker)) failures.push(`${relativePath}: elemen wajib tidak ditemukan: ${marker}`);
   }
+
+  const metadata = pageMetadata.get(relativePath);
+  if (!metadata) {
+    failures.push(relativePath + ": metadata route tidak didefinisikan.");
+  } else {
+    const actualTitle = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim();
+    if (actualTitle !== metadata.title) {
+      failures.push(`${relativePath}: title tidak sesuai. Expected "${metadata.title}", found "${actualTitle ?? "missing"}".`);
+    }
+    const canonicalHref = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i)?.[1];
+    if (canonicalHref !== metadata.canonical) {
+      failures.push(`${relativePath}: canonical tidak sesuai. Expected "${metadata.canonical}", found "${canonicalHref ?? "missing"}".`);
+    }
+  }
 }
 
 for (const [relativePath, markers] of requiredContent) {
@@ -496,8 +556,14 @@ for (const [relativePath, marker] of forbiddenContent) {
 for (const asset of requiredAssets) await assertFile(asset);
 
 const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
+const htmlByRoute = new Map();
+const idsByRoute = new Map();
 for (const relativePath of htmlFiles) {
   const html = await readFile(path.join(root, relativePath), "utf8");
+  htmlByRoute.set(relativePath, html);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+  idsByRoute.set(relativePath, new Set(ids));
+
   const references = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
   for (const reference of references) {
     if (allowedExternalSchemes.test(reference) || !reference.startsWith("/")) continue;
@@ -510,6 +576,33 @@ for (const relativePath of htmlFiles) {
       await access(target);
     } catch {
       failures.push(`${relativePath}: tautan internal tidak ditemukan: ${reference}`);
+    }
+  }
+}
+
+// Validate in-page and cross-route fragments, not just destination files.
+for (const [relativePath, html] of htmlByRoute) {
+  const routeBase = pageMetadata.get(relativePath)?.canonical ?? "https://berkahtigaputeri.co.id/";
+  const references = [...html.matchAll(/href="([^"]*#[^"]+)"/g)].map((match) => match[1]);
+  for (const reference of references) {
+    try {
+      const resolved = new URL(reference, routeBase);
+      if (resolved.origin !== "https://berkahtigaputeri.co.id" || !resolved.hash) continue;
+      const pathname = decodeURIComponent(resolved.pathname);
+      const normalizedPath = pathname.replace(/^\/+|\/+$/g, "");
+      const targetRoute = normalizedPath === "404"
+        ? "404.html"
+        : normalizedPath === ""
+          ? "index.html"
+          : path.join(normalizedPath, "index.html");
+      const targetIds = idsByRoute.get(targetRoute);
+      if (!targetIds) {
+        failures.push(`${relativePath}: fragment target route tidak ditemukan: ${reference}`);
+      } else if (!targetIds.has(decodeURIComponent(resolved.hash.slice(1)))) {
+        failures.push(`${relativePath}: fragment target tidak ditemukan: ${reference}`);
+      }
+    } catch {
+      failures.push(`${relativePath}: URL tautan internal tidak valid: ${reference}`);
     }
   }
 }
@@ -527,11 +620,30 @@ try {
     "https://berkahtigaputeri.co.id/kebijakan-privasi/",
     "https://berkahtigaputeri.co.id/syarat-ketentuan/"
   ];
+  const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   for (const url of expectedUrls) {
-    if (!sitemap.includes(url)) failures.push(`Sitemap tidak mencantumkan URL: ${url}`);
+    if (!sitemapUrls.includes(url)) failures.push(`Sitemap tidak mencantumkan URL: ${url}`);
+  }
+  for (const url of sitemapUrls) {
+    if (!expectedUrls.includes(url)) failures.push(`Sitemap mencantumkan URL di luar route kanonis: ${url}`);
+  }
+  if (new Set(sitemapUrls).size !== sitemapUrls.length) {
+    failures.push("Sitemap memiliki URL duplikat.");
   }
 } catch {
   // Missing sitemap is reported in the required-assets check.
+}
+
+try {
+  const robots = await readFile(path.join(root, "robots.txt"), "utf8");
+  if (!robots.includes("User-agent: *") || !robots.includes("Allow: /")) {
+    failures.push("robots.txt: aturan crawling dasar tidak lengkap.");
+  }
+  if (!robots.includes("Sitemap: https://berkahtigaputeri.co.id/sitemap.xml")) {
+    failures.push("robots.txt: sitemap URL tidak konsisten dengan domain kanonis.");
+  }
+} catch {
+  // Missing robots.txt is reported in the required-assets check.
 }
 
 
@@ -617,7 +729,7 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #1059",
+    "Android CI #1101",
     "POS/Room Instrumentation #832",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
@@ -627,7 +739,12 @@ try {
     "tidak mengurangi pembalikan penjualan dari retur",
     "Laporan laba-rugi",
     "Sales velocity tidak mengurangi kuantitas yang diretur",
-    "Seluruh 220 instrumentation tests lulus."
+
+    "Riwayat transaksi",
+    "batas 50 transaksi",
+    "cache/reports",
+    "30 hari",
+    "Tidak ada browser automation"
   ];
   for (const marker of requiredReadmeContent) {
     if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
@@ -650,11 +767,11 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49548820072")) {
-    failures.push("README.md: tautan Android CI #1059 tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49700398424")) {
+    failures.push("README.md: tautan Android CI #1101 pada source tree saat ini tidak ditemukan.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49548822188")) {
-    failures.push("README.md: tautan POS/Room Instrumentation #832 tidak ditemukan.");
+  if (!readme.includes("POS/Room Instrumentation #832")) {
+    failures.push("README.md: bukti POS/Room historis tidak diberi konteks.");
   }
 } catch {
   failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
@@ -663,6 +780,56 @@ try {
 const guideStyle = await readFile(path.resolve("src/styles/global.css"), "utf8").catch(() => "");
 if (!guideStyle.includes(":focus-visible")) failures.push("global.css: gaya keyboard focus-visible tidak ditemukan.");
 if (!guideStyle.includes("prefers-reduced-motion:reduce")) failures.push("global.css: preferensi reduced motion tidak ditemukan.");
+
+const homepageSource = await readFile(path.resolve("src/pages/index.astro"), "utf8").catch(() => "");
+const homepageHtml = htmlByRoute.get("index.html") ?? "";
+const calculatorContractIds = [
+  "savings-form",
+  "buyout-price",
+  "buyout-maintenance",
+  "saas-monthly",
+  "saas-setup",
+  "savings-months",
+  "result-period",
+  "result-buyout",
+  "result-saas",
+  "result-verdict",
+  "result-break-even",
+  "savings-whatsapp"
+];
+for (const id of calculatorContractIds) {
+  if (!homepageSource.includes(`id="${id}"`) || !homepageHtml.includes(`id="${id}"`)) {
+    failures.push("Kalkulator homepage: kontrak elemen tidak ditemukan: " + id);
+  }
+}
+for (const marker of [
+  "calculateSavingsTotals",
+  "calculateBreakEvenLabel",
+  "buildWhatsAppPrefillUrl",
+  "savingsForm.addEventListener(\"input\"",
+  "savingsForm.addEventListener(\"change\""
+]) {
+  if (!homepageSource.includes(marker)) failures.push("Kalkulator homepage: perilaku yang diharapkan tidak ditemukan: " + marker);
+}
+if (!homepageSource.includes('id="savings-whatsapp"') ||
+    !homepageSource.includes('target="_blank"') ||
+    !homepageSource.includes('rel="noopener noreferrer"')) {
+  failures.push("Kalkulator homepage: WhatsApp harus tetap berupa tautan yang dipilih pengguna.");
+}
+if (/\b(?:fetch|XMLHttpRequest)\s*\(/.test(homepageSource) ||
+    /\.submit\s*\(/.test(homepageSource)) {
+  failures.push("Kalkulator homepage: ditemukan pola pengiriman otomatis yang tidak diharapkan.");
+}
+
+// Static CSS checks are a proxy only; no browser rendering or keyboard interaction is executed.
+for (const breakpoint of ["@media(max-width:960px)", "@media(max-width:900px)", "@media(max-width:700px)"]) {
+  if (!guideStyle.includes(breakpoint) && !homepageSource.includes(breakpoint)) {
+    failures.push("Responsive CSS: breakpoint tidak ditemukan: " + breakpoint);
+  }
+}
+if (!guideStyle.includes(":focus-visible")) {
+  failures.push("CSS global tidak menyediakan selector focus-visible.");
+}
 
 if (failures.length) {
   console.error("Validasi website gagal:");
