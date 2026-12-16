@@ -372,7 +372,9 @@ const requiredContent = [
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "tidak mengirim data POS lokal",
+    "tidak menunjukkan alur otomatis untuk mengunggah data POS lokal",
+    "cache/reports",
+    "sedikitnya 30 hari",
     "File JSON plaintext dari versi lama tetap dapat dipulihkan",
     "Pemulihan mendukung schema backup versi 2 sampai 10",
     "AES-256-GCM",
@@ -523,11 +525,11 @@ for (const [relativePath, expectedText] of pages) {
   if (!metadata) {
     failures.push(relativePath + ": metadata route tidak didefinisikan.");
   } else {
-    const actualTitle = html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1]?.trim();
+    const actualTitle = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim();
     if (actualTitle !== metadata.title) {
       failures.push(`${relativePath}: title tidak sesuai. Expected "${metadata.title}", found "${actualTitle ?? "missing"}".`);
     }
-    const canonicalHref = html.match(/<link\\s+rel="canonical"\\s+href="([^"]+)"/i)?.[1];
+    const canonicalHref = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i)?.[1];
     if (canonicalHref !== metadata.canonical) {
       failures.push(`${relativePath}: canonical tidak sesuai. Expected "${metadata.canonical}", found "${canonicalHref ?? "missing"}".`);
     }
@@ -558,7 +560,7 @@ const idsByRoute = new Map();
 for (const relativePath of htmlFiles) {
   const html = await readFile(path.join(root, relativePath), "utf8");
   htmlByRoute.set(relativePath, html);
-  const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
   idsByRoute.set(relativePath, new Set(ids));
 
   const references = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
@@ -579,10 +581,11 @@ for (const relativePath of htmlFiles) {
 
 // Validate in-page and cross-route fragments, not just destination files.
 for (const [relativePath, html] of htmlByRoute) {
+  const routeBase = pageMetadata.get(relativePath)?.canonical ?? "https://berkahtigaputeri.co.id/";
   const references = [...html.matchAll(/href="([^"]*#[^"]+)"/g)].map((match) => match[1]);
   for (const reference of references) {
     try {
-      const resolved = new URL(reference, "https://berkahtigaputeri.co.id/");
+      const resolved = new URL(reference, routeBase);
       if (resolved.origin !== "https://berkahtigaputeri.co.id" || !resolved.hash) continue;
       const pathname = decodeURIComponent(resolved.pathname);
       const targetRoute = pathname === "/404"
@@ -615,7 +618,7 @@ try {
     "https://berkahtigaputeri.co.id/kebijakan-privasi/",
     "https://berkahtigaputeri.co.id/syarat-ketentuan/"
   ];
-  const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\\/loc>/g)].map((match) => match[1]);
+  const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   for (const url of expectedUrls) {
     if (!sitemapUrls.includes(url)) failures.push(`Sitemap tidak mencantumkan URL: ${url}`);
   }
@@ -725,7 +728,7 @@ try {
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
     "Android CI #1101",
-    "POS/Room Instrumentation #832 is historical",
+    "POS/Room Instrumentation #832",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
     "PENDING_VERIFICATION",
@@ -811,8 +814,8 @@ if (!homepageSource.includes('id="savings-whatsapp"') ||
     !homepageSource.includes('rel="noopener noreferrer"')) {
   failures.push("Kalkulator homepage: WhatsApp harus tetap berupa tautan yang dipilih pengguna.");
 }
-if (/\\b(?:fetch|XMLHttpRequest)\\s*\\(/.test(homepageSource) ||
-    /\\.submit\\s*\\(/.test(homepageSource)) {
+if (/\b(?:fetch|XMLHttpRequest)\s*\(/.test(homepageSource) ||
+    /\.submit\s*\(/.test(homepageSource)) {
   failures.push("Kalkulator homepage: ditemukan pola pengiriman otomatis yang tidak diharapkan.");
 }
 
