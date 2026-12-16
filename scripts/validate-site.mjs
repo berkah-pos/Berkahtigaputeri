@@ -54,7 +54,7 @@ const pageMetadata = new Map([
   }],
   ["404.html", {
     title: "Halaman Tidak Ditemukan | Berkah Tiga Puteri",
-    canonical: "https://berkahtigaputeri.co.id/404"
+    canonical: "https://berkahtigaputeri.co.id/404/"
   }]
 ]);
 const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
@@ -406,7 +406,7 @@ const requiredContent = [
     "URL WhatsApp yang telah diisi sebelumnya",
     "website tidak mengirim pesan secara otomatis",
     "tidak memiliki implementasi enkripsi app-layer",
-    "aplikasi penerima yang dipilih pengguna",
+    "konten diserahkan kepada aplikasi tersebut",
     "Izin kamera Android digunakan ketika pengguna membuka pemindai barcode/QR",
     "Bluetooth Classic RFCOMM/SPP",
     "halaman tes ESC/POS",
@@ -589,11 +589,12 @@ for (const [relativePath, html] of htmlByRoute) {
       const resolved = new URL(reference, routeBase);
       if (resolved.origin !== "https://berkahtigaputeri.co.id" || !resolved.hash) continue;
       const pathname = decodeURIComponent(resolved.pathname);
-      const targetRoute = pathname === "/404"
+      const normalizedPath = pathname.replace(/^\\/+|\\/+$/g, "");
+      const targetRoute = normalizedPath === "404"
         ? "404.html"
-        : pathname.endsWith("/")
-          ? path.join(pathname, "index.html")
-          : pathname === "/" ? "index.html" : pathname.slice(1);
+        : normalizedPath === ""
+          ? "index.html"
+          : path.join(normalizedPath, "index.html");
       const targetIds = idsByRoute.get(targetRoute);
       if (!targetIds) {
         failures.push(`${relativePath}: fragment target route tidak ditemukan: ${reference}`);
@@ -738,7 +739,7 @@ try {
     "tidak mengurangi pembalikan penjualan dari retur",
     "Laporan laba-rugi",
     "Sales velocity tidak mengurangi kuantitas yang diretur",
-    "Seluruh 220 instrumentation tests lulus.",
+
     "Riwayat transaksi",
     "batas 50 transaksi",
     "cache/reports",
