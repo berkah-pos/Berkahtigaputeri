@@ -14,6 +14,49 @@ const pages = [
   ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
   ["404.html", "Halaman ini tidak tersedia"]
 ];
+
+const pageMetadata = new Map([
+  ["index.html", {
+    title: "BERKAH POS — Simulasi Biaya dan AI Insight untuk Usaha | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/"
+  }],
+  ["panduan/index.html", {
+    title: "Panduan Pengguna BERKAH POS — Produk, Kasir, Persediaan, dan Laporan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/panduan/"
+  }],
+  ["tentang-kami/index.html", {
+    title: "Tentang Kami | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/tentang-kami/"
+  }],
+  ["berkah-pos/index.html", {
+    title: "BERKAH POS — POS Android Offline, QRIS, Retur, dan Profit Intelligence | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/berkah-pos/"
+  }],
+  ["ai-insight/index.html", {
+    title: "BERKAH POS AI Insight — Analisis Penjualan dan Prediksi Lokal | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/ai-insight/"
+  }],
+  ["dukungan/index.html", {
+    title: "Pusat Dukungan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/dukungan/"
+  }],
+  ["kontak/index.html", {
+    title: "Kontak | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/kontak/"
+  }],
+  ["kebijakan-privasi/index.html", {
+    title: "Kebijakan Privasi BERKAH POS | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/kebijakan-privasi/"
+  }],
+  ["syarat-ketentuan/index.html", {
+    title: "Syarat dan Ketentuan BERKAH POS | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/syarat-ketentuan/"
+  }],
+  ["404.html", {
+    title: "Halaman Tidak Ditemukan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/404"
+  }]
+]);
 const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
 const requiredContent = [
   ["index.html", [
@@ -324,8 +367,8 @@ const requiredContent = [
     "tidak ada model printer yang disertifikasi"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.7",
-    "Terakhir diperbarui:</strong> 15 Desember 2026",
+    "Versi:</strong> 1.8",
+    "Terakhir diperbarui:</strong> 16 Desember 2026",
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
@@ -431,8 +474,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "6a2589b3a11980ae6cbbfc7727adc248bb63d3dd",
-  tree: "8f3c84255d28d73a164b3f236cf3876a4004d2c4"
+  commit: "638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6",
+  tree: "11a86a471a7517ed78011198e38a19667420e322"
 };
 
 const failures = [];
@@ -617,8 +660,8 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #1059",
-    "POS/Room Instrumentation #832",
+    "Android CI #1101",
+    "POS/Room Instrumentation #832 is historical",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
     "PENDING_VERIFICATION",
@@ -627,7 +670,12 @@ try {
     "tidak mengurangi pembalikan penjualan dari retur",
     "Laporan laba-rugi",
     "Sales velocity tidak mengurangi kuantitas yang diretur",
-    "Seluruh 220 instrumentation tests lulus."
+    "Seluruh 220 instrumentation tests lulus.",
+    "Riwayat transaksi",
+    "batas 50 transaksi",
+    "cache/reports",
+    "30 hari",
+    "Tidak ada browser automation"
   ];
   for (const marker of requiredReadmeContent) {
     if (!readme.includes(marker)) failures.push("README.md: referensi Android main atau fitur terkini tidak ditemukan: " + marker);
@@ -650,11 +698,11 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49548820072")) {
-    failures.push("README.md: tautan Android CI #1059 tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49700398424")) {
+    failures.push("README.md: tautan Android CI #1101 pada source tree saat ini tidak ditemukan.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49548822188")) {
-    failures.push("README.md: tautan POS/Room Instrumentation #832 tidak ditemukan.");
+  if (!readme.includes("POS/Room Instrumentation #832")) {
+    failures.push("README.md: bukti POS/Room historis tidak diberi konteks.");
   }
 } catch {
   failures.push("README.md: tidak dapat dibaca untuk validasi sinkronisasi Android main.");
