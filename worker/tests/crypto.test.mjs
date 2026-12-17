@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, createPublicKey, verify as verifyNode } from "node:crypto";
+import { generateKeyPairSync, createHash, verify as verifyNode } from "node:crypto";
 import { signLicense, base64ToBytes } from "../src/crypto.ts";
 
 test("Ed25519 output matches Android SPKI verification and exact seven-field bytes",async()=>{
@@ -14,7 +14,7 @@ test("Ed25519 output matches Android SPKI verification and exact seven-field byt
  const result=await signLicense(env,{
   v:1,email:"buyer+shop@example.com",hwid:"a".repeat(64),
   plan:"COMPLETE",modules:["COMPLETE"],issued:"2026-12-17",exp:"2026-12-24"
- });
+ },createHash("sha256").update(publicDer).digest("hex"));
  const parts=result.file.split(".");
  assert.equal(parts.length,2);
  assert.equal(parts[0],Buffer.from(result.canonical,"utf8").toString("base64"));
@@ -34,5 +34,5 @@ test("signer refuses a private key that does not match the configured Android pu
  await assert.rejects(()=>signLicense(env,{
   v:1,email:"buyer@example.com",hwid:"b".repeat(64),
   plan:"COMPLETE",modules:["COMPLETE"],issued:"2026-12-17",exp:"2026-12-24"
- }),/SIGNING_KEY_MISMATCH/);
+ },createHash("sha256").update(b.publicKey.export({format:"der",type:"spki"})).digest("hex")),/SIGNING_KEY_MISMATCH/);
 });

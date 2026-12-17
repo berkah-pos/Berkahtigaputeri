@@ -181,7 +181,7 @@ async function route(request:Request,env:Env):Promise<Response> {
   else response=error("NOT_FOUND","Endpoint tidak ditemukan.",404);
  } catch(e) {
   const code=e instanceof Error?e.message:"INTERNAL_ERROR";
-  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE"].includes(code);
+  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","PUBLIC_KEY_FINGERPRINT_MISMATCH","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE"].includes(code);
   const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED"].includes(code);
   response=error(unavailable?code:invalid?code:"INTERNAL_ERROR",unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":"Terjadi kesalahan layanan.",unavailable?503:invalid?400:500);
  }
