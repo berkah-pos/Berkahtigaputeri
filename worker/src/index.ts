@@ -24,7 +24,9 @@ function normalizeEmail(value:unknown):string {
  const email=value.normalize("NFC").trim();
  if(email.length>254||/[\s\u0000-\u001f\u007f]/u.test(email)||email.split("@").length!==2) throw new Error("INVALID_EMAIL");
  const [local,domain]=email.split("@");
- if(!local||!domain||local.length>64||!domain.includes(".")) throw new Error("INVALID_EMAIL");
+ if(!local||!domain||local.length>64||!domain.includes(".")||/[\\/:?#@]/.test(domain)) throw new Error("INVALID_EMAIL");
+ if(/[^\x00-\x7f]/.test(local)) throw new Error("EMAIL_EAI_UNSUPPORTED");
+ if(!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)||local.startsWith(".")||local.endsWith(".")||local.includes("..")) throw new Error("INVALID_EMAIL");
  let ascii:string;
  try { ascii=new URL("https://"+domain).hostname.toLowerCase(); } catch { throw new Error("INVALID_EMAIL"); }
  if(!ascii||ascii.length>253||ascii.split(".").some(x=>!x||x.length>63||x.startsWith("-")||x.endsWith("-"))) throw new Error("INVALID_EMAIL");
@@ -33,7 +35,7 @@ function normalizeEmail(value:unknown):string {
 async function bodyJson(request:Request) {
  const type=request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
  if(type!=="application/json") throw new Error("CONTENT_TYPE");
- const raw=await request.text(); if(raw.length>8192) throw new Error("BODY_TOO_LARGE");
+ const raw=await request.text(); if(new TextEncoder().encode(raw).length>8192) throw new Error("BODY_TOO_LARGE");
  return JSON.parse(raw);
 }
 function cors(request:Request,response:Response) {
@@ -45,7 +47,7 @@ function cors(request:Request,response:Response) {
  return response;
 }
 function randomBytes(n:number){return crypto.getRandomValues(new Uint8Array(n));}
-function code8(){const b=randomBytes(4);const n=new DataView(b.buffer).getUint32(0);return String(n%100000000).padStart(8,"0");}
+function code8(){const limit=Math.floor(0x100000000/100000000)*100000000;let n=0;do{n=new DataView(randomBytes(4).buffer).getUint32(0);}while(n>=limit);return String(n%100000000).padStart(8,"0");}
 async function version(env:Env) {
  const code=Number(env.PRODUCTION_VERSION_CODE);
  if(!Number.isSafeInteger(code)||code<1||!env.PRODUCTION_VERSION_NAME||!/^https:\/\/berkahtigaputeri\.co\.id\/.+\.apk$/.test(env.PRODUCTION_APK_URL??"")||! /^[0-9a-f]{64}$/.test(env.PRODUCTION_APK_SHA256??"")||!env.PRODUCTION_RELEASE_NOTES) return error("VERSION_UNAVAILABLE","Metadata Production belum tersedia.",503);
@@ -149,7 +151,14 @@ async function check(request:Request,env:Env) {
 async function resend(request:Request,env:Env) {
  const b=await bodyJson(request),email=normalizeEmail(b.email);
  if(!validHwid(b.hwid)) return error("INVALID_HWID","HWID tidak valid.",400);
- // Non-enumerating acknowledgement. Provider-backed delivery is added by Child 4.
+ if(!env.EMAIL_OUTBOX_ENCRYPTION_KEY) return error("DELIVERY_UNAVAILABLE","Permintaan pengiriman ulang belum dapat diproses.",503);
+ const today=new Date().toISOString().slice(0,10);
+ const license=await env.DB.prepare("SELECT c.id AS customer_id,l.id AS license_id,l.license_file FROM customers c JOIN licenses l ON l.customer_id=c.id WHERE c.email=? AND c.hwid=? AND l.exp>? ORDER BY l.exp DESC LIMIT 1").bind(email,b.hwid,today).first<any>();
+ if(license) {
+  const id=base64Url(randomBytes(18)),key="LICENSE_RESEND:"+license.license_id+":"+id,now=new Date().toISOString();
+  const encrypted=await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY,JSON.stringify({license:license.license_file}),key);
+  await env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,license_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) VALUES(?,?,'LICENSE_RESEND',?,?,?,?,?,1,'PENDING',0,?,?)").bind(id,key,license.customer_id,license.license_id,email,encrypted.ciphertext,encrypted.nonce,now,now).run();
+ }
  return json({status:"ACCEPTED",message:"Jika lisensi aktif tersedia untuk data tersebut, permintaan pengiriman ulang akan diproses."});
 }
 async function route(request:Request,env:Env):Promise<Response> {
@@ -172,8 +181,9 @@ async function route(request:Request,env:Env):Promise<Response> {
   else response=error("NOT_FOUND","Endpoint tidak ditemukan.",404);
  } catch(e) {
   const code=e instanceof Error?e.message:"INTERNAL_ERROR";
-  const known=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY"].includes(code);
-  response=error(known?code:"INTERNAL_ERROR",known?"Permintaan tidak dapat diproses.":"Terjadi kesalahan layanan.",known?400:500);
+  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE"].includes(code);
+  const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED"].includes(code);
+  response=error(unavailable?code:invalid?code:"INTERNAL_ERROR",unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":"Terjadi kesalahan layanan.",unavailable?503:invalid?400:500);
  }
  return cors(request,response);
 }
