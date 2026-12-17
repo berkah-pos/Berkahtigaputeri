@@ -1,0 +1,18 @@
+name = "berkah-pos-licensing"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+workers_dev = false
+routes = [
+  { pattern = "berkahtigaputeri.co.id/api/*", zone_name = "berkahtigaputeri.co.id" },
+  { pattern = "berkahtigaputeri.co.id/version.json", zone_name = "berkahtigaputeri.co.id" }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "berkah-pos-licensing-prod"
+# Owner must replace this placeholder with the actual Production D1 ID before deployment.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+LICENSE_PUBLIC_KEY_SPKI_BASE64 = "MCowBQYDK2VwAyEA8aV1txno6o2lnD2WtkUT7svsMb7dvTl+y5O8NH2pT7M="

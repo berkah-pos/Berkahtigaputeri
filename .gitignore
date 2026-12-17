@@ -6,3 +6,6 @@ dist/
 !.env.example
 .DS_Store
 *.log
+
+worker/.dev.vars
+worker/.wrangler/
