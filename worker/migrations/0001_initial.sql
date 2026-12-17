@@ -68,6 +68,7 @@ CREATE TABLE trial_verifications (
  expires_at TEXT NOT NULL,
  token_expires_at TEXT NOT NULL,
  consumed_at TEXT,
+ consumption_id TEXT UNIQUE,
  send_attempts INTEGER NOT NULL DEFAULT 1,
  failed_code_attempts INTEGER NOT NULL DEFAULT 0,
  delivery_state TEXT NOT NULL
@@ -108,3 +109,14 @@ CREATE TABLE reminders (
  created_at TEXT NOT NULL,
  UNIQUE(license_id,reminder_type,scheduled_utc_date)
 );
+
+CREATE UNIQUE INDEX idx_licenses_one_trial_per_customer
+ ON licenses(customer_id) WHERE entitlement_type='TRIAL';
+
+CREATE TABLE request_rate_limit_events (
+ id TEXT PRIMARY KEY,
+ rate_key TEXT NOT NULL CHECK(length(rate_key)=64 AND rate_key NOT GLOB '*[^0-9a-f]*'),
+ requested_at TEXT NOT NULL
+);
+CREATE INDEX idx_request_rate_limit_events_key_time ON request_rate_limit_events(rate_key,requested_at);
+CREATE INDEX idx_request_rate_limit_events_time ON request_rate_limit_events(requested_at);
