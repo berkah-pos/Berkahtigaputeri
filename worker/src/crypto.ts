@@ -54,3 +54,16 @@ export async function signLicense(env: {LICENSE_PRIVATE_KEY_PKCS8_BASE64?: strin
   return { canonical, file: bytesToBase64(bytes) + "." + base64Url(signature) };
 }
 export function decodeUtf8(bytes: Uint8Array): string { return decoder.decode(bytes); }
+
+export async function decryptEnvelope(secretB64: string, ciphertextB64: string, nonceB64: string, aad: string): Promise<string> {
+  const raw = base64ToBytes(secretB64);
+  if (raw.length !== 32) throw new Error("INVALID_ENCRYPTION_KEY");
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const plaintext = await crypto.subtle.decrypt({
+    name: "AES-GCM",
+    iv: base64ToBytes(nonceB64),
+    additionalData: encoder.encode(aad),
+    tagLength: 128
+  }, key, base64ToBytes(ciphertextB64));
+  return decoder.decode(plaintext);
+}
