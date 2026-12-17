@@ -39,13 +39,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
           test "$D1_DATABASE_NAME" = "berkah-pos-licensing-prod"
           test -n "$D1_DATABASE_ID"
           test "$D1_DATABASE_ID" != "00000000-0000-0000-0000-000000000000"
           grep -Fq "database_id = \"$D1_DATABASE_ID\"" worker/wrangler.toml
           grep -Fq "database_name = \"$D1_DATABASE_NAME\"" worker/wrangler.toml
-          case "$R2_BACKUP_BUCKET" in [a-z0-9]* ) ;; *) echo "Invalid R2 bucket name." >&2; exit 1 ;; esac
+          [[ "$R2_BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "Invalid R2 bucket name." >&2; exit 1; }
           test -n "$R2_ACCESS_KEY_ID"
           test -n "$R2_SECRET_ACCESS_KEY"
           case "$AGE_BACKUP_RECIPIENT" in age1*) ;; *) echo "Invalid age recipient." >&2; exit 1 ;; esac
