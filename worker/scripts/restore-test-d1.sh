@@ -88,7 +88,7 @@ node --test "$worker_dir/tests/worker-ed25519-vector.test.mjs"
 port="${RESTORE_TEST_PORT:-18791}"
 npx --yes wrangler@4.173.1 dev --config "$restore_config" --remote --ip 127.0.0.1 --port "$port" > "$restore_dir/wrangler-dev.log" 2>&1 &
 dev_pid=$!
-hwid="$(printf '%0.s b' {1..64} | tr -d ' ')"
+hwid="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 status_response=""
 for attempt in $(seq 1 30); do
   if status_response="$(curl --fail --silent --show-error --max-time 3 --get --data-urlencode "email=restore-test-status@example.com" --data-urlencode "hwid=$hwid" "http://127.0.0.1:$port/api/license/check" 2>/dev/null)"; then
