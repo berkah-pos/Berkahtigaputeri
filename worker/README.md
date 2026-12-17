@@ -30,7 +30,7 @@ Child 3 implements pending order creation, trial request, read-only verification
 
 ## Backup and restore
 
-The requested weekly backup schedule is Sunday 01:00 UTC (08:00 WIB), with manual dispatch. The encrypted export is the only workflow artifact; raw SQL is removed before upload. The repository's mandatory artifact maximum is seven days, which conflicts with the prompt's 90-day Actions artifact retention. No owner-approved private off-platform 90-day destination exists, so the workflow must not claim 90-day retention or a compliant RPO. Restore helper requires a TEST-named database and rejects the Production database ID. Quarterly restore remains untested; target RTO <=1 day is not verified.
+The requested weekly backup schedule is Sunday 01:00 UTC (08:00 WIB), with manual dispatch. The encrypted export is the only workflow artifact; raw SQL is removed before upload. The repository's mandatory artifact maximum is seven days, which conflicts with the prompt's 90-day Actions artifact retention. No owner-approved private off-platform 90-day destination exists, so the workflow must not claim 90-day retention or a compliant RPO. The restore helper requires exactly berkah-pos-licensing-test and rejects the Production database ID. It builds a temporary Wrangler config containing only the TEST database, restores into that ID, checks PRAGMA foreign_key_check, confirms row counts for all eight tables, runs the shared Worker-generated .btplic test vector, and calls the read-only status API through a local-only Worker connected to TEST D1. It never attaches a public route. Quarterly restore remains untested until the owner runs it with a retained backup; target RTO <=1 day is not verified.
 
 ## Data and status rules
 
