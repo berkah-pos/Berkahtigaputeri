@@ -1,0 +1,10 @@
+{
+  "format": "BERKAH POS canonical seven-field .btplic test vector",
+  "generatedWith": "WebCrypto Ed25519 sign()",
+  "publicKeySpkiBase64": "MCowBQYDK2VwAyEAS5K/05We7GvL/kg1Vr3vu38DrqviFsSBa9VI4gwrTDQ=",
+  "publicKeySha256": "92017056fb16bce720d24ee2cbe52770143b1e8841d70906a4861a1332041ee3",
+  "canonicalJson": "{\"v\":1,\"email\":\"buyer+worker-vector@example.com\",\"hwid\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"plan\":\"COMPLETE\",\"modules\":[\"COMPLETE\"],\"exp\":\"2026-12-25\",\"issued\":\"2026-12-18\"}",
+  "payloadBase64": "eyJ2IjoxLCJlbWFpbCI6ImJ1eWVyK3dvcmtlci12ZWN0b3JAZXhhbXBsZS5jb20iLCJod2lkIjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsInBsYW4iOiJDT01QTEVURSIsIm1vZHVsZXMiOlsiQ09NUExFVEUiXSwiZXhwIjoiMjAyNi0xMi0yNSIsImlzc3VlZCI6IjIwMjYtMTItMTgifQ==",
+  "signatureBase64Url": "zABN_F2G8PHNcifUGVXlQsrkSYjiNbiFiP9zAQkebtWCUroBrZCJQlUi887oj5vx8oHew5rvaoKRUnN94Z-PCQ",
+  "licenseFile": "eyJ2IjoxLCJlbWFpbCI6ImJ1eWVyK3dvcmtlci12ZWN0b3JAZXhhbXBsZS5jb20iLCJod2lkIjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsInBsYW4iOiJDT01QTEVURSIsIm1vZHVsZXMiOlsiQ09NUExFVEUiXSwiZXhwIjoiMjAyNi0xMi0yNSIsImlzc3VlZCI6IjIwMjYtMTItMTgifQ==.zABN_F2G8PHNcifUGVXlQsrkSYjiNbiFiP9zAQkebtWCUroBrZCJQlUi887oj5vx8oHew5rvaoKRUnN94Z-PCQ"
+}
