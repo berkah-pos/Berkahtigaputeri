@@ -22,7 +22,7 @@ npm run check:site
 6. The private Ed25519 PKCS#8 key must match Android's existing public SPKI and SHA-256 fingerprint \`1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f\`. The Worker verifies the private/public pair before signing. Do not generate or rotate a replacement pair if the matching private key cannot be recovered.
 7. Configure the five Production manifest variables only after a real Production Signed APK has been signed, verified and published: \`PRODUCTION_VERSION_CODE\`, \`PRODUCTION_VERSION_NAME\`, \`PRODUCTION_APK_URL\`, \`PRODUCTION_APK_SHA256\`, \`PRODUCTION_RELEASE_NOTES\`. No QA/debug APK is permitted in the public manifest.
 
-No Cloudflare account token, D1 ID, Worker secret, email provider credential, or real Production APK manifest is available to this change. D1 creation/migration, route attachment, secret provisioning and deployment remain BLOCKED.
+No Cloudflare account token, D1 ID, Worker secret, R2 bucket/token, email provider credential, or real Production APK manifest is available to this change. D1 creation/migration, R2 bucket lock and credentials, route attachment, secret provisioning and deployment remain BLOCKED.
 
 ## API scope
 
