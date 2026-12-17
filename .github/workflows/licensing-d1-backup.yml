@@ -1,0 +1,83 @@
+name: Licensing D1 encrypted backup
+
+on:
+  schedule:
+    - cron: "0 1 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licensing-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    name: Export and encrypt licensing D1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: licensing-d1-backup
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate owner-provisioned configuration
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: \${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: \${{ vars.D1_DATABASE_ID }}
+          AGE_BACKUP_RECIPIENT: \${{ vars.AGE_BACKUP_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test "$D1_DATABASE_NAME" = "berkah-pos-licensing-prod"
+          test -n "$D1_DATABASE_ID"
+          test "$D1_DATABASE_ID" != "00000000-0000-0000-0000-000000000000"
+          grep -Fq "database_id = \"$D1_DATABASE_ID\"" worker/wrangler.toml
+          grep -Fq "database_name = \"$D1_DATABASE_NAME\"" worker/wrangler.toml
+          case "$AGE_BACKUP_RECIPIENT" in age1*) ;; *) echo "Invalid age recipient." >&2; exit 1 ;; esac
+          node --version
+          npm --version
+
+      - name: Install age
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age
+          age --version
+
+      - name: Export and encrypt Production D1
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: \${{ vars.D1_DATABASE_NAME }}
+          AGE_BACKUP_RECIPIENT: \${{ vars.AGE_BACKUP_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          stamp="$(date -u +%F)"
+          raw="$RUNNER_TEMP/licensing-$stamp.sql"
+          encrypted="$RUNNER_TEMP/licensing-$stamp.sql.age"
+          cleanup() { rm -f "$raw"; }
+          trap cleanup EXIT
+          npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --remote --output "$raw"
+          test -s "$raw"
+          age --encrypt --recipient "$AGE_BACKUP_RECIPIENT" --output "$encrypted" "$raw"
+          test -s "$encrypted"
+          rm -f "$raw"
+          test ! -e "$raw"
+          echo "Encrypted licensing D1 export created for UTC date $stamp." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload encrypted archive only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: licensing-d1-encrypted-\${{ github.run_id }}
+          path: \${{ runner.temp }}/licensing-*.sql.age
+          if-no-files-found: error
+          retention-days: 7
