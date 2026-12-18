@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+readonly EXPECTED_PRODUCTION_D1_NAME="berkah-pos-licensing-prod"
+readonly EXPECTED_PRODUCTION_D1_ID="bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
+readonly EXPECTED_TEST_D1_ID="c482177c-fcbf-4082-abcc-f8e868a4347b"
+readonly EXPECTED_QRIS_D1_NAME="berkah-pos-qris"
+readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
+
+: "${PRODUCTION_D1_DATABASE_NAME:?Set PRODUCTION_D1_DATABASE_NAME}"
+: "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
+: "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
+
+[[ "$PRODUCTION_D1_DATABASE_NAME" == "$EXPECTED_PRODUCTION_D1_NAME" ]] || { echo "Refusing unexpected Production D1 name." >&2; exit 2; }
+[[ "$PRODUCTION_D1_DATABASE_ID" == "$EXPECTED_PRODUCTION_D1_ID" ]] || { echo "Refusing unexpected Production D1 UUID." >&2; exit 2; }
+[[ "$TEST_D1_DATABASE_ID" == "$EXPECTED_TEST_D1_ID" ]] || { echo "Refusing unexpected TEST D1 UUID." >&2; exit 2; }
+[[ "$PRODUCTION_D1_DATABASE_ID" != "$TEST_D1_DATABASE_ID" ]] || { echo "Refusing TEST database ID for Production migration." >&2; exit 2; }
+[[ "$PRODUCTION_D1_DATABASE_ID" != "$EXPECTED_QRIS_D1_ID" ]] || { echo "Refusing QRIS database ID." >&2; exit 2; }
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+worker_dir="$(cd "$script_dir/.." && pwd)"
+config="$worker_dir/wrangler.toml"
+[[ -f "$config" ]] || { echo "Production Wrangler config not found." >&2; exit 2; }
+
+# Refuse ambiguity: the public Worker config must contain exactly one D1
+# binding, and it must be the pinned licensing Production database.
+[[ "$(grep -c '^\[\[d1_databases\]\]$' "$config")" -eq 1 ]] || { echo "Expected exactly one Production D1 binding." >&2; exit 2; }
+grep -Fq "database_name = \"$EXPECTED_PRODUCTION_D1_NAME\"" "$config" || { echo "Production database name mismatch in Wrangler config." >&2; exit 2; }
+grep -Fq "database_id = \"$EXPECTED_PRODUCTION_D1_ID\"" "$config" || { echo "Production database UUID mismatch in Wrangler config." >&2; exit 2; }
+! grep -Fq "$EXPECTED_TEST_D1_ID" "$config" || { echo "TEST UUID must not appear in the public Worker config." >&2; exit 2; }
+! grep -Fq "$EXPECTED_QRIS_D1_ID" "$config" || { echo "QRIS UUID must not appear in the public Worker config." >&2; exit 2; }
+! grep -Fq "$EXPECTED_QRIS_D1_NAME" "$config" || { echo "QRIS database must not appear in the public Worker config." >&2; exit 2; }
+
+cd "$worker_dir"
+
+# Intentionally do not pass --force: Wrangler should present its migration
+# confirmation in an interactive terminal. No secrets are requested or read.
+npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_PRODUCTION_D1_NAME" --remote --config "$config"
+
+schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events') ORDER BY name;"
+schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "$schema_sql")"
+node - "$schema_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify Production D1 schema.");
+}
+const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
+const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "request_rate_limit_events", "trial_verifications"].sort();
+if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+  throw new Error(`Production D1 schema mismatch. Expected ${expected.join(", ")}; found ${actual.join(", ")}.`);
+}
+console.log("Production D1 schema verified: all eight licensing tables exist.");
+NODE
+
+foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
+node - "$foreign_keys_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify Production D1 foreign-key results.");
+}
+const violations = sets.flatMap((set) => set.results);
+if (violations.length !== 0) throw new Error(`Production D1 has ${violations.length} foreign-key violation(s).`);
+console.log("Production D1 foreign-key check passed: zero violations.");
+NODE
+
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name='0001_initial.sql';")"
+node - "$migration_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify Production D1 migration history.");
+}
+const rows = sets.flatMap((set) => set.results);
+if (!rows.some((row) => row.name === "0001_initial.sql")) {
+  throw new Error("Production D1 migration history does not contain 0001_initial.sql.");
+}
+console.log("Production D1 migration history verified: 0001_initial.sql is recorded.");
+NODE
+
+echo "Production-only D1 migration and schema verification completed."
+echo "No TEST or QRIS database binding was used; no Worker deployment was performed."
