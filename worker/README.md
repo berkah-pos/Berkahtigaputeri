@@ -36,7 +36,7 @@ The Production UUID is configured in `worker/wrangler.toml` by merged PR #73. Th
    TEST_D1_DATABASE_NAME=berkah-pos-licensing-test \
    TEST_D1_DATABASE_ID=c482177c-fcbf-4082-abcc-f8e868a4347b \
    PRODUCTION_D1_DATABASE_ID=bb2eb170-a0e0-4efa-b29f-3b1ed61f029c \
-   ./scripts/migrate-test-d1.sh
+   bash ./scripts/migrate-test-d1.sh
    ```
 
 4. Verify Production migration state and schema separately. Never run a Production command with the TEST UUID or a TEST command with the Production UUID.
@@ -58,7 +58,7 @@ The workflow encrypts the SQL with the owner-provided age recipient before uploa
 
 The restore helper is TEST-only and has hard-coded allowlisted Production and TEST UUID checks. It applies pending Wrangler migrations to the TEST database first, verifies the eight-table schema, then requires the explicit environment confirmation `CONFIRM_TEST_D1_OVERWRITE=YES` before clearing existing TEST application rows in foreign-key-safe order and importing the data-only backup. It preserves TEST's independent `d1_migrations` history, checks foreign keys and row counts for all eight tables, runs the shared `.btplic` test vector, checks the read-only status API on a local Worker connected only to TEST D1, and records elapsed time. It does not create a public route or use the Production Worker binding.
 
-An owner-run encrypted backup/read-back and quarterly TEST restore are still required to prove 90-day retention, RPO <=7 days and RTO <=1 day. No real Production backup or TEST restore has yet been executed.
+To run a restore after a retained backup exists, supply the same TEST and Production IDs, set `CONFIRM_TEST_D1_OVERWRITE=YES`, and provide `AGE_IDENTITY_FILE` and `ENCRYPTED_BACKUP` paths before invoking `bash ./scripts/restore-test-d1.sh`. An owner-run encrypted backup/read-back and quarterly TEST restore are still required to prove 90-day retention, RPO <=7 days and RTO <=1 day. No real Production backup or TEST restore has yet been executed.
 
 ## Data and status rules
 
