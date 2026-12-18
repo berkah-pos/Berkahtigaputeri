@@ -10,8 +10,8 @@ routes = [
 [[d1_databases]]
 binding = "DB"
 database_name = "berkah-pos-licensing-prod"
-# Owner must replace this placeholder with the actual Production D1 ID before deployment.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Production D1 database ID; TEST is used only by the isolated restore helper.
+database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
 migrations_dir = "migrations"
 
 [vars]
