@@ -34,9 +34,18 @@ grep -Fq "database_id = \"$EXPECTED_PRODUCTION_D1_ID\"" "$config" || { echo "Pro
 
 cd "$worker_dir"
 
-# Intentionally do not pass --force: Wrangler should present its migration
-# confirmation in an interactive terminal. No secrets are requested or read.
-npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_PRODUCTION_D1_NAME" --remote --config "$config"
+# Interactive local use keeps Wrangler's native confirmation prompt. The
+# non-interactive CI path requires the exact owner confirmation string before
+# using --force; the workflow separately gates the same string at dispatch.
+if [[ -n "${CONFIRM_PRODUCTION_D1_MIGRATION:-}" ]]; then
+  [[ "$CONFIRM_PRODUCTION_D1_MIGRATION" == "APPLY_PRODUCTION_MIGRATION" ]] || {
+    echo "Refusing invalid Production migration confirmation." >&2
+    exit 2
+  }
+  npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_PRODUCTION_D1_NAME" --remote --config "$config" --force
+else
+  npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_PRODUCTION_D1_NAME" --remote --config "$config"
+fi
 
 schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events') ORDER BY name;"
 schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "$schema_sql")"
