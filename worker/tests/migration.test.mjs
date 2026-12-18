@@ -62,3 +62,18 @@ test("Production D1 migration helper pins only the Production database and requi
  assert.doesNotMatch(config,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
  assert.doesNotMatch(config,/berkah-pos-qris/);
 });
+
+
+test("Production migration workflow has one complete preflight and one scope summary",()=>{
+ const workflow=readFileSync(new URL("../../.github/workflows/licensing-d1-production-migration.yml",import.meta.url),"utf8");
+ assert.equal((workflow.match(/grep -Fxc '\[\[d1_databases\]\]'/g) ?? []).length,1);
+ assert.equal((workflow.match(/- name: Record scope/g) ?? []).length,1);
+ assert.match(workflow,/confirm_production_migration/);
+ assert.match(workflow,/APPLY_PRODUCTION_MIGRATION/);
+ assert.match(workflow,/environment: licensing-d1-production-migration/);
+ assert.match(workflow,/database_name = "berkah-pos-licensing-prod"/);
+ assert.match(workflow,/database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+ assert.match(workflow,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
+ assert.match(workflow,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+ assert.doesNotMatch(workflow,/^ worker\/wrangler\.toml\)/m);
+});

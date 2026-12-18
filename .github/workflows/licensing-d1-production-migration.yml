@@ -37,54 +37,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
-          [[ "$(grep -c '^\[\[d1_databases\]\]
-          grep -Fq 'database_name = "berkah-pos-licensing-prod"' worker/wrangler.toml
-          grep -Fq 'database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"' worker/wrangler.toml
-          ! grep -Fq 'c482177c-fcbf-4082-abcc-f8e868a4347b' worker/wrangler.toml
-          ! grep -Fq '3ec94ad0-ed54-413c-82a8-3bc274e68b81' worker/wrangler.toml
-          ! grep -Fq 'berkah-pos-qris' worker/wrangler.toml
-          node --version
-          npm --version
-
-      - name: Verify supported Node.js version
-        run: |
-          set -euo pipefail
-          node -e '
-            const fs = require("node:fs");
-            const required = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "").split(".").map(Number);
-            const actual = process.versions.node.split(".").map(Number);
-            const isAtLeast = actual[0] > required[0]
-              || (actual[0] === required[0] && actual[1] > required[1])
-              || (actual[0] === required[0] && actual[1] === required[1] && actual[2] >= required[2]);
-            if (!isAtLeast) {
-              console.error("Runner Node.js must be >= .nvmrc (" + required.join(".") + "); found " + process.versions.node);
-              process.exit(1);
-            }
-          '
-
-      - name: Apply and verify the pinned Production D1 migration
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          PRODUCTION_D1_DATABASE_NAME: berkah-pos-licensing-prod
-          PRODUCTION_D1_DATABASE_ID: bb2eb170-a0e0-4efa-b29f-3b1ed61f029c
-          TEST_D1_DATABASE_ID: c482177c-fcbf-4082-abcc-f8e868a4347b
-          CONFIRM_PRODUCTION_D1_MIGRATION: APPLY_PRODUCTION_MIGRATION
-        run: bash ./worker/scripts/migrate-production-d1.sh
-
-      - name: Record scope
-        if: success()
-        run: |
-          {
-            echo "## Production D1 migration"
-            echo "- Target: berkah-pos-licensing-prod"
-            echo "- Database ID: bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
-            echo "- Result: migration helper completed schema, foreign-key, and migration-history checks."
-            echo "- TEST D1: not targeted."
-            echo "- QRIS D1: not accessed."
-            echo "- Worker deployment and secrets: not changed."
-          } >> "$GITHUB_STEP_SUMMARY"
- worker/wrangler.toml)" -eq 1 ]]
+          [[ "$(grep -Fxc '[[d1_databases]]' worker/wrangler.toml)" -eq 1 ]]
           grep -Fq 'database_name = "berkah-pos-licensing-prod"' worker/wrangler.toml
           grep -Fq 'database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"' worker/wrangler.toml
           ! grep -Fq 'c482177c-fcbf-4082-abcc-f8e868a4347b' worker/wrangler.toml
