@@ -51,7 +51,7 @@ test("Production D1 migration helper pins only the Production database and requi
  assert.match(prod,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
  assert.match(prod,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
  assert.match(prod,/berkah-pos-qris/);
- assert.match(prod,/\[\[d1_databases\]\]/);
+ assert.match(prod,/grep -c .*d1_databases.*config/);
  assert.match(prod,/d1 migrations apply/);
  assert.doesNotMatch(prod,/d1 migrations apply[^\n]*--force/);
  assert.match(config,/database_name = "berkah-pos-licensing-prod"/);
