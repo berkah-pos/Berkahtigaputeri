@@ -42,7 +42,7 @@ jobs:
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
           test "$D1_DATABASE_NAME" = "berkah-pos-licensing-prod"
           test -n "$D1_DATABASE_ID"
-          test "$D1_DATABASE_ID" != "00000000-0000-0000-0000-000000000000"
+          test "$D1_DATABASE_ID" = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
           grep -Fq "database_id = \"$D1_DATABASE_ID\"" worker/wrangler.toml
           grep -Fq "database_name = \"$D1_DATABASE_NAME\"" worker/wrangler.toml
           [[ "$R2_BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "Invalid R2 bucket name." >&2; exit 1; }
@@ -60,7 +60,7 @@ jobs:
           age --version
           aws --version
 
-      - name: Export, encrypt, upload, and verify Production D1
+      - name: Export, encrypt, upload, and verify Production D1 application data
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -80,8 +80,22 @@ jobs:
           endpoint="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
           cleanup() { rm -f "$raw" "$encrypted" "$retrieved"; }
           trap cleanup EXIT
-          npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --remote --output "$raw"
+          # Export only application rows, parent tables first. Schema and
+          # d1_migrations remain managed by the versioned Wrangler migrations.
+          npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --remote --no-schema --output "$raw" \
+            --table customers \
+            --table orders \
+            --table licenses \
+            --table hwid_claims \
+            --table trial_verifications \
+            --table email_outbox \
+            --table reminders \
+            --table request_rate_limit_events
           test -s "$raw"
+          if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$raw"; then
+            echo "Refusing backup export containing schema-changing SQL." >&2
+            exit 1
+          fi
           age --encrypt --recipient "$AGE_BACKUP_RECIPIENT" --output "$encrypted" "$raw"
           test -s "$encrypted"
           rm -f "$raw"
@@ -96,6 +110,8 @@ jobs:
             echo "- UTC date: $stamp"
             echo "- Private R2 object: $R2_BACKUP_BUCKET/$object_key"
             echo "- SHA-256: $digest"
+            echo "- Backup scope: eight licensing application tables; data only"
+            echo "- Schema and d1_migrations: managed by Wrangler migrations, not copied"
             echo "- Remote read-back: byte-for-byte match"
             echo "- Plaintext SQL: removed before upload; temporary files removed at job exit"
           } >> "$GITHUB_STEP_SUMMARY"
