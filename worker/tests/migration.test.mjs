@@ -43,3 +43,19 @@ test("TEST D1 migration and restore scripts reject non-owned database IDs",()=>{
  assert.ok(restore.indexOf("d1 migrations apply") < restore.indexOf("DELETE FROM reminders;"));
  assert.ok(restore.indexOf("DELETE FROM reminders;") < restore.indexOf('--file "$sql_file"'));
 });
+
+test("Production D1 migration helper pins only the Production database and requires Wrangler config match",()=>{
+ const prod=readFileSync(new URL("../scripts/migrate-production-d1.sh",import.meta.url),"utf8");
+ const config=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+ assert.match(prod,/bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+ assert.match(prod,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
+ assert.match(prod,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+ assert.match(prod,/berkah-pos-qris/);
+ assert.match(prod,/\[\[d1_databases\]\]/);
+ assert.match(prod,/d1 migrations apply/);
+ assert.doesNotMatch(prod,/--force/);
+ assert.match(config,/database_name = "berkah-pos-licensing-prod"/);
+ assert.match(config,/database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+ assert.doesNotMatch(config,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
+ assert.doesNotMatch(config,/berkah-pos-qris/);
+});
