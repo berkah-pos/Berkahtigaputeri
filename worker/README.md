@@ -24,10 +24,13 @@ The owner has created these two separate Cloudflare D1 databases:
 The Production UUID is configured in `worker/wrangler.toml` by merged PR #73. The existing `berkah-pos-qris` database is separate and is not used by this Worker, migration, backup, or restore process.
 
 1. Review the two exact Production Worker route patterns in `worker/wrangler.toml`; do not create a Pages Function or a second Worker.
-2. Apply the committed migration to Production from the `worker/` directory. Wrangler will ask for confirmation:
+2. Apply the committed migration to Production from the `worker/` directory using the guarded Production helper. It pins the Production name/UUID, confirms the public Worker config has exactly one D1 binding, rejects the TEST and QRIS UUIDs/names, retains Wrangler's interactive confirmation, then verifies the eight tables, migration record and foreign keys:
 
    ```sh
-   npx --yes wrangler@4.173.1 d1 migrations apply berkah-pos-licensing-prod --remote --config wrangler.toml
+   PRODUCTION_D1_DATABASE_NAME=berkah-pos-licensing-prod \\
+   PRODUCTION_D1_DATABASE_ID=bb2eb170-a0e0-4efa-b29f-3b1ed61f029c \\
+   TEST_D1_DATABASE_ID=c482177c-fcbf-4082-abcc-f8e868a4347b \\
+   bash ./scripts/migrate-production-d1.sh
    ```
 
 3. Apply and verify the same migration against TEST using the guarded helper. It rejects any database name or UUID other than the fixed TEST database and checks all eight tables plus foreign keys:
