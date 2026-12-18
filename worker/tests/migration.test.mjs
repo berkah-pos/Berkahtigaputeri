@@ -20,3 +20,42 @@ test("initial D1 schema applies with required tables, constraints and foreign ke
   assert.throws(()=>db.prepare("INSERT INTO request_rate_limit_events(id,rate_key,requested_at) VALUES(?,?,?)").run("e1","invalid","now"));
  } finally { db.close(); }
 });
+
+test("encrypted backup exports only allowlisted licensing rows, without schema or migration metadata",()=>{
+ const workflow=readFileSync(new URL("../../.github/workflows/licensing-d1-backup.yml",import.meta.url),"utf8");
+ assert.match(workflow,/--no-schema/);
+ for(const table of ["customers","orders","licenses","hwid_claims","trial_verifications","email_outbox","reminders","request_rate_limit_events"]) {
+  assert.match(workflow,new RegExp(`--table ${table}\\b`));
+ }
+ assert.doesNotMatch(workflow,/--table d1_migrations/);
+});
+
+test("TEST D1 migration and restore scripts reject non-owned database IDs",()=>{
+ const migrate=readFileSync(new URL("../scripts/migrate-test-d1.sh",import.meta.url),"utf8");
+ const restore=readFileSync(new URL("../scripts/restore-test-d1.sh",import.meta.url),"utf8");
+ for(const script of [migrate,restore]) {
+  assert.match(script,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.match(script,/bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.match(script,/berkah-pos-licensing-test/);
+ }
+ assert.match(restore,/CONFIRM_TEST_D1_OVERWRITE/);
+ assert.match(restore,/--no-schema|application-data-only/);
+ assert.ok(restore.indexOf("d1 migrations apply") < restore.indexOf("DELETE FROM reminders;"));
+ assert.ok(restore.indexOf("DELETE FROM reminders;") < restore.indexOf('--file "$sql_file"'));
+});
+
+test("Production D1 migration helper pins only the Production database and requires Wrangler config match",()=>{
+ const prod=readFileSync(new URL("../scripts/migrate-production-d1.sh",import.meta.url),"utf8");
+ const config=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+ assert.match(prod,/bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+ assert.match(prod,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
+ assert.match(prod,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+ assert.match(prod,/berkah-pos-qris/);
+ assert.match(prod,/grep -c .*d1_databases.*config/);
+ assert.match(prod,/d1 migrations apply/);
+ assert.doesNotMatch(prod,/d1 migrations apply[^\n]*--force/);
+ assert.match(config,/database_name = "berkah-pos-licensing-prod"/);
+ assert.match(config,/database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+ assert.doesNotMatch(config,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
+ assert.doesNotMatch(config,/berkah-pos-qris/);
+});

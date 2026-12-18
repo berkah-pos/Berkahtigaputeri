@@ -9,3 +9,5 @@ dist/
 
 worker/.dev.vars
 worker/.wrangler/
+worker/.restore-test.*/
+worker/.migrate-test.*/

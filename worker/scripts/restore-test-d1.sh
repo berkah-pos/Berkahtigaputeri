@@ -2,24 +2,29 @@
 set -euo pipefail
 umask 077
 
-: "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME to berkah-pos-licensing-test}"
+readonly EXPECTED_TEST_D1_NAME="berkah-pos-licensing-test"
+readonly EXPECTED_TEST_D1_ID="c482177c-fcbf-4082-abcc-f8e868a4347b"
+readonly EXPECTED_PRODUCTION_D1_ID="bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
+
+: "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"
 : "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
 : "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
+: "${CONFIRM_TEST_D1_OVERWRITE:?Set CONFIRM_TEST_D1_OVERWRITE=YES to replace TEST licensing data}"
 : "${AGE_IDENTITY_FILE:?Set owner-vault age identity path}"
 : "${ENCRYPTED_BACKUP:?Set encrypted backup file path}"
 
-uuid_re='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-[[ "$TEST_D1_DATABASE_NAME" == "berkah-pos-licensing-test" ]] || { echo "Refusing unexpected TEST D1 name." >&2; exit 2; }
-[[ "$TEST_D1_DATABASE_ID" =~ $uuid_re ]] || { echo "Invalid TEST D1 UUID." >&2; exit 2; }
-[[ "$PRODUCTION_D1_DATABASE_ID" =~ $uuid_re ]] || { echo "Invalid Production D1 UUID." >&2; exit 2; }
+[[ "$TEST_D1_DATABASE_NAME" == "$EXPECTED_TEST_D1_NAME" ]] || { echo "Refusing unexpected TEST D1 name." >&2; exit 2; }
+[[ "$TEST_D1_DATABASE_ID" == "$EXPECTED_TEST_D1_ID" ]] || { echo "Refusing unexpected TEST D1 UUID." >&2; exit 2; }
+[[ "$PRODUCTION_D1_DATABASE_ID" == "$EXPECTED_PRODUCTION_D1_ID" ]] || { echo "Refusing unexpected Production D1 UUID." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" != "$PRODUCTION_D1_DATABASE_ID" ]] || { echo "Refusing Production database ID." >&2; exit 2; }
-[[ "$TEST_D1_DATABASE_ID" != "00000000-0000-0000-0000-000000000000" ]] || { echo "Refusing placeholder database ID." >&2; exit 2; }
+[[ "$CONFIRM_TEST_D1_OVERWRITE" == "YES" ]] || { echo "Set CONFIRM_TEST_D1_OVERWRITE=YES to confirm replacing TEST licensing data." >&2; exit 2; }
 [[ -f "$AGE_IDENTITY_FILE" && -f "$ENCRYPTED_BACKUP" ]] || { echo "Restore input missing." >&2; exit 2; }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 restore_dir="$(mktemp -d "$worker_dir/.restore-test.XXXXXX")"
-sql_file="$restore_dir/restore.sql"
+sql_file="$restore_dir/restore-data.sql"
+reset_file="$restore_dir/clear-test-data.sql"
 restore_config="$restore_dir/wrangler.toml"
 dev_pid=""
 cleanup() {
@@ -40,13 +45,55 @@ compatibility_date = "2026-12-17"
 binding = "DB"
 database_name = "$TEST_D1_DATABASE_NAME"
 database_id = "$TEST_D1_DATABASE_ID"
+migrations_dir = "../migrations"
 EOF
 
 started_at="$(date +%s)"
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"
 test -s "$sql_file"
+if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$sql_file"; then
+  echo "Refusing backup containing schema-changing SQL; expected an application-data-only export." >&2
+  exit 2
+fi
 
 cd "$worker_dir"
+
+# Keep TEST schema and d1_migrations under Wrangler migration control.
+# This config contains exactly one binding: the fixed TEST database UUID.
+npx --yes wrangler@4.173.1 d1 migrations apply "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --force
+
+schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events') ORDER BY name;"
+schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "$schema_sql")"
+node - "$schema_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify TEST D1 schema after applying migrations.");
+}
+const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
+const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "request_rate_limit_events", "trial_verifications"].sort();
+if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+  throw new Error(`TEST D1 schema mismatch. Expected ${expected.join(", ")}; found ${actual.join(", ")}.`);
+}
+console.log("TEST D1 schema verified: all eight licensing tables exist.");
+NODE
+
+# Clear application rows child-first so foreign keys remain valid.
+# d1_migrations is deliberately preserved.
+cat > "$reset_file" <<'SQL'
+DELETE FROM reminders;
+DELETE FROM email_outbox;
+DELETE FROM trial_verifications;
+DELETE FROM licenses;
+DELETE FROM hwid_claims;
+DELETE FROM orders;
+DELETE FROM request_rate_limit_events;
+DELETE FROM customers;
+SQL
+npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --yes --file "$reset_file"
+
+# The encrypted backup contains only the eight application tables, not schema
+# DDL or the TEST database's independent d1_migrations bookkeeping records.
 npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --yes --file "$sql_file"
 rm -f "$sql_file"
 
@@ -75,10 +122,13 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
 }
 const rows = sets.flatMap((set) => set.results);
 const expected = ["customers", "orders", "licenses", "hwid_claims", "trial_verifications", "email_outbox", "reminders", "request_rate_limit_events"];
-const counts = new Map(rows.map((row) => [row.table_name, Number(row.row_count)]));
+const actual = new Set(rows.map((row) => row.table_name));
+if (rows.length !== expected.length || actual.size !== expected.length || expected.some((table) => !actual.has(table))) {
+  throw new Error("TEST D1 returned an unexpected licensing table-count set.");
+}
 for (const table of expected) {
-  const count = counts.get(table);
-  if (!Number.isFinite(count) || count < 0) throw new Error(`Missing or invalid row count for ${table}.`);
+  const count = Number(rows.find((row) => row.table_name === table)?.row_count);
+  if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Missing or invalid row count for ${table}.`);
   console.log(`${table}: ${count}`);
 }
 NODE
@@ -112,4 +162,4 @@ wait "$dev_pid" 2>/dev/null || true
 dev_pid=""
 elapsed="$(( $(date +%s) - started_at ))"
 echo "TEST-only restore and verification completed in ${elapsed}s."
-echo "No Production D1 binding or public Worker route was used by this helper."
+echo "Production D1 and public Worker routes were not used by this helper."
