@@ -1,0 +1,130 @@
+name: Licensing Worker dry-run validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licensing-worker-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-worker:
+    if: github.ref == 'refs/heads/main'
+    name: Validate Production Worker bundle without deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Verify supported Node.js version
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          node -e '
+            const fs = require("node:fs");
+            const required = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "").split(".").map(Number);
+            const actual = process.versions.node.split(".").map(Number);
+            const isAtLeast = actual[0] > required[0]
+              || (actual[0] === required[0] && actual[1] > required[1])
+              || (actual[0] === required[0] && actual[1] === required[1] && actual[2] >= required[2]);
+            if (!isAtLeast) {
+              console.error("Runner Node.js must be >= .nvmrc (" + required.join(".") + "); found " + process.versions.node);
+              process.exit(1);
+            }
+          '
+
+      - name: Validate exact Production Worker configuration
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+
+          config_path = Path("worker/wrangler.toml")
+          config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+
+          expected_top_level = {
+              "name",
+              "main",
+              "compatibility_date",
+              "workers_dev",
+              "routes",
+              "d1_databases",
+              "vars",
+          }
+          if set(config) != expected_top_level:
+              unexpected = sorted(set(config) - expected_top_level)
+              missing = sorted(expected_top_level - set(config))
+              raise SystemExit(
+                  f"Unexpected Wrangler configuration keys; unexpected={unexpected}, missing={missing}"
+              )
+
+          if config["name"] != "berkah-pos-licensing":
+              raise SystemExit(f"Unexpected Worker name: {config['name']!r}")
+          if config["main"] != "src/index.ts":
+              raise SystemExit(f"Unexpected Worker entry point: {config['main']!r}")
+          entrypoint = (config_path.parent / config["main"]).resolve()
+          if entrypoint != Path("worker/src/index.ts").resolve() or not entrypoint.is_file():
+              raise SystemExit(f"Worker entry point is missing or unexpected: {entrypoint}")
+
+          if config["compatibility_date"] != "2026-12-17":
+              raise SystemExit(f"Unexpected compatibility date: {config['compatibility_date']!r}")
+          if config["workers_dev"] is not False:
+              raise SystemExit("workers_dev must remain false")
+
+          expected_routes = [
+              {
+                  "pattern": "berkahtigaputeri.co.id/api/*",
+                  "zone_name": "berkahtigaputeri.co.id",
+              },
+              {
+                  "pattern": "berkahtigaputeri.co.id/version.json",
+                  "zone_name": "berkahtigaputeri.co.id",
+              },
+          ]
+          if config["routes"] != expected_routes:
+              raise SystemExit(f"Production routes differ from the approved pair: {config['routes']!r}")
+
+          expected_database = {
+              "binding": "DB",
+              "database_name": "berkah-pos-licensing-prod",
+              "database_id": "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c",
+              "migrations_dir": "migrations",
+          }
+          databases = config["d1_databases"]
+          if not isinstance(databases, list) or databases != [expected_database]:
+              raise SystemExit(
+                  "Production config must contain exactly one D1 binding to the pinned licensing Production database"
+              )
+
+          migration_dir = config_path.parent / expected_database["migrations_dir"]
+          if not migration_dir.is_dir() or not (migration_dir / "0001_initial.sql").is_file():
+              raise SystemExit("Configured Production migration directory or initial migration is missing")
+
+          expected_vars = {
+              "LICENSE_PUBLIC_KEY_SPKI_BASE64":
+                  "MCowBQYDK2VwAyEA8aV1txno6o2lnD2WtkUT7svsMb7dvTl+y5O8NH2pT7M="
+          }
+          if config["vars"] != expected_vars:
+              raise SystemExit("Unexpected Worker variables; only the existing Android-matching public key is permitted here")
+
+          print("PASS: Worker name and source entry point verified.")
+          print("PASS: Both exact Production routes verified.")
+          print("PASS: Exactly one pinned Production D1 binding verified.")
+          print("PASS: No TEST or QRIS D1 binding or extra Wrangler configuration is present.")
+          print("PASS: Production migration directory and public-key variable verified.")
+          PY
+
+      - name: Verify pinned Wrangler version
+        run: npx --yes wrangler@4.173.1 --version
+
+      - name: Compile Worker with Wrangler dry-run (no deployment)
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config worker/wrangler.toml
