@@ -41,6 +41,9 @@ jobs:
             }
           '
 
+      - name: Install locked repository dependencies
+        run: npm ci --no-audit --no-fund
+
       - name: Validate exact Production Worker configuration
         run: |
           set -euo pipefail
