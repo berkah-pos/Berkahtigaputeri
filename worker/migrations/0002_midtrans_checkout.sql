@@ -17,9 +17,10 @@ CREATE UNIQUE INDEX idx_orders_request_idempotency
 
 CREATE TABLE receipt_tokens (
   id TEXT PRIMARY KEY,
-  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE CHECK(length(token_hash)=64 AND token_hash NOT GLOB '*[^0-9a-f]*'),
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
 );
 CREATE INDEX idx_receipt_tokens_expiry ON receipt_tokens(expires_at);
+CREATE INDEX idx_receipt_tokens_order ON receipt_tokens(order_id);
