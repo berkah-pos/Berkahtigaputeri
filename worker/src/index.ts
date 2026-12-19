@@ -114,7 +114,7 @@ async function order(request:Request,env:Env) {
  const email=normalizeEmail(b.email);
  const hwid=b.hwid;
  if(!validHwid(hwid)||typeof b.storeName!=="string"||!b.storeName.trim()||b.storeName.length>120||
-    typeof b.whatsapp!=="string"||!/^\\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) {
+    typeof b.whatsapp!=="string"||!/^\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) {
   return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
  }
  if(b.term!=="MONTHLY"&&b.term!=="ANNUAL") return error("INVALID_TERM","Pilihan masa berlaku tidak valid.",400);
