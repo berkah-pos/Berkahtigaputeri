@@ -56,6 +56,9 @@ interface OrderRow {
   snap_state: string;
   snap_token: string | null;
   snap_redirect_url: string | null;
+  store_name: string;
+  email: string;
+  hwid: string;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -81,26 +84,6 @@ function isRefundedStatus(value: string | null | undefined): boolean {
   return value === "refund" || value === "partial_refund" ||
     value === "chargeback" || value === "partial_chargeback";
 }
-function receiptTokenResponse(
-  order: OrderRow,
-  receiptToken: string,
-  environment: "sandbox" | "production"
-) {
-  return {
-    orderId: order.id,
-    status: order.payment_status,
-    amountRupiah: order.amount_rupiah,
-    currency: order.currency,
-    snapToken: order.snap_token,
-    redirectUrl: order.snap_redirect_url,
-    clientKey: readClientKey(environment),
-    environment,
-    receiptToken
-  };
-}
-function readClientKey(environment: "sandbox" | "production"): string {
-  return environment === "sandbox" ? "sandbox" : "production";
-}
 
 /**
  * Creates one server-priced Snap order. The caller must supply a unique
@@ -119,13 +102,19 @@ export async function createPaidOrder(
   const credentials = readMidtransCredentials(env);
   const keyHash = await sha256(idempotencyKey);
   const existing = await env.DB.prepare(
-    "SELECT id,customer_id,term,amount_rupiah,currency,payment_status,provider_status,snap_state,snap_token,snap_redirect_url " +
-    "FROM orders WHERE request_idempotency_key_hash=?"
+    "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
+    "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid " +
+    "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
   ).bind(keyHash).first<OrderRow>();
 
-  if (existing && (existing.snap_state === "CREATE_UNKNOWN" || existing.snap_state === "CREATE_FAILED")) {
+  if (existing && (
+    existing.term !== input.term ||
+    existing.store_name !== input.storeName.trim() ||
+    existing.email !== input.email ||
+    existing.hwid !== input.hwid
+  )) {
     return {
-      body: { error: "ORDER_REQUIRES_NEW_KEY", message: "Status pembuatan pesanan perlu diperiksa. Jangan ulangi dengan kunci yang sama." },
+      body: { error: "IDEMPOTENCY_KEY_REUSED", message: "Kunci idempotensi sudah digunakan untuk data pesanan yang berbeda." },
       status: 409
     };
   }
@@ -150,8 +139,9 @@ export async function createPaidOrder(
     ).bind(orderId, customer.id, input.term, amountForTerm(input.term), now, now, keyHash).run();
 
     order = await env.DB.prepare(
-      "SELECT id,customer_id,term,amount_rupiah,currency,payment_status,provider_status,snap_state,snap_token,snap_redirect_url " +
-      "FROM orders WHERE request_idempotency_key_hash=?"
+      "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
+      "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid " +
+      "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
     ).bind(keyHash).first<OrderRow>();
     if (!order) throw new Error("ORDER_WRITE_FAILED");
   }
@@ -161,17 +151,43 @@ export async function createPaidOrder(
   const now = new Date(nowEpochMillis).toISOString();
   const expires = new Date(nowEpochMillis + 24 * 60 * 60 * 1000).toISOString();
   await env.DB.prepare(
-    "INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?) " +
-    "ON CONFLICT(order_id) DO UPDATE SET token_hash=excluded.token_hash,created_at=excluded.created_at,expires_at=excluded.expires_at"
+    "INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)"
   ).bind(base64Url(randomBytes(18)), order.id, receiptHash, now, expires).run();
 
   if (order.snap_state === "READY" && order.snap_token && order.snap_redirect_url) {
     return {
       body: {
-        ...receiptTokenResponse(order, receiptToken, credentials.environment),
-        clientKey: credentials.clientKey
+        orderId: order.id,
+        status: order.payment_status,
+        amountRupiah: order.amount_rupiah,
+        currency: order.currency,
+        snapToken: order.snap_token,
+        redirectUrl: order.snap_redirect_url,
+        clientKey: credentials.clientKey,
+        environment: credentials.environment,
+        receiptToken
       },
       status: 200
+    };
+  }
+
+  if (order.snap_state === "CREATE_UNKNOWN") {
+    return {
+      body: {
+        orderId: order.id,
+        status: "PENDING",
+        amountRupiah: order.amount_rupiah,
+        currency: order.currency,
+        checkoutState: "UNKNOWN",
+        receiptToken
+      },
+      status: 202
+    };
+  }
+  if (order.snap_state === "CREATE_FAILED") {
+    return {
+      body: { error: "CHECKOUT_CREATION_FAILED", message: "Sesi pembayaran tidak berhasil dibuat. Buat pesanan baru setelah memeriksa status pesanan ini." },
+      status: 409
     };
   }
 
@@ -223,6 +239,19 @@ export async function createPaidOrder(
       utcNow(),
       order.id
     ).run();
+    if (unknown) {
+      return {
+        body: {
+          orderId: order.id,
+          status: "PENDING",
+          amountRupiah: order.amount_rupiah,
+          currency: "IDR",
+          checkoutState: "UNKNOWN",
+          receiptToken
+        },
+        status: 202
+      };
+    }
     throw error;
   }
 }
@@ -237,13 +266,13 @@ export async function readOrderStatus(
   const tokenHash = await sha256(match[1]);
   const row = await env.DB.prepare(
     "SELECT o.id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status,o.payment_method,o.settlement_at," +
-    "r.expires_at AS receipt_expires_at " +
+    "o.snap_state,r.expires_at AS receipt_expires_at " +
     "FROM receipt_tokens r JOIN orders o ON o.id=r.order_id " +
     "WHERE r.token_hash=? AND r.expires_at>?"
   ).bind(tokenHash, now).first<{
     id: string; term: string; amount_rupiah: number; currency: string;
     payment_status: string; provider_status: string | null; payment_method: string | null;
-    settlement_at: string | null; receipt_expires_at: string;
+    settlement_at: string | null; snap_state: string; receipt_expires_at: string;
   }>();
   if (!row) return null;
 
@@ -261,6 +290,7 @@ export async function readOrderStatus(
     orderId: row.id,
     paymentStatus: row.payment_status,
     providerStatus: row.provider_status,
+    checkoutState: row.snap_state,
     term: row.term,
     amountRupiah: row.amount_rupiah,
     currency: row.currency,
@@ -339,9 +369,10 @@ export async function processMidtransNotification(
     await env.DB.prepare(
       "UPDATE orders SET provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?)," +
       "payment_method=COALESCE(?,payment_method),provider_transaction_time=COALESCE(?,provider_transaction_time)," +
-      "payment_status=CASE WHEN payment_status='PENDING' THEN ? ELSE payment_status END,updated_at=? " +
-      "WHERE id=? AND payment_status<>'PAID'"
-    ).bind(providerStatus, transactionId, paymentMethod, providerTime, mappedPaymentStatus, now, order.id).run();
+      "payment_status=CASE WHEN payment_status='PENDING' THEN ? " +
+      "WHEN payment_status IN ('FAILED','EXPIRED') AND ?='PENDING' THEN payment_status " +
+      "ELSE ? END,updated_at=? WHERE id=? AND payment_status<>'PAID'"
+    ).bind(providerStatus, transactionId, paymentMethod, providerTime, mappedPaymentStatus, mappedPaymentStatus, now, order.id).run();
     return { status: mappedPaymentStatus };
   }
 
@@ -385,6 +416,7 @@ export async function processMidtransNotification(
   );
   const licenseId = base64Url(randomBytes(18));
   const outboxId = base64Url(randomBytes(18));
+  const modulesJson = JSON.stringify(["COMPLETE"]);
   const feeSource = fee === null ? null : "MIDTRANS_WEBHOOK";
 
   await env.DB.batch([
@@ -395,10 +427,10 @@ export async function processMidtransNotification(
     ).bind(providerStatus, transactionId, paymentMethod, providerTime, settlementAt, settlementAt ?? providerTime, fee, net, feeSource, now, order.id),
     env.DB.prepare(
       "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at) " +
-      "SELECT ?,?,o.id,?,?,'COMPLETE','[\\\"COMPLETE\\\"]',?,?, 'ACTIVE','PAID',? FROM orders o " +
+      "SELECT ?,?,o.id,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',? FROM orders o " +
       "WHERE o.id=? AND o.payment_status='PAID' AND NOT EXISTS(SELECT 1 FROM licenses WHERE order_id=o.id) " +
       "ON CONFLICT(order_id) DO NOTHING"
-    ).bind(licenseId, order.customer_id, signed.canonical, signed.file, dates.issued, dates.exp, now, order.id),
+    ).bind(licenseId, order.customer_id, signed.canonical, signed.file, modulesJson, dates.issued, dates.exp, now, order.id),
     env.DB.prepare(
       "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,license_id,order_id,recipient_email," +
       "sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) " +
@@ -417,8 +449,7 @@ export async function createOrderReceipt(
   now = utcNow()
 ): Promise<void> {
   await env.DB.prepare(
-    "INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?) " +
-    "ON CONFLICT(order_id) DO UPDATE SET token_hash=excluded.token_hash,created_at=excluded.created_at,expires_at=excluded.expires_at"
+    "INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)"
   ).bind(base64Url(randomBytes(18)), orderId, await sha256(token), now,
     new Date(Date.parse(now) + 24 * 60 * 60 * 1000).toISOString()).run();
 }
