@@ -261,8 +261,8 @@ async function route(request:Request,env:Env):Promise<Response> {
 }
 export default {
  fetch(request:Request,env:Env) { return route(request,env); },
- scheduled(_controller:unknown,env:Env) {
-  return purgeExpiredVerificationPayloads({DB:env.DB});
+ scheduled(_controller:unknown,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}) {
+  ctx.waitUntil(purgeExpiredVerificationPayloads({DB:env.DB}));
  }
 };
 export { route };
