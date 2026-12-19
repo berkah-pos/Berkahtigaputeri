@@ -47,7 +47,7 @@ The Production UUID is configured in `worker/wrangler.toml` by merged PR #73. Th
 6. The private Ed25519 PKCS#8 key must match Android's existing public SPKI and SHA-256 fingerprint `1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f`. The Worker verifies the private/public pair before signing. Do not generate or rotate a replacement pair if the matching private key cannot be recovered.
 7. Configure the five Production manifest variables only after a real Production Signed APK has been signed, verified and published: `PRODUCTION_VERSION_CODE`, `PRODUCTION_VERSION_NAME`, `PRODUCTION_APK_URL`, `PRODUCTION_APK_SHA256`, `PRODUCTION_RELEASE_NOTES`. No QA/debug APK is permitted in the public manifest.
 
-The D1 databases and Production binding are now identified/configured in source. Remote migrations, Production Worker Secrets, Worker deployment and live route verification have not yet been evidenced. Do not treat GitHub merge or CI success as proof of Cloudflare provisioning.
+The Production and TEST D1 migrations were subsequently applied remotely and verified by successful GitHub Actions runs on 18 December 2026: Production run #50277013451 and TEST run #50267227333. Each run confirmed all eight licensing tables, migration history and zero foreign-key violations. The Production Worker itself was not deployed by either migration run. Production Worker Secrets, live deployment and live route verification still require separate evidence.
 
 ## API scope
 
@@ -74,3 +74,27 @@ Trial requests are limited to three accepted sends in any rolling 60-minute peri
 Resend is also limited to three requests in any rolling 60-minute period per email + HWID. It returns the same 202 acknowledgement for matching identities, unknown identities and throttled requests. A stable idempotency key for the active rolling window prevents duplicate resend messages.
 
 Trial confirmation uses a unique per-attempt consumption ID. One D1 batch consumes the pending verification, claims the HWID, inserts one trial licence, and creates one welcome outbox event and linked reminder. The unique HWID claim and partial unique trial-per-customer index provide independent replay guards.
+
+
+## Child 3 current verification record — 19 December 2026
+
+- Production D1 migration run [#50277013451](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50277013451) completed successfully. Wrangler applied `0001_initial.sql` to `berkah-pos-licensing-prod`; the verification helper confirmed all eight licensing tables, the recorded migration and zero foreign-key violations.
+- TEST D1 migration run [#50267227333](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50267227333) completed successfully against the separate `berkah-pos-licensing-test` database, with the same eight-table and foreign-key checks. The QRIS D1 was not used.
+- Production Worker dry-run [#50412458795](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50412458795) completed successfully on 19 December. It compiled the Worker bundle and validated the exact two route patterns and single Production D1 binding. This was explicitly a dry-run; it did not deploy the Worker or configure secrets.
+- Website CI [#50411984100](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50411984100) passed: Astro generated 10 pages, acceptance tests passed 3/3, and Worker tests passed 24/24. Additional fixed-order and verification-lockout regression tests are now on main and their CI result is tracked by the latest run.
+- Child 3 order validation now accepts only `storeName`, `email`, `whatsapp`, `hwid`, and `term`; caller-supplied amounts are rejected before order creation.
+
+### Cloudflare Workers Ed25519 runtime compatibility
+
+Cloudflare's [Workers Web Crypto documentation](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/) lists Ed25519 support for key import, signing and verification. The Worker uses the standard `crypto.subtle.importKey("pkcs8", ... {name:"Ed25519"})`, `crypto.subtle.sign("Ed25519", ...)`, and `crypto.subtle.verify("Ed25519", ...)` operations. The implementation does not depend on Node-only crypto APIs.
+
+### Remaining Production acceptance
+
+- Worker production deployment and live verification of `/api/*` and `/version.json`: NOT VERIFIED. A successful dry-run is not a deployment.
+- Production Worker Secrets `LICENSE_PRIVATE_KEY_PKCS8_BASE64`, `EMAIL_VERIFICATION_PEPPER`, and `EMAIL_OUTBOX_ENCRYPTION_KEY`: provisioning is NOT VERIFIED by the accessible run evidence. Do not rotate or replace the existing Ed25519 identity.
+- Public Production version variables: remain unconfigured until an actual Production Signed APK is published with verified HTTPS URL and SHA-256.
+- First scheduled encrypted Production D1 backup and private R2 read-back: NOT RUN / NOT VERIFIED. Required owner R2 bucket, 90-day lock rule and protected environment credentials are not evidenced.
+- Quarterly TEST-only restore from a retained encrypted Production backup: NOT RUN; it depends on the first successful backup.
+- Production email-provider selection and provider adapter: Child 4 dependency, intentionally not implemented in Child 3.
+
+Child 3 source implementation, migrations and automated cross-platform cryptographic verification are present. Production acceptance remains BLOCKED only on the operational requirements above. Do not start Child 4 until those requirements are accepted.
