@@ -17,6 +17,7 @@ class TestDatabase {
   constructor(){
     this.sqlite=new DatabaseSync(":memory:");
     this.sqlite.exec(readFileSync(new URL("../migrations/0001_initial.sql",import.meta.url),"utf8"));
+    this.sqlite.exec(readFileSync(new URL("../migrations/0002_email_outbox_delivery_metadata.sql",import.meta.url),"utf8"));
   }
   prepare(sql){return new TestStatement(this.sqlite,sql);}
   async batch(statements){
@@ -60,8 +61,10 @@ test("trial requests enforce at most three sends per rolling hour and supersede 
     const rate=db.sqlite.prepare("SELECT rate_key,COUNT(*) AS n FROM request_rate_limit_events GROUP BY rate_key").get();
     assert.equal(rate.n,3);
     assert.match(rate.rate_key,/^[0-9a-f]{64}$/);
-    const outbox=db.sqlite.prepare("SELECT sensitive_payload_ciphertext,sensitive_payload_nonce FROM email_outbox WHERE event_type='TRIAL_VERIFICATION'").all();
+    const outbox=db.sqlite.prepare("SELECT trial_verification_id,template_variables_json,sensitive_payload_ciphertext,sensitive_payload_nonce FROM email_outbox WHERE event_type='TRIAL_VERIFICATION'").all();
     assert.ok(outbox.every(row=>row.sensitive_payload_ciphertext&&row.sensitive_payload_nonce));
+    assert.ok(outbox.every(row=>row.trial_verification_id));
+    assert.ok(outbox.every(row=>JSON.parse(row.template_variables_json).template==="TRIAL_VERIFICATION"));
   }finally{db.close();}
 });
 
@@ -76,6 +79,9 @@ test("resend is rate limited, non-enumerating and idempotent within the active r
     const bodies=await Promise.all(responses.map(response=>response.json()));
     assert.ok(bodies.every(body=>JSON.stringify(body)===JSON.stringify(bodies[0])));
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM email_outbox WHERE event_type='LICENSE_RESEND'").get().n,1);
+    const resendEvent=db.sqlite.prepare("SELECT trial_verification_id,template_variables_json FROM email_outbox WHERE event_type='LICENSE_RESEND'").get();
+    assert.equal(resendEvent.trial_verification_id,null);
+    assert.equal(JSON.parse(resendEvent.template_variables_json).template,"LICENSE_RESEND");
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM request_rate_limit_events").get().n,3);
     const unknown=await route(post("/api/license/resend",{email:"nobody@example.com",hwid:"c".repeat(64)}),env);
     assert.equal(unknown.status,202);
@@ -124,6 +130,9 @@ test("trial issuance has one successful winner under concurrent confirmation rep
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM hwid_claims WHERE claim_type='TRIAL_ISSUED'").get().n,1);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses WHERE entitlement_type='TRIAL'").get().n,1);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM email_outbox WHERE event_type='TRIAL_WELCOME'").get().n,1);
+    const welcome=db.sqlite.prepare("SELECT trial_verification_id,template_variables_json FROM email_outbox WHERE event_type='TRIAL_WELCOME'").get();
+    assert.equal(welcome.trial_verification_id,"v1");
+    assert.equal(JSON.parse(welcome.template_variables_json).template,"TRIAL_WELCOME");
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM reminders WHERE reminder_type='TRIAL_WELCOME'").get().n,1);
   }finally{db.close();}
 });
