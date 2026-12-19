@@ -96,10 +96,11 @@ async function version(env:Env) {
 }
 async function order(request:Request,env:Env) {
  const b=await bodyJson(request);
+ if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) return error("CLIENT_PRICE_REJECTED","Harga dihitung oleh server.",400);
+ if(!exactKeys(b,["storeName","email","whatsapp","hwid","term"])) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
  const email=normalizeEmail(b.email), hwid=b.hwid;
  if(!validHwid(hwid)||typeof b.storeName!=="string"||!b.storeName.trim()||b.storeName.length>120||typeof b.whatsapp!=="string"||! /^\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
  if(b.term!=="MONTHLY"&&b.term!=="ANNUAL") return error("INVALID_TERM","Pilihan masa berlaku tidak valid.",400);
- if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) return error("CLIENT_PRICE_REJECTED","Harga dihitung oleh server.",400);
  const id=base64Url(randomBytes(24)), now=new Date().toISOString();
  const amount=b.term==="MONTHLY"?99900:999000;
  await env.DB.prepare("INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email,hwid) DO UPDATE SET store_name=excluded.store_name,whatsapp=excluded.whatsapp,updated_at=excluded.updated_at").bind(id,b.storeName.trim(),email,b.whatsapp,hwid,now,now).run();
