@@ -322,19 +322,24 @@ export async function processMidtransNotification(
     throw new Error("MIDTRANS_MERCHANT_MISMATCH");
   }
   const order = await env.DB.prepare(
-    "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
+    "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status,o.provider_transaction_id," +
     "c.store_name,c.email,c.hwid FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?"
   ).bind(rawNotification.order_id).first<{
     id: string; customer_id: string; term: "MONTHLY" | "ANNUAL"; amount_rupiah: number;
     currency: string; payment_status: string; provider_status: string | null;
+    provider_transaction_id: string | null;
     store_name: string; email: string; hwid: string;
   }>();
   if (!order) throw new Error("MIDTRANS_ORDER_NOT_FOUND");
+  if (order.currency !== "IDR") throw new Error("MIDTRANS_ORDER_CURRENCY_INVALID");
   if (parseIdrAmount(rawNotification.gross_amount) !== order.amount_rupiah) {
     throw new Error("MIDTRANS_AMOUNT_MISMATCH");
   }
 
   const transactionId = safeProviderString(rawNotification.transaction_id, 120);
+  if (order.provider_transaction_id && transactionId && order.provider_transaction_id !== transactionId) {
+    throw new Error("MIDTRANS_TRANSACTION_MISMATCH");
+  }
   if (transactionId) {
     const reused = await env.DB.prepare(
       "SELECT id FROM orders WHERE provider_transaction_id=? AND id<>?"
