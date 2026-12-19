@@ -100,10 +100,14 @@ test("verification email generations are invalidated and expired UNKNOWN payload
  const index=readFileSync(new URL("../src/index.ts",import.meta.url),"utf8");
  const outbox=readFileSync(new URL("../src/outbox.ts",import.meta.url),"utf8");
  const config=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+ const dryRun=readFileSync(new URL("../../.github/workflows/licensing-worker-dry-run.yml",import.meta.url),"utf8");
  assert.match(index,/VERIFICATION_SUPERSEDED/);
  assert.match(index,/purgeExpiredVerificationPayloads/);
  assert.match(index,/ctx\.waitUntil\(purgeExpiredVerificationPayloads/);
  assert.match(outbox,/status='UNKNOWN'/);
  assert.match(outbox,/v\.expires_at<=\?/);
  assert.match(config,/crons = \["0 \* \* \* \*"\]/);
+ assert.match(dryRun,/"triggers"/);
+ assert.match(dryRun,/0002_email_outbox_delivery_metadata\.sql/);
+ assert.match(dryRun,/hourly expired-verification cleanup cron/);
 });
