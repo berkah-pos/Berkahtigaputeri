@@ -21,6 +21,32 @@ test("initial D1 schema applies with required tables, constraints and foreign ke
  } finally { db.close(); }
 });
 
+
+test("Child 4 checkout migration applies with unique idempotency and expiring receipt-token constraints",()=>{
+ const db=new DatabaseSync(":memory:");
+ try {
+  db.exec(readFileSync(new URL("../migrations/0001_initial.sql",import.meta.url),"utf8"));
+  db.exec(readFileSync(new URL("../migrations/0002_midtrans_checkout.sql",import.meta.url),"utf8"));
+  const names=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name);
+  assert.ok(names.includes("receipt_tokens"));
+  const customer="child4-customer",order="child4-order";
+  const now="2026-12-20T10:00:00.000Z";
+  db.prepare("INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?)")
+   .run(customer,"Warung","buyer@example.com","+6281234567890","a".repeat(64),now,now);
+  const hash="b".repeat(64);
+  const orderSql="INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at,request_idempotency_key_hash,snap_state) VALUES(?,?,?,?,'IDR','PENDING',?,?,?,'NOT_CREATED')";
+  db.prepare(orderSql).run(order,customer,"MONTHLY",99900,now,now,hash);
+  assert.throws(()=>db.prepare(orderSql).run("child4-order-duplicate",customer,"MONTHLY",99900,now,now,hash));
+  const receiptSql="INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)";
+  db.prepare(receiptSql).run("receipt-1",order,"c".repeat(64),now,"2026-12-21T10:00:00.000Z");
+  assert.throws(()=>db.prepare(receiptSql).run("receipt-2",order,"c".repeat(64),now,"2026-12-21T10:00:00.000Z"));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM receipt_tokens WHERE order_id=?").get(order).n,1);
+  db.prepare("DELETE FROM orders WHERE id=?").run(order);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM receipt_tokens").get().n,0);
+  assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+ } finally { db.close(); }
+});
+
 test("encrypted backup exports only allowlisted licensing rows, without schema or migration metadata",()=>{
  const workflow=readFileSync(new URL("../../.github/workflows/licensing-d1-backup.yml",import.meta.url),"utf8");
  assert.match(workflow,/--no-schema/);
