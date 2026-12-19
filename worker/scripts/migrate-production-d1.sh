@@ -63,6 +63,25 @@ if (JSON.stringify(actual) !== JSON.stringify(expected)) {
 console.log("Production D1 schema verified: all eight licensing tables exist.");
 NODE
 
+outbox_columns_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "PRAGMA table_info(email_outbox);")"
+node - "$outbox_columns_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify PRODUCTION email_outbox columns.");
+const columns = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
+for (const name of ["trial_verification_id", "template_variables_json"]) if (!columns.has(name)) throw new Error("PRODUCTION email_outbox is missing " + name + ".");
+console.log("PRODUCTION email_outbox metadata columns verified.");
+NODE
+
+outbox_foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_list(email_outbox);")"
+node - "$outbox_foreign_keys_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify PRODUCTION email_outbox foreign keys.");
+const rows = sets.flatMap((set) => set.results);
+if (!rows.some((row) => row.table === "trial_verifications" && row.from === "trial_verification_id")) throw new Error("PRODUCTION email_outbox trial-verification foreign key is missing.");
+console.log("PRODUCTION email_outbox trial-verification foreign key verified.");
+NODE
 foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
 node - "$foreign_keys_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
@@ -75,7 +94,7 @@ if (violations.length !== 0) throw new Error(`Production D1 has ${violations.len
 console.log("Production D1 foreign-key check passed: zero violations.");
 NODE
 
-migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name='0001_initial.sql';")"
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql') ORDER BY name;")"
 node - "$migration_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -83,10 +102,12 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not verify Production D1 migration history.");
 }
 const rows = sets.flatMap((set) => set.results);
-if (!rows.some((row) => row.name === "0001_initial.sql")) {
-  throw new Error("Production D1 migration history does not contain 0001_initial.sql.");
+const expected = ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql"];
+const actual = new Set(rows.map((row) => row.name));
+for (const name of expected) {
+  if (!actual.has(name)) throw new Error("Production D1 migration history is missing " + name + ".");
 }
-console.log("Production D1 migration history verified: 0001_initial.sql is recorded.");
+console.log("Production D1 migration history verified: both Child 3 migrations are recorded.");
 NODE
 
 echo "Production-only D1 migration and schema verification completed."
