@@ -226,7 +226,8 @@ async function resend(request:Request,env:Env) {
  if(license) {
   const id=base64Url(randomBytes(18)),key="LICENSE_RESEND:"+license.license_id+":"+rate.window_started_at,now=new Date().toISOString();
   const encrypted=await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY,JSON.stringify({license:license.license_file}),key);
-  await env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,license_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) VALUES(?,?,'LICENSE_RESEND',?,?,?,?,?,1,'PENDING',0,?,?) ON CONFLICT(idempotency_key) DO NOTHING").bind(id,key,license.customer_id,license.license_id,email,encrypted.ciphertext,encrypted.nonce,now,now).run();
+  const templateVariables=JSON.stringify({template:"LICENSE_RESEND",licenseId:license.license_id});
+  await env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,license_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) VALUES(?,?,'LICENSE_RESEND',?,NULL,?,?,?,?,1,'PENDING',0,?,?) ON CONFLICT(idempotency_key) DO NOTHING").bind(id,key,license.customer_id,templateVariables,license.license_id,email,encrypted.ciphertext,encrypted.nonce,now,now).run();
  }
  return acknowledgement();
 }
