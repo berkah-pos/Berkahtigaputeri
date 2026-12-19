@@ -15,6 +15,7 @@ test("initial D1 schema applies with required tables, constraints and foreign ke
   assert.ok(outboxColumns.includes("template_variables_json"));
   const outboxForeignKeys=db.prepare("PRAGMA foreign_key_list(email_outbox)").all();
   assert.ok(outboxForeignKeys.some(x=>x.table==="trial_verifications"&&x.from==="trial_verification_id"));
+  assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_email_outbox_trial_verification'").get()?.name,"idx_email_outbox_trial_verification");
   const fk=db.prepare("PRAGMA foreign_key_check").all();
   assert.equal(fk.length,0);
   db.prepare("INSERT INTO customers(id,email,hwid,created_at,updated_at) VALUES(?,?,?,?,?)").run("c1","a@example.com","a".repeat(64),"now","now");
@@ -46,6 +47,12 @@ test("TEST D1 migration and restore scripts reject non-owned database IDs",()=>{
  }
  assert.match(restore,/CONFIRM_TEST_D1_OVERWRITE/);
  assert.match(restore,/--no-schema|application-data-only/);
+ assert.match(migrate,/0002_email_outbox_delivery_metadata/);
+ assert.match(migrate,/trial_verification_id/);
+ assert.match(migrate,/template_variables_json/);
+ assert.match(migrate,/foreign_key_list\(email_outbox\)/);
+ assert.match(restore,/0002_email_outbox_delivery_metadata/);
+ assert.match(restore,/trial_verification_id/);
  assert.ok(restore.indexOf("d1 migrations apply") < restore.indexOf("DELETE FROM reminders;"));
  assert.ok(restore.indexOf("DELETE FROM reminders;") < restore.indexOf('--file "$sql_file"'));
 });
@@ -59,6 +66,10 @@ test("Production D1 migration helper pins only the Production database and requi
  assert.match(prod,/berkah-pos-qris/);
  assert.match(prod,/grep -c .*d1_databases.*config/);
  assert.match(prod,/d1 migrations apply/);
+ assert.match(prod,/0002_email_outbox_delivery_metadata/);
+ assert.match(prod,/trial_verification_id/);
+ assert.match(prod,/template_variables_json/);
+ assert.match(prod,/foreign_key_list\(email_outbox\)/);
  assert.match(prod,/CONFIRM_PRODUCTION_D1_MIGRATION/);
  assert.match(prod,/APPLY_PRODUCTION_MIGRATION/);
  assert.match(prod,/--force/);
