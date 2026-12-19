@@ -53,6 +53,25 @@ if (JSON.stringify(actual) !== JSON.stringify(expected)) {
 console.log("TEST D1 schema verified: all eight licensing tables exist.");
 NODE
 
+outbox_columns_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA table_info(email_outbox);")"
+node - "$outbox_columns_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify TEST email_outbox columns.");
+const columns = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
+for (const name of ["trial_verification_id", "template_variables_json"]) if (!columns.has(name)) throw new Error("TEST email_outbox is missing " + name + ".");
+console.log("TEST email_outbox metadata columns verified.");
+NODE
+
+outbox_foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_list(email_outbox);")"
+node - "$outbox_foreign_keys_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify TEST email_outbox foreign keys.");
+const rows = sets.flatMap((set) => set.results);
+if (!rows.some((row) => row.table === "trial_verifications" && row.from === "trial_verification_id")) throw new Error("TEST email_outbox trial-verification foreign key is missing.");
+console.log("TEST email_outbox trial-verification foreign key verified.");
+NODE
 foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
 node - "$foreign_keys_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
