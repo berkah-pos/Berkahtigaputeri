@@ -62,6 +62,7 @@ jobs:
               "routes",
               "d1_databases",
               "vars",
+              "triggers",
           }
           if set(config) != expected_top_level:
               unexpected = sorted(set(config) - expected_top_level)
@@ -82,6 +83,8 @@ jobs:
               raise SystemExit(f"Unexpected compatibility date: {config['compatibility_date']!r}")
           if config["workers_dev"] is not False:
               raise SystemExit("workers_dev must remain false")
+          if config["triggers"] != {"crons": ["0 * * * *"]}:
+              raise SystemExit("Worker must retain only the hourly expired-verification cleanup cron")
 
           expected_routes = [
               {
@@ -109,8 +112,9 @@ jobs:
               )
 
           migration_dir = config_path.parent / expected_database["migrations_dir"]
-          if not migration_dir.is_dir() or not (migration_dir / "0001_initial.sql").is_file():
-              raise SystemExit("Configured Production migration directory or initial migration is missing")
+          required_migrations = ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql"]
+          if not migration_dir.is_dir() or any(not (migration_dir / name).is_file() for name in required_migrations):
+              raise SystemExit("Configured Production migration directory or Child 3 migrations are missing")
 
           expected_vars = {
               "LICENSE_PUBLIC_KEY_SPKI_BASE64":
@@ -123,7 +127,7 @@ jobs:
           print("PASS: Both exact Production routes verified.")
           print("PASS: Exactly one pinned Production D1 binding verified.")
           print("PASS: No TEST or QRIS D1 binding or extra Wrangler configuration is present.")
-          print("PASS: Production migration directory and public-key variable verified.")
+          print("PASS: Both Child 3 migrations, hourly cleanup trigger and public-key variable verified.")
           PY
 
       - name: Verify pinned Wrangler version
