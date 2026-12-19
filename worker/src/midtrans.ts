@@ -1,5 +1,15 @@
 export type MidtransEnvironment = "sandbox" | "production";
 
+export interface MidtransEnvironmentVariables {
+  MIDTRANS_ENVIRONMENT?: string;
+  MIDTRANS_SANDBOX_SERVER_KEY?: string;
+  MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY?: string;
+  MIDTRANS_SANDBOX_CLIENT_KEY?: string;
+  MIDTRANS_PRODUCTION_SERVER_KEY?: string;
+  MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?: string;
+  MIDTRANS_PRODUCTION_CLIENT_KEY?: string;
+}
+
 export interface MidtransCredentials {
   environment: MidtransEnvironment;
   serverKey: string;
@@ -41,7 +51,7 @@ export interface MidtransNotification {
 
 const encoder = new TextEncoder();
 
-export function readMidtransCredentials(env: Record<string, string | undefined>): MidtransCredentials {
+export function readMidtransCredentials(env: MidtransEnvironmentVariables): MidtransCredentials {
   const environment = (env.MIDTRANS_ENVIRONMENT ?? "sandbox").trim().toLowerCase();
   if (environment !== "sandbox" && environment !== "production") {
     throw new Error("MIDTRANS_ENVIRONMENT_INVALID");
