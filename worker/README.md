@@ -24,30 +24,19 @@ The owner has created these two separate Cloudflare D1 databases:
 The Production UUID is configured in `worker/wrangler.toml` by merged PR #73. The existing `berkah-pos-qris` database is separate and is not used by this Worker, migration, backup, or restore process.
 
 1. Review the two exact Production Worker route patterns in `worker/wrangler.toml`; do not create a Pages Function or a second Worker.
-2. Apply the committed migration to Production from the `worker/` directory using the guarded Production helper. It pins the Production name/UUID, confirms the public Worker config has exactly one D1 binding, rejects the TEST and QRIS UUIDs/names, retains Wrangler's interactive confirmation, then verifies the eight tables, migration record and foreign keys:
+2. The initial `0001_initial.sql` migration was remotely applied to both Production and TEST on 18 December 2026. Child 3 now adds `0002_email_outbox_delivery_metadata.sql` without rewriting the applied initial migration. **The new 0002 migration still must be applied to both remote databases.** Because Wrangler does not run on Android ARM64 Termux, use the guarded GitHub Actions workflows on branch `main`:
+   - [Production D1 migration workflow](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/licensing-d1-production-migration.yml): select **Run workflow**, select branch `main`, enter `APPLY_PRODUCTION_MIGRATION` in `confirm_production_migration`, then start it. It applies all pending migrations and verifies both migration records, the eight tables, outbox metadata columns/FK, and zero foreign-key violations.
+   - [TEST D1 migration workflow](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/licensing-d1-test-migration.yml): select **Run workflow**, select branch `main`, enter `APPLY_TEST_MIGRATION` in `confirm_test_migration`, then start it. It targets only the separate TEST UUID and performs the same schema/FK checks.
+   Run both workflows separately. Neither workflow deploys the Worker, changes secrets, or accesses the QRIS D1.
 
-   ```sh
-   PRODUCTION_D1_DATABASE_NAME=berkah-pos-licensing-prod \\
-   PRODUCTION_D1_DATABASE_ID=bb2eb170-a0e0-4efa-b29f-3b1ed61f029c \\
-   TEST_D1_DATABASE_ID=c482177c-fcbf-4082-abcc-f8e868a4347b \\
-   bash ./scripts/migrate-production-d1.sh
-   ```
+3. After both migrations pass, run the [Production Worker dry-run workflow](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/licensing-worker-dry-run.yml) from `main`. It validates the two route patterns, one Production D1 binding, both committed migrations and hourly expiry-cleanup cron, then compiles the Worker without deployment.
 
-3. Apply and verify the same migration against TEST using the guarded helper. It rejects any database name or UUID other than the fixed TEST database and checks all eight tables plus foreign keys:
-
-   ```sh
-   TEST_D1_DATABASE_NAME=berkah-pos-licensing-test \
-   TEST_D1_DATABASE_ID=c482177c-fcbf-4082-abcc-f8e868a4347b \
-   PRODUCTION_D1_DATABASE_ID=bb2eb170-a0e0-4efa-b29f-3b1ed61f029c \
-   bash ./scripts/migrate-test-d1.sh
-   ```
-
-4. Verify Production migration state and schema separately. Never run a Production command with the TEST UUID or a TEST command with the Production UUID.
+4. Never run a Production command with the TEST UUID or a TEST command with the Production UUID. Do not execute Wrangler directly inside Android Termux.
 5. Provision these independent Production Worker Secrets directly through Wrangler's interactive prompts: `LICENSE_PRIVATE_KEY_PKCS8_BASE64`, `EMAIL_VERIFICATION_PEPPER`, and `EMAIL_OUTBOX_ENCRYPTION_KEY`. The latter two must each be independent 32-byte random values, Base64 encoded. Never paste values into Git, chat, shell arguments, logs or artifacts.
 6. The private Ed25519 PKCS#8 key must match Android's existing public SPKI and SHA-256 fingerprint `1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f`. The Worker verifies the private/public pair before signing. Do not generate or rotate a replacement pair if the matching private key cannot be recovered.
 7. Configure the five Production manifest variables only after a real Production Signed APK has been signed, verified and published: `PRODUCTION_VERSION_CODE`, `PRODUCTION_VERSION_NAME`, `PRODUCTION_APK_URL`, `PRODUCTION_APK_SHA256`, `PRODUCTION_RELEASE_NOTES`. No QA/debug APK is permitted in the public manifest.
 
-The Production and TEST D1 migrations were subsequently applied remotely and verified by successful GitHub Actions runs on 18 December 2026: Production run #50277013451 and TEST run #50267227333. Each run confirmed all eight licensing tables, migration history and zero foreign-key violations. The Production Worker itself was not deployed by either migration run. Production Worker Secrets, live deployment and live route verification still require separate evidence.
+The initial D1 migration `0001_initial.sql` was applied remotely and verified by Production run [#50277013451](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50277013451) and TEST run [#50267227333](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50267227333) on 18 December 2026. Both verified all eight licensing tables and zero foreign-key violations. The later additive migration `0002_email_outbox_delivery_metadata.sql` is committed but has not yet been remotely applied; run the guarded Production and TEST Actions workflows above. Neither earlier migration run deployed the Worker.
 
 ## API scope
 
@@ -98,3 +87,23 @@ Cloudflare's [Workers Web Crypto documentation](https://developers.cloudflare.co
 - Production email-provider selection and provider adapter: Child 4 dependency, intentionally not implemented in Child 3.
 
 Child 3 source implementation, migrations and automated cross-platform cryptographic verification are present. Production acceptance remains BLOCKED only on the operational requirements above. Do not start Child 4 until those requirements are accepted.
+
+
+## Child 3 outbox metadata and lifecycle update — 19 December 2026
+
+Migration `0002_email_outbox_delivery_metadata.sql` adds:
+- `email_outbox.trial_verification_id`, a foreign key to the originating pending verification.
+- `email_outbox.template_variables_json`, separate non-secret template data for the provider adapter.
+- An index on the verification reference.
+
+Trial-verification, trial-welcome, and resend events persist their appropriate template metadata. Trial verification and welcome events retain their pending-verification reference; paid licence resend has no trial-verification reference. The provider-neutral sender interface receives template variables separately from the decrypted delivery-only payload.
+
+When a new verification generation supersedes an older pending generation, its still-queued/failed verification outbox row is marked non-retryable and its encrypted token/code envelope is wiped. An hourly Worker cron removes the encrypted envelope from an UNKNOWN verification event after its 24-hour pending request expires; unrelated paid/resend delivery events remain untouched. The scheduled handler uses `ctx.waitUntil`. This remains the same single licensing Worker and adds no HTTP route.
+
+The dry-run validator now requires the exact hourly cron, both committed migrations, the two approved routes and the single Production D1 binding. The dry-run is compile-only; it does not deploy the Worker.
+
+### Current source CI
+- Website CI [#50487396045](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50487396045) passed on 19 December 2026.
+- Website acceptance: 3 passed, 0 failed.
+- Worker tests: 30 passed, 0 failed.
+- Astro production build: 10 pages generated successfully.
