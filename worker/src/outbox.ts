@@ -10,6 +10,8 @@ export interface OutboxRow {
   id: string;
   idempotency_key: string;
   event_type: string;
+  trial_verification_id: string | null;
+  template_variables_json: string;
   recipient_email: string;
   sensitive_payload_ciphertext: string | null;
   sensitive_payload_nonce: string | null;
@@ -19,6 +21,7 @@ export interface OutboxRow {
 export interface MailMessage {
   to: string;
   eventType: string;
+  templateVariables: Record<string, unknown>;
   payload: Record<string, unknown>;
 }
 export type MailResult =
@@ -58,7 +61,13 @@ export async function deliverOutboxEvent(
   if ((claimed.meta?.changes ?? 0) !== 1) return "BUSY";
 
   let payload: Record<string, unknown>;
+  let templateVariables: Record<string, unknown>;
   try {
+    const parsedTemplateVariables: unknown = JSON.parse(row.template_variables_json || "{}");
+    if (!parsedTemplateVariables || typeof parsedTemplateVariables !== "object" || Array.isArray(parsedTemplateVariables)) {
+      throw new Error("OUTBOX_TEMPLATE_VARIABLES_INVALID");
+    }
+    templateVariables = parsedTemplateVariables as Record<string, unknown>;
     if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY || !row.sensitive_payload_ciphertext || !row.sensitive_payload_nonce) {
       throw new Error("OUTBOX_PAYLOAD_UNAVAILABLE");
     }
@@ -79,7 +88,7 @@ export async function deliverOutboxEvent(
   let result: MailResult;
   try {
     result = await sender.send(
-      { to: row.recipient_email, eventType: row.event_type, payload },
+      { to: row.recipient_email, eventType: row.event_type, templateVariables, payload },
       row.idempotency_key
     );
   } catch {
