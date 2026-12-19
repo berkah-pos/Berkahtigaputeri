@@ -16,6 +16,7 @@ export interface OutboxRow {
   sensitive_payload_ciphertext: string | null;
   sensitive_payload_nonce: string | null;
   status: "PENDING" | "SENDING" | "SENT" | "FAILED" | "UNKNOWN";
+  safe_error_code: string | null;
   attempt_count: number;
 }
 export interface MailMessage {
@@ -36,6 +37,22 @@ export interface OutboxEnvironment {
   EMAIL_OUTBOX_ENCRYPTION_KEY?: string;
 }
 
+
+/**
+ * Remove expired delivery-only verification material after an ambiguous send.
+ * The commercial/outbox audit row remains; only the encrypted token/code envelope
+ * and nonce are wiped. Other event types are left for their own reconciliation.
+ */
+export async function purgeExpiredVerificationPayloads(
+  env: OutboxEnvironment,
+  now = new Date().toISOString()
+): Promise<number> {
+  const result = await env.DB.prepare(
+    "UPDATE email_outbox SET sensitive_payload_ciphertext=NULL,sensitive_payload_nonce=NULL,safe_error_code=COALESCE(safe_error_code,'VERIFICATION_EXPIRED'),updated_at=? WHERE status='UNKNOWN' AND event_type='TRIAL_VERIFICATION' AND trial_verification_id IS NOT NULL AND EXISTS(SELECT 1 FROM trial_verifications v WHERE v.id=email_outbox.trial_verification_id AND v.expires_at<=?)"
+  ).bind(now, now).run();
+  return result.meta?.changes ?? 0;
+}
+
 /**
  * Provider-neutral outbox dispatcher. A provider acceptance timeout is UNKNOWN,
  * not FAILED; UNKNOWN payloads are retained for provider-side reconciliation.
@@ -48,6 +65,7 @@ export async function deliverOutboxEvent(
   nowEpochMillis = Date.now()
 ): Promise<"SENT" | "FAILED" | "UNKNOWN" | "BUSY"> {
   const now = new Date(nowEpochMillis).toISOString();
+  if (row.safe_error_code === "VERIFICATION_SUPERSEDED") return "FAILED";
   const leaseUntil = new Date(nowEpochMillis + 120_000).toISOString();
 
   const expiredLease = await env.DB.prepare(
