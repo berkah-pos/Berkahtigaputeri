@@ -94,3 +94,16 @@ test("Production migration workflow has one complete preflight and one scope sum
  assert.match(workflow,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
  assert.doesNotMatch(workflow,/^ worker\/wrangler\.toml\)/m);
 });
+
+
+test("verification email generations are invalidated and expired UNKNOWN payloads are scheduled for cleanup",()=>{
+ const index=readFileSync(new URL("../src/index.ts",import.meta.url),"utf8");
+ const outbox=readFileSync(new URL("../src/outbox.ts",import.meta.url),"utf8");
+ const config=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+ assert.match(index,/VERIFICATION_SUPERSEDED/);
+ assert.match(index,/purgeExpiredVerificationPayloads/);
+ assert.match(index,/ctx\.waitUntil\(purgeExpiredVerificationPayloads/);
+ assert.match(outbox,/status='UNKNOWN'/);
+ assert.match(outbox,/v\.expires_at<=\?/);
+ assert.match(config,/crons = \["0 \* \* \* \*"\]/);
+});
