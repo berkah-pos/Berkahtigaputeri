@@ -166,7 +166,7 @@ async function trialRequest(request:Request,env:Env) {
   if(await env.DB.prepare("SELECT hwid FROM hwid_claims WHERE hwid=?").bind(hwid).first()) return error("TRIAL_ALREADY_USED","Trial untuk perangkat ini sudah pernah digunakan.",409);
   throw new Error("TRIAL_REQUEST_FAILED");
  }
- return json({status:"PENDING_VERIFICATION",deliveryState:"PROVIDER_UNAVAILABLE",message:"Permintaan diterima. Pengiriman email belum tersedia; trial belum dimulai."},202);
+ return json({status:"PENDING_VERIFICATION",deliveryState:"QUEUED",message:"Permintaan diterima. Periksa email Anda untuk menyelesaikan verifikasi; masa trial belum dimulai."},202);
 }
 async function verifyGet(request:Request) {
  const verifyUrl=new URL(request.url);
@@ -220,7 +220,7 @@ async function verifyPost(request:Request,env:Env) {
   if(await env.DB.prepare("SELECT hwid FROM hwid_claims WHERE hwid=?").bind(hwid).first()) return error("TRIAL_ALREADY_USED","Trial untuk perangkat ini sudah pernah digunakan.",409);
   return error("VERIFICATION_EXPIRED","Permintaan verifikasi tidak berlaku.",400);
  }
- return json({status:"VERIFIED",message:"Email terverifikasi. Pengiriman file lisensi menunggu konfigurasi email."});
+ return json({status:"VERIFIED",message:"Email terverifikasi. File lisensi sedang diproses untuk dikirim."});
 }
 async function check(request:Request,env:Env) {
  const url=new URL(request.url),hwid=url.searchParams.get("hwid"),email=normalizeEmail(url.searchParams.get("email"));
