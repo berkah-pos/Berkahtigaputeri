@@ -51,7 +51,50 @@ The D1 databases and Production binding are now identified/configured in source.
 
 ## API scope
 
-Child 3 implements pending order creation, trial request, read-only verification-link GET, explicit verification POST, read-only status check, non-enumerating resend acknowledgement, and both version paths. The other seven method/path pairs in the locked 15-route inventory are reserved for Children 4 and 6 and return 404. There is no public signing route.
+Child 3 implements trial request, read-only verification-link GET, explicit verification POST, read-only licence status, non-enumerating licence resend, and both version paths. Child 4 extends POST /api/order with Midtrans Snap, adds POST /api/midtrans-webhook and GET /api/order/status, and adds the Resend transactional email adapter to the existing encrypted outbox. Child 6 owns the remaining five owner-admin method/path pairs. There is no public signing route.
+
+## Child 4 — prepaid checkout and transactional email
+
+### Checkout contract
+
+- `POST /api/order` accepts only `storeName`, `email`, `whatsapp`, `hwid`, and `term`; amount is derived server-side from `MONTHLY=99900` or `ANNUAL=999000` IDR.
+- Every intentional checkout request must include an `Idempotency-Key` header (16–128 URL-safe characters). The Worker stores only its SHA-256 hash and binds it to the exact order/customer identity. Reuse with different order data returns 409.
+- A ready response contains the order ID, pending status, server amount/currency, Snap token/redirect URL, publishable Client Key, environment, and a 24-hour high-entropy receipt token. The raw receipt token is never stored in D1.
+- `GET /api/order/status` accepts only `Authorization: Bearer <receiptToken>`. It returns payment/email state and the signed `.btplic` only after a confirmed payment and valid receipt token. The token is not accepted in the URL.
+- Ambiguous Snap creation is recorded as `CREATE_UNKNOWN` and returns a pending status; do not repeat checkout with a new key until the order is reconciled. A known provider rejection is recorded as `CREATE_FAILED`.
+
+### Midtrans credential separation
+
+Set `MIDTRANS_ENVIRONMENT=sandbox` or `production`. Keep each environment independent:
+
+- Secrets: `MIDTRANS_SANDBOX_SERVER_KEY`, `MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY`, `MIDTRANS_PRODUCTION_SERVER_KEY`, `MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY`.
+- Publishable Worker variables: `MIDTRANS_SANDBOX_CLIENT_KEY`, `MIDTRANS_PRODUCTION_CLIENT_KEY`.
+- Optional owner-verified `MIDTRANS_MERCHANT_ID` variable.
+
+The Server Key authorizes Snap API calls. The Signature Secret Key is used only to verify the webhook signature. They are separate credentials and must never be interchanged. Configure sandbox first; do not switch the Worker to production until the real merchant credentials and merchant configuration have been verified. Do not store either secret in D1, Git, website JavaScript, URLs, or logs.
+
+### Webhook and paid licence rules
+
+- Only `POST /api/midtrans-webhook` may change an order to PAID. Browser redirects/callbacks never prove payment.
+- The Worker verifies SHA-512 over the provider's exact signed fields with the separate Signature Secret Key, checks order, merchant where configured, IDR currency, exact server-stored gross amount and provider transaction-ID uniqueness.
+- `settlement` is paid. `capture` is paid only with `fraud_status=accept`; challenge remains pending and deny is failed. Pending, expire, cancel, deny, failure and unknown states do not issue a licence. Refund/partial-refund notifications invalidate the corresponding current licence state; they never create or extend a licence.
+- A successful paid event uses the existing `calculateNewExpiry` function and existing Ed25519 signer, with the exact seven-field payload. A D1 batch updates the order, creates at most one paid licence and creates one `PAID_LICENSE:<order_id>` encrypted outbox event. Duplicate provider notifications do not extend expiry or queue a second event.
+- Actual `fee_amount` / `net_amount` are stored only when present in provider data; otherwise they remain NULL. `fee_source` is recorded only when the webhook supplies an actual fee. No percentage is estimated.
+
+### Resend transactional email
+
+Resend is the only email provider selected for this implementation. Configure:
+
+- Worker Secret: `RESEND_API_KEY`.
+- Worker variable: `RESEND_FROM_ADDRESS`, using an address on the verified sending domain `berkahtigaputeri.co.id`.
+
+The existing Child 3 encrypted outbox remains the sole queue. Trial verification, trial welcome, paid licence, and licence resend events use one adapter and the original outbox idempotency key. Signed `.btplic` files are attached as base64 content. The API token is never sent to browsers. A network timeout or provider 5xx is recorded UNKNOWN, not FAILED. Provider acceptance records SENT and clears delivery-only ciphertext. Production email remains BLOCKED until the owner verifies the Resend sending domain and provisions the API key/from address.
+
+### Child 4 migration
+
+`worker/migrations/0002_midtrans_checkout.sql` adds checkout state/idempotency/fee metadata and hash-only, 24-hour receipt tokens. Apply it with the guarded Production and TEST migration helpers after reviewing and merging Child 4. Verify the `receipt_tokens` table and both migration records on both databases. The receipt-token table is deliberately excluded from the weekly data backup because its access tokens expire within 24 hours; the order and licence records remain in the existing allowlisted backup. Do not run Wrangler from Android Termux: its `workerd` dependency does not support Android ARM64. Use the approved hosted migration workflow after owner authorization.
+
+Child 4 source/tests do not prove a real Midtrans Sandbox transaction, live email delivery, or Production payment acceptance. Those require owner-controlled sandbox/merchant and Resend account configuration.
 
 ## Backup and restore
 
