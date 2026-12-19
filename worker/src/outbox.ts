@@ -16,7 +16,7 @@ export interface OutboxRow {
   sensitive_payload_ciphertext: string | null;
   sensitive_payload_nonce: string | null;
   status: "PENDING" | "SENDING" | "SENT" | "FAILED" | "UNKNOWN";
-  safe_error_code: string | null;
+  safe_error_code?: string | null;
   attempt_count: number;
 }
 export interface MailMessage {
