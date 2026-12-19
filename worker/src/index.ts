@@ -1,6 +1,9 @@
 import { addUtcDays, entitlementStatus } from "./dates.ts";
 import { base64ToBytes, base64Url, encryptEnvelope, hmacHex, sha256, signLicense } from "./crypto.ts";
 import { persistTrialIssuance } from "./trial-issuance.ts";
+import { createPaidOrder, readOrderStatus, processMidtransNotification } from "./payments.ts";
+import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
+import type { MidtransNotification } from "./midtrans.ts";
 
 interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<unknown>; }
 interface Database { prepare(sql:string):Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
@@ -15,6 +18,16 @@ interface Env {
  PRODUCTION_APK_URL?:string;
  PRODUCTION_APK_SHA256?:string;
  PRODUCTION_RELEASE_NOTES?:string;
+ MIDTRANS_ENVIRONMENT?:string;
+ MIDTRANS_SANDBOX_SERVER_KEY?:string;
+ MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY?:string;
+ MIDTRANS_SANDBOX_CLIENT_KEY?:string;
+ MIDTRANS_PRODUCTION_SERVER_KEY?:string;
+ MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?:string;
+ MIDTRANS_PRODUCTION_CLIENT_KEY?:string;
+ MIDTRANS_MERCHANT_ID?:string;
+ RESEND_API_KEY?:string;
+ RESEND_FROM_ADDRESS?:string;
 }
 const ORIGIN="https://berkahtigaputeri.co.id";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
@@ -96,17 +109,34 @@ async function version(env:Env) {
 }
 async function order(request:Request,env:Env) {
  const b=await bodyJson(request);
- const email=normalizeEmail(b.email), hwid=b.hwid;
- if(!validHwid(hwid)||typeof b.storeName!=="string"||!b.storeName.trim()||b.storeName.length>120||typeof b.whatsapp!=="string"||! /^\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
- if(b.term!=="MONTHLY"&&b.term!=="ANNUAL") return error("INVALID_TERM","Pilihan masa berlaku tidak valid.",400);
  if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) return error("CLIENT_PRICE_REJECTED","Harga dihitung oleh server.",400);
- const id=base64Url(randomBytes(24)), now=new Date().toISOString();
- const amount=b.term==="MONTHLY"?99900:999000;
- await env.DB.prepare("INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email,hwid) DO UPDATE SET store_name=excluded.store_name,whatsapp=excluded.whatsapp,updated_at=excluded.updated_at").bind(id,b.storeName.trim(),email,b.whatsapp,hwid,now,now).run();
- const customer=await env.DB.prepare("SELECT id FROM customers WHERE email=? AND hwid=?").bind(email,hwid).first<{id:string}>();
- if(!customer) throw new Error("DB_WRITE_FAILED");
- await env.DB.prepare("INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at) VALUES(?,?,?,?,?,'PENDING',?,?)").bind(id,customer.id,b.term,amount,"IDR",now,now).run();
- return json({orderId:id,status:"PENDING",amountRupiah:amount,currency:"IDR"},201);
+ if(!exactKeys(b,["storeName","email","whatsapp","hwid","term"])) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
+ const email=normalizeEmail(b.email);
+ const hwid=b.hwid;
+ if(!validHwid(hwid)||typeof b.storeName!=="string"||!b.storeName.trim()||b.storeName.length>120||
+    typeof b.whatsapp!=="string"||!/^\\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) {
+  return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
+ }
+ if(b.term!=="MONTHLY"&&b.term!=="ANNUAL") return error("INVALID_TERM","Pilihan masa berlaku tidak valid.",400);
+ const idempotencyKey=request.headers.get("Idempotency-Key")??"";
+ const result=await createPaidOrder(env,{
+  storeName:b.storeName.trim(),
+  email,
+  whatsapp:b.whatsapp,
+  hwid,
+  term:b.term
+ },idempotencyKey);
+ return json(result.body,result.status);
+}
+async function midtransWebhook(request:Request,env:Env) {
+ const notification=await bodyJson(request) as unknown as MidtransNotification;
+ const result=await processMidtransNotification(env,notification);
+ return json({status:result.status,duplicate:result.duplicate??false});
+}
+async function orderStatus(request:Request,env:Env) {
+ const result=await readOrderStatus(env,request.headers.get("Authorization"));
+ if(!result) return error("ORDER_NOT_FOUND","Pesanan tidak ditemukan atau akses sudah kedaluwarsa.",404);
+ return json(result);
 }
 async function trialRequest(request:Request,env:Env) {
  const b=await bodyJson(request);
@@ -232,7 +262,7 @@ async function route(request:Request,env:Env):Promise<Response> {
  const url=new URL(request.url),path=url.pathname,method=request.method;
  if(method==="OPTIONS") {
   if(request.headers.get("Origin")!==ORIGIN) return error("CORS_ORIGIN_REJECTED","Origin tidak diizinkan.",403);
-  return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"600","Vary":"Origin","Cache-Control":"no-store"}});
+  return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization,Idempotency-Key","Access-Control-Max-Age":"600","Vary":"Origin","Cache-Control":"no-store"}});
  }
  const origin=request.headers.get("Origin");
  if(origin&&origin!==ORIGIN) return error("CORS_ORIGIN_REJECTED","Origin tidak diizinkan.",403);
@@ -240,6 +270,8 @@ async function route(request:Request,env:Env):Promise<Response> {
  try {
   if(method==="GET"&&(path==="/api/version"||path==="/version.json")) response=await version(env);
   else if(method==="POST"&&path==="/api/order") response=await order(request,env);
+  else if(method==="POST"&&path==="/api/midtrans-webhook") response=await midtransWebhook(request,env);
+  else if(method==="GET"&&path==="/api/order/status") response=await orderStatus(request,env);
   else if(method==="POST"&&path==="/api/license/trial-request") response=await trialRequest(request,env);
   else if(method==="GET"&&path==="/api/license/verify") response=await verifyGet(request);
   else if(method==="POST"&&path==="/api/license/verify") response=await verifyPost(request,env);
@@ -248,11 +280,32 @@ async function route(request:Request,env:Env):Promise<Response> {
   else response=error("NOT_FOUND","Endpoint tidak ditemukan.",404);
  } catch(e) {
   const code=e instanceof Error?e.message:"INTERNAL_ERROR";
-  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","PUBLIC_KEY_FINGERPRINT_MISMATCH","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE"].includes(code);
-  const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_JSON","INVALID_REQUEST","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED"].includes(code);
-  response=error(unavailable?code:invalid?code:"INTERNAL_ERROR",unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":"Terjadi kesalahan layanan.",unavailable?503:invalid?400:500);
+  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","PUBLIC_KEY_FINGERPRINT_MISMATCH","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE","MIDTRANS_CREDENTIALS_UNAVAILABLE","MIDTRANS_ENVIRONMENT_INVALID"].includes(code);
+  const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_JSON","INVALID_REQUEST","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED","IDEMPOTENCY_KEY_INVALID"].includes(code);
+  const forbidden=["MIDTRANS_SIGNATURE_INVALID","MIDTRANS_MERCHANT_MISMATCH"].includes(code);
+  const conflict=["IDEMPOTENCY_KEY_REUSED","MIDTRANS_TRANSACTION_REUSED","ORDER_REQUIRES_NEW_KEY"].includes(code);
+  const rejected=["MIDTRANS_AMOUNT_MISMATCH","MIDTRANS_NOTIFICATION_INVALID","MIDTRANS_ORDER_NOT_FOUND","MIDTRANS_SNAP_CREATE_REJECTED","MIDTRANS_SNAP_RESPONSE_INVALID","MIDTRANS_ORDER_ID_INVALID"].includes(code);
+  response=error(unavailable?code:invalid?code:forbidden?code:conflict?code:rejected?code:"INTERNAL_ERROR",
+    unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":forbidden?"Notifikasi pembayaran tidak dapat diverifikasi.":conflict?"Status pesanan memerlukan pemeriksaan sebelum dicoba kembali.":rejected?"Notifikasi atau sesi pembayaran tidak sesuai dengan pesanan.":"Terjadi kesalahan layanan.",
+    unavailable?503:invalid?400:forbidden?403:conflict?409:rejected?422:500);
  }
  return cors(request,response);
 }
-export default { fetch(request:Request,env:Env) { return route(request,env); } };
+export default {
+ async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}) {
+  const response=await route(request,env);
+  const url=new URL(request.url);
+  const shouldDispatch=request.method==="POST"&&[
+   "/api/order",
+   "/api/midtrans-webhook",
+   "/api/license/trial-request",
+   "/api/license/verify",
+   "/api/license/resend"
+  ].includes(url.pathname);
+  if(shouldDispatch&&ctx?.waitUntil) {
+   ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
+  }
+  return response;
+ }
+};
 export { route };
