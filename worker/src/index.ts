@@ -1,8 +1,9 @@
 import { addUtcDays, entitlementStatus } from "./dates.ts";
 import { base64ToBytes, base64Url, encryptEnvelope, hmacHex, sha256, signLicense } from "./crypto.ts";
 import { persistTrialIssuance } from "./trial-issuance.ts";
+import { purgeExpiredVerificationPayloads } from "./outbox.ts";
 
-interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<unknown>; }
+interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<{meta?:{changes?:number}}>; }
 interface Database { prepare(sql:string):Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
 interface Env {
  DB:Database;
@@ -131,6 +132,7 @@ async function trialRequest(request:Request,env:Env) {
   env.DB.prepare("INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email,hwid) DO NOTHING").bind(base64Url(randomBytes(18)),"",email,"",hwid,iso,iso),
   env.DB.prepare("INSERT INTO trial_verifications(id,customer_id,email,hwid,token_hash,code_hmac,token_generation,status,created_at,expires_at,token_expires_at,send_attempts,failed_code_attempts,delivery_state) SELECT ?,id,?,?,?,?,1,'PENDING',?,?,?,1,0,'PROVIDER_UNAVAILABLE' FROM customers WHERE email=? AND hwid=? AND NOT EXISTS(SELECT 1 FROM hwid_claims WHERE hwid=?)").bind(pendingId,email,hwid,tokenHash,codeHash,iso,new Date(now+86400000).toISOString(),new Date(now+1800000).toISOString(),email,hwid,hwid),
   env.DB.prepare("UPDATE trial_verifications SET status='SUPERSEDED' WHERE email=? AND hwid=? AND status='PENDING' AND id<>? AND EXISTS(SELECT 1 FROM trial_verifications WHERE id=? AND status='PENDING')").bind(email,hwid,pendingId,pendingId),
+  env.DB.prepare("UPDATE email_outbox SET status='FAILED',safe_error_code='VERIFICATION_SUPERSEDED',sensitive_payload_ciphertext=NULL,sensitive_payload_nonce=NULL,lease_until=NULL,updated_at=? WHERE event_type='TRIAL_VERIFICATION' AND status IN ('PENDING','FAILED') AND trial_verification_id IN (SELECT id FROM trial_verifications WHERE email=? AND hwid=? AND status='SUPERSEDED')").bind(iso,email,hwid),
   env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) SELECT ?,?,'TRIAL_VERIFICATION',id,?,?,?,?,?,1,'PENDING',0,?,? FROM customers WHERE email=? AND hwid=? AND EXISTS(SELECT 1 FROM trial_verifications WHERE id=? AND status='PENDING')").bind(outboxId,key,pendingId,templateVariables,email,encrypted.ciphertext,encrypted.nonce,iso,iso,email,hwid,pendingId)
  ]);
  const verificationInsert=results[1] as {meta?:{changes?:number}};
@@ -257,5 +259,10 @@ async function route(request:Request,env:Env):Promise<Response> {
  }
  return cors(request,response);
 }
-export default { fetch(request:Request,env:Env) { return route(request,env); } };
+export default {
+ fetch(request:Request,env:Env) { return route(request,env); },
+ scheduled(_controller:unknown,env:Env) {
+  return purgeExpiredVerificationPayloads({DB:env.DB});
+ }
+};
 export { route };
