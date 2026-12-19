@@ -4,7 +4,7 @@ import { createResendMailSender } from "./resend.ts";
 interface QueryStatement {
   bind(...values: unknown[]): QueryStatement;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
-  run(): Promise<unknown>;
+  run(): Promise<{ meta?: { changes?: number } }>;
 }
 interface DispatchDatabase {
   prepare(sql: string): QueryStatement;
