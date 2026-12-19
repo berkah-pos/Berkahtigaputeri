@@ -62,6 +62,20 @@ cd "$worker_dir"
 # This config contains exactly one binding: the fixed TEST database UUID.
 npx --yes wrangler@4.173.1 d1 migrations apply "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --force
 
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql') ORDER BY name;")"
+node - "$migration_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify TEST D1 migration history before restore.");
+}
+const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
+for (const name of ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql"]) {
+  if (!actual.has(name)) throw new Error("TEST D1 is missing migration " + name + ".");
+}
+console.log("TEST D1 migration history verified before restore.");
+NODE
+
 schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events') ORDER BY name;"
 schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "$schema_sql")"
 node - "$schema_json" <<'NODE'
