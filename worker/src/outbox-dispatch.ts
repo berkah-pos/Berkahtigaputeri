@@ -26,8 +26,11 @@ export async function dispatchPendingOutbox(
     "SELECT id,idempotency_key,event_type,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,status,attempt_count " +
     "FROM email_outbox WHERE status IN ('PENDING','FAILED') " +
     "AND event_type IN ('TRIAL_VERIFICATION','TRIAL_WELCOME','PAID_LICENSE','LICENSE_RESEND') " +
+    "AND (event_type<>'TRIAL_VERIFICATION' OR EXISTS (" +
+    "SELECT 1 FROM trial_verifications v WHERE email_outbox.idempotency_key LIKE 'TRIAL_VERIFICATION:' || v.id || ':%' " +
+    "AND v.status='PENDING' AND v.token_expires_at>? AND v.expires_at>?)) " +
     "ORDER BY created_at ASC LIMIT ?"
-  ).bind(Math.max(1, Math.min(25, Math.trunc(limit)))).all<OutboxRow>();
+  ).bind(new Date().toISOString(), new Date().toISOString(), Math.max(1, Math.min(25, Math.trunc(limit)))).all<OutboxRow>();
   const sender = createResendMailSender(env, fetcher);
   for (const row of rows.results) {
     const result = await deliverOutboxEvent(env, row, sender);
