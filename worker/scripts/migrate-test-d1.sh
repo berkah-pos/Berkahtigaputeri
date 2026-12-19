@@ -65,5 +65,21 @@ if (violations.length !== 0) throw new Error(`TEST D1 has ${violations.length} f
 console.log("TEST D1 foreign-key check passed: zero violations.");
 NODE
 
+
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_midtrans_checkout.sql') ORDER BY name;")"
+node - "$migration_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify TEST D1 migration history.");
+}
+const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
+const expected = ["0001_initial.sql", "0002_midtrans_checkout.sql"];
+if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+  throw new Error("TEST D1 migration history does not contain both Child 3 and Child 4 migrations.");
+}
+console.log("TEST D1 migration history verified: Child 3 and Child 4 migrations are recorded.");
+NODE
+
 echo "TEST-only D1 migration and schema verification completed."
 echo "Production D1 and public Worker routes were not used by this script."
