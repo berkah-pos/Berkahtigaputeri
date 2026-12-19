@@ -250,10 +250,11 @@ async function resend(request:Request,env:Env) {
  const rate=await consumeRateLimit(env,"LICENSE_RESEND",email,hwid,3);
  if(!rate) return acknowledgement();
  const today=new Date().toISOString().slice(0,10);
- const license=await env.DB.prepare("SELECT c.id AS customer_id,l.id AS license_id,l.license_file FROM customers c JOIN licenses l ON l.customer_id=c.id WHERE c.email=? AND c.hwid=? AND l.status='ACTIVE' AND l.exp>? ORDER BY l.exp DESC LIMIT 1").bind(email,hwid,today).first<any>();
+ const license=await env.DB.prepare("SELECT c.id AS customer_id,l.id AS license_id,l.license_file,l.order_id,o.term,o.amount_rupiah FROM customers c JOIN licenses l ON l.customer_id=c.id LEFT JOIN orders o ON o.id=l.order_id WHERE c.email=? AND c.hwid=? AND l.status='ACTIVE' AND l.exp>? ORDER BY l.exp DESC LIMIT 1").bind(email,hwid,today).first<any>();
  if(license) {
   const id=base64Url(randomBytes(18)),key="LICENSE_RESEND:"+license.license_id+":"+rate.window_started_at,now=new Date().toISOString();
-  const encrypted=await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY,JSON.stringify({license:license.license_file}),key);
+  const payload={license:license.license_file,orderId:license.order_id??undefined,term:license.term??undefined,amountRupiah:license.amount_rupiah??undefined};
+  const encrypted=await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY,JSON.stringify(payload),key);
   await env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,license_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) VALUES(?,?,'LICENSE_RESEND',?,?,?,?,?,1,'PENDING',0,?,?) ON CONFLICT(idempotency_key) DO NOTHING").bind(id,key,license.customer_id,license.license_id,email,encrypted.ciphertext,encrypted.nonce,now,now).run();
  }
  return acknowledgement();
