@@ -283,8 +283,8 @@ async function route(request:Request,env:Env):Promise<Response> {
   const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","PUBLIC_KEY_FINGERPRINT_MISMATCH","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE","MIDTRANS_CREDENTIALS_UNAVAILABLE","MIDTRANS_ENVIRONMENT_INVALID"].includes(code);
   const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_JSON","INVALID_REQUEST","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED","IDEMPOTENCY_KEY_INVALID"].includes(code);
   const forbidden=["MIDTRANS_SIGNATURE_INVALID","MIDTRANS_MERCHANT_MISMATCH"].includes(code);
-  const conflict=["IDEMPOTENCY_KEY_REUSED","MIDTRANS_TRANSACTION_REUSED","ORDER_REQUIRES_NEW_KEY"].includes(code);
-  const rejected=["MIDTRANS_AMOUNT_MISMATCH","MIDTRANS_NOTIFICATION_INVALID","MIDTRANS_ORDER_NOT_FOUND","MIDTRANS_SNAP_CREATE_REJECTED","MIDTRANS_SNAP_RESPONSE_INVALID","MIDTRANS_ORDER_ID_INVALID"].includes(code);
+  const conflict=["IDEMPOTENCY_KEY_REUSED","MIDTRANS_TRANSACTION_REUSED","MIDTRANS_TRANSACTION_MISMATCH","ORDER_REQUIRES_NEW_KEY"].includes(code);
+  const rejected=["MIDTRANS_AMOUNT_MISMATCH","MIDTRANS_NOTIFICATION_INVALID","MIDTRANS_ORDER_NOT_FOUND","MIDTRANS_ORDER_CURRENCY_INVALID","MIDTRANS_SNAP_CREATE_REJECTED","MIDTRANS_SNAP_RESPONSE_INVALID","MIDTRANS_ORDER_ID_INVALID"].includes(code);
   response=error(unavailable?code:invalid?code:forbidden?code:conflict?code:rejected?code:"INTERNAL_ERROR",
     unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":forbidden?"Notifikasi pembayaran tidak dapat diverifikasi.":conflict?"Status pesanan memerlukan pemeriksaan sebelum dicoba kembali.":rejected?"Notifikasi atau sesi pembayaran tidak sesuai dengan pesanan.":"Terjadi kesalahan layanan.",
     unavailable?503:invalid?400:forbidden?403:conflict?409:rejected?422:500);
