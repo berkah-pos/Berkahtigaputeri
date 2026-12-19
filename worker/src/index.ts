@@ -5,7 +5,7 @@ import { createPaidOrder, readOrderStatus, processMidtransNotification } from ".
 import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
 import type { MidtransNotification } from "./midtrans.ts";
 
-interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<unknown>; }
+interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<{meta?:{changes?:number}}>; }
 interface Database { prepare(sql:string):Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
 interface Env {
  DB:Database;
