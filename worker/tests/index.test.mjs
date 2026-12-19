@@ -61,10 +61,15 @@ test("trial requests enforce at most three sends per rolling hour and supersede 
     const rate=db.sqlite.prepare("SELECT rate_key,COUNT(*) AS n FROM request_rate_limit_events GROUP BY rate_key").get();
     assert.equal(rate.n,3);
     assert.match(rate.rate_key,/^[0-9a-f]{64}$/);
-    const outbox=db.sqlite.prepare("SELECT trial_verification_id,template_variables_json,sensitive_payload_ciphertext,sensitive_payload_nonce FROM email_outbox WHERE event_type='TRIAL_VERIFICATION'").all();
+    const outbox=db.sqlite.prepare("SELECT o.trial_verification_id,o.template_variables_json,o.sensitive_payload_ciphertext,o.sensitive_payload_nonce FROM email_outbox o JOIN trial_verifications v ON v.id=o.trial_verification_id WHERE o.event_type='TRIAL_VERIFICATION' AND v.status='PENDING'").all();
+    assert.equal(outbox.length,1);
     assert.ok(outbox.every(row=>row.sensitive_payload_ciphertext&&row.sensitive_payload_nonce));
     assert.ok(outbox.every(row=>row.trial_verification_id));
     assert.ok(outbox.every(row=>JSON.parse(row.template_variables_json).template==="TRIAL_VERIFICATION"));
+    const staleOutbox=db.sqlite.prepare("SELECT o.status,o.safe_error_code,o.sensitive_payload_ciphertext,o.sensitive_payload_nonce FROM email_outbox o JOIN trial_verifications v ON v.id=o.trial_verification_id WHERE v.status='SUPERSEDED'").all();
+    assert.equal(staleOutbox.length,2);
+    assert.ok(staleOutbox.every(row=>row.status==="FAILED"&&row.safe_error_code==="VERIFICATION_SUPERSEDED"));
+    assert.ok(staleOutbox.every(row=>row.sensitive_payload_ciphertext===null&&row.sensitive_payload_nonce===null));
   }finally{db.close();}
 });
 
