@@ -159,7 +159,11 @@ export function classifyMidtransStatus(notification: MidtransNotification):
   "PAID" | "PENDING" | "EXPIRED" | "FAILED" | "REFUNDED" | "PARTIALLY_REFUNDED" | "UNKNOWN" {
   const status = typeof notification.transaction_status === "string" ? notification.transaction_status.toLowerCase() : "";
   if (status === "settlement") return "PAID";
-  if (status === "capture") return notification.fraud_status === "accept" ? "PAID" : "PENDING";
+  if (status === "capture") {
+    if (notification.fraud_status === "accept") return "PAID";
+    if (notification.fraud_status === "deny") return "FAILED";
+    return "PENDING";
+  }
   if (status === "pending" || status === "authorize") return "PENDING";
   if (status === "expire") return "EXPIRED";
   if (status === "refund" || status === "chargeback") return "REFUNDED";
