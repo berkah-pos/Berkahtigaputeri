@@ -107,3 +107,18 @@ The dry-run validator now requires the exact hourly cron, both committed migrati
 - Website acceptance: 3 passed, 0 failed.
 - Worker tests: 30 passed, 0 failed.
 - Astro production build: 10 pages generated successfully.
+
+
+## Production migration 0002 applied — 19 December 2026
+
+Production D1 migration workflow [run #9](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50491701569) completed successfully on 19 December 2026. Its job log confirms:
+- `0002_email_outbox_delivery_metadata.sql` was applied remotely to the pinned Production D1.
+- All eight licensing tables exist.
+- `trial_verification_id` and `template_variables_json` columns were verified on `email_outbox`.
+- The `email_outbox.trial_verification_id` foreign key to `trial_verifications` was verified.
+- The remote foreign-key check reported zero violations.
+- Both `0001_initial.sql` and `0002_email_outbox_delivery_metadata.sql` are recorded in Production migration history.
+
+The isolated TEST database still requires the same additive migration. Add `CLOUDFLARE_API_TOKEN` as an Environment Secret in `licensing-d1-test-migration`, then run the guarded TEST migration workflow on `main` with confirmation `APPLY_TEST_MIGRATION`. The Production environment secret does not automatically flow into the TEST environment.
+
+The Production Worker is not deployed by the D1 migration workflow. Run the Worker dry-run after TEST migration passes; deployment, live route checks, backup/read-back and TEST restore remain separate Production acceptance tasks.
