@@ -60,6 +60,7 @@ interface OrderRow {
   email: string;
   hwid: string;
   whatsapp: string;
+  updated_at: string;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -104,7 +105,7 @@ export async function createPaidOrder(
   const keyHash = await sha256(idempotencyKey);
   const existing = await env.DB.prepare(
     "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
-    "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid,c.whatsapp " +
+    "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid,c.whatsapp,o.updated_at " +
     "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
   ).bind(keyHash).first<OrderRow>();
 
@@ -173,7 +174,12 @@ export async function createPaidOrder(
     };
   }
 
-  if (order.snap_state === "CREATE_UNKNOWN") {
+  if (order.snap_state === "CREATING" &&
+      Date.now() - Date.parse(order.updated_at) >= 120_000) {
+    await env.DB.prepare(
+      "UPDATE orders SET snap_state='CREATE_UNKNOWN',provider_status='SNAP_CREATE_UNKNOWN',updated_at=? " +
+      "WHERE id=? AND snap_state='CREATING' AND updated_at=?"
+    ).bind(utcNow(), order.id, order.updated_at).run();
     return {
       body: {
         orderId: order.id,
@@ -181,6 +187,19 @@ export async function createPaidOrder(
         amountRupiah: order.amount_rupiah,
         currency: order.currency,
         checkoutState: "UNKNOWN",
+        receiptToken
+      },
+      status: 202
+    };
+  }
+  if (order.snap_state === "CREATE_UNKNOWN" || order.snap_state === "CREATING") {
+    return {
+      body: {
+        orderId: order.id,
+        status: "PENDING",
+        amountRupiah: order.amount_rupiah,
+        currency: order.currency,
+        checkoutState: order.snap_state === "CREATING" ? "PROCESSING" : "UNKNOWN",
         receiptToken
       },
       status: 202
