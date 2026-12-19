@@ -37,7 +37,7 @@ EOF
 cd "$worker_dir"
 npx --yes wrangler@4.173.1 d1 migrations apply "$TEST_D1_DATABASE_NAME" --config "$config" --remote --force
 
-schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events') ORDER BY name;"
+schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events','receipt_tokens') ORDER BY name;"
 schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$schema_sql")"
 node - "$schema_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
@@ -46,7 +46,7 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not verify TEST D1 schema.");
 }
 const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
-const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "request_rate_limit_events", "trial_verifications"].sort();
+const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "receipt_tokens", "reminders", "request_rate_limit_events", "trial_verifications"].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   throw new Error(`TEST D1 schema mismatch. Expected ${expected.join(", ")}; found ${actual.join(", ")}.`);
 }
