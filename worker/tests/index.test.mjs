@@ -53,6 +53,8 @@ test("trial requests enforce at most three sends per rolling hour and supersede 
     assert.equal(responses.filter(response=>response.status===429).length,5);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM trial_verifications").get().n,3);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM email_outbox WHERE event_type='TRIAL_VERIFICATION'").get().n,3);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM hwid_claims").get().n,0);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM trial_verifications WHERE status='PENDING'").get().n,1);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM trial_verifications WHERE status='SUPERSEDED'").get().n,2);
     const rate=db.sqlite.prepare("SELECT rate_key,COUNT(*) AS n FROM request_rate_limit_events GROUP BY rate_key").get();
@@ -172,5 +174,81 @@ test("version paths return byte-identical Worker-generated manifests",async()=>{
     const second=await route(new Request("https://berkahtigaputeri.co.id/version.json"),env);
     assert.equal(first.status,200);assert.equal(second.status,200);
     assert.equal(await first.text(),await second.text());
+  }finally{db.close();}
+});
+
+
+test("orders use fixed COMPLETE prices, reject client amounts, and never issue licences",async()=>{
+  const db=new TestDatabase();
+  try{
+    const env=envFor(db);
+    const cases=[
+      {email:"monthly@example.com",hwid:"8".repeat(64),term:"MONTHLY",amount:99900},
+      {email:"annual@example.com",hwid:"9".repeat(64),term:"ANNUAL",amount:999000}
+    ];
+    for(const item of cases){
+      const response=await route(post("/api/order",{
+        storeName:"Toko Uji",email:item.email,whatsapp:"+6281234567890",
+        hwid:item.hwid,term:item.term
+      }),env);
+      assert.equal(response.status,201);
+      const body=await response.json();
+      assert.equal(body.status,"PENDING");
+      assert.equal(body.amountRupiah,item.amount);
+      assert.equal(body.currency,"IDR");
+      assert.ok(body.orderId);
+    }
+    assert.deepEqual(
+      db.sqlite.prepare("SELECT amount_rupiah FROM orders ORDER BY amount_rupiah").all().map(row=>row.amount_rupiah),
+      [99900,999000]
+    );
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
+    const rejected=await route(post("/api/order",{
+      storeName:"Toko Uji",email:"price@example.com",whatsapp:"+6281234567890",
+      hwid:"a".repeat(64),term:"MONTHLY",amountRupiah:1
+    }),env);
+    assert.equal(rejected.status,400);
+    assert.equal((await rejected.json()).error,"CLIENT_PRICE_REJECTED");
+    const extra=await route(post("/api/order",{
+      storeName:"Toko Uji",email:"extra@example.com",whatsapp:"+6281234567890",
+      hwid:"b".repeat(64),term:"MONTHLY",unexpected:"not-accepted"
+    }),env);
+    assert.equal(extra.status,400);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM orders").get().n,2);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
+  }finally{db.close();}
+});
+
+test("verification code locks a pending generation after five incorrect attempts",async()=>{
+  const db=new TestDatabase();
+  try{
+    const env=envFor(db),hwid="c".repeat(64),email="lock@example.com",now=new Date().toISOString();
+    await seedCustomer(db,"lock-customer",email,hwid);
+    seedPending(db,{id:"lock-pending",customerId:"lock-customer",email,hwid,now});
+    const cryptoModule=await import("../src/crypto.ts");
+    const codeHash=await cryptoModule.hmacHex(pepper,"12345678");
+    db.sqlite.prepare("UPDATE trial_verifications SET code_hmac=? WHERE id='lock-pending'").run(codeHash);
+    for(let attempt=1;attempt<=5;attempt++){
+      const response=await route(post("/api/license/verify",{email,hwid,code:"87654321"}),env);
+      assert.equal(response.status,400);
+      assert.equal((await response.json()).error,"INVALID_CODE");
+      assert.equal(db.sqlite.prepare("SELECT failed_code_attempts n FROM trial_verifications WHERE id='lock-pending'").get().n,attempt);
+    }
+    assert.equal(db.sqlite.prepare("SELECT status FROM trial_verifications WHERE id='lock-pending'").get().status,"LOCKED");
+    const sixth=await route(post("/api/license/verify",{email,hwid,code:"87654321"}),env);
+    assert.equal(sixth.status,400);
+    assert.equal((await sixth.json()).error,"VERIFICATION_EXPIRED");
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM hwid_claims").get().n,0);
+  }finally{db.close();}
+});
+
+test("public licence-generation route does not exist",async()=>{
+  const db=new TestDatabase();
+  try{
+    const response=await route(post("/api/license/generate",{}),envFor(db));
+    assert.equal(response.status,404);
+    assert.equal((await response.json()).error,"NOT_FOUND");
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
   }finally{db.close();}
 });
