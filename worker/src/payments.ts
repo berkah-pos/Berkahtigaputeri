@@ -142,7 +142,7 @@ export async function createPaidOrder(
 
     order = await env.DB.prepare(
       "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
-      "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid " +
+      "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid,c.whatsapp " +
       "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
     ).bind(keyHash).first<OrderRow>();
     if (!order) throw new Error("ORDER_WRITE_FAILED");
