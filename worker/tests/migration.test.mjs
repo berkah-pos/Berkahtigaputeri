@@ -7,8 +7,14 @@ test("initial D1 schema applies with required tables, constraints and foreign ke
  const db=new DatabaseSync(":memory:");
  try {
   db.exec(readFileSync(new URL("../migrations/0001_initial.sql",import.meta.url),"utf8"));
+  db.exec(readFileSync(new URL("../migrations/0002_email_outbox_delivery_metadata.sql",import.meta.url),"utf8"));
   const names=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name);
   for(const name of ["customers","orders","licenses","hwid_claims","trial_verifications","email_outbox","reminders","request_rate_limit_events"]) assert.ok(names.includes(name),name);
+  const outboxColumns=db.prepare("PRAGMA table_info(email_outbox)").all().map(x=>x.name);
+  assert.ok(outboxColumns.includes("trial_verification_id"));
+  assert.ok(outboxColumns.includes("template_variables_json"));
+  const outboxForeignKeys=db.prepare("PRAGMA foreign_key_list(email_outbox)").all();
+  assert.ok(outboxForeignKeys.some(x=>x.table==="trial_verifications"&&x.from==="trial_verification_id"));
   const fk=db.prepare("PRAGMA foreign_key_check").all();
   assert.equal(fk.length,0);
   db.prepare("INSERT INTO customers(id,email,hwid,created_at,updated_at) VALUES(?,?,?,?,?)").run("c1","a@example.com","a".repeat(64),"now","now");
