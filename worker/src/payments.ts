@@ -305,7 +305,8 @@ export async function readOrderStatus(
 export async function processMidtransNotification(
   env: PaymentsEnvironment,
   rawNotification: MidtransNotification,
-  nowEpochMillis = Date.now()
+  nowEpochMillis = Date.now(),
+  expectedPublicKeySha256?: string
 ): Promise<{ status: string; duplicate?: boolean }> {
   const credentials = readMidtransCredentials(env);
   if (!await verifyMidtransNotificationSignature(rawNotification, credentials.signatureSecretKey)) {
@@ -394,15 +395,18 @@ export async function processMidtransNotification(
   ).bind(order.customer_id).first<{ exp: string }>();
   const termDays = order.term === "MONTHLY" ? 30 : 365;
   const dates = calculateNewExpiry(today, termDays as 30 | 365, trial?.exp, paid?.exp);
-  const signed = await signLicense(env, {
-    v: 1,
+  const payload = {
+    v: 1 as const,
     email: order.email,
     hwid: order.hwid,
-    plan: "COMPLETE",
-    modules: ["COMPLETE"],
+    plan: "COMPLETE" as const,
+    modules: ["COMPLETE"] as ["COMPLETE"],
     issued: dates.issued,
     exp: dates.exp
-  });
+  };
+  const signed = expectedPublicKeySha256
+    ? await signLicense(env, payload, expectedPublicKeySha256)
+    : await signLicense(env, payload);
   const outboxKey = "PAID_LICENSE:" + order.id;
   const envelope = await encryptEnvelope(
     env.EMAIL_OUTBOX_ENCRYPTION_KEY,
