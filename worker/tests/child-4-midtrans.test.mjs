@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   amountForTerm,
   classifyMidtransStatus,
@@ -111,7 +111,7 @@ test("webhook signature uses SHA-512 and rejects modified fields", async () => {
     status_code: "200",
     gross_amount: "99900.00"
   };
-  const signature = createHmac("sha512", "")
+  const signature = createHash("sha512")
     .update(notification.order_id + notification.status_code + notification.gross_amount + secret)
     .digest("hex");
   const signed = { ...notification, signature_key: signature };
