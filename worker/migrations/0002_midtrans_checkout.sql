@@ -9,7 +9,9 @@ ALTER TABLE orders ADD COLUMN snap_token TEXT;
 ALTER TABLE orders ADD COLUMN snap_redirect_url TEXT;
 ALTER TABLE orders ADD COLUMN snap_state TEXT NOT NULL DEFAULT 'NOT_CREATED'
   CHECK (snap_state IN ('NOT_CREATED','CREATING','READY','CREATE_FAILED','CREATE_UNKNOWN'));
-ALTER TABLE orders ADD COLUMN request_idempotency_key_hash TEXT;
+ALTER TABLE orders ADD COLUMN request_idempotency_key_hash TEXT
+  CHECK (request_idempotency_key_hash IS NULL OR
+    (length(request_idempotency_key_hash)=64 AND request_idempotency_key_hash NOT GLOB '*[^0-9a-f]*'));
 
 CREATE UNIQUE INDEX idx_orders_request_idempotency
   ON orders(request_idempotency_key_hash)
