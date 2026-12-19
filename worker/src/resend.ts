@@ -122,7 +122,9 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
     "<p><strong>Aktif sampai: " + escapeHtml(through) + "</strong></p>",
     "<p>Impor file .btplic terlampir melalui menu Aktivasi Lisensi di aplikasi BERKAH POS.</p>",
     '<p><a href="' + escapeHtml(link) + '">Perpanjang / beli lisensi</a></p>',
+    '<p><a href="' + SITE_ORIGIN + '/aktivasi">Panduan aktivasi dan bantuan</a></p>',
     "<p>Data penjualan, produk, dan stok tetap tersimpan lokal di perangkat Anda.</p>",
+    "<p>Ketentuan pengembalian dana tujuh hari berlaku hanya bila aplikasi tidak dapat berjalan di ponsel Anda, sesuai kebijakan yang dipublikasikan.</p>",
     "<p>Tanggal lisensi menggunakan batas hari UTC; di WIB pergantian tanggal UTC terjadi pukul 07.00.</p>"
   ].join("");
   return {
@@ -131,6 +133,8 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
     text: title + "\n" + intro + "\n" + term + "\nAktif sampai: " + through +
       "\nImpor file .btplic terlampir melalui menu Aktivasi Lisensi." +
       "\nPerpanjang: " + link +
+      "\nPanduan aktivasi: " + SITE_ORIGIN + "/aktivasi" +
+      "\nPengembalian dana tujuh hari hanya untuk kondisi aplikasi tidak dapat berjalan, sesuai kebijakan." +
       "\nData POS tetap tersimpan lokal di perangkat. Tanggal menggunakan batas UTC (07.00 WIB).",
     attachments: [attachment]
   };
@@ -142,8 +146,11 @@ export function renderOutboxEmail(message: MailMessage): RenderedEmail {
       return renderTrialVerification(message.payload);
     case "TRIAL_WELCOME":
     case "PAID_LICENSE":
-    case "LICENSE_RESEND":
+    case "LICENSE_RESEND": {
+      const licence = decodeLicence(message.payload.license);
+      if (licence.email !== message.to) throw new Error("OUTBOX_RECIPIENT_MISMATCH");
       return renderLicenceEmail(message.eventType, message.payload);
+    }
     default:
       throw new Error("OUTBOX_EVENT_UNSUPPORTED");
   }
