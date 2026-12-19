@@ -4,6 +4,7 @@ import { createResendMailSender } from "./resend.ts";
 interface QueryStatement {
   bind(...values: unknown[]): QueryStatement;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
 }
 interface DispatchDatabase {
   prepare(sql: string): QueryStatement;
@@ -29,6 +30,15 @@ export async function dispatchPendingOutbox(
   ).bind(Math.max(1, Math.min(25, Math.trunc(limit)))).all<OutboxRow>();
   const sender = createResendMailSender(env, fetcher);
   for (const row of rows.results) {
-    await deliverOutboxEvent(env, row, sender);
+    const result = await deliverOutboxEvent(env, row, sender);
+    if (row.event_type === "TRIAL_VERIFICATION" && result !== "BUSY") {
+      const parts = row.idempotency_key.split(":");
+      const pendingId = parts.length === 3 ? parts[1] : "";
+      if (pendingId) {
+        await env.DB.prepare(
+          "UPDATE trial_verifications SET delivery_state=? WHERE id=?"
+        ).bind(result, pendingId).run();
+      }
+    }
   }
 }
