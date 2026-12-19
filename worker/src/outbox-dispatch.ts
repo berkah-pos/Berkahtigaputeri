@@ -1,0 +1,34 @@
+import { deliverOutboxEvent, type OutboxRow } from "./outbox.ts";
+import { createResendMailSender } from "./resend.ts";
+
+interface QueryStatement {
+  bind(...values: unknown[]): QueryStatement;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+}
+interface DispatchDatabase {
+  prepare(sql: string): QueryStatement;
+}
+export interface DispatchEnvironment {
+  DB: DispatchDatabase;
+  EMAIL_OUTBOX_ENCRYPTION_KEY?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_ADDRESS?: string;
+}
+
+export async function dispatchPendingOutbox(
+  env: DispatchEnvironment,
+  limit = 10,
+  fetcher: typeof fetch = fetch
+): Promise<void> {
+  if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY || !env.RESEND_API_KEY || !env.RESEND_FROM_ADDRESS) return;
+  const rows = await env.DB.prepare(
+    "SELECT id,idempotency_key,event_type,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,status,attempt_count " +
+    "FROM email_outbox WHERE status IN ('PENDING','FAILED') " +
+    "AND event_type IN ('TRIAL_VERIFICATION','TRIAL_WELCOME','PAID_LICENSE','LICENSE_RESEND') " +
+    "ORDER BY created_at ASC LIMIT ?"
+  ).bind(Math.max(1, Math.min(25, Math.trunc(limit)))).all<OutboxRow>();
+  const sender = createResendMailSender(env, fetcher);
+  for (const row of rows.results) {
+    await deliverOutboxEvent(env, row, sender);
+  }
+}
