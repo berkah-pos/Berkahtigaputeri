@@ -59,6 +59,7 @@ interface OrderRow {
   store_name: string;
   email: string;
   hwid: string;
+  whatsapp: string;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -103,7 +104,7 @@ export async function createPaidOrder(
   const keyHash = await sha256(idempotencyKey);
   const existing = await env.DB.prepare(
     "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
-    "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid " +
+    "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid,c.whatsapp " +
     "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
   ).bind(keyHash).first<OrderRow>();
 
@@ -111,7 +112,8 @@ export async function createPaidOrder(
     existing.term !== input.term ||
     existing.store_name !== input.storeName.trim() ||
     existing.email !== input.email ||
-    existing.hwid !== input.hwid
+    existing.hwid !== input.hwid ||
+    existing.whatsapp !== input.whatsapp
   )) {
     return {
       body: { error: "IDEMPOTENCY_KEY_REUSED", message: "Kunci idempotensi sudah digunakan untuk data pesanan yang berbeda." },
@@ -446,14 +448,3 @@ export async function processMidtransNotification(
   return { status: "PAID" };
 }
 
-export async function createOrderReceipt(
-  env: PaymentsEnvironment,
-  orderId: string,
-  token: string,
-  now = utcNow()
-): Promise<void> {
-  await env.DB.prepare(
-    "INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)"
-  ).bind(base64Url(randomBytes(18)), orderId, await sha256(token), now,
-    new Date(Date.parse(now) + 24 * 60 * 60 * 1000).toISOString()).run();
-}
