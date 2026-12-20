@@ -62,6 +62,25 @@ cd "$worker_dir"
 # Preserve schema and d1_migrations history under Wrangler's ordered migration system.
 npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --force
 
+legacy_table_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name='hwid_claims';")"
+if node - "$legacy_table_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not inspect legacy HWID claim table.");
+}
+process.exit(sets.flatMap((set) => set.results).some((row) => row.name === "hwid_claims") ? 0 : 1);
+NODE
+then
+  legacy_claims_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "SELECT hwid,customer_id,claim_type,created_at FROM hwid_claims ORDER BY created_at,hwid;")"
+  legacy_claim_sql="$restore_dir/finalize-legacy-hwid-claims.sql"
+  node "$script_dir/finalize-child3-legacy-hwid-claims.mjs" "$legacy_claims_json" > "$legacy_claim_sql"
+  if [[ -s "$legacy_claim_sql" ]]; then
+    npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --yes --file "$legacy_claim_sql"
+  fi
+  npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --command "DROP TABLE hwid_claims;"
+fi
+
 schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'d1_migrations' ORDER BY name;")"
 node - "$schema_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
