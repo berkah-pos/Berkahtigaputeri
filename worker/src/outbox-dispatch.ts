@@ -23,7 +23,7 @@ export async function dispatchPendingOutbox(
 ): Promise<void> {
   if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY || !env.RESEND_API_KEY || !env.RESEND_FROM_ADDRESS) return;
   const rows = await env.DB.prepare(
-    "SELECT id,idempotency_key,event_type,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,status,attempt_count " +
+    "SELECT id,idempotency_key,event_type,trial_verification_id,template_variables_json,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,status,safe_error_code,attempt_count " +
     "FROM email_outbox WHERE status IN ('PENDING','FAILED') " +
     "AND event_type IN ('TRIAL_VERIFICATION','TRIAL_WELCOME','PAID_LICENSE','LICENSE_RESEND') " +
     "AND (event_type<>'TRIAL_VERIFICATION' OR EXISTS (" +
