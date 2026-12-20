@@ -671,7 +671,7 @@ export async function adminHwidReset(request: Request, env: AdminEnvironment): P
     batch.push(env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,event_type,target_type,target_id_hash,subject_hash,metadata_json,ip_mask,created_at) " +
       "VALUES(?,'SYSTEM','TRIAL_HWID_CLAIM','HWID',?,?,?,?,?) ON CONFLICT DO NOTHING"
-    ).bind(base64Url(randomBytes(18)), newHash, await sha256(row.id), JSON.stringify({ source: "ADMIN_HWID_RESET" }), maskedIp(request), now));
+    ).bind(base64Url(randomBytes(18)), await sha256(row.id), newHash, JSON.stringify({ source: "ADMIN_HWID_RESET" }), maskedIp(request), now));
   }
   await env.DB.batch(batch);
   await queueAlert(env, "ADMIN_HWID_RESET", "ADMIN", { hwid_hash: oldHash }, { hwid_hash: newHash, reason: body.reason.trim() }, maskedIp(request), await sha256(row.id + now));
