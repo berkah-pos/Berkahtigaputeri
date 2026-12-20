@@ -69,6 +69,7 @@ jobs:
           TEST_D1_DATABASE_NAME: berkah-pos-licensing-test
           TEST_D1_DATABASE_ID: c482177c-fcbf-4082-abcc-f8e868a4347b
           PRODUCTION_D1_DATABASE_ID: bb2eb170-a0e0-4efa-b29f-3b1ed61f029c
+          CONFIRM_TEST_D1_MIGRATION: APPLY_TEST_MIGRATION
         run: bash ./worker/scripts/migrate-test-d1.sh
 
       - name: Record scope
