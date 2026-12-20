@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { createHwidV2 } from "../src/hwid.ts";
 import { normalizeEmail } from "../src/validation.ts";
 import {
@@ -105,6 +106,5 @@ test("date-only UTC, exclusive exp, grace boundary and active-through match shar
 });
 
 function requireFingerprint(publicSpkiBase64) {
-  const { createHash } = require("node:crypto");
   return createHash("sha256").update(Buffer.from(publicSpkiBase64, "base64")).digest("hex");
 }
