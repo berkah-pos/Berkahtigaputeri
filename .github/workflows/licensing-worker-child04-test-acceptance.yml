@@ -1,0 +1,250 @@
+name: Licensing Worker Child 04 TEST acceptance
+
+on:
+  push:
+    branches:
+      - child-04/midtrans-authoritative-webhook-p0-20261221
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licensing-child-04-test-acceptance
+  cancel-in-progress: false
+
+jobs:
+  test-acceptance:
+    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/child-04/midtrans-authoritative-webhook-p0-20261221'
+    name: Read-only TEST D1 preflight and local Worker runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: licensing-d1-test-migration
+      deployment: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      TEST_D1_DATABASE_NAME: berkah-pos-licensing-test
+      TEST_D1_DATABASE_ID: c482177c-fcbf-4082-abcc-f8e868a4347b
+      PRODUCTION_D1_DATABASE_ID: bb2eb170-a0e0-4efa-b29f-3b1ed61f029c
+      QRIS_D1_DATABASE_ID: 3ec94ad0-ed54-413c-82a8-3bc274e68b81
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Checkout isolated Child 04 branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: child-04/midtrans-authoritative-webhook-p0-20261221
+          persist-credentials: false
+
+      - name: Validate TEST-only credentials and pinned configuration
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test "$CLOUDFLARE_ACCOUNT_ID" = "151c6548f787c6ccb240876d2a747140"
+          test "$TEST_D1_DATABASE_NAME" = "berkah-pos-licensing-test"
+          test "$TEST_D1_DATABASE_ID" = "c482177c-fcbf-4082-abcc-f8e868a4347b"
+          test "$TEST_D1_DATABASE_ID" != "$PRODUCTION_D1_DATABASE_ID"
+          test "$TEST_D1_DATABASE_ID" != "$QRIS_D1_DATABASE_ID"
+          node --version
+          npx --yes wrangler@4.173.1 --version
+
+      - name: Read-only TEST D1 schema, migration, foreign-key, and config preflight
+        run: |
+          set -euo pipefail
+          schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name;"
+          schema_json="$(node worker/scripts/d1-rest-test.mjs --sql "$schema_sql")"
+          node - "$schema_json" <<'NODE'
+          const payload = JSON.parse(process.argv[2]);
+          if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("TEST schema SELECT failed.");
+          const actual = payload.result.flatMap(x => x.results ?? []).map(x => x.name).sort();
+          const expected = [
+            "admin_auth","admin_sessions","audit_log","clock_recovery_tokens",
+            "customers","email_outbox","licence_config","licenses","orders",
+            "reminders_log","verification_tokens","webhook_events"
+          ].sort();
+          if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            throw new Error("TEST D1 is not exactly the Child 3 12-table schema: " + actual.join(","));
+          }
+          console.log("PASS: exactly 12 TEST application tables.");
+          NODE
+
+          migration_sql="SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;"
+          migration_json="$(node worker/scripts/d1-rest-test.mjs --sql "$migration_sql")"
+          node - "$migration_json" <<'NODE'
+          const payload = JSON.parse(process.argv[2]);
+          if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Migration history SELECT failed.");
+          const names = new Set(payload.result.flatMap(x => x.results ?? []).map(x => x.name));
+          for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql"]) {
+            if (!names.has(name)) throw new Error("Missing TEST D1 migration: " + name);
+          }
+          console.log("PASS: TEST D1 migrations 0001 through 0004.");
+          NODE
+
+          fk_json="$(node worker/scripts/d1-rest-test.mjs --sql "PRAGMA foreign_key_check;")"
+          node - "$fk_json" <<'NODE'
+          const payload = JSON.parse(process.argv[2]);
+          if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Foreign-key preflight failed.");
+          const violations = payload.result.flatMap(x => x.results ?? []);
+          if (violations.length) throw new Error("TEST D1 foreign-key violations: " + JSON.stringify(violations));
+          console.log("PASS: TEST D1 has zero foreign-key violations.");
+          NODE
+
+          legacy_json="$(node worker/scripts/d1-rest-test.mjs --sql "SELECT name FROM sqlite_schema WHERE type='table' AND name='hwid_claims';")"
+          node - "$legacy_json" <<'NODE'
+          const payload = JSON.parse(process.argv[2]);
+          if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Legacy-table preflight failed.");
+          if (payload.result.flatMap(x => x.results ?? []).length) throw new Error("Legacy hwid_claims table remains.");
+          console.log("PASS: legacy hwid_claims table is absent.");
+          NODE
+
+          config_sql="SELECT trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days,price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled,updated_at FROM licence_config WHERE id=1;"
+          remote_config_json="$(node worker/scripts/d1-rest-test.mjs --sql "$config_sql")"
+          node - "$RUNNER_TEMP/test-d1-config-snapshot.sql" "$remote_config_json" <<'NODE'
+          const fs = require("node:fs");
+          const payload = JSON.parse(process.argv[3]);
+          if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not read TEST licence_config.");
+          const rows = payload.result.flatMap(x => x.results ?? []);
+          if (rows.length !== 1) throw new Error("Expected exactly one TEST licence_config row.");
+          const row = rows[0];
+          for (const [key,min,max] of [
+            ["trial_days",1,30],["monthly_days",7,90],["annual_days",300,400],
+            ["grace_days",0,14],["price_monthly",1,100000000],["price_annual",1,100000000],
+            ["hwid_reset_cooldown_days",1,365],["verification_expiry_minutes",5,1440]
+          ]) {
+            if (!Number.isSafeInteger(row[key]) || row[key] < min || row[key] > max) throw new Error("Invalid TEST config value: " + key);
+          }
+          if (row.trial_enabled !== 0 && row.trial_enabled !== 1) throw new Error("Invalid trial_enabled value.");
+          for (const key of ["reminder_paid_days","reminder_trial_days"]) {
+            const values = JSON.parse(row[key]);
+            if (!Array.isArray(values) || !values.every(x => Number.isSafeInteger(x) && x >= 0 && x <= 400) || new Set(values).size !== values.length) {
+              throw new Error("Invalid reminder config: " + key);
+            }
+          }
+          if (typeof row.updated_at !== "string" || !row.updated_at) throw new Error("Missing config updated_at.");
+          const q = x => "'" + String(x).replaceAll("'","''") + "'";
+          const sql = [
+            "CREATE TABLE licence_config (",
+            "id INTEGER PRIMARY KEY CHECK(id=1),",
+            "trial_days INTEGER NOT NULL, monthly_days INTEGER NOT NULL,",
+            "annual_days INTEGER NOT NULL, grace_days INTEGER NOT NULL,",
+            "reminder_paid_days TEXT NOT NULL, reminder_trial_days TEXT NOT NULL,",
+            "price_monthly INTEGER NOT NULL, price_annual INTEGER NOT NULL,",
+            "hwid_reset_cooldown_days INTEGER NOT NULL, verification_expiry_minutes INTEGER NOT NULL,",
+            "trial_enabled INTEGER NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT",
+            ");",
+            "INSERT INTO licence_config (id,trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days,price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled,updated_at,updated_by) VALUES (" +
+              [1,row.trial_days,row.monthly_days,row.annual_days,row.grace_days,q(row.reminder_paid_days),q(row.reminder_trial_days),row.price_monthly,row.price_annual,row.hwid_reset_cooldown_days,row.verification_expiry_minutes,row.trial_enabled,q(row.updated_at),"NULL"].join(",") +
+              ");"
+          ].join("\n");
+          fs.writeFileSync(process.argv[2], sql + "\n", {mode:0o600});
+          console.log("PASS: one validated TEST config row read; only operational config fields were retrieved.");
+          NODE
+
+      - name: Run PR Worker locally against the TEST config snapshot
+        run: |
+          set -euo pipefail
+          worker_dir="$GITHUB_WORKSPACE/worker"
+          config="$worker_dir/.wrangler-child04-test-acceptance-$GITHUB_RUN_ID.toml"
+          snapshot="$RUNNER_TEMP/test-d1-config-snapshot.sql"
+          log="$RUNNER_TEMP/child04-test-worker.log"
+          health="$RUNNER_TEMP/child04-test-health.json"
+          public_config="$RUNNER_TEMP/child04-test-config.json"
+          cat > "$config" <<EOF
+          name = "berkah-pos-child04-test-acceptance"
+          main = "src/index.ts"
+          compatibility_date = "2026-12-17"
+          workers_dev = false
+
+          [vars]
+          WORKER_VERSION = "child04-test-acceptance"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$TEST_D1_DATABASE_NAME"
+          database_id = "$TEST_D1_DATABASE_ID"
+          remote = false
+          EOF
+
+          python3 - "$config" <<'PY'
+          from pathlib import Path
+          import sys, tomllib
+          data = tomllib.loads(Path(sys.argv[1]).read_text())
+          if data.get("d1_databases") != [{
+              "binding":"DB",
+              "database_name":"berkah-pos-licensing-test",
+              "database_id":"c482177c-fcbf-4082-abcc-f8e868a4347b",
+              "remote":False
+          }]:
+              raise SystemExit("Local D1 config is not pinned to TEST identity.")
+          if data.get("routes") or data.get("workers_dev") is not False:
+              raise SystemExit("Public Worker route/dev endpoint is forbidden.")
+          print("PASS: local Worker uses TEST-named local D1 only; no public routes.")
+          PY
+
+          npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --local --config "$config" --file "$snapshot"
+
+          server_pid=""
+          cleanup() {
+            if [[ -n "$server_pid" ]]; then
+              kill "$server_pid" 2>/dev/null || true
+              wait "$server_pid" 2>/dev/null || true
+            fi
+            rm -f "$config" "$snapshot"
+          }
+          trap cleanup EXIT INT TERM
+
+          npx --yes wrangler@4.173.1 dev --local --config "$config" --ip 127.0.0.1 --port 8792 --log-level info > "$log" 2>&1 &
+          server_pid=$!
+          ready=0
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat "$log"
+              echo "Local TEST Worker exited before ready." >&2
+              exit 1
+            fi
+            status="$(curl --connect-timeout 1 --max-time 2 --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8792/api/health || true)"
+            if [[ "$status" != "000" && -n "$status" ]]; then ready=1; break; fi
+            sleep 2
+          done
+          if [[ "$ready" -ne 1 ]]; then cat "$log"; echo "Local TEST Worker did not become ready." >&2; exit 1; fi
+
+          curl --fail --silent --show-error --max-time 20 http://127.0.0.1:8792/api/health --output "$health"
+          curl --fail --silent --show-error --max-time 20 http://127.0.0.1:8792/api/config --output "$public_config"
+          node - "$health" "$public_config" <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync(process.argv[2]));
+          const c = JSON.parse(fs.readFileSync(process.argv[3]));
+          if (h.ok !== true || h.data?.status !== "OK" || h.data?.database !== "OK" || h.data?.configuration !== "OK") throw new Error("TEST /api/health failed.");
+          if (h.data.worker_version !== "child04-test-acceptance") throw new Error("Worker version marker mismatch.");
+          if (c.ok !== true || c.data?.config_source !== "D1") throw new Error("TEST /api/config is not reading local D1 snapshot.");
+          if (!Number.isFinite(Date.parse(c.data.server_time_utc)) || !c.data.server_time_utc.endsWith("Z")) throw new Error("Invalid authoritative UTC server_time_utc.");
+          for (const [key,min,max] of [["trial_days",1,30],["monthly_days",7,90],["annual_days",300,400],["grace_days",0,14],["price_monthly",1,100000000],["price_annual",1,100000000]]) {
+            if (!Number.isSafeInteger(c.data[key]) || c.data[key] < min || c.data[key] > max) throw new Error("Invalid Worker config field: " + key);
+          }
+          if (typeof c.data.trial_enabled !== "boolean") throw new Error("Invalid trial_enabled response.");
+          console.log("PASS: GET /api/health");
+          console.log("PASS: GET /api/config");
+          console.log("PASS: validated TEST D1 config snapshot and server_time_utc.");
+          console.log("PASS: local Worker used only GET health/config; no webhook/payment/email calls.");
+          NODE
+
+          echo "PASS: remote TEST D1 was accessed using read-only SELECT/PRAGMA only."
+          echo "PASS: local Worker ran from this Child 04 branch on Linux workerd."
+          echo "PASS: no remote D1 writes, Worker deployments, public routes, real Midtrans requests, Resend requests, or secret changes."
+
+      - name: Record isolated acceptance scope
+        if: success()
+        run: |
+          {
+            echo "## Child 04 isolated TEST acceptance"
+            echo "- Remote TEST D1: read-only schema, migration, foreign-key, legacy-table and config queries."
+            echo "- Worker source: Child 04 PR branch."
+            echo "- Runtime: local Linux workerd using a sanitized TEST config snapshot in a temporary local D1."
+            echo "- Runtime routes: GET /api/health and GET /api/config only."
+            echo "- Worker deployment/public routes: none."
+            echo "- Remote D1 writes: none."
+            echo "- Midtrans/Resend requests: none."
+            echo "- Production D1 and QRIS D1: not accessed."
+            echo "- Secrets/configuration: not modified."
+          } >> "$GITHUB_STEP_SUMMARY"
