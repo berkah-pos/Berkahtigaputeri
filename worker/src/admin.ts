@@ -225,7 +225,7 @@ async function appendAudit(
     targetHash, JSON.stringify(metadata), ipMask, now
   ).run();
 }
-async function queueAlert(
+export async function queueAlert(
   env: AdminEnvironment,
   eventType: string,
   actor: string,
