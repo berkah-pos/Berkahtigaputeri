@@ -60,6 +60,10 @@ export async function persistTrialIssuance(
       "WHERE id=? AND status='PENDING' AND expires_at>? AND token_expires_at>?"
     ).bind(now, ids.licenseId, pending.id, now, now),
     env.DB.prepare(
+      "UPDATE customers SET email_verified_at=? WHERE id=? AND EXISTS(" +
+      "SELECT 1 FROM verification_tokens WHERE id=? AND status='CONSUMED' AND consumption_id=?)"
+    ).bind(now, pending.customer_id, pending.id, ids.licenseId),
+    env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,actor_id_hash,event_type,target_type,target_id_hash,subject_hash,metadata_json,created_at) " +
       "SELECT ?,'SYSTEM',?,'TRIAL_HWID_CLAIM','VERIFICATION',?,?,?,? " +
       "WHERE EXISTS(SELECT 1 FROM verification_tokens WHERE id=? AND status='CONSUMED' AND consumption_id=?) " +
