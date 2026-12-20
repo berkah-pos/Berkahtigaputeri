@@ -157,6 +157,8 @@ test("manual TEST backup workflow is isolated, age-encrypted, and never exports 
   assert.doesNotMatch(workflow, /D1_DATABASE_NAME: berkah-pos-licensing-prod/);
   assert.match(workflow, /d1 export "\$TEST_D1_DATABASE_NAME"/);
   assert.ok(workflow.includes("--remote --skip-confirmation --no-schema"));
+  assert.ok(workflow.includes("AS customers, (SELECT COUNT(*) FROM orders) AS orders"));
+  assert.doesNotMatch(workflow, /count_sql=.*UNION ALL/);
   assert.doesNotMatch(workflow, /d1 export "\$D1_DATABASE_NAME"/);
   assert.doesNotMatch(workflow, /age --decrypt/);
   assert.doesNotMatch(workflow, /R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
@@ -169,6 +171,8 @@ test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row 
   assert.match(restore, /manifest\.encrypted_sha256/);
   assert.match(restore, /Restored row count mismatch/);
   assert.match(restore, /All 12 restored TEST table counts match/);
+  assert.ok(restore.includes("AS customers, (SELECT COUNT(*) FROM orders) AS orders"));
+  assert.doesNotMatch(restore, /count_sql=.*UNION ALL/);
   assert.match(restore, /EXPECTED_PRODUCTION_D1_ID/);
   assert.match(restore, /EXPECTED_QRIS_D1_ID/);
   assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
