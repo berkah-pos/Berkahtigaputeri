@@ -156,7 +156,9 @@ test("TEST D1 REST restore SQL allows only one defer-FK PRAGMA and allowlisted I
   assert.throws(() => validateRestoreSql("PRAGMA foreign_keys = OFF; DELETE FROM customers;"), /other than INSERT or DELETE/);
   assert.throws(() => validateRestoreSql("PRAGMA defer_foreign_keys = OFF; DELETE FROM customers;"), /other than INSERT or DELETE/);
   assert.throws(() => validateRestoreSql("PRAGMA defer_foreign_keys = ON; PRAGMA defer_foreign_keys = TRUE; DELETE FROM customers;"), /duplicate defer_foreign_keys/);
-});test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
+});
+
+test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
   const helper = read("../scripts/d1-rest-test.mjs");
   assert.match(helper, /EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140"/);
   assert.match(helper, /EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
