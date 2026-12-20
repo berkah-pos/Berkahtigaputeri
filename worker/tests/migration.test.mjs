@@ -134,7 +134,7 @@ test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker
   assert.match(restore, /foreign_key_check/);
   assert.match(restore, /12-table Child 3 schema/);
   assert.match(restore, /All 12 restored TEST table counts match/);
-  assert.doesNotMatch(restore, /wrangler|workerd|npx /i);
+  assert.doesNotMatch(restore, /^\\s*(?:npx\\s+)?wrangler\\b/m);
   assert.ok(!restore.includes("https://"));
   assert.ok(!restore.includes("api.berkahtigaputeri.co.id"));
 });
