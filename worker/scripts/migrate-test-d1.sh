@@ -37,7 +37,7 @@ EOF
 cd "$worker_dir"
 npx --yes wrangler@4.173.1 d1 migrations apply "$TEST_D1_DATABASE_NAME" --config "$config" --remote --force
 
-schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events') ORDER BY name;"
+schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events','receipt_tokens') ORDER BY name;"
 schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$schema_sql")"
 node - "$schema_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
@@ -46,11 +46,11 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not verify TEST D1 schema.");
 }
 const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
-const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "request_rate_limit_events", "trial_verifications"].sort();
+const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "receipt_tokens", "request_rate_limit_events", "trial_verifications"].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   throw new Error(`TEST D1 schema mismatch. Expected ${expected.join(", ")}; found ${actual.join(", ")}.`);
 }
-console.log("TEST D1 schema verified: all eight licensing tables exist.");
+console.log("TEST D1 schema verified: all nine licensing tables exist.");
 NODE
 
 outbox_columns_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA table_info(email_outbox);")"
@@ -84,7 +84,7 @@ if (violations.length !== 0) throw new Error(`TEST D1 has ${violations.length} f
 console.log("TEST D1 foreign-key check passed: zero violations.");
 NODE
 
-migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql') ORDER BY name;")"
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql') ORDER BY name;")"
 node - "$migration_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -92,10 +92,10 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not verify TEST D1 migration history.");
 }
 const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
-for (const name of ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql"]) {
+for (const name of ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql", "0003_midtrans_checkout.sql"]) {
   if (!actual.has(name)) throw new Error("TEST D1 migration history is missing " + name + ".");
 }
-console.log("TEST D1 migration history verified: both Child 3 migrations are recorded.");
+console.log("TEST D1 migration history verified: Child 1, Child 3 and Child 4 migrations are recorded.");
 NODE
 
 echo "TEST-only D1 migration and schema verification completed."
