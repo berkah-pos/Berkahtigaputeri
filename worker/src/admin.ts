@@ -488,10 +488,11 @@ async function adminLogin(request: Request, env: AdminEnvironment, now: string):
       typeof row.totp_secret_encrypted !== "string" || typeof row.totp_secret_nonce !== "string") {
     return error("UNAUTHORIZED", "Kredensial admin tidak valid.", 401);
   }
-  if (typeof row.locked_until === "string" && row.locked_until > now) {
-    return error("RATE_LIMITED", "Login terkunci sementara. Coba lagi setelah 15 menit.", 429);
-  }
   const ipHash = await sha256("ADMIN_LOGIN|" + ipAddress(request));
+  if (row.locked_ip_hash === ipHash &&
+      typeof row.locked_until === "string" && row.locked_until > now) {
+    return error("RATE_LIMITED", "Login dari alamat ini terkunci selama 15 menit.", 429);
+  }
   const cutoff = new Date(Date.parse(now) - 15 * 60 * 1000).toISOString();
   const failures = await env.DB.prepare(
     "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_LOGIN_FAILED' AND rate_key_hash=? AND created_at>?"
@@ -513,13 +514,14 @@ async function adminLogin(request: Request, env: AdminEnvironment, now: string):
   }
   if (!passwordOk || !totpOk) {
     const identity = await requestAuditIdentity(request);
-    const total = (row.failed_login_count as number ?? 0) + 1;
+    const total = (failures?.count ?? 0) + 1;
     const locked = total >= 5 ? new Date(Date.parse(now) + 15 * 60 * 1000).toISOString() : null;
     await env.DB.batch([
       env.DB.prepare(
-        "UPDATE admin_auth SET failed_login_count=?,failed_login_window_started_at=COALESCE(failed_login_window_started_at,?)," +
+        "UPDATE admin_auth SET failed_login_count=?,failed_login_window_started_at=CASE WHEN ?>=5 THEN ? ELSE failed_login_window_started_at END," +
+        "locked_ip_hash=CASE WHEN ?>=5 THEN ? ELSE locked_ip_hash END," +
         "locked_until=CASE WHEN ?>=5 THEN ? ELSE locked_until END,updated_at=? WHERE id=1 AND status='ACTIVE'"
-      ).bind(total, now, total, locked, now),
+      ).bind(total, total, now, total, ipHash, total, locked, now),
       env.DB.prepare(
         "INSERT INTO audit_log(id,actor_type,action,ip_mask,user_agent_hash,rate_key_hash,created_at) " +
         "VALUES(?,'ADMIN','ADMIN_LOGIN_FAILED',?,?,?,?)"
@@ -543,8 +545,10 @@ async function adminLogin(request: Request, env: AdminEnvironment, now: string):
       "INSERT INTO admin_sessions(id,token_hash,csrf_hash,created_at,expires_at,last_seen_at,ip_mask,user_agent_hash) VALUES(?,?,?,?,?,?,?,?)"
     ).bind(sessionId, hashes[0], hashes[1], now, expires.toISOString(), now, identity.ipMask, identity.userAgentHash),
     env.DB.prepare(
-      "UPDATE admin_auth SET failed_login_count=0,failed_login_window_started_at=NULL,locked_until=NULL,updated_at=? WHERE id=1"
-    ).bind(now),
+      "UPDATE admin_auth SET failed_login_count=0,failed_login_window_started_at=NULL," +
+      "locked_until=CASE WHEN locked_ip_hash=? THEN NULL ELSE locked_until END," +
+      "locked_ip_hash=CASE WHEN locked_ip_hash=? THEN NULL ELSE locked_ip_hash END,updated_at=? WHERE id=1"
+    ).bind(ipHash, ipHash, now),
     env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,ip_mask,user_agent_hash,created_at) VALUES(?,'ADMIN',?,'ADMIN_LOGIN','ADMIN','1',?,?,?)"
     ).bind(base64Url(randomBytes(18)), sessionId, identity.ipMask, identity.userAgentHash, now)
