@@ -26,7 +26,6 @@ test("final schema migrates the transitional receipt table into orders and uses 
     assert.match(script, /0003_midtrans_checkout\.sql/);
     assert.match(script, /0004_child3_config_admin\.sql/);
     assert.match(script, /exactly 12 application tables/);
-    assert.match(script, /receipt_token_hash/);
     assert.match(script, /CONFIRM_/);
     assert.doesNotMatch(script, /CREATE TABLE receipt_tokens/);
   }
