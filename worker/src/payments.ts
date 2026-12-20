@@ -178,7 +178,7 @@ export async function createPaidOrder(
     "INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at," +
     "idempotency_key,price_snapshot,term_days_snapshot,grace_days_snapshot,payment_state,merchant_order_id," +
     "receipt_token_hash,receipt_token_expires_at,config_snapshot_json,snap_state) " +
-    "VALUES(?,?,?,?,'IDR','PENDING',?,?,?,?,?,?, 'PENDING',?,?,?,?,?,'NOT_CREATED')"
+    "VALUES(?,?,?,?,'IDR','PENDING',?,?,?,?,?,?,'PENDING',?,?,?,?,'NOT_CREATED')"
   ).bind(
     id, customer.id, input.term, amountLegacy, now, now, keyHash, price, termDays, config.grace_days,
     merchantOrderId, receiptHash, receiptExpires, configSnapshot
