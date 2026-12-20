@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+import { readFile } from "node:fs/promises";
+
+const EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140";
+const EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b";
+const ALLOWED_TABLES = new Set([
+  "admin_auth",
+  "admin_sessions",
+  "audit_log",
+  "clock_recovery_tokens",
+  "customers",
+  "email_outbox",
+  "licence_config",
+  "licenses",
+  "orders",
+  "reminders_log",
+  "verification_tokens",
+  "webhook_events",
+]);
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+function splitSqlStatements(sql) {
+  const statements = [];
+  let current = "";
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    const next = sql[i + 1];
+
+    if (lineComment) {
+      if (ch === "\n") {
+        lineComment = false;
+        current += "\n";
+      }
+      continue;
+    }
+    if (blockComment) {
+      if (ch === "*" && next === "/") {
+        blockComment = false;
+        i += 1;
+        current += " ";
+      }
+      continue;
+    }
+    if (quote) {
+      current += ch;
+      if (quote === "]" && ch === "]") {
+        quote = null;
+      } else if (ch === quote) {
+        if (next === quote && quote !== "]") {
+          current += next;
+          i += 1;
+        } else {
+          quote = null;
+        }
+      }
+      continue;
+    }
+    if (ch === "-" && next === "-") {
+      lineComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      blockComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === "[") {
+      quote = "]";
+      current += ch;
+      continue;
+    }
+    if (ch === ";") {
+      const statement = current.trim();
+      if (statement) statements.push(statement);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+
+  if (quote || blockComment) throw new Error("Backup SQL has an unterminated quoted value or comment.");
+  const last = current.trim();
+  if (last) statements.push(last);
+  return statements;
+}
+
+function restoreStatementTable(statement) {
+  const identifier = '("(?:[^"]|"")+"|`(?:[^`])+`|\\[[^\\]]+\\]|[A-Za-z_][A-Za-z0-9_]*)';
+  const insert = statement.match(new RegExp(
+    "^INSERT(?:\\s+OR\\s+(?:ABORT|FAIL|IGNORE|REPLACE|ROLLBACK))?\\s+INTO\\s+" + identifier,
+    "i",
+  ));
+  const deletion = statement.match(new RegExp("^DELETE\\s+FROM\\s+" + identifier, "i"));
+  const match = insert ?? deletion;
+  if (!match) throw new Error("Restore SQL contains a statement other than INSERT or DELETE.");
+  const token = match[1];
+  const table = token.startsWith('"')
+    ? token.slice(1, -1).replaceAll('""', '"')
+    : token.startsWith("`") || token.startsWith("[")
+      ? token.slice(1, -1)
+      : token;
+  if (!ALLOWED_TABLES.has(table)) {
+    throw new Error("Restore SQL references a table outside the 12-table allowlist: " + table);
+  }
+  return table;
+}
+
+async function main() {
+  const [mode, value] = process.argv.slice(2);
+  if (!["--sql", "--restore-file"].includes(mode) || !value) {
+    fail("Usage: d1-rest-test.mjs --sql '<SQL>' | --restore-file <allowlisted-restore.sql>");
+  }
+
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
+  const token = process.env.CLOUDFLARE_API_TOKEN ?? "";
+  if (accountId !== EXPECTED_ACCOUNT_ID) fail("Refusing unexpected Cloudflare account ID.");
+  if (!token) fail("CLOUDFLARE_API_TOKEN is required.");
+  if (process.env.TEST_D1_DATABASE_ID && process.env.TEST_D1_DATABASE_ID !== EXPECTED_TEST_D1_ID) {
+    fail("Refusing unexpected TEST D1 database ID.");
+  }
+
+  const isRestore = mode === "--restore-file";
+  const sql = isRestore ? await readFile(value, "utf8") : value;
+  if (!sql.trim()) fail("SQL input is empty.");
+
+  if (isRestore) {
+    const statements = splitSqlStatements(sql);
+    if (!statements.length) fail("Restore SQL contains no statements.");
+    for (const statement of statements) restoreStatementTable(statement);
+  }
+
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${EXPECTED_ACCOUNT_ID}/d1/database/${EXPECTED_TEST_D1_ID}/query`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ sql }),
+  });
+  const text = await response.text();
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    fail("Cloudflare D1 REST API returned a non-JSON response (HTTP " + response.status + ").");
+  }
+  if (!response.ok || payload?.success !== true ||
+      !Array.isArray(payload?.result) ||
+      payload.result.some((item) => item?.success === false)) {
+    const errors = (payload?.errors ?? []).map((item) => `${item.code ?? "?"}: ${item.message ?? "D1 API error"}`);
+    const nested = (payload?.result ?? []).flatMap((item) =>
+      (item?.errors ?? []).map((error) => `${error.code ?? "?"}: ${error.message ?? "D1 query error"}`),
+    );
+    fail("Cloudflare D1 TEST API request failed (HTTP " + response.status + "): " +
+      [...errors, ...nested].join("; "));
+  }
+
+  if (isRestore) {
+    const changed = payload.result.reduce((sum, item) => sum + Number(item?.meta?.changes ?? 0), 0);
+    console.log("TEST-only D1 REST restore batch completed. Reported changed rows: " + changed);
+  } else {
+    process.stdout.write(JSON.stringify(payload));
+  }
+}
+
+main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
