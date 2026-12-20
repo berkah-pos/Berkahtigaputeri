@@ -110,7 +110,13 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
   const license = decodeLicence(payload.license);
   const through = activeThrough(license.exp);
   const trial = license.plan === "TRIAL";
-  const term = trial ? "Trial 7 hari" : payload.term === "ANNUAL" ? "Tahunan (365 hari)" : "Bulanan (30 hari)";
+  const configuredDays = trial ? payload.trialDays : payload.termDays;
+  const days = typeof configuredDays === "number" &&
+    Number.isSafeInteger(configuredDays) && configuredDays >= 1 && configuredDays <= 400
+    ? configuredDays
+    : trial ? 7 : license.plan === "ANNUAL" ? 365 : 30;
+  const term = trial ? "Trial " + days + " hari" :
+    (license.plan === "ANNUAL" ? "Tahunan (" : "Bulanan (") + days + " hari)";
   const amount = typeof payload.amountRupiah === "number" &&
     Number.isSafeInteger(payload.amountRupiah) && payload.amountRupiah >= 0
     ? payload.amountRupiah
@@ -119,7 +125,7 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
   const orderId = typeof payload.orderId === "string" ? payload.orderId : "";
   const title = trial ? "Trial BERKAH POS COMPLETE" : "Lisensi BERKAH POS COMPLETE";
   const intro = trial
-    ? "Trial 7 hari Anda telah diterbitkan setelah konfirmasi email."
+    ? "Trial " + days + " hari Anda telah diterbitkan setelah konfirmasi email."
     : "Pembayaran Anda telah dikonfirmasi dan lisensi BERKAH POS COMPLETE telah diterbitkan.";
   const link = purchaseUrl(license.email, license.hwid);
   const attachment = licenceAttachment(String(payload.license), trial ? "trial" : "lisensi");
