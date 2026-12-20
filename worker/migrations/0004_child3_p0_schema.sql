@@ -10,6 +10,7 @@ ALTER TABLE trial_verifications RENAME TO verification_tokens;
 ALTER TABLE reminders RENAME TO reminders_log;
 
 -- Config snapshots are immutable order/entitlement facts.
+ALTER TABLE customers ADD COLUMN email_verified_at TEXT;
 ALTER TABLE orders RENAME COLUMN request_idempotency_key_hash TO idempotency_key;
 ALTER TABLE orders ADD COLUMN price_snapshot INTEGER;
 ALTER TABLE orders ADD COLUMN term_days_snapshot INTEGER;
@@ -116,6 +117,8 @@ CREATE TABLE audit_log (
 );
 CREATE INDEX idx_audit_log_event_time ON audit_log(event_type,created_at);
 CREATE INDEX idx_audit_log_subject_time ON audit_log(subject_hash,created_at);
+CREATE UNIQUE INDEX idx_audit_one_trial_claim_per_hwid
+ ON audit_log(subject_hash) WHERE event_type='TRIAL_HWID_CLAIM';
 
 -- Preserve only hashed request-rate keys; raw email and HWID are not copied.
 INSERT INTO audit_log(
@@ -163,6 +166,7 @@ CREATE TABLE admin_auth (
  pending_totp_secret_ciphertext TEXT,
  pending_totp_secret_nonce TEXT,
  setup_consumed_at TEXT,
+ last_totp_step INTEGER,
  created_at TEXT,
  updated_at TEXT
 );
