@@ -192,47 +192,33 @@ test("version paths return byte-identical Worker-generated manifests",async()=>{
 });
 
 
-test("orders use fixed COMPLETE prices, reject client amounts, and never issue licences",async()=>{
-  const db=new TestDatabase();
-  try{
-    const env=envFor(db);
-    const cases=[
-      {email:"monthly@example.com",hwid:"8".repeat(64),term:"MONTHLY",amount:99900},
-      {email:"annual@example.com",hwid:"9".repeat(64),term:"ANNUAL",amount:999000}
-    ];
-    for(const item of cases){
-      const response=await route(post("/api/order",{
-        storeName:"Toko Uji",email:item.email,whatsapp:"+6281234567890",
-        hwid:item.hwid,term:item.term
-      }),env);
-      assert.equal(response.status,201);
-      const body=await response.json();
-      assert.equal(body.status,"PENDING");
-      assert.equal(body.amountRupiah,item.amount);
-      assert.equal(body.currency,"IDR");
-      assert.ok(body.orderId);
-    }
-    assert.deepEqual(
-      db.sqlite.prepare("SELECT amount_rupiah FROM orders ORDER BY amount_rupiah").all().map(row=>row.amount_rupiah),
-      [99900,999000]
-    );
-    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
-    const rejected=await route(post("/api/order",{
-      storeName:"Toko Uji",email:"price@example.com",whatsapp:"+6281234567890",
-      hwid:"a".repeat(64),term:"MONTHLY",amountRupiah:1
-    }),env);
-    assert.equal(rejected.status,400);
-    assert.equal((await rejected.json()).error,"CLIENT_PRICE_REJECTED");
-    const extra=await route(post("/api/order",{
-      storeName:"Toko Uji",email:"extra@example.com",whatsapp:"+6281234567890",
-      hwid:"b".repeat(64),term:"MONTHLY",unexpected:"not-accepted"
-    }),env);
-    assert.equal(extra.status,400);
-    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM orders").get().n,2);
-    assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
-  }finally{db.close();}
-});
-
+test("orders fail closed until Child 3 licence_config can snapshot price and term",async()=>{
+   const db=new TestDatabase();
+   try{
+     const env=envFor(db);
+     const cases=[
+       {email:"monthly@example.com",hwid:"8".repeat(64),term:"MONTHLY"},
+       {email:"annual@example.com",hwid:"9".repeat(64),term:"ANNUAL"}
+     ];
+     for(const item of cases){
+       const response=await route(post("/api/order",item,{"Idempotency-Key":"checkout-request-key-0001"}),env);
+       assert.equal(response.status,503);
+       assert.equal((await response.json()).error,"INVALID_CONFIG");
+     }
+     const rejected=await route(post("/api/order",{
+       email:"price@example.com",hwid:"a".repeat(64),term:"MONTHLY",amountRupiah:1
+     }),env);
+     assert.equal(rejected.status,400);
+     assert.equal((await rejected.json()).error,"CLIENT_PRICE_REJECTED");
+     const extra=await route(post("/api/order",{
+       email:"extra@example.com",hwid:"b".repeat(64),term:"MONTHLY",storeName:"Unsupported extra field"
+     }),env);
+     assert.equal(extra.status,400);
+     assert.equal((await extra.json()).error,"INVALID_REQUEST");
+     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM orders").get().n,0);
+     assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM licenses").get().n,0);
+   }finally{db.close();}
+ });
 test("verification code locks a pending generation after five incorrect attempts",async()=>{
   const db=new TestDatabase();
   try{
