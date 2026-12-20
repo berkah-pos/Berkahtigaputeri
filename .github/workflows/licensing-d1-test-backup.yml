@@ -146,8 +146,17 @@ jobs:
           NODE
 
           count_sql="SELECT 'customers' AS table_name,COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders',COUNT(*) FROM orders UNION ALL SELECT 'licenses',COUNT(*) FROM licenses UNION ALL SELECT 'verification_tokens',COUNT(*) FROM verification_tokens UNION ALL SELECT 'reminders_log',COUNT(*) FROM reminders_log UNION ALL SELECT 'audit_log',COUNT(*) FROM audit_log UNION ALL SELECT 'licence_config',COUNT(*) FROM licence_config UNION ALL SELECT 'admin_auth',COUNT(*) FROM admin_auth UNION ALL SELECT 'webhook_events',COUNT(*) FROM webhook_events UNION ALL SELECT 'admin_sessions',COUNT(*) FROM admin_sessions UNION ALL SELECT 'email_outbox',COUNT(*) FROM email_outbox UNION ALL SELECT 'clock_recovery_tokens',COUNT(*) FROM clock_recovery_tokens;"
-          counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$count_sql")"
-          npx --yes wrangler@4.173.1 d1 export "$TEST_D1_DATABASE_NAME" --config "$config" --remote --skip-confirmation --no-schema --output "$raw" \
+          echo "Counting rows in the 12 TEST application tables..."
+          if ! counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$count_sql" 2>&1)"; then
+            echo "TEST D1 row-count query failed:"
+            printf '%s\\n' "$counts_json"
+            exit 1
+          fi
+          echo "TEST D1 row-count query completed."
+
+          echo "Starting TEST D1 data-only export..."
+          export_log="$RUNNER_TEMP/test-d1-export.log"
+          if ! npx --yes wrangler@4.173.1 d1 export "$TEST_D1_DATABASE_NAME" --config "$config" --remote --skip-confirmation --no-schema --output "$raw" \
             --table customers \
             --table orders \
             --table licenses \
@@ -159,7 +168,13 @@ jobs:
             --table webhook_events \
             --table admin_sessions \
             --table email_outbox \
-            --table clock_recovery_tokens
+            --table clock_recovery_tokens >"$export_log" 2>&1; then
+            echo "Wrangler TEST D1 export failed:"
+            cat "$export_log"
+            exit 1
+          fi
+          cat "$export_log"
+          echo "TEST D1 data-only export completed."
           test -s "$raw"
           if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$raw"; then
             echo "Refusing TEST backup containing schema-changing SQL." >&2
