@@ -167,6 +167,9 @@ test("manual TEST backup workflow is isolated, age-encrypted, and never exports 
 test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row counts", () => {
   const restore = read("../scripts/restore-test-d1.sh");
   assert.match(restore, /BACKUP_MANIFEST/);
+  assert.ok(restore.includes(': "${BACKUP_MANIFEST:?Set backup manifest JSON file path}"'));
+  assert.ok(restore.includes('port="${RESTORE_TEST_PORT:-18791}"'));
+  assert.ok(restore.includes('${elapsed}s'));
   assert.match(restore, /manifest\.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.match(restore, /manifest\.encrypted_sha256/);
   assert.match(restore, /Restored row count mismatch/);
