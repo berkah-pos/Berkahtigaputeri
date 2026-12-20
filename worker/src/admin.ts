@@ -242,7 +242,7 @@ async function queueAlert(
     "INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) " +
     "VALUES('system-owner-alert','OWNER_ALERT_SYSTEM',?,'',?,?,?) " +
     "ON CONFLICT(id) DO UPDATE SET email=excluded.email,updated_at=excluded.updated_at"
-  ).bind(env.OWNER_ALERT_EMAIL, now, now).run();
+  ).bind(env.OWNER_ALERT_EMAIL, systemHwid, now, now).run();
   const systemCustomer = await env.DB.prepare(
     "SELECT id FROM customers WHERE id='system-owner-alert' AND email=? AND hwid=?"
   ).bind(env.OWNER_ALERT_EMAIL, systemHwid).first<{ id: string }>();
