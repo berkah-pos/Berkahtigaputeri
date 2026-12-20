@@ -99,7 +99,7 @@ function splitSqlStatements(sql) {
 }
 
 function restoreStatementTable(statement) {
-  const identifier = '("(?:[^"]|"")+"|`(?:[^`])+`|\\[[^\\]]+\\]|[A-Za-z_][A-Za-z0-9_]*)';
+  const identifier = '("(?:[^"]|"")*"|`[^`]+`|\\[[^\\]]+\\]|[A-Za-z_][A-Za-z0-9_]*)';
   const insert = statement.match(new RegExp(
     "^INSERT(?:\\s+OR\\s+(?:ABORT|FAIL|IGNORE|REPLACE|ROLLBACK))?\\s+INTO\\s+" + identifier,
     "i",
