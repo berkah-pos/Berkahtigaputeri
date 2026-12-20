@@ -199,6 +199,7 @@ for (const [name, expected] of Object.entries(manifest.tables)) {
   }
 }
 if (Object.keys(rows[0]).length !== 12) throw new Error("Unexpected restored TEST row-count columns.");
+console.log("All 12 restored TEST table counts match the encrypted backup manifest.");
 NODE
 
 # Confirm the restored Worker can read server time/config and report health
