@@ -84,8 +84,8 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.match(script, /finalize-child3-legacy-hwid-claims\.mjs/);
     assert.match(script, /DROP TABLE hwid_claims/);
     assert.match(script, /--force/);
-    assert.match(script, /main = "src\/index\\.ts"/);
-    assert.match(script, /migrations_dir = "migrations"/);
+    assert.ok(script.includes('main = "src/index.ts"'));
+    assert.ok(script.includes('migrations_dir = "migrations"'));
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
   assert.match(testScript, /CONFIRM_TEST_D1_MIGRATION/);
