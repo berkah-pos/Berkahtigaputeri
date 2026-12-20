@@ -164,7 +164,7 @@ function versionResponse(env: Env): Response {
   const apkUrl = env.PRODUCTION_APK_URL ?? "";
   const valid = Number.isSafeInteger(versionCode) && versionCode > 0 &&
     !!env.PRODUCTION_VERSION_NAME && !/-qa|-debug/i.test(env.PRODUCTION_VERSION_NAME) &&
-    /^https:\/\/berkahtigaputeri\\.co\\.id\\/.+\\.apk$/.test(apkUrl) &&
+    (() => { try { const u = new URL(apkUrl); return u.protocol === "https:" && u.hostname === "berkahtigaputeri.co.id" && !u.username && !u.password && (u.port === "" || u.port === "443") && u.pathname.toLowerCase().endsWith(".apk"); } catch { return false; } })() &&
     /^[0-9a-f]{64}$/.test(env.PRODUCTION_APK_SHA256 ?? "") &&
     !!env.PRODUCTION_RELEASE_NOTES;
   if (!valid) {
