@@ -139,21 +139,24 @@ test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker
   assert.ok(!restore.includes("api.berkahtigaputeri.co.id"));
 });
 
-test("TEST D1 REST restore SQL parser accepts only allowlisted INSERT and DELETE statements", () => {
+test("TEST D1 REST restore SQL allows only one defer-FK PRAGMA and allowlisted INSERT/DELETE statements", () => {
   const valid = [
     "-- TEST-only data restore",
     'DELETE FROM "customers";',
+    "PRAGMA defer_foreign_keys = TRUE;",
     'INSERT INTO "licence_config" ("id","value") VALUES (1,\'config;value\');'
   ].join("\n");
   const result = validateRestoreSql(valid);
-  assert.equal(result.statementCount, 2);
+  assert.equal(result.statementCount, 3);
   assert.deepEqual(result.tables, ["customers", "licence_config"]);
+  assert.match(result.sql, /^PRAGMA defer_foreign_keys = ON;\nDELETE FROM "customers";/);
   assert.throws(() => validateRestoreSql("DROP TABLE customers;"), /other than INSERT or DELETE/);
   assert.throws(() => validateRestoreSql("INSERT INTO production_licenses VALUES (1);"), /outside the 12-table allowlist/);
   assert.throws(() => validateRestoreSql("UPDATE customers SET email='x';"), /other than INSERT or DELETE/);
-});
-
-test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
+  assert.throws(() => validateRestoreSql("PRAGMA foreign_keys = OFF; DELETE FROM customers;"), /other than INSERT or DELETE/);
+  assert.throws(() => validateRestoreSql("PRAGMA defer_foreign_keys = OFF; DELETE FROM customers;"), /other than INSERT or DELETE/);
+  assert.throws(() => validateRestoreSql("PRAGMA defer_foreign_keys = ON; PRAGMA defer_foreign_keys = TRUE; DELETE FROM customers;"), /duplicate defer_foreign_keys/);
+});test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
   const helper = read("../scripts/d1-rest-test.mjs");
   assert.match(helper, /EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140"/);
   assert.match(helper, /EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
