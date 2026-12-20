@@ -497,6 +497,17 @@ async function updateNonPaidState(
     }
     return;
   }
+  if (order.payment_state === "PAID" &&
+      ["PENDING", "EXPIRED", "CANCELLED", "DENIED"].includes(nextState)) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET payment_state='NEEDS_MANUAL_REVIEW',payment_status='PAID',provider_status=?,updated_at=? WHERE id=? AND payment_state='PAID'")
+        .bind(status, nowIso(nowEpochMillis), order.id),
+      env.DB.prepare("UPDATE licenses SET status='NEEDS_MANUAL_REVIEW' WHERE order_id=? AND status='ACTIVE'")
+        .bind(order.id)
+    ]);
+    await markManualReview(env, order, "PAYMENT_STATUS_REVERSAL_CONFLICT", nowEpochMillis);
+    return;
+  }
   if (nextState === "PARTIAL_REFUND" || nextState === "PARTIAL_CHARGEBACK") {
     await env.DB.batch([
       env.DB.prepare("UPDATE orders SET payment_state='NEEDS_MANUAL_REVIEW',provider_status=?,payment_status='PAID',updated_at=? WHERE id=?")
