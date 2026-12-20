@@ -154,6 +154,9 @@ export async function createPaidOrder(
     ).bind(email, input.hwid).first<{ id: string }>();
     if (!customer) throw new Error("CUSTOMER_WRITE_FAILED");
 
+    // Legacy column amount_rupiah retains its original CHECK-constrained compatibility value.
+    // price_snapshot is the sole authoritative current amount for all commercial operations.
+    const legacyAmountRupiah = input.term === "MONTHLY" ? 99_900 : 999_000;
     const snapshot = JSON.stringify({
       price_monthly: config.price_monthly,
       price_annual: config.price_annual,
@@ -173,7 +176,7 @@ export async function createPaidOrder(
       ") VALUES(?,?,?,?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?) " +
       "ON CONFLICT(idempotency_key) DO NOTHING"
     ).bind(
-      orderId, customer.id, input.term, priceSnapshot, now, now, keyHash,
+      orderId, customer.id, input.term, legacyAmountRupiah, now, now, keyHash,
       priceSnapshot, termDaysSnapshot, config.grace_days, 7, keyHash,
       receiptHash, receiptExpires, snapshot
     ).run();
