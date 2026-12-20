@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  amountForTerm,
   classifyMidtransStatus,
   createSnapTransaction,
   parseIdrAmount,
@@ -17,9 +16,7 @@ const credentials = {
   clientKey: "SB-Mid-client-public"
 };
 
-test("fixed server-side prices are the only supported terms", () => {
-  assert.equal(amountForTerm("MONTHLY"), 99900);
-  assert.equal(amountForTerm("ANNUAL"), 999000);
+test("IDR amount parser accepts whole rupiah only", () => {
   assert.equal(parseIdrAmount("99900.00"), 99900);
   assert.equal(parseIdrAmount("99900.01"), null);
   assert.equal(parseIdrAmount("99900.1"), null);
@@ -50,6 +47,8 @@ test("Snap request uses only server-derived amount and the sandbox endpoint", as
   let requestOptions;
   const result = await createSnapTransaction(credentials, {
     orderId: "dQw4w9WgXcQ12345678901234567890",
+    termDaysSnapshot: 30,
+    priceSnapshot: 99900,
     term: "MONTHLY",
     storeName: "Warung Test",
     email: "owner@example.com",
@@ -79,6 +78,8 @@ test("Snap response rejects redirects to an unapproved host", async () => {
   await assert.rejects(
     createSnapTransaction(credentials, {
       orderId: "order-12345678901234567890",
+      termDaysSnapshot: 365,
+      priceSnapshot: 999000,
       term: "ANNUAL",
       storeName: "Warung Test",
       email: "owner@example.com",
@@ -95,6 +96,8 @@ test("Snap transport ambiguity is not treated as a safe failure", async () => {
   await assert.rejects(
     createSnapTransaction(credentials, {
       orderId: "order-12345678901234567890",
+      termDaysSnapshot: 30,
+      priceSnapshot: 99900,
       term: "MONTHLY",
       storeName: "Warung Test",
       email: "owner@example.com",
