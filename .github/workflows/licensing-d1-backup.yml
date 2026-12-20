@@ -2,7 +2,7 @@ name: Licensing D1 encrypted backup
 
 on:
   schedule:
-    - cron: "0 1 * * 0"
+    - cron: "0 19 * * *"
   workflow_dispatch:
 
 permissions:
@@ -86,11 +86,15 @@ jobs:
             --table customers \
             --table orders \
             --table licenses \
-            --table hwid_claims \
-            --table trial_verifications \
+            --table verification_tokens \
+            --table reminders_log \
+            --table audit_log \
+            --table licence_config \
+            --table admin_auth \
+            --table webhook_events \
+            --table admin_sessions \
             --table email_outbox \
-            --table reminders \
-            --table request_rate_limit_events
+            --table clock_recovery_tokens
           test -s "$raw"
           if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$raw"; then
             echo "Refusing backup export containing schema-changing SQL." >&2
@@ -105,12 +109,15 @@ jobs:
           test -s "$retrieved"
           cmp --silent "$encrypted" "$retrieved"
           digest="$(sha256sum "$encrypted" | awk '{print $1}')"
+          backup_id="backup-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          npx --yes wrangler@4.173.1 d1 execute "$D1_DATABASE_NAME" --remote --json --command \
+            "INSERT INTO audit_log(id,actor_type,event_type,metadata_json,created_at) VALUES('$backup_id','SYSTEM','BACKUP_SUCCESS','{""sha256"":""$digest""}',strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
           {
             echo "## Licensing D1 encrypted backup"
             echo "- UTC date: $stamp"
             echo "- Private R2 object: $R2_BACKUP_BUCKET/$object_key"
             echo "- SHA-256: $digest"
-            echo "- Backup scope: eight licensing application tables; data only"
+            echo "- Backup scope: twelve licensing application tables; data only"
             echo "- Schema and d1_migrations: managed by Wrangler migrations, not copied"
             echo "- Remote read-back: byte-for-byte match"
             echo "- Plaintext SQL: removed before upload; temporary files removed at job exit"
