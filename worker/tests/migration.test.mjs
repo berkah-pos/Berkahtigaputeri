@@ -117,24 +117,37 @@ test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock"
   assert.doesNotMatch(workflow, /--table d1_migrations/);
 });
 
-test("monthly restore helper is TEST-only and validates the final schema without deployment", () => {
+test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker deployment", () => {
   const restore = read("../scripts/restore-test-d1.sh");
-  assert.ok(restore.includes('main = "src/index.ts"'));
-  assert.ok(!restore.includes("\\${BASH_SOURCE[0]}"));
-  assert.ok(restore.includes('migrations_dir = "$worker_dir/migrations"'));
-  assert.match(restore, /Missing TEST migration file/);
-  assert.match(restore, /TEST restore migrations directory/);
-  assert.ok(restore.includes('restore_config="$worker_dir/.wrangler-restore-$(basename "$restore_dir").toml"'));
+  assert.match(restore, /d1-rest-test\\.mjs/);
+  assert.match(restore, /--restore-file/);
+  assert.match(restore, /CLOUDFLARE_API_TOKEN/);
+  assert.match(restore, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
   assert.match(restore, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(restore, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.match(restore, /3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
   assert.match(restore, /clock_recovery_tokens/);
   assert.match(restore, /licence_config/);
   assert.match(restore, /verification_tokens/);
   assert.match(restore, /foreign_key_check/);
-  assert.match(restore, /exactly 12 application tables/);
-  assert.ok(restore.includes("name NOT GLOB '_cf_*'"));
-  assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
+  assert.match(restore, /12-table Child 3 schema/);
+  assert.match(restore, /All 12 restored TEST table counts match/);
+  assert.doesNotMatch(restore, /wrangler|workerd|npx /i);
+  assert.doesNotMatch(restore, /api\\.berkahtigaputeri\\.co\\.id|https:\\/\\//);
+});
+
+test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
+  const helper = read("../scripts/d1-rest-test.mjs");
+  assert.match(helper, /EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140"/);
+  assert.match(helper, /EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.match(helper, /api\\.cloudflare\\.com\\/client\\/v4\\/accounts/);
+  assert.match(helper, /database\\/\\$\\{EXPECTED_TEST_D1_ID\\}\\/query/);
+  assert.match(helper, /Restore SQL contains a statement other than INSERT or DELETE/);
+  assert.match(helper, /outside the 12-table allowlist/);
+  assert.match(helper, /CLOUDFLARE_API_TOKEN/);
+  assert.match(helper, /D1 REST API request failed/);
+  assert.doesNotMatch(helper, /EXPECTED_PRODUCTION_D1_ID|EXPECTED_QRIS_D1_ID/);
 });
 
 
@@ -167,9 +180,10 @@ test("manual TEST backup workflow is isolated, age-encrypted, and never exports 
 test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row counts", () => {
   const restore = read("../scripts/restore-test-d1.sh");
   assert.match(restore, /BACKUP_MANIFEST/);
-  assert.ok(restore.includes(': "${BACKUP_MANIFEST:?Set backup manifest JSON file path}"'));
-  assert.ok(restore.includes('port="${RESTORE_TEST_PORT:-18791}"'));
-  assert.ok(restore.includes('${elapsed}s'));
+  assert.match(restore, /BACKUP_MANIFEST/);
+  assert.match(restore, /CLOUDFLARE_API_TOKEN/);
+  assert.match(restore, /D1 REST verification completed/);
+  assert.doesNotMatch(restore, /RESTORE_TEST_PORT|wrangler dev/);
   assert.match(restore, /manifest\.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.match(restore, /manifest\.encrypted_sha256/);
   assert.match(restore, /Restored row count mismatch/);
