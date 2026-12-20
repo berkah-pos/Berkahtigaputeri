@@ -494,7 +494,7 @@ export async function adminConfigPut(request: Request, env: AdminEnvironment): P
   const auditId = base64Url(randomBytes(18));
   await env.DB.prepare(
     "INSERT INTO audit_log(id,actor_type,event_type,target_type,target_id_hash,old_values_json,new_values_json,ip_mask,created_at) " +
-    "VALUES(?,'ADMIN','LICENSE_CONFIG_UPDATED','LICENCE_CONFIG',NULL,?,?,?,?,?)"
+    "VALUES(?,'ADMIN','LICENSE_CONFIG_UPDATED','LICENCE_CONFIG',NULL,?,?,?,?)"
   ).bind(
     auditId, JSON.stringify(previous), JSON.stringify(next), maskedIp(request), now
   ).run();
