@@ -87,7 +87,9 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
   assert.ok(testScript.includes('main = "src/index.ts"'));
-  assert.ok(testScript.includes('migrations_dir = "migrations"'));
+  assert.ok(testScript.includes('migrations_dir = "$worker_dir/migrations"'));
+  assert.match(testScript, /Missing TEST migration file/);
+  assert.match(testScript, /TEST Wrangler migrations directory/);
   assert.ok(testScript.includes('config="$worker_dir/.wrangler-test-$(basename "$config_dir").toml"'));
   assert.match(testScript, /CONFIRM_TEST_D1_MIGRATION/);
   assert.match(testScript, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
@@ -112,7 +114,9 @@ test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock"
 test("monthly restore helper is TEST-only and validates the final schema without deployment", () => {
   const restore = read("../scripts/restore-test-d1.sh");
   assert.ok(restore.includes('main = "src/index.ts"'));
-  assert.ok(restore.includes('migrations_dir = "migrations"'));
+  assert.ok(restore.includes('migrations_dir = "$worker_dir/migrations"'));
+  assert.match(restore, /Missing TEST migration file/);
+  assert.match(restore, /TEST restore migrations directory/);
   assert.ok(restore.includes('restore_config="$worker_dir/.wrangler-restore-$(basename "$restore_dir").toml"'));
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
   assert.match(restore, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
