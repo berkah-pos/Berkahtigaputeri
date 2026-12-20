@@ -39,7 +39,7 @@ export async function persistTrialIssuance(
   const welcomeKey="TRIAL_WELCOME:"+ids.licenseId;
   const envelope=await encryptEnvelope(
     env.EMAIL_OUTBOX_ENCRYPTION_KEY,
-    JSON.stringify({license:signed.file,welcome:"Selamat datang di BERKAH POS COMPLETE. Impor file lisensi terlampir."}),
+    JSON.stringify({license:signed.file,plan:"TRIAL",trialDays:snapshot.trialDays,welcome:"Selamat datang di BERKAH POS COMPLETE. Impor file lisensi terlampir."}),
     welcomeKey
   );
   const modulesJson=JSON.stringify(["COMPLETE"]);
