@@ -15,10 +15,10 @@ const signedPayload = {
   issued: "2026-12-01",
   exp: "2026-12-31"
 };
-const payloadBase64Url = btoa(JSON.stringify(signedPayload)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+const payloadBase64Url = Buffer.from(JSON.stringify(signedPayload), "utf8").toString("base64url");
 const licenceFile = payloadBase64Url + ".c2lnbmF0dXJl";
 
-test("trial verification email contains only the explicit confirmation action and code", () => {
+test("trial verification email contains only the explicit confirmation action", () => {
   const token = "T".repeat(43);
   const rendered = renderOutboxEmail({
     to: "owner@example.com",
