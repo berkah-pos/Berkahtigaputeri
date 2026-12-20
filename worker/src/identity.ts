@@ -7,8 +7,9 @@ export function normalizeEmail(value: unknown): string {
     throw new Error("INVALID_EMAIL");
   }
   const [local, domain] = email.split("@");
-  if (!local || !domain || local.length > 64 || !domain.includes(".") ||
+  if (!local || !domain || Array.from(local).length > 64 || !domain.includes(".") ||
       local.startsWith(".") || local.endsWith(".") || local.includes("..") ||
+      !/^[\\p{L}\\p{N}!#$%&'*+\\/=?^_`{|}~.-]+$/u.test(local) ||
       /[\\/:?#@]/.test(domain)) {
     throw new Error("INVALID_EMAIL");
   }
