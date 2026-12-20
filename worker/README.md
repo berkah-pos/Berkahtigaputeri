@@ -1,148 +1,204 @@
-# BERKAH POS licensing Worker
+# BERKAH POS — Cloudflare Licensing Worker
 
-One Cloudflare Worker serves only `/api/*` and `/version.json`. Astro remains a static Cloudflare Pages site with its existing Git integration. The Production Worker has one D1 binding for licensing/commercial metadata only; POS products, stock, movements, sales, cashier activity, reports, analytics and backups remain local to Android. The separate TEST D1 is never bound to the public Worker.
+This Worker owns only commercial licensing and order metadata. It never receives or stores POS transaction, inventory, product, customer-sale or analytics data from the Android application.
 
-## Local checks
+## Implementation status
 
-Node >=22.23.4:
+This repository contains the Child 01/03/04 Worker integration. Child 03's target contract is documented below. Do not consider production payment acceptance ready solely because the Worker compiles: the separate Child 04 requirements for Midtrans GET Status confirmation, webhook retry/reversal handling and the full email/notification acceptance suite must also pass.
 
-```sh
+No production D1 migration, Worker deployment, secret rotation or private-key generation is performed by ordinary CI.
+
+## Canonical contracts
+
+- API JSON success: `{"ok":true,"data":{...}}`.
+- API JSON error: `{"ok":false,"error":{"code":"...","message":"..."}}`.
+- `GET /api/config` returns public live config plus `data.server_time_utc` in ISO-8601 UTC.
+- `GET /api/version` is canonical. `GET /version.json` is an exact response alias, not another API route.
+- Date-only license values use UTC `YYYY-MM-DD`; `aktif_sampai = exp - 1 day`.
+- `.btplic` is `payloadBase64Url.signatureBase64Url`, both unpadded base64url. The payload is exact seven-field canonical JSON ordered `v,email,hwid,plan,modules,exp,issued`. Plan is `TRIAL|MONTHLY|ANNUAL`; this release uses exactly `["COMPLETE"]`.
+- Production signing supports Ed25519 v1/v2. Active version defaults to v1 until the owner stages and verifies a real v2 key pair. Test-vector keys are never production keys.
+- Email normalization trims only ASCII SPACE/TAB/CR/LF, applies Unicode NFC, lowercases locale-independently and preserves plus tags.
+- HWID v2 canonical input is `BPT-HWID-V2|android_id|MODEL|MANUFACTURER`, using the same normalization and SHA-256 rules as Android.
+
+## API routes — 25
+
+| # | Method | Route | Access |
+|---:|---|---|---|
+| 1 | GET | `/api/config` | Public |
+| 2 | GET | `/api/health` | Public, limited status |
+| 3 | POST | `/api/order` | Public + `Idempotency-Key` |
+| 4 | POST | `/api/midtrans-webhook` | Midtrans signature |
+| 5 | POST | `/api/license/trial-request` | Public |
+| 6 | GET | `/api/license/verify?token=...` | Read-only HTML confirmation |
+| 7 | POST | `/api/license/verify/confirm` | One-use token in JSON body |
+| 8 | POST | `/api/license/verification/resend` | Public, non-enumerating |
+| 9 | POST | `/api/license/check` | Public JSON; read-only |
+| 10 | POST | `/api/license/resend` | Public, non-enumerating |
+| 11 | POST | `/api/order/status` | Receipt token in `X-Receipt-Token` only |
+| 12 | GET | `/api/version` | Public |
+| 13 | POST | `/api/admin/enroll/start` | One-use setup secret |
+| 14 | POST | `/api/admin/enroll/confirm` | Setup secret + password + TOTP |
+| 15 | POST | `/api/admin/login` | Password + TOTP |
+| 16 | POST | `/api/admin/logout` | Session + CSRF |
+| 17 | GET | `/api/admin/licenses` | Admin session |
+| 18 | POST | `/api/admin/resend` | Session + CSRF |
+| 19 | POST | `/api/admin/hwid-reset` | Session + CSRF + TOTP reauth |
+| 20 | POST | `/api/admin/clock-recovery` | Session + CSRF + TOTP reauth |
+| 21 | POST | `/api/license/clock-recovery/redeem` | One-use recovery token |
+| 22 | GET | `/api/admin/audit` | Admin session |
+| 23 | GET | `/api/admin/monitoring` | Admin session |
+| 24 | GET | `/api/admin/config` | Admin session |
+| 25 | PUT | `/api/admin/config` | Session + CSRF; TOTP reauth for sensitive values |
+
+`GET /version.json` rewrites to the same version handler. It is not route 26.
+
+The verification GET does not consume a token or issue a license. The browser's explicit confirmation action sends `POST /api/license/verify/confirm` with `{"token":"..."}`. `POST /api/license/check` never creates a trial. `POST /api/order/status` accepts exactly `{"order_id":"..."}`; receipt tokens in query strings or JSON are rejected. Known routes with a wrong method return 405; unknown routes return 404.
+
+## D1 schema — exactly 12 application tables
+
+1. `customers`
+2. `orders`
+3. `licenses`
+4. `verification_tokens`
+5. `reminders_log`
+6. `audit_log`
+7. `licence_config`
+8. `admin_auth`
+9. `webhook_events`
+10. `admin_sessions`
+11. `email_outbox`
+12. `clock_recovery_tokens`
+
+Migrations are ordered and immutable once applied:
+
+- `0001_initial.sql`: original commercial licensing tables.
+- `0002_email_outbox_delivery_metadata.sql`: encrypted outbox metadata and delivery state.
+- `0003_midtrans_checkout.sql`: order idempotency, Snap state, provider metadata and a transitional receipt-token table.
+- `0004_child3_config_admin.sql`: final 12-table model, config/admin/monitoring/recovery tables, receipt-token hash migration into `orders`, and removal of transitional claim/rate/receipt tables.
+
+The old `orders.amount_rupiah` column retains its historical CHECK-constrained compatibility value. `orders.price_snapshot` is the authoritative price for newly created orders, Snap requests, webhook amount comparison, receipt display and email content. Do not use the legacy amount column for current commercial calculations.
+
+## Live config and snapshots
+
+The singleton `licence_config` row is seeded with:
+
+| Key | Default | Range |
+|---|---:|---:|
+| `trial_days` | 7 | 1–30 |
+| `monthly_days` | 30 | 7–90 |
+| `annual_days` | 365 | 300–400 |
+| `grace_days` | 3 | 0–14 |
+| `reminder_paid_days` | [7,3,1,0] | unique integers 0–400 |
+| `reminder_trial_days` | [3,1,0] | unique integers 0–400 |
+| `price_monthly` | Rp99.900 | Rp1–100.000.000 |
+| `price_annual` | Rp999.000 | Rp1–100.000.000 |
+| `hwid_reset_cooldown_days` | 30 | 1–365 |
+| `verification_expiry_minutes` | 30 | 5–1440 |
+| `trial_enabled` | true | boolean |
+
+The Worker validates the D1 row server-side and caches a valid result for 60 seconds. A missing/corrupt row returns safe defaults with `valid=false`; public config can remain observable, but trial/order creation and admin mutation fail closed until configuration is repaired. Unknown or out-of-range updates are rejected without changing the previous values.
+
+Snapshots:
+- Order creation: price, term days, grace days, refund window and config snapshot.
+- Trial confirmation: trial duration from the current config; verification token duration remains the snapshot recorded when that token was issued.
+- Existing orders/licenses do not change when live config changes.
+- Live config: grace label/reminders, whether new trials are enabled, HWID reset cooldown and expiry duration for newly issued verification tokens.
+
+## Admin security
+
+- First enrollment is open only while no ACTIVE admin exists and the Worker setup secret is valid. The setup secret cannot re-enroll an existing admin.
+- Password is stored as PBKDF2-SHA256 hash. TOTP is RFC 6238, six digits, 30-second step; the secret is encrypted with AES-GCM.
+- Recovery codes are displayed once and stored as hashes.
+- Five failed login attempts per 15-minute IP window cause a 15-minute lockout; failure and threshold events are audited.
+- Admin sessions are stored server-side as token hashes, expire after eight hours, are revocable at logout, and use Secure/HttpOnly/SameSite cookies.
+- All admin POST/PUT requests require the session and CSRF header. Config price/duration/trial-enable changes, HWID resets and clock-recovery issuance require TOTP reauthentication.
+- Owner alerts are queued in `audit_log`; delivery uses Resend and idempotency keys. Missing alert configuration fails closed for sensitive operations that require an owner alert.
+- Monitoring exposes counts and recent operational events only; no secrets, full email, HWID or license private material is returned.
+
+## Clock recovery
+
+`POST /api/admin/clock-recovery` validates the account email/HWID, requires a reason and TOTP reauthentication, issues a random 24-hour token, stores only token/email/HWID hashes and queues an owner alert. `POST /api/license/clock-recovery/redeem` validates token, normalized email and HWID, atomically marks the token used before returning `server_time_utc` and `server_date`. A second redemption is rejected.
+
+## Midtrans boundary — Child 04 acceptance still required
+
+Credential separation is mandatory:
+- `MIDTRANS_SERVER_KEY`: Snap and Core API/GET Status API authentication only.
+- `MIDTRANS_SIGNATURE_SECRET_KEY`: notification `signature_key` verification only.
+- `MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS`: only during an owner-confirmed overlap window.
+- Never substitute the Server Key for the Signature Secret Key.
+
+The payment implementation snapshots price/term and uses the separate Signature Secret Key. Full production acceptance still requires Child 04's GET Status verification before issuing a license, event deduplication/retry, capture/settlement reconciliation, refund/chargeback terminal states and reversal/manual-review handling. Until that suite is complete, production payments remain NO-GO even if Child 03 CI is green.
+
+## Backup, restore and monitoring
+
+- `.github/workflows/licensing-d1-backup.yml` is scheduled at 19:00 UTC daily (02:00 WIB).
+- It exports data-only from the exact 12-table allowlist; never exports DDL or `d1_migrations`.
+- The archive is encrypted with age before upload to R2. The workflow verifies upload readback byte-for-byte.
+- The workflow reads the R2 bucket-lock policy and requires an enabled 90-day age rule on the `licensing/` prefix. This repository does not create or alter the bucket lock.
+- `worker/scripts/restore-test-d1.sh` is TEST-only, guarded by fixed TEST/Production/QRIS IDs and `CONFIRM_TEST_D1_OVERWRITE=YES`. It restores encrypted data, verifies exact schema, migration history, foreign keys and row counts, and checks TEST `/api/health` and `/api/config`.
+- No backup or restore helper deploys a Worker.
+- Monitoring is based on audit/cron events, webhook processing states and email outbox states. Configure alerts for missed daily cron, repeated webhook failure, elevated email failure and backup failure.
+
+## Environment bindings (names only; never commit values)
+
+### Worker secrets
+- `EMAIL_VERIFICATION_PEPPER`
+- `EMAIL_OUTBOX_ENCRYPTION_KEY`
+- `LICENSE_PRIVATE_KEY_PKCS8_BASE64` (legacy v1 name) or `LICENSE_PRIVATE_KEY_PKCS8_BASE64_V1`
+- `LICENSE_PRIVATE_KEY_PKCS8_BASE64_V2` (only after owner-managed v2 rotation)
+- `ADMIN_ENROLLMENT_SETUP_TOKEN`
+- `ADMIN_TOTP_ENCRYPTION_KEY`
+- `ADMIN_RECOVERY_PEPPER`
+- `MIDTRANS_SANDBOX_SERVER_KEY`
+- `MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY`
+- `MIDTRANS_PRODUCTION_SERVER_KEY`
+- `MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY`
+- `MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS` (optional overlap only)
+- `RESEND_API_KEY`
+- `CLOUDFLARE_API_TOKEN` (backup workflow only)
+- `AGE_BACKUP_RECIPIENT` (backup workflow only)
+
+### Worker vars (non-secret)
+- `LICENSE_ACTIVE_KEY_VERSION` (defaults to v1)
+- `LICENSE_PUBLIC_KEY_SPKI_BASE64` (legacy v1 name) or `LICENSE_PUBLIC_KEY_SPKI_BASE64_V1`
+- `LICENSE_PUBLIC_KEY_SPKI_BASE64_V2` (only owner-authorized real Production key)
+- `MIDTRANS_ENVIRONMENT`
+- `MIDTRANS_SANDBOX_CLIENT_KEY`
+- `MIDTRANS_PRODUCTION_CLIENT_KEY`
+- `MIDTRANS_MERCHANT_ID`
+- `RESEND_FROM_ADDRESS`
+- `OWNER_ALERT_EMAIL`
+- `PRODUCTION_VERSION_CODE`
+- `PRODUCTION_VERSION_NAME`
+- `PRODUCTION_APK_URL`
+- `PRODUCTION_APK_SHA256`
+- `PRODUCTION_RELEASE_NOTES`
+- `WORKER_VERSION`
+
+D1 binding:
+- `DB` → the environment-specific licensing D1 database.
+
+Never put private keys, verification peppers, TOTP encryption keys, recovery peppers, Midtrans secrets, Resend API keys or setup tokens into `wrangler.toml`, source code, fixtures, logs, D1 plaintext or chat.
+
+## Safe local checks
+
+From repository root:
+
+```bash
+npm ci
 npm run test:worker
-npm run build
 npm run check:site
+npm run build
 ```
 
-## Owner-controlled provisioning
+The PR workflow runs the same website/Worker checks. Shared `test-vectors.json` is TEST-only. One failed vector means NO-GO.
 
-### D1 databases
+The guarded D1 scripts require explicit environment confirmation and fixed database IDs. They are operational tools, not part of PR CI. Never pass Production confirmation for test or local validation.
 
-The owner has created these two separate Cloudflare D1 databases:
+## Production NO-GO conditions
 
-- Production: `berkah-pos-licensing-prod`, UUID `bb2eb170-a0e0-4efa-b29f-3b1ed61f029c`.
-- TEST: `berkah-pos-licensing-test`, UUID `c482177c-fcbf-4082-abcc-f8e868a4347b`.
-
-The Production UUID is configured in `worker/wrangler.toml` by merged PR #73. The existing `berkah-pos-qris` database is separate and is not used by this Worker, migration, backup, or restore process.
-
-1. Review the two exact Production Worker route patterns in `worker/wrangler.toml`; do not create a Pages Function or a second Worker.
-2. Migration history is additive and ordered: `0001_initial.sql`, Child 3 `0002_email_outbox_delivery_metadata.sql`, then Child 4 `0003_midtrans_checkout.sql`. Production 0002 was applied and verified on 19 December 2026; TEST still requires verification of 0002. Child 4 0003 is committed but **has not been applied to either remote database**. Do not rename, replay or rewrite an applied migration. Because Wrangler does not run on Android ARM64 Termux, use the guarded GitHub Actions workflows on branch `main`:
-   - [Production D1 migration workflow](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/licensing-d1-production-migration.yml): select **Run workflow**, select branch `main`, enter `APPLY_PRODUCTION_MIGRATION` in `confirm_production_migration`, then start it. It applies only pending migrations and verifies migration history, all nine schema tables, outbox metadata columns/FK, receipt-token constraints, and zero foreign-key violations.
-   - [TEST D1 migration workflow](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/licensing-d1-test-migration.yml): select **Run workflow**, select branch `main`, enter `APPLY_TEST_MIGRATION` in `confirm_test_migration`, then start it. It targets only the separate TEST UUID and performs the same migration/schema/FK checks.
-   Run both workflows separately and only after reviewing the Child 4 migration. Neither workflow deploys the Worker, changes secrets, or accesses the QRIS D1.
-
-3. After both migrations pass, run the [Production Worker dry-run workflow](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/licensing-worker-dry-run.yml) from `main`. It validates the two route patterns, one Production D1 binding, both committed migrations and hourly expiry-cleanup cron, then compiles the Worker without deployment.
-
-4. Never run a Production command with the TEST UUID or a TEST command with the Production UUID. Do not execute Wrangler directly inside Android Termux.
-5. Provision these independent Production Worker Secrets directly through Wrangler's interactive prompts: `LICENSE_PRIVATE_KEY_PKCS8_BASE64`, `EMAIL_VERIFICATION_PEPPER`, and `EMAIL_OUTBOX_ENCRYPTION_KEY`. The latter two must each be independent 32-byte random values, Base64 encoded. Never paste values into Git, chat, shell arguments, logs or artifacts.
-6. The private Ed25519 PKCS#8 key must match Android's existing public SPKI and SHA-256 fingerprint `1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f`. The Worker verifies the private/public pair before signing. Do not generate or rotate a replacement pair if the matching private key cannot be recovered.
-7. Configure the five Production manifest variables only after a real Production Signed APK has been signed, verified and published: `PRODUCTION_VERSION_CODE`, `PRODUCTION_VERSION_NAME`, `PRODUCTION_APK_URL`, `PRODUCTION_APK_SHA256`, `PRODUCTION_RELEASE_NOTES`. No QA/debug APK is permitted in the public manifest.
-
-The initial D1 migration `0001_initial.sql` was applied remotely and verified by Production run [#50277013451](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50277013451) and TEST run [#50267227333](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50267227333) on 18 December 2026. Both verified all eight licensing tables and zero foreign-key violations. The later additive migration `0002_email_outbox_delivery_metadata.sql` is committed but has not yet been remotely applied; run the guarded Production and TEST Actions workflows above. Neither earlier migration run deployed the Worker.
-
-## API scope
-
-Child 3 implements trial request, read-only verification-link GET, explicit verification POST, read-only licence status, non-enumerating licence resend, and both version paths. Child 4 extends `POST /api/order` with prepaid Midtrans Snap checkout and adds `POST /api/midtrans-webhook` and `GET /api/order/status`. Child 6 owns the remaining owner-admin method/path pairs. There is no public signing route.
-
-## Child 4 — prepaid checkout and transactional email
-
-### Checkout and receipt contract
-
-- The frozen Child 4 contract accepts only `{email, hwid, term}` on `POST /api/order`. The browser does not supply store name, WhatsApp or amount.
-- Checkout is currently **FAIL-CLOSED**. Current Child 3 `main` has no `licence_config` registry or price/duration snapshot reader. Until Child 3 supplies it, the route validates the request and returns `INVALID_CONFIG` without writing an order, calling Midtrans or creating a receipt token.
-- Do not enable the lower-level Snap helper or replace the guard with fixed `MONTHLY`/`ANNUAL` prices. When Child 3 config exists, the order must snapshot `price_snapshot`, `term_days_snapshot`, and the required grace/refund/expiry values at creation; settlement must use those saved values.
-- The pending receipt design is documented for the eventual enabled flow: high-entropy receipt token, hash only in D1, short expiry, and `GET /api/order/status` requiring the agreed receipt authorization. No status response may return a signed licence before email verification and valid receipt authorization.
-- Ambiguous Snap creation must remain pending as `CREATE_UNKNOWN`; the Worker must not silently create a second Snap session on retry.
-
-### Midtrans security
-
-Sandbox and Production credentials are isolated. The Server Key authorizes Snap API calls, the Signature Secret Key verifies webhook signatures, and the Client Key is publishable. These credentials are separate and never interchangeable. Only the signed `POST /api/midtrans-webhook` may mark an order paid; browser redirects never prove payment. The Worker validates the signature, order ID, configured merchant (when present), IDR currency, exact server-stored gross amount and provider transaction-ID uniqueness. Duplicate paid notifications do not extend licence expiry or enqueue duplicate paid-email events.
-
-### Resend transactional email
-
-Resend is the selected email provider. The adapter dispatches the existing encrypted Child 3 outbox for trial verification, trial welcome, paid licence and licence resend events. Signed `.btplic` files are attached as base64 content. Transport timeouts and provider 5xx responses remain `UNKNOWN`, not `FAILED`. Resend API credentials and sender-domain configuration are owner-controlled and are not committed to Git.
-
-### Child 4 migration and operational boundary
-
-Child 4 uses `0003_midtrans_checkout.sql`, after Child 3's `0002_email_outbox_delivery_metadata.sql`. It adds checkout/idempotency/provider metadata and the short-lived `receipt_tokens` table. The receipt-token table is deliberately excluded from the weekly backup: only token hashes are stored and tokens expire after 24 hours. The TEST restore applies all migrations, clears receipt tokens, restores the eight allowlisted application tables, and verifies that the nine-table schema is intact with receipt tokens empty.
-
-Source and automated tests do not prove a real Midtrans Sandbox payment, live Resend delivery, or Production payment acceptance. Current Child 3 `main` does not yet provide the `licence_config` prerequisite required by frozen Child 4; checkout is therefore deliberately fail-closed. Configure sandbox credentials and verify provider callbacks/email delivery in an isolated acceptance environment only after the config/snapshot prerequisite and acceptance checks are complete. No Worker deployment, D1 migration, secret provisioning, real payment, or live email delivery is claimed by Child 4 source changes.
-
-## Backup and restore
-
-The weekly backup runs Sunday 01:00 UTC (08:00 WIB) and supports manual dispatch. It exports data only from the eight allowlisted licensing application tables, in parent-before-child order: `customers`, `orders`, `licenses`, `hwid_claims`, `trial_verifications`, `email_outbox`, `reminders`, and `request_rate_limit_events`. It does not export schema DDL or the `d1_migrations` bookkeeping table; schema versions remain managed independently by Wrangler migrations.
-
-The workflow encrypts the SQL with the owner-provided age recipient before upload, deletes plaintext, stores only the encrypted object in a private Cloudflare R2 bucket under `licensing/`, reads the object back, and requires byte-for-byte equality. It does not upload a GitHub Actions artifact. The R2 bucket must have an enabled 90-day bucket-lock rule for prefix `licensing/` (Age retention 7776000 seconds), with public access disabled. The protected GitHub Environment `licensing-d1-backup` requires secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, plus variables `D1_DATABASE_NAME=berkah-pos-licensing-prod`, `D1_DATABASE_ID` matching `wrangler.toml`, `R2_BACKUP_BUCKET` and `AGE_BACKUP_RECIPIENT`. R2 access keys must be restricted to Object Read & Write for that bucket only; the age private identity stays offline.
-
-The restore helper is TEST-only and has hard-coded allowlisted Production and TEST UUID checks. It applies all pending Wrangler migrations to the TEST database first, verifies the nine-table schema, then requires the explicit environment confirmation `CONFIRM_TEST_D1_OVERWRITE=YES` before clearing TEST application rows (including ephemeral receipt tokens) in foreign-key-safe order and importing the eight-table data-only backup. It preserves TEST's independent `d1_migrations` history, checks foreign keys and row counts for all nine schema tables (receipt tokens must be empty after restore), runs the shared `.btplic` test vector, checks the read-only status API on a local Worker connected only to TEST D1, and records elapsed time. It does not create a public route or use the Production Worker binding.
-
-To run a restore after a retained backup exists, supply the same TEST and Production IDs, set `CONFIRM_TEST_D1_OVERWRITE=YES`, and provide `AGE_IDENTITY_FILE` and `ENCRYPTED_BACKUP` paths before invoking `bash ./scripts/restore-test-d1.sh`. An owner-run encrypted backup/read-back and quarterly TEST restore are still required to prove 90-day retention, RPO <=7 days and RTO <=1 day. No real Production backup or TEST restore has yet been executed.
-
-## Data and status rules
-
-Trial starts only after explicit verification POST. Trial exp is seven UTC calendar days after issuance and exclusive. HWID claims are permanent and unique. The provider-neutral outbox dispatcher decrypts delivery payloads only in memory, uses stable idempotency keys, wipes ciphertext after SENT, retains ciphertext for FAILED/UNKNOWN reconciliation, and treats an ambiguous provider timeout as UNKNOWN. Monthly and annual prices are fixed at Rp99.900/30 days and Rp999.000/365 days. Renewal arithmetic is server-owned. The signed payload remains the existing seven-field Child 1 contract. Child 4 adds Midtrans checkout/webhook, short-lived receipt tokens and Resend delivery; owner-admin and audit endpoints remain reserved for Child 6.
-
-## Request throttling and replay protection
-
-Trial requests are limited to three accepted sends in any rolling 60-minute period for each normalized email + HWID pair. The request-limit key is SHA-256 hashed. Rate-limit events older than 24 hours are pruned. Every accepted request creates a new pending verification and supersedes any earlier pending token/code in the same D1 batch as its encrypted outbox event.
-
-Resend is also limited to three requests in any rolling 60-minute period per email + HWID. It returns the same 202 acknowledgement for matching identities, unknown identities and throttled requests. A stable idempotency key for the active rolling window prevents duplicate resend messages.
-
-Trial confirmation uses a unique per-attempt consumption ID. One D1 batch consumes the pending verification, claims the HWID, inserts one trial licence, and creates one welcome outbox event and linked reminder. The unique HWID claim and partial unique trial-per-customer index provide independent replay guards.
-
-
-## Child 3 current verification record — 19 December 2026
-
-- Production D1 migration run [#50277013451](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50277013451) completed successfully. Wrangler applied `0001_initial.sql` to `berkah-pos-licensing-prod`; the verification helper confirmed all eight licensing tables, the recorded migration and zero foreign-key violations.
-- TEST D1 migration run [#50267227333](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50267227333) completed successfully against the separate `berkah-pos-licensing-test` database, with the same eight-table and foreign-key checks. The QRIS D1 was not used.
-- Production Worker dry-run [#50412458795](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50412458795) completed successfully on 19 December. It compiled the Worker bundle and validated the exact two route patterns and single Production D1 binding. This was explicitly a dry-run; it did not deploy the Worker or configure secrets.
-- Website CI [#50411984100](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50411984100) passed: Astro generated 10 pages, acceptance tests passed 3/3, and Worker tests passed 24/24. Additional fixed-order and verification-lockout regression tests are now on main and their CI result is tracked by the latest run.
-- Child 3 order validation now accepts only `storeName`, `email`, `whatsapp`, `hwid`, and `term`; caller-supplied amounts are rejected before order creation.
-
-### Cloudflare Workers Ed25519 runtime compatibility
-
-Cloudflare's [Workers Web Crypto documentation](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/) lists Ed25519 support for key import, signing and verification. The Worker uses the standard `crypto.subtle.importKey("pkcs8", ... {name:"Ed25519"})`, `crypto.subtle.sign("Ed25519", ...)`, and `crypto.subtle.verify("Ed25519", ...)` operations. The implementation does not depend on Node-only crypto APIs.
-
-### Remaining Production acceptance
-
-- Worker production deployment and live verification of `/api/*` and `/version.json`: NOT VERIFIED. A successful dry-run is not a deployment.
-- Production Worker Secrets `LICENSE_PRIVATE_KEY_PKCS8_BASE64`, `EMAIL_VERIFICATION_PEPPER`, and `EMAIL_OUTBOX_ENCRYPTION_KEY`: provisioning is NOT VERIFIED by the accessible run evidence. Do not rotate or replace the existing Ed25519 identity.
-- Public Production version variables: remain unconfigured until an actual Production Signed APK is published with verified HTTPS URL and SHA-256.
-- First scheduled encrypted Production D1 backup and private R2 read-back: NOT RUN / NOT VERIFIED. Required owner R2 bucket, 90-day lock rule and protected environment credentials are not evidenced.
-- Quarterly TEST-only restore from a retained encrypted Production backup: NOT RUN; it depends on the first successful backup.
-- Midtrans Sandbox account configuration, separate Server/Signature/Client keys, Resend API key and verified sender address, and owner-controlled sandbox/email acceptance: NOT VERIFIED. Source code alone does not establish live payment or email delivery.
-
-Child 3 source implementation and migrations remain present. Child 4 implementation is source-only until its operational requirements are accepted. Production acceptance remains BLOCKED on the requirements above; do not deploy or apply Child 4's D1 migration until the separate Sandbox/payment and email checks are complete.
-
-
-## Child 3 outbox metadata and lifecycle update — 19 December 2026
-
-Migration `0002_email_outbox_delivery_metadata.sql` adds:
-- `email_outbox.trial_verification_id`, a foreign key to the originating pending verification.
-- `email_outbox.template_variables_json`, separate non-secret template data for the provider adapter.
-- An index on the verification reference.
-
-Trial-verification, trial-welcome, and resend events persist their appropriate template metadata. Trial verification and welcome events retain their pending-verification reference; paid licence resend has no trial-verification reference. The provider-neutral sender interface receives template variables separately from the decrypted delivery-only payload.
-
-When a new verification generation supersedes an older pending generation, its still-queued/failed verification outbox row is marked non-retryable and its encrypted token/code envelope is wiped. An hourly Worker cron removes the encrypted envelope from an UNKNOWN verification event after its 24-hour pending request expires; unrelated paid/resend delivery events remain untouched. The scheduled handler uses `ctx.waitUntil`. This remains the same single licensing Worker and adds no HTTP route.
-
-The dry-run validator now requires the exact hourly cron, both committed migrations, the two approved routes and the single Production D1 binding. The dry-run is compile-only; it does not deploy the Worker.
-
-### Current source CI
-- Website CI [#50487396045](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50487396045) passed on 19 December 2026.
-- Website acceptance: 3 passed, 0 failed.
-- Worker tests: 30 passed, 0 failed.
-- Astro production build: 10 pages generated successfully.
-
-
-## Child 3 Production migration 0002 applied — 19 December 2026
-
-Production D1 migration workflow [run #9](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50491701569) completed successfully on 19 December 2026. Its job log confirms:
-- `0002_email_outbox_delivery_metadata.sql` was applied remotely to the pinned Production D1.
-- All eight licensing tables exist.
-- `trial_verification_id` and `template_variables_json` columns were verified on `email_outbox`.
-- The `email_outbox.trial_verification_id` foreign key to `trial_verifications` was verified.
-- The remote foreign-key check reported zero violations.
-- Both `0001_initial.sql` and `0002_email_outbox_delivery_metadata.sql` are recorded in Production migration history.
-
-The isolated TEST database still requires the same additive migration. Add `CLOUDFLARE_API_TOKEN` as an Environment Secret in `licensing-d1-test-migration`, then run the guarded TEST migration workflow on `main` with confirmation `APPLY_TEST_MIGRATION`. The Production environment secret does not automatically flow into the TEST environment.
-
-The Production Worker is not deployed by the D1 migration workflow. Run the Worker dry-run after TEST migration passes; deployment, live route checks, backup/read-back and TEST restore remain separate Production acceptance tasks.
+- Child 04's complete Midtrans status/refund/retry suite has not passed.
+- Production config row, admin TOTP enrollment, alert delivery, R2 lock and daily backup have not been staged and verified.
+- Owner-managed Production signing-key v2 has not been supplied, verified against Android's matching public key and staged.
+- D1 migration, encrypted backup/restore and Worker routes have not been accepted in isolated TEST/staging.
+- Any secret is missing, any D1 schema differs from exactly 12 tables, any shared vector fails, or an admin security/alert/backup check fails.
