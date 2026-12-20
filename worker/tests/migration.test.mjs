@@ -71,10 +71,10 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
 
 test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock", () => {
   const workflow = read("../../.github/workflows/licensing-d1-backup.yml");
-  assert.match(workflow, /cron: "0 19 \\* \\* \\*"/);
+  assert.match(workflow, /cron: "0 19 \* \* \*"/);
   assert.match(workflow, /maxAgeSeconds === 7776000/);
   for (const table of expectedTables) {
-    assert.match(workflow, new RegExp("--table " + table + "\\\\b"));
+    assert.match(workflow, new RegExp("--table " + table + "\\b"));
   }
   assert.match(workflow, /age --encrypt/);
   assert.match(workflow, /cmp --silent/);
