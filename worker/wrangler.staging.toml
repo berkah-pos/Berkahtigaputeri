@@ -1,0 +1,17 @@
+name = "berkah-pos-licensing-staging"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+workers_dev = false
+routes = [
+  { pattern = "staging.berkahtigaputeri.co.id/api/*", zone_name = "berkahtigaputeri.co.id" },
+  { pattern = "staging.berkahtigaputeri.co.id/version.json", zone_name = "berkahtigaputeri.co.id" }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "berkah-pos-licensing-test"
+database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"
+migrations_dir = "migrations"
+
+[vars]
+MIDTRANS_ENVIRONMENT = "sandbox"
