@@ -75,7 +75,7 @@ function validDateOnly(value: string): boolean {
 }
 
 
-function escapeCanonicalString(value: string): string {
+export function escapeLicenseJsonString(value: string): string {
   let result = '"';
   for (let index = 0; index < value.length; index++) {
     const code = value.charCodeAt(index);
@@ -114,12 +114,12 @@ export function canonicalLicenseJson(payload: CanonicalLicensePayload): string {
       !validDateOnly(payload.exp) || !validDateOnly(payload.issued) ||
       payload.exp <= payload.issued || normalizeEmail(payload.email) !== payload.email) throw new Error("INVALID_FORMAT");
   return '{"v":' + payload.v +
-    ',"email":' + escapeCanonicalString(payload.email) +
-    ',"hwid":' + escapeCanonicalString(payload.hwid) +
-    ',"plan":' + escapeCanonicalString(payload.plan) +
+    ',"email":' + escapeLicenseJsonString(payload.email) +
+    ',"hwid":' + escapeLicenseJsonString(payload.hwid) +
+    ',"plan":' + escapeLicenseJsonString(payload.plan) +
     ',"modules":["COMPLETE"]' +
-    ',"exp":' + escapeCanonicalString(payload.exp) +
-    ',"issued":' + escapeCanonicalString(payload.issued) + '}';
+    ',"exp":' + escapeLicenseJsonString(payload.exp) +
+    ',"issued":' + escapeLicenseJsonString(payload.issued) + '}';
 }
 
 export interface LicenseSigningEnvironment {
