@@ -84,9 +84,11 @@ export function readMidtransCredentials(env: MidtransEnvironmentVariables): Midt
     environment,
     serverKey,
     signatureSecretKey,
-    previousSignatureSecretKey: env.MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS,
     clientKey,
-    merchantId: env.MIDTRANS_MERCHANT_ID
+    ...(env.MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS
+      ? { previousSignatureSecretKey: env.MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS }
+      : {}),
+    ...(env.MIDTRANS_MERCHANT_ID ? { merchantId: env.MIDTRANS_MERCHANT_ID } : {})
   };
 }
 export function parseIdrAmount(value: unknown): number | null {
