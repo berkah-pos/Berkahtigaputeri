@@ -135,5 +135,5 @@ export async function persistTrialIssuance(
   ];
 
   const results = await env.DB.batch(statements) as BatchResult[];
-  return (results[2]?.meta?.changes ?? 0) === 1;
+  return (results[3]?.meta?.changes ?? 0) === 1;
 }
