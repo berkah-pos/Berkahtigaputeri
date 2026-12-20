@@ -94,14 +94,14 @@ export function readMidtransCredentials(env: MidtransEnvironmentVariables): Midt
 export function parseIdrAmount(value: unknown): number | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const text = String(value);
-  if (!/^\\d+(?:\\.\\d{1,2})?$/.test(text)) return null;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
   const parts = text.split(".");
   if (parts[1] && /[1-9]/.test(parts[1])) return null;
   const amount = Number(parts[0]);
   return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
 }
 function toBasicAuthorization(serverKey: string): string {
-  if (!/^[\\x21-\\x7e]+$/.test(serverKey)) throw new Error("MIDTRANS_SERVER_KEY_INVALID");
+  if (!/^[\x21-\x7e]+$/.test(serverKey)) throw new Error("MIDTRANS_SERVER_KEY_INVALID");
   return "Basic " + btoa(serverKey + ":");
 }
 function approvedSnapRedirect(value: unknown, environment: MidtransEnvironment): value is string {
