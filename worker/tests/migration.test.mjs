@@ -84,10 +84,10 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.match(script, /finalize-child3-legacy-hwid-claims\.mjs/);
     assert.match(script, /DROP TABLE hwid_claims/);
     assert.match(script, /--force/);
-    assert.ok(script.includes('main = "src/index.ts"'));
-    assert.ok(script.includes('migrations_dir = "migrations"'));
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
+  assert.ok(testScript.includes('main = "src/index.ts"'));
+  assert.ok(testScript.includes('migrations_dir = "migrations"'));
   assert.match(testScript, /CONFIRM_TEST_D1_MIGRATION/);
   assert.match(testScript, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(testScript, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
@@ -110,6 +110,8 @@ test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock"
 
 test("monthly restore helper is TEST-only and validates the final schema without deployment", () => {
   const restore = read("../scripts/restore-test-d1.sh");
+  assert.ok(restore.includes('main = "src/index.ts"'));
+  assert.ok(restore.includes('migrations_dir = "migrations"'));
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
   assert.match(restore, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(restore, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
