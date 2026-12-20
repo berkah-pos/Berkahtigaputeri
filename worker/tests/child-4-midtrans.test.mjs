@@ -7,7 +7,10 @@ import {
   createSnapTransaction,
   parseIdrAmount,
   readMidtransCredentials,
-  verifyMidtransNotificationSignature
+  verifyMidtransNotificationSignature,
+  verifyMidtransNotificationSignatureWithKeys,
+  getMidtransTransactionStatus,
+  midtransTimestampToUtc
 } from "../src/midtrans.ts";
 
 const credentials = {
@@ -131,4 +134,59 @@ test("Midtrans statuses only become paid after accepted settlement/capture", () 
   assert.equal(classifyMidtransStatus({ transaction_status: "refund" }), "REFUNDED");
   assert.equal(classifyMidtransStatus({ transaction_status: "partial_refund" }), "PARTIALLY_REFUNDED");
   assert.equal(classifyMidtransStatus({ transaction_status: "unrecognised" }), "UNKNOWN");
+});
+
+
+test("previous Signature Secret Key is accepted only as an explicitly configured overlap key", async () => {
+  const secret = "previous-signature-secret";
+  const notification = {
+    order_id: "order-previous",
+    status_code: "200",
+    gross_amount: "99900.00"
+  };
+  notification.signature_key = createHash("sha512")
+    .update(notification.order_id + notification.status_code + notification.gross_amount + secret)
+    .digest("hex");
+  assert.equal(
+    await verifyMidtransNotificationSignatureWithKeys(notification, "current-secret", secret),
+    "PREVIOUS"
+  );
+  assert.equal(
+    await verifyMidtransNotificationSignatureWithKeys(notification, "current-secret"),
+    null
+  );
+});
+
+test("GET Status uses the environment-specific API and Server Key Basic authentication", async () => {
+  let requestedUrl = "";
+  let requestedInit;
+  const result = await getMidtransTransactionStatus(credentials, "order-123", async (url, init) => {
+    requestedUrl = String(url);
+    requestedInit = init;
+    return new Response(JSON.stringify({
+      status_code: "200",
+      order_id: "order-123",
+      transaction_id: "transaction-123",
+      transaction_status: "settlement",
+      gross_amount: "99900.00",
+      currency: "IDR",
+      merchant_id: "merchant-123",
+      payment_type: "qris"
+    }), { status: 200 });
+  });
+  assert.equal(requestedUrl, "https://api.sandbox.midtrans.com/v2/order-123/status");
+  assert.equal(requestedInit.method, "GET");
+  assert.equal(requestedInit.headers.Authorization, "Basic " + btoa(credentials.serverKey + ":"));
+  assert.equal(result.transaction_status, "settlement");
+});
+
+test("Midtrans status timestamps without offsets are interpreted as GMT+7 before UTC persistence", () => {
+  assert.equal(
+    midtransTimestampToUtc("2026-12-20 00:30:00"),
+    "2026-12-19T17:30:00.000Z"
+  );
+  assert.equal(
+    midtransTimestampToUtc("2026-12-20T00:30:00.000Z"),
+    "2026-12-20T00:30:00.000Z"
+  );
 });

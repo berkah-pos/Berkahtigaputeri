@@ -11,7 +11,8 @@ import { loadLicenseConfig, publicLicenseConfig } from "./config.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
 import { persistTrialIssuance } from "./trial-issuance.ts";
 import { purgeExpiredVerificationPayloads } from "./outbox.ts";
-import { createPaidOrder, readOrderStatusByReceipt, processMidtransNotification } from "./payments.ts";
+import { createPaidOrder, readOrderStatusByReceipt } from "./payments.ts";
+import { acceptMidtransWebhook, dispatchPendingMidtransEvents } from "./midtrans-events.ts";
 import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
 import { dispatchPendingAdminAlerts, handleAdminRoute, redeemClockRecovery } from "./admin.ts";
 import type { MidtransNotification } from "./midtrans.ts";
@@ -53,6 +54,7 @@ type Env = {
   MIDTRANS_PRODUCTION_SERVER_KEY?: string;
   MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?: string;
   MIDTRANS_PRODUCTION_CLIENT_KEY?: string;
+  MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS?: string;
   MIDTRANS_MERCHANT_ID?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_ADDRESS?: string;
@@ -150,14 +152,15 @@ function responseForError(errorValue:unknown):Response {
     UNKNOWN_KEY_VERSION:400,HWID_MISMATCH:403,HWID_UNAVAILABLE:403,
     CLOCK_TAMPERED:403,TRIAL_ALREADY_USED:403,TRIAL_DISABLED:403,
     EMAIL_NOT_VERIFIED:403,ORDER_NOT_FOUND:404,INVALID_SIGNATURE_MIDTRANS:403,
-    MIDTRANS_STATUS_UNVERIFIED:503,UNAUTHORIZED:401,RATE_LIMITED:429,
+    MIDTRANS_STATUS_UNVERIFIED:503,MIDTRANS_STATUS_UNAVAILABLE:503,
+    MIDTRANS_NOTIFICATION_INVALID:400,MIDTRANS_SIGNATURE_INVALID:403,
+    MIDTRANS_MERCHANT_MISMATCH:403,MIDTRANS_AMOUNT_MISMATCH:422,
+    MIDTRANS_ORDER_CURRENCY_INVALID:422,MIDTRANS_ORDER_NOT_FOUND:404,
+    MIDTRANS_TRANSACTION_MISMATCH:409,MIDTRANS_TRANSACTION_REUSED:409,
+    UNAUTHORIZED:401,RATE_LIMITED:429,
     TOKEN_INVALID:401,TOKEN_ALREADY_USED:409,TOKEN_EXPIRED:410,
     IDEMPOTENCY_CONFLICT:409,IDEMPOTENCY_KEY_INVALID:400,
     ENROLLMENT_CLOSED:409,RECOVERY_TOKEN_INVALID:401,
-    MIDTRANS_ORDER_NOT_FOUND:404,MIDTRANS_SIGNATURE_INVALID:403,
-    MIDTRANS_MERCHANT_MISMATCH:403,MIDTRANS_AMOUNT_MISMATCH:422,
-    MIDTRANS_NOTIFICATION_INVALID:422,MIDTRANS_ORDER_CURRENCY_INVALID:422,
-    MIDTRANS_TRANSACTION_REUSED:409,MIDTRANS_TRANSACTION_MISMATCH:409,
     MIDTRANS_SNAP_CREATE_REJECTED:503,MIDTRANS_SNAP_RESPONSE_INVALID:503,
     MIDTRANS_SNAP_RESULT_UNKNOWN:503,MIDTRANS_CREDENTIALS_UNAVAILABLE:503,
     MIDTRANS_ENVIRONMENT_INVALID:503,SIGNING_KEY_UNAVAILABLE:503,
@@ -231,9 +234,16 @@ async function order(request:Request,env:Env):Promise<Response> {
 }
 async function midtransWebhook(request:Request,env:Env):Promise<Response> {
   const notification=await bodyJson(request) as unknown as MidtransNotification;
-  const result=await processMidtransNotification(env,notification);
-  // The webhook contract intentionally uses a compact acknowledgement envelope.
-  return rawJson({ok:true,status:result.status,duplicate:result.duplicate??false},200);
+  const result=await acceptMidtransWebhook(env,notification);
+  // Acknowledge only after the normalized, signature-verified event is durable in D1.
+  // GET Status, state transitions, license issuance and email run in waitUntil/cron.
+  return rawJson({
+    ok:true,
+    status:"ACCEPTED",
+    duplicate:result.duplicate,
+    event_key:result.event_key,
+    processing_status:result.processing_status
+  },200);
 }
 async function orderStatus(request:Request,env:Env):Promise<Response> {
   const url=new URL(request.url);
@@ -579,16 +589,27 @@ export default {
         "/api/license/resend","/api/admin/config","/api/admin/hwid-reset",
         "/api/admin/clock-recovery","/api/admin/resend"
       ].includes(pathname)) {
-        ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
-        ctx.waitUntil(dispatchPendingAdminAlerts(env).catch(()=>undefined));
+        if(pathname==="/api/midtrans-webhook") {
+          ctx.waitUntil((async()=>{
+            await dispatchPendingMidtransEvents(env);
+            await dispatchPendingOutbox(env);
+            await dispatchPendingAdminAlerts(env);
+          })().catch(()=>undefined));
+        } else {
+          ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
+          ctx.waitUntil(dispatchPendingAdminAlerts(env).catch(()=>undefined));
+        }
       }
     }
     return response;
   },
   scheduled(_controller:unknown,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}) {
     ctx.waitUntil(purgeExpiredVerificationPayloads({DB:env.DB}));
-    ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
-    ctx.waitUntil(dispatchPendingAdminAlerts(env).catch(()=>undefined));
+    ctx.waitUntil((async()=>{
+      await dispatchPendingMidtransEvents(env);
+      await dispatchPendingOutbox(env);
+      await dispatchPendingAdminAlerts(env);
+    })().catch(()=>undefined));
   }
 };
 export { route };
