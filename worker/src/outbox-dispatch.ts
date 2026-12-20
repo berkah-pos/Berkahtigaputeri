@@ -39,7 +39,7 @@ export async function dispatchPendingOutbox(
       const pendingId = parts.length === 3 ? parts[1] : "";
       if (pendingId) {
         await env.DB.prepare(
-          "UPDATE trial_verifications SET delivery_state=? WHERE id=?"
+          "UPDATE verification_tokens SET delivery_state=? WHERE id=?"
         ).bind(result, pendingId).run();
       }
     }
