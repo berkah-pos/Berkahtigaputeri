@@ -11,7 +11,7 @@ import {
 import {
   adminEnrollStart, adminEnrollConfirm, adminLogin, adminLogout, adminConfigGet,
   adminConfigPut, adminLicensesGet, adminResendLicense, adminHwidReset,
-  adminClockRecovery, redeemClockRecovery, adminAuditGet, adminMonitoringGet
+  adminClockRecovery, redeemClockRecovery, adminAuditGet, adminMonitoringGet, queueAlert
 } from "./admin.ts";
 import { purgeExpiredVerificationPayloads } from "./outbox.ts";
 import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
@@ -371,11 +371,14 @@ export default {
         ]);
         await writeCronAudit(env, "CRON_SUCCESS", { queued_reminders: queuedReminders });
       } catch (error) {
-        await writeCronAudit(env, "CRON_FAILED", {
-          code: error instanceof Error ? error.message.slice(0, 80) : "CRON_FAILED"
-        }).catch(() => undefined);
+        const safeCode = error instanceof Error ? error.message.slice(0, 80) : "CRON_FAILED";
+        await writeCronAudit(env, "CRON_FAILED", { code: safeCode }).catch(() => undefined);
         if (env.OWNER_ALERT_EMAIL && env.EMAIL_OUTBOX_ENCRYPTION_KEY) {
-          // The alert is queued on the next healthy tick if this run was not able to finish.
+          await queueAlert(
+            env, "CRON_FAILED", "SYSTEM", null, { code: safeCode },
+            "unknown", base64Url(randomBytes(18))
+          ).catch(() => undefined);
+          await dispatchPendingOutbox(env).catch(() => undefined);
         }
       }
     })());
