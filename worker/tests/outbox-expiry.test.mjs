@@ -37,7 +37,7 @@ test("expired UNKNOWN verification envelopes are wiped without changing other ev
   const sqlite = new DatabaseSync(":memory:");
   try {
     sqlite.exec(`
-      CREATE TABLE trial_verifications(id TEXT PRIMARY KEY, expires_at TEXT NOT NULL);
+      CREATE TABLE verification_tokens(id TEXT PRIMARY KEY, expires_at TEXT NOT NULL);
       CREATE TABLE email_outbox(
         id TEXT PRIMARY KEY,
         event_type TEXT NOT NULL,
@@ -49,9 +49,9 @@ test("expired UNKNOWN verification envelopes are wiped without changing other ev
         updated_at TEXT NOT NULL
       );
     `);
-    sqlite.prepare("INSERT INTO trial_verifications(id,expires_at) VALUES(?,?)")
+    sqlite.prepare("INSERT INTO verification_tokens(id,expires_at) VALUES(?,?)")
       .run("expired-verification", "2026-12-18T23:59:59.000Z");
-    sqlite.prepare("INSERT INTO trial_verifications(id,expires_at) VALUES(?,?)")
+    sqlite.prepare("INSERT INTO verification_tokens(id,expires_at) VALUES(?,?)")
       .run("active-verification", "2026-12-20T00:00:00.000Z");
     const insert = sqlite.prepare("INSERT INTO email_outbox VALUES(?,?,?,?,?,?,?,?)");
     insert.run("expired-event", "TRIAL_VERIFICATION", "expired-verification", "UNKNOWN", "encrypted-a", "nonce-a", null, "2026-12-19T00:00:00.000Z");

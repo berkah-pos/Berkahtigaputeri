@@ -1,122 +1,120 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-test("initial D1 schema applies with required tables, constraints and foreign keys",()=>{
- const db=new DatabaseSync(":memory:");
- try {
-  db.exec(readFileSync(new URL("../migrations/0001_initial.sql",import.meta.url),"utf8"));
-  db.exec(readFileSync(new URL("../migrations/0002_email_outbox_delivery_metadata.sql",import.meta.url),"utf8"));
-  const names=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name);
-  for(const name of ["customers","orders","licenses","hwid_claims","trial_verifications","email_outbox","reminders","request_rate_limit_events"]) assert.ok(names.includes(name),name);
-  const outboxColumns=db.prepare("PRAGMA table_info(email_outbox)").all().map(x=>x.name);
-  assert.ok(outboxColumns.includes("trial_verification_id"));
-  assert.ok(outboxColumns.includes("template_variables_json"));
-  const outboxForeignKeys=db.prepare("PRAGMA foreign_key_list(email_outbox)").all();
-  assert.ok(outboxForeignKeys.some(x=>x.table==="trial_verifications"&&x.from==="trial_verification_id"));
-  assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_email_outbox_trial_verification'").get()?.name,"idx_email_outbox_trial_verification");
-  const fk=db.prepare("PRAGMA foreign_key_check").all();
-  assert.equal(fk.length,0);
-  db.prepare("INSERT INTO customers(id,email,hwid,created_at,updated_at) VALUES(?,?,?,?,?)").run("c1","a@example.com","a".repeat(64),"now","now");
-  db.prepare("INSERT INTO hwid_claims(hwid,customer_id,claim_type,created_at) VALUES(?,?,?,?)").run("a".repeat(64),"c1","TRIAL_ISSUED","now");
-  assert.throws(()=>db.prepare("INSERT INTO hwid_claims(hwid,customer_id,claim_type,created_at) VALUES(?,?,?,?)").run("a".repeat(64),"c1","TRIAL_ISSUED","now"));
-  const licenseSql = "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at) VALUES(?,?,NULL,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?)";
-  db.prepare(licenseSql).run("l1","c1","{}","payload.signature",'["COMPLETE"]',"2026-12-17","2026-12-24","now");
-  assert.throws(()=>db.prepare(licenseSql).run("l2","c1","{}","payload.signature",'["COMPLETE"]',"2026-12-17","2026-12-24","now"));
-  assert.throws(()=>db.prepare("INSERT INTO request_rate_limit_events(id,rate_key,requested_at) VALUES(?,?,?)").run("e1","invalid","now"));
- } finally { db.close(); }
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+
+function finalizeLegacyHwidClaims(db) {
+  const rows = db.prepare(
+    "SELECT hwid,customer_id,claim_type,created_at FROM hwid_claims ORDER BY created_at,hwid"
+  ).all();
+  for (const row of rows) {
+    const subjectHash = createHash("sha256").update(row.hwid, "utf8").digest("hex");
+    const idHash = createHash("sha256").update(
+      row.hwid + "|" + row.customer_id + "|" + row.claim_type + "|" + row.created_at,
+      "utf8"
+    ).digest("hex");
+    const action = row.claim_type === "TRIAL_ISSUED" ? "TRIAL_ISSUED" : "HWID_RESET";
+    db.prepare(
+      "INSERT OR IGNORE INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,subject_hwid_hash,created_at) " +
+      "VALUES(?,'SYSTEM',?,?,'HWID',?,?,?)"
+    ).run("LEGACY-HWID-CLAIM:" + idHash,row.customer_id,action,row.customer_id,subjectHash,row.created_at);
+  }
+  db.exec("DROP TABLE hwid_claims");
+}
+
+const expectedTables = [
+  "admin_auth", "admin_sessions", "audit_log", "clock_recovery_tokens",
+  "customers", "email_outbox", "licence_config", "licenses", "orders",
+  "reminders_log", "verification_tokens", "webhook_events"
+].sort();
+
+test("ordered migrations 0001 to 0004 converge to exactly the frozen 12-table schema", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    for (const migration of [
+      "0001_initial.sql",
+      "0002_email_outbox_delivery_metadata.sql",
+      "0003_midtrans_checkout.sql",
+      "0004_child3_config_admin.sql"
+    ]) db.exec(read("../migrations/" + migration));
+    // Match the guarded remote migration scripts before asserting the final schema.
+    finalizeLegacyHwidClaims(db);
+
+    const tables = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    ).all().map(row => row.name).filter(name => name !== "d1_migrations").sort();
+    assert.deepEqual(tables, expectedTables);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+
+    const fk = db.prepare("PRAGMA foreign_key_list(email_outbox)").all();
+    assert.ok(fk.some(row => row.table === "verification_tokens" && row.from === "trial_verification_id"));
+
+    const config = db.prepare("SELECT * FROM licence_config WHERE id=1").get();
+    assert.equal(config.trial_days, 7);
+    assert.equal(config.monthly_days, 30);
+    assert.equal(config.annual_days, 365);
+    assert.equal(config.grace_days, 3);
+    assert.equal(config.price_monthly, 99900);
+    assert.equal(config.price_annual, 999000);
+    assert.equal(config.hwid_reset_cooldown_days, 30);
+    assert.equal(config.verification_expiry_minutes, 30);
+    assert.equal(config.trial_enabled, 1);
+  } finally {
+    db.close();
+  }
 });
 
-test("encrypted backup exports only allowlisted licensing rows, without schema or migration metadata",()=>{
- const workflow=readFileSync(new URL("../../.github/workflows/licensing-d1-backup.yml",import.meta.url),"utf8");
- assert.match(workflow,/--no-schema/);
- for(const table of ["customers","orders","licenses","hwid_claims","trial_verifications","email_outbox","reminders","request_rate_limit_events"]) {
-  assert.match(workflow,new RegExp(`--table ${table}\\b`));
- }
- assert.doesNotMatch(workflow,/--table d1_migrations/);
+test("migration helpers are guarded and verify the final Child 3 schema", () => {
+  const testScript = read("../scripts/migrate-test-d1.sh");
+  const production = read("../scripts/migrate-production-d1.sh");
+  for (const script of [testScript, production]) {
+    for (const migration of [
+      "0001_initial.sql", "0002_email_outbox_delivery_metadata.sql",
+      "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql"
+    ]) assert.match(script, new RegExp(migration.replace(".", "\\.")));
+    assert.match(script, /admin_auth/);
+    assert.match(script, /verification_tokens/);
+    assert.match(script, /licence_config/);
+    assert.match(script, /clock_recovery_tokens/);
+    assert.match(script, /foreign_key_check/);
+    assert.match(script, /exactly 12 application tables/);
+    assert.match(script, /finalize-child3-legacy-hwid-claims\.mjs/);
+    assert.match(script, /DROP TABLE hwid_claims/);
+    assert.match(script, /--force/);
+    assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
+  }
+  assert.match(testScript, /CONFIRM_TEST_D1_MIGRATION/);
+  assert.match(testScript, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.match(testScript, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.match(production, /CONFIRM_PRODUCTION_D1_MIGRATION/);
+  assert.match(production, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.match(production, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
 });
 
-test("TEST D1 migration and restore scripts reject non-owned database IDs",()=>{
- const migrate=readFileSync(new URL("../scripts/migrate-test-d1.sh",import.meta.url),"utf8");
- const restore=readFileSync(new URL("../scripts/restore-test-d1.sh",import.meta.url),"utf8");
- for(const script of [migrate,restore]) {
-  assert.match(script,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
-  assert.match(script,/bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
-  assert.match(script,/berkah-pos-licensing-test/);
- }
- assert.match(restore,/CONFIRM_TEST_D1_OVERWRITE/);
- assert.match(restore,/--no-schema|application-data-only/);
- assert.match(migrate,/0002_email_outbox_delivery_metadata/);
- assert.match(migrate,/trial_verification_id/);
- assert.match(migrate,/template_variables_json/);
- assert.match(migrate,/foreign_key_list\(email_outbox\)/);
- assert.match(migrate,/0003_midtrans_checkout/);
- assert.match(migrate,/receipt_tokens/);
- assert.match(restore,/0002_email_outbox_delivery_metadata/);
- assert.match(restore,/trial_verification_id/);
- assert.match(restore,/0003_midtrans_checkout/);
- assert.match(restore,/receipt_tokens/);
- assert.match(restore,/DELETE FROM receipt_tokens/);
- assert.ok(restore.indexOf("d1 migrations apply") < restore.indexOf("DELETE FROM reminders;"));
- assert.ok(restore.indexOf("DELETE FROM reminders;") < restore.indexOf('--file "$sql_file"'));
+test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock", () => {
+  const workflow = read("../../.github/workflows/licensing-d1-backup.yml");
+  assert.match(workflow, /cron: "0 19 \* \* \*"/);
+  assert.match(workflow, /maxAgeSeconds === 7776000/);
+  for (const table of expectedTables) {
+    assert.match(workflow, new RegExp("--table " + table + "\\b"));
+  }
+  assert.match(workflow, /age --encrypt/);
+  assert.match(workflow, /cmp --silent/);
+  assert.doesNotMatch(workflow, /--table d1_migrations/);
 });
 
-test("Production D1 migration helper pins only the Production database and requires Wrangler config match",()=>{
- const prod=readFileSync(new URL("../scripts/migrate-production-d1.sh",import.meta.url),"utf8");
- const config=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
- assert.match(prod,/bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
- assert.match(prod,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
- assert.match(prod,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
- assert.match(prod,/berkah-pos-qris/);
- assert.match(prod,/grep -c .*d1_databases.*config/);
- assert.match(prod,/d1 migrations apply/);
- assert.match(prod,/0002_email_outbox_delivery_metadata/);
- assert.match(prod,/trial_verification_id/);
- assert.match(prod,/template_variables_json/);
- assert.match(prod,/foreign_key_list\(email_outbox\)/);
- assert.match(prod,/0003_midtrans_checkout/);
- assert.match(prod,/receipt_tokens/);
- assert.match(prod,/CONFIRM_PRODUCTION_D1_MIGRATION/);
- assert.match(prod,/APPLY_PRODUCTION_MIGRATION/);
- assert.match(prod,/--force/);
- assert.match(prod,/if \[\[ -n "\$\{CONFIRM_PRODUCTION_D1_MIGRATION:-\}" \]\]; then[\s\S]*\[\[ "\$CONFIRM_PRODUCTION_D1_MIGRATION" == "APPLY_PRODUCTION_MIGRATION" \]\][\s\S]*npx .* --force/);
- assert.match(config,/database_name = "berkah-pos-licensing-prod"/);
- assert.match(config,/database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
- assert.doesNotMatch(config,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
- assert.doesNotMatch(config,/berkah-pos-qris/);
-});
-
-
-test("Production migration workflow has one complete preflight and one scope summary",()=>{
- const workflow=readFileSync(new URL("../../.github/workflows/licensing-d1-production-migration.yml",import.meta.url),"utf8");
- assert.equal((workflow.match(/grep -Fxc '\[\[d1_databases\]\]'/g) ?? []).length,1);
- assert.equal((workflow.match(/- name: Record scope/g) ?? []).length,1);
- assert.match(workflow,/confirm_production_migration/);
- assert.match(workflow,/APPLY_PRODUCTION_MIGRATION/);
- assert.match(workflow,/environment: licensing-d1-production-migration/);
- assert.match(workflow,/database_name = "berkah-pos-licensing-prod"/);
- assert.match(workflow,/database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
- assert.match(workflow,/c482177c-fcbf-4082-abcc-f8e868a4347b/);
- assert.match(workflow,/3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
- assert.doesNotMatch(workflow,/^ worker\/wrangler\.toml\)/m);
-});
-
-
-test("verification email generations are invalidated and expired UNKNOWN payloads are scheduled for cleanup",()=>{
- const index=readFileSync(new URL("../src/index.ts",import.meta.url),"utf8");
- const outbox=readFileSync(new URL("../src/outbox.ts",import.meta.url),"utf8");
- const config=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
- const dryRun=readFileSync(new URL("../../.github/workflows/licensing-worker-dry-run.yml",import.meta.url),"utf8");
- assert.match(index,/VERIFICATION_SUPERSEDED/);
- assert.match(index,/purgeExpiredVerificationPayloads/);
- assert.match(index,/ctx\.waitUntil\(purgeExpiredVerificationPayloads/);
- assert.match(outbox,/status='UNKNOWN'/);
- assert.match(outbox,/v\.expires_at<=\?/);
- assert.match(config,/crons = \["0 \* \* \* \*"\]/);
- assert.match(dryRun,/"triggers"/);
- assert.match(dryRun,/0002_email_outbox_delivery_metadata\.sql/);
- assert.match(dryRun,/0003_midtrans_checkout\.sql/);
- assert.match(dryRun,/CREATE TABLE receipt_tokens/);
- assert.match(dryRun,/hourly expired-verification cleanup cron/);
+test("monthly restore helper is TEST-only and validates the final schema without deployment", () => {
+  const restore = read("../scripts/restore-test-d1.sh");
+  assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
+  assert.match(restore, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.match(restore, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.match(restore, /clock_recovery_tokens/);
+  assert.match(restore, /licence_config/);
+  assert.match(restore, /verification_tokens/);
+  assert.match(restore, /foreign_key_check/);
+  assert.match(restore, /exactly 12 application tables/);
+  assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
 });

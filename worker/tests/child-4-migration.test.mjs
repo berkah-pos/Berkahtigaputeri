@@ -2,38 +2,59 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = async (path) => readFile(new URL(path, import.meta.url), "utf8");
+const read = async path => readFile(new URL(path, import.meta.url), "utf8");
 
-test("Child 4 migration adds order idempotency, Snap state and hashed receipt tokens", async () => {
-  const sql = await read("../migrations/0003_midtrans_checkout.sql");
-  assert.match(sql, /ALTER TABLE orders ADD COLUMN snap_state TEXT NOT NULL DEFAULT 'NOT_CREATED'/);
-  assert.match(sql, /request_idempotency_key_hash/);
-  assert.match(sql, /CREATE UNIQUE INDEX idx_orders_request_idempotency/);
-  assert.match(sql, /CREATE TABLE receipt_tokens/);
-  assert.match(sql, /token_hash TEXT NOT NULL UNIQUE/);
-  assert.match(sql, /expires_at TEXT NOT NULL/);
-  assert.doesNotMatch(sql, /receipt_token TEXT|token_value TEXT|LICENSE_PRIVATE_KEY/);
+test("Child 4 migration adds checkout idempotency and provider state before Child 3 convergence", async () => {
+  const checkout = await read("../migrations/0003_midtrans_checkout.sql");
+  const final = await read("../migrations/0004_child3_config_admin.sql");
+  assert.match(checkout, /ALTER TABLE orders ADD COLUMN snap_state TEXT NOT NULL DEFAULT 'NOT_CREATED'/);
+  assert.match(checkout, /request_idempotency_key_hash/);
+  assert.match(checkout, /CREATE UNIQUE INDEX idx_orders_request_idempotency/);
+  assert.match(checkout, /CREATE TABLE receipt_tokens/);
+  assert.match(checkout, /token_hash TEXT NOT NULL UNIQUE/);
+  assert.match(checkout, /expires_at TEXT NOT NULL/);
+  assert.match(final, /receipt_token_hash TEXT/);
+  assert.match(final, /receipt_token_expires_at TEXT/);
+  assert.match(final, /DROP TABLE receipt_tokens/);
+  assert.doesNotMatch(final, /receipt_token TEXT|token_value TEXT|LICENSE_PRIVATE_KEY/);
 });
 
-test("Production and TEST migration guards verify the Child 4 table and both migration records", async () => {
-  const production = await read("../scripts/migrate-production-d1.sh");
-  const testScript = await read("../scripts/migrate-test-d1.sh");
-  for (const script of [production, testScript]) {
-    assert.match(script, /receipt_tokens/);
-    assert.match(script, /0001_initial\.sql/);
+test("final schema migrates the transitional receipt table into orders and uses exactly 12 tables", async () => {
+  const testMigration = await read("../scripts/migrate-test-d1.sh");
+  const productionMigration = await read("../scripts/migrate-production-d1.sh");
+  for (const script of [testMigration, productionMigration]) {
     assert.match(script, /0003_midtrans_checkout\.sql/);
+    assert.match(script, /0004_child3_config_admin\.sql/);
+    assert.match(script, /exactly 12 application tables/);
+    assert.match(script, /CONFIRM_/);
+    assert.doesNotMatch(script, /CREATE TABLE receipt_tokens/);
   }
-  assert.match(production, /EXPECTED_PRODUCTION_D1_ID/);
-  assert.match(production, /EXPECTED_TEST_D1_ID/);
-  assert.match(production, /EXPECTED_QRIS_D1_ID/);
-  assert.match(testScript, /EXPECTED_TEST_D1_ID/);
-  assert.match(testScript, /EXPECTED_PRODUCTION_D1_ID/);
+  assert.match(testMigration, /EXPECTED_TEST_D1_ID/);
+  assert.match(testMigration, /EXPECTED_PRODUCTION_D1_ID/);
+  assert.match(productionMigration, /EXPECTED_PRODUCTION_D1_ID/);
+  assert.match(productionMigration, /EXPECTED_TEST_D1_ID/);
 });
 
-test("TEST restore clears ephemeral receipt tokens and does not add them to the backup allowlist", async () => {
+test("receipt token is stored only as a hash on the order and is not a separate final table", async () => {
+  const final = await read("../migrations/0004_child3_config_admin.sql");
+  assert.match(final, /ALTER TABLE orders ADD COLUMN receipt_token_hash TEXT/);
+  assert.match(final, /CREATE UNIQUE INDEX idx_orders_receipt_token_hash/);
+  assert.match(final, /DROP TABLE receipt_tokens/);
+  assert.doesNotMatch(final, /CREATE TABLE receipt_tokens/);
+});
+
+test("encrypted daily backup and TEST restore use the exact final 12-table allowlist", async () => {
+  const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
   const restore = await read("../scripts/restore-test-d1.sh");
-  const readme = await read("../README.md");
-  assert.match(restore, /DELETE FROM receipt_tokens;/);
-  assert.match(restore, /request_rate_limit_events/);
-  assert.match(readme, /receipt-token table is deliberately excluded from the weekly backup/i);
+  assert.match(workflow, /cron: "0 19/);
+  assert.match(workflow, /maxAgeSeconds === 7776000/);
+  for (const table of [
+    "customers","orders","licenses","verification_tokens","reminders_log","audit_log",
+    "licence_config","admin_auth","webhook_events","admin_sessions","email_outbox","clock_recovery_tokens"
+  ]) assert.match(workflow, new RegExp("--table " + table));
+  assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
+  assert.match(restore, /exactly 12 application tables/);
+  assert.match(restore, /foreign_key_check/);
+  assert.doesNotMatch(restore, /DELETE FROM receipt_tokens/);
+  assert.doesNotMatch(workflow, /--table d1_migrations/);
 });

@@ -10,30 +10,27 @@ const signedPayload = {
   v: 1,
   email: "owner@example.com",
   hwid,
-  plan: "COMPLETE",
+  plan: "MONTHLY",
   modules: ["COMPLETE"],
   issued: "2026-12-01",
   exp: "2026-12-31"
 };
-const licenceFile = btoa(JSON.stringify(signedPayload)) + ".c2lnbmF0dXJl";
+const payloadBase64Url = Buffer.from(JSON.stringify(signedPayload), "utf8").toString("base64url");
+const licenceFile = payloadBase64Url + ".c2lnbmF0dXJl";
 
-test("trial verification email contains only the explicit confirmation action and code", () => {
+test("trial verification email contains only the explicit confirmation action", () => {
   const token = "T".repeat(43);
-  const csrf = "a".repeat(64);
   const rendered = renderOutboxEmail({
     to: "owner@example.com",
     eventType: "TRIAL_VERIFICATION",
     payload: {
       token,
-      code: "00123456",
-      csrfNonce: csrf,
-      verifyUrl: "https://berkahtigaputeri.co.id/api/license/verify?token=" + token + "&csrf=" + csrf
+      verifyUrl: "https://berkahtigaputeri.co.id/api/license/verify?token=" + token
     }
   });
   assert.match(rendered.subject, /Konfirmasi email/);
-  assert.match(rendered.text, /00123456/);
   assert.match(rendered.html, /Konfirmasi email/);
-  assert.match(rendered.html, /trial 7 hari baru dimulai setelah konfirmasi berhasil/i);
+  assert.match(rendered.html, /Trial dimulai setelah konfirmasi berhasil/i);
 });
 
 test("licence email attaches the exact btp licence and displays exp minus one day", () => {

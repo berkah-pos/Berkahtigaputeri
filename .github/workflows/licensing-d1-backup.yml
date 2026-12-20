@@ -2,7 +2,7 @@ name: Licensing D1 encrypted backup
 
 on:
   schedule:
-    - cron: "0 1 * * 0"
+    - cron: "0 19 * * *"
   workflow_dispatch:
 
 permissions:
@@ -60,6 +60,35 @@ jobs:
           age --version
           aws --version
 
+      - name: Verify 90-day R2 object lock rule
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
+        run: |
+          set -euo pipefail
+          response="$RUNNER_TEMP/r2-lock.json"
+          curl --fail --silent --show-error \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --header "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$R2_BACKUP_BUCKET/lock" \
+            --output "$response"
+          node - "$response" <<'NODE'
+          const fs = require("node:fs");
+          const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (body.success !== true || !Array.isArray(body.result?.rules)) {
+            throw new Error("Could not read the R2 bucket-lock configuration.");
+          }
+          const rule = body.result.rules.find(item =>
+            item.enabled === true &&
+            item.prefix === "licensing/" &&
+            item.condition?.type === "Age" &&
+            item.condition?.maxAgeSeconds === 7776000
+          );
+          if (!rule) throw new Error("R2 bucket must enforce a 90-day age lock on prefix licensing/.");
+          console.log("R2 bucket-lock verified: licensing/ retained for 90 days.");
+          NODE
+
       - name: Export, encrypt, upload, and verify Production D1 application data
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -80,17 +109,22 @@ jobs:
           endpoint="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
           cleanup() { rm -f "$raw" "$encrypted" "$retrieved"; }
           trap cleanup EXIT
-          # Export only application rows, parent tables first. Schema and
-          # d1_migrations remain managed by the versioned Wrangler migrations.
+          # Export all 12 Child 3 application tables, parent tables first.
+          # Schema and d1_migrations remain managed by versioned Wrangler migrations.
+          # The bucket must have an enabled age-based lock on licensing/ for 90 days.
           npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --remote --no-schema --output "$raw" \
             --table customers \
             --table orders \
             --table licenses \
-            --table hwid_claims \
-            --table trial_verifications \
+            --table verification_tokens \
+            --table reminders_log \
+            --table audit_log \
+            --table licence_config \
+            --table admin_auth \
+            --table webhook_events \
+            --table admin_sessions \
             --table email_outbox \
-            --table reminders \
-            --table request_rate_limit_events
+            --table clock_recovery_tokens
           test -s "$raw"
           if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$raw"; then
             echo "Refusing backup export containing schema-changing SQL." >&2
@@ -110,10 +144,12 @@ jobs:
             echo "- UTC date: $stamp"
             echo "- Private R2 object: $R2_BACKUP_BUCKET/$object_key"
             echo "- SHA-256: $digest"
-            echo "- Backup scope: eight licensing application tables; data only"
+            echo "- Backup scope: exactly 12 final licensing application tables; data only"
+            echo "- Retention: 90 days enforced by the R2 licensing/ bucket-lock rule"
             echo "- Schema and d1_migrations: managed by Wrangler migrations, not copied"
             echo "- Remote read-back: byte-for-byte match"
             echo "- Plaintext SQL: removed before upload; temporary files removed at job exit"
+            echo "- Schedule: daily at 19:00 UTC (02:00 Asia/Jakarta)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # This job intentionally does not upload GitHub artifacts. The private R2
