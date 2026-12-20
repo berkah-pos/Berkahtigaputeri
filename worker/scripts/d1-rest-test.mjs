@@ -102,10 +102,10 @@ export function splitSqlStatements(sql) {
 function restoreStatementTable(statement) {
   const identifier = '("(?:[^"]|"")*"|`[^`]+`|\\[[^\\]]+\\]|[A-Za-z_][A-Za-z0-9_]*)';
   const insert = statement.match(new RegExp(
-    "^INSERT(?:\\s+OR\\s+(?:ABORT|FAIL|IGNORE|REPLACE|ROLLBACK))?\\s+INTO\\s+" + identifier,
+    "^INSERT(?:\s+OR\s+(?:ABORT|FAIL|IGNORE|REPLACE|ROLLBACK))?\s+INTO\s+" + identifier,
     "i",
   ));
-  const deletion = statement.match(new RegExp("^DELETE\\s+FROM\\s+" + identifier, "i"));
+  const deletion = statement.match(new RegExp("^DELETE\s+FROM\s+" + identifier, "i"));
   const match = insert ?? deletion;
   if (!match) throw new Error("Restore SQL contains a statement other than INSERT or DELETE or the exact PRAGMA defer_foreign_keys = ON directive.");
   const token = match[1];
@@ -129,7 +129,7 @@ export function validateRestoreSql(sql) {
   const tables = [];
 
   for (const statement of statements) {
-    if (/^PRAGMA\\s+defer_foreign_keys\\s*=\\s*(?:ON|TRUE|1)$/i.test(statement)) {
+    if (/^PRAGMA\s+defer_foreign_keys\s*=\s*(?:ON|TRUE|1)$/i.test(statement)) {
       if (deferForeignKeys) {
         throw new Error("Restore SQL contains a duplicate defer_foreign_keys directive.");
       }
@@ -155,7 +155,7 @@ export function validateRestoreSql(sql) {
   return {
     statementCount: statements.length,
     tables: [...new Set(tables)].sort(),
-    sql: orderedStatements.join(";\\n") + ";",
+    sql: orderedStatements.join(";\n") + ";",
   };
 }
 
