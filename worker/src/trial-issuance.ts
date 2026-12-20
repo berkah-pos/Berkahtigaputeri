@@ -1,5 +1,5 @@
 import { addUtcDays } from "./dates.ts";
-import { encryptEnvelope } from "./crypto.ts";
+import { encryptEnvelope, sha256 } from "./crypto.ts";
 
 interface Statement { bind(...values:unknown[]):Statement; }
 interface Database { prepare(sql:string):Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
@@ -43,6 +43,7 @@ export async function persistTrialIssuance(
     welcomeKey
   );
   const modulesJson=JSON.stringify(["COMPLETE"]);
+  const hwidHash=await sha256(pending.hwid);
   const statements=[
     env.DB.prepare(
       "UPDATE verification_tokens SET status='CONSUMED',consumed_at=?,consumption_id=?,trial_days_snapshot=? " +
@@ -76,9 +77,9 @@ export async function persistTrialIssuance(
     ).bind(ids.reminderId,ids.licenseId,today,today,welcomeKey,now,welcomeKey),
     env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,subject_hwid_hash,created_at) " +
-      "SELECT ?,'SYSTEM',?,'TRIAL_ISSUED','LICENSE',?,lower(hex(randomblob(0))),? " +
+      "SELECT ?,'SYSTEM',?,'TRIAL_ISSUED','LICENSE',?,?,? " +
       "WHERE EXISTS(SELECT 1 FROM licenses WHERE id=?)"
-    ).bind("TRIAL:"+ids.licenseId,pending.customer_id,ids.licenseId,now,ids.licenseId)
+    ).bind("TRIAL:"+ids.licenseId,pending.customer_id,ids.licenseId,hwidHash,now,ids.licenseId)
   ];
   const results=await env.DB.batch(statements) as Array<{meta?:{changes?:number}}>;
   return (results[2]?.meta?.changes??0)===1;
