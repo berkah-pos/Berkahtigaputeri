@@ -74,7 +74,9 @@ Migrations are ordered and immutable once applied:
 - `0001_initial.sql`: original commercial licensing tables.
 - `0002_email_outbox_delivery_metadata.sql`: encrypted outbox metadata and delivery state.
 - `0003_midtrans_checkout.sql`: order idempotency, Snap state, provider metadata and a transitional receipt-token table.
-- `0004_child3_config_admin.sql`: final 12-table model, config/admin/monitoring/recovery tables, receipt-token hash migration into `orders`, and removal of transitional claim/rate/receipt tables.
+- `0004_child3_config_admin.sql`: config/admin/monitoring/recovery tables, receipt-token hash migration into `orders`, rate-table migration, and retention of `hwid_claims` until the guarded finalizer runs.
+
+The migration scripts run `worker/scripts/finalize-child3-legacy-hwid-claims.mjs` after 0004: legacy `hwid_claims` rows are SHA-256 hashed outside SQLite into `audit_log.subject_hwid_hash` with permanent `TRIAL_ISSUED` / `HWID_RESET` actions, then the legacy table is dropped. This step is idempotent and resumable; deterministic audit IDs plus `INSERT OR IGNORE` prevent duplicate history after interruption. Never bypass the guarded TEST/Production migration scripts with a direct Wrangler migration command on an existing licensing database.
 
 The old `orders.amount_rupiah` column retains its historical CHECK-constrained compatibility value. `orders.price_snapshot` is the authoritative price for newly created orders, Snap requests, webhook amount comparison, receipt display and email content. Do not use the legacy amount column for current commercial calculations.
 
