@@ -62,7 +62,7 @@ cd "$worker_dir"
 # This config contains exactly one binding: the fixed TEST database UUID.
 npx --yes wrangler@4.173.1 d1 migrations apply "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --force
 
-migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql') ORDER BY name;")"
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_p0_schema.sql') ORDER BY name;")"
 node - "$migration_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -70,13 +70,13 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not verify TEST D1 migration history before restore.");
 }
 const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
-for (const name of ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql", "0003_midtrans_checkout.sql"]) {
+for (const name of ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql", "0003_midtrans_checkout.sql", "0004_child3_p0_schema.sql"]) {
   if (!actual.has(name)) throw new Error("TEST D1 is missing migration " + name + ".");
 }
 console.log("TEST D1 migration history verified before restore.");
 NODE
 
-schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events','receipt_tokens') ORDER BY name;"
+schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','verification_tokens','reminders_log','audit_log','licence_config','admin_auth','webhook_events','admin_sessions','email_outbox','clock_recovery_tokens') ORDER BY name;"
 schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "$schema_sql")"
 node - "$schema_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
@@ -85,7 +85,7 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not verify TEST D1 schema after applying migrations.");
 }
 const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
-const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "receipt_tokens", "request_rate_limit_events", "trial_verifications"].sort();
+const expected = ["admin_auth", "admin_sessions", "audit_log", "clock_recovery_tokens", "customers", "email_outbox", "licence_config", "licenses", "orders", "reminders_log", "verification_tokens", "webhook_events"].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   throw new Error(`TEST D1 schema mismatch. Expected ${expected.join(", ")}; found ${actual.join(", ")}.`);
 }
@@ -108,20 +108,23 @@ const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
 if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify TEST email_outbox foreign keys.");
 const rows = sets.flatMap((set) => set.results);
-if (!rows.some((row) => row.table === "trial_verifications" && row.from === "trial_verification_id")) throw new Error("TEST email_outbox trial-verification foreign key is missing.");
+if (!rows.some((row) => row.table === "verification_tokens" && row.from === "trial_verification_id")) throw new Error("TEST email_outbox trial-verification foreign key is missing.");
 console.log("TEST email_outbox trial-verification foreign key verified.");
 NODE
 # Clear application rows child-first so foreign keys remain valid.
 # d1_migrations is deliberately preserved.
 cat > "$reset_file" <<'SQL'
-DELETE FROM reminders;
+DELETE FROM reminders_log;
 DELETE FROM email_outbox;
-DELETE FROM trial_verifications;
+DELETE FROM verification_tokens;
 DELETE FROM licenses;
-DELETE FROM hwid_claims;
-DELETE FROM receipt_tokens;
+DELETE FROM webhook_events;
+DELETE FROM clock_recovery_tokens;
+DELETE FROM admin_sessions;
+DELETE FROM admin_auth;
 DELETE FROM orders;
-DELETE FROM request_rate_limit_events;
+DELETE FROM audit_log;
+DELETE FROM licence_config;
 DELETE FROM customers;
 SQL
 npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --yes --file "$reset_file"
@@ -146,7 +149,7 @@ if (violations.length !== 0) {
 console.log("TEST D1 foreign-key check passed: zero violations.");
 NODE
 
-count_sql="SELECT 'customers' AS table_name, COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders', COUNT(*) FROM orders UNION ALL SELECT 'licenses', COUNT(*) FROM licenses UNION ALL SELECT 'hwid_claims', COUNT(*) FROM hwid_claims UNION ALL SELECT 'trial_verifications', COUNT(*) FROM trial_verifications UNION ALL SELECT 'email_outbox', COUNT(*) FROM email_outbox UNION ALL SELECT 'reminders', COUNT(*) FROM reminders UNION ALL SELECT 'request_rate_limit_events', COUNT(*) FROM request_rate_limit_events UNION ALL SELECT 'receipt_tokens', COUNT(*) FROM receipt_tokens;"
+count_sql="SELECT 'customers' AS table_name, COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders', COUNT(*) FROM orders UNION ALL SELECT 'licenses', COUNT(*) FROM licenses UNION ALL SELECT 'verification_tokens', COUNT(*) FROM verification_tokens UNION ALL SELECT 'reminders_log', COUNT(*) FROM reminders_log UNION ALL SELECT 'audit_log', COUNT(*) FROM audit_log UNION ALL SELECT 'licence_config', COUNT(*) FROM licence_config UNION ALL SELECT 'admin_auth', COUNT(*) FROM admin_auth UNION ALL SELECT 'webhook_events', COUNT(*) FROM webhook_events UNION ALL SELECT 'admin_sessions', COUNT(*) FROM admin_sessions UNION ALL SELECT 'email_outbox', COUNT(*) FROM email_outbox UNION ALL SELECT 'clock_recovery_tokens', COUNT(*) FROM clock_recovery_tokens;"
 counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$restore_config" --remote --json --command "$count_sql")"
 node - "$counts_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
@@ -155,7 +158,7 @@ if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isA
   throw new Error("Could not retrieve TEST D1 table counts.");
 }
 const rows = sets.flatMap((set) => set.results);
-const expected = ["customers", "orders", "licenses", "hwid_claims", "trial_verifications", "email_outbox", "reminders", "request_rate_limit_events", "receipt_tokens"];
+const expected = ["customers", "orders", "licenses", "verification_tokens", "reminders_log", "audit_log", "licence_config", "admin_auth", "webhook_events", "admin_sessions", "email_outbox", "clock_recovery_tokens"];
 const actual = new Set(rows.map((row) => row.table_name));
 if (rows.length !== expected.length || actual.size !== expected.length || expected.some((table) => !actual.has(table))) {
   throw new Error("TEST D1 returned an unexpected licensing table-count set.");
@@ -163,7 +166,7 @@ if (rows.length !== expected.length || actual.size !== expected.length || expect
 for (const table of expected) {
   const count = Number(rows.find((row) => row.table_name === table)?.row_count);
   if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Missing or invalid row count for ${table}.`);
-  if (table === "receipt_tokens" && count !== 0) throw new Error("TEST receipt_tokens must remain empty after data-only restore.");
+
   console.log(`${table}: ${count}`);
 }
 NODE
