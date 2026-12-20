@@ -2,19 +2,24 @@
 set -euo pipefail
 umask 077
 
+readonly EXPECTED_ACCOUNT_ID="151c6548f787c6ccb240876d2a747140"
 readonly EXPECTED_TEST_D1_NAME="berkah-pos-licensing-test"
 readonly EXPECTED_TEST_D1_ID="c482177c-fcbf-4082-abcc-f8e868a4347b"
 readonly EXPECTED_PRODUCTION_D1_ID="bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
 readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 
-: "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"
-: "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
-: "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
-: "${CONFIRM_TEST_D1_OVERWRITE:?Set CONFIRM_TEST_D1_OVERWRITE=YES to replace TEST licensing data}"
-: "${AGE_IDENTITY_FILE:?Set owner-vault age identity path}"
-: "${ENCRYPTED_BACKUP:?Set encrypted backup file path}"
-: "${BACKUP_MANIFEST:?Set backup manifest JSON file path}"
+: "$CLOUDFLARE_API_TOKEN"
+: "$CLOUDFLARE_ACCOUNT_ID"
+: "$TEST_D1_DATABASE_NAME"
+: "$TEST_D1_DATABASE_ID"
+: "$PRODUCTION_D1_DATABASE_ID"
+: "$CONFIRM_TEST_D1_OVERWRITE"
+: "$AGE_IDENTITY_FILE"
+: "$ENCRYPTED_BACKUP"
+: "$BACKUP_MANIFEST"
 
+[[ -n "$CLOUDFLARE_API_TOKEN" ]] || { echo "CLOUDFLARE_API_TOKEN is required." >&2; exit 2; }
+[[ "$CLOUDFLARE_ACCOUNT_ID" == "$EXPECTED_ACCOUNT_ID" ]] || { echo "Refusing unexpected Cloudflare account." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_NAME" == "$EXPECTED_TEST_D1_NAME" ]] || { echo "Refusing unexpected TEST D1 name." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" == "$EXPECTED_TEST_D1_ID" ]] || { echo "Refusing unexpected TEST D1 UUID." >&2; exit 2; }
 [[ "$PRODUCTION_D1_DATABASE_ID" == "$EXPECTED_PRODUCTION_D1_ID" ]] || { echo "Refusing unexpected Production D1 UUID." >&2; exit 2; }
@@ -23,38 +28,21 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 [[ "$CONFIRM_TEST_D1_OVERWRITE" == "YES" ]] || { echo "Refusing unconfirmed TEST restore." >&2; exit 2; }
 [[ -f "$AGE_IDENTITY_FILE" && -f "$ENCRYPTED_BACKUP" && -f "$BACKUP_MANIFEST" ]] || { echo "Restore input missing." >&2; exit 2; }
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+command -v node >/dev/null
+node --version
+script_dir="$(cd "$(dirname "$0")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
+api_helper="$script_dir/d1-rest-test.mjs"
+[[ -f "$api_helper" ]] || { echo "TEST D1 REST helper missing: $api_helper" >&2; exit 2; }
+
 restore_dir="$(mktemp -d "$worker_dir/.restore-test.XXXXXX")"
 sql_file="$restore_dir/restore-data.sql"
-reset_file="$restore_dir/clear-test-data.sql"
-# Keep Wrangler config in worker/ so relative main/migrations paths resolve
-# against the checked-in worker source, not the restore scratch directory.
-restore_config="$worker_dir/.wrangler-restore-$(basename "$restore_dir").toml"
-dev_pid=""
-cleanup() {
-  if [[ -n "$dev_pid" ]]; then
-    kill "$dev_pid" 2>/dev/null || true
-    wait "$dev_pid" 2>/dev/null || true
-  fi
-  rm -f "$restore_config"
-  rm -rf "$restore_dir"
-}
+restore_batch_file="$restore_dir/restore-test-batch.sql"
+cleanup() { rm -rf "$restore_dir"; }
 trap cleanup EXIT INT TERM
 
-cat > "$restore_config" <<EOF
-name = "berkah-pos-restore-test"
-main = "src/index.ts"
-compatibility_date = "2026-12-17"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "$EXPECTED_TEST_D1_NAME"
-database_id = "$EXPECTED_TEST_D1_ID"
-migrations_dir = "$worker_dir/migrations"
-EOF
-
 started_at="$(date +%s)"
+
 node - "$BACKUP_MANIFEST" "$ENCRYPTED_BACKUP" <<'NODE'
 const fs = require("node:fs");
 const crypto = require("node:crypto");
@@ -87,64 +75,62 @@ if (digest !== manifest.encrypted_sha256) {
 }
 console.log("TEST backup manifest and encrypted-file SHA-256 verified.");
 NODE
+
+echo "Decrypting TEST backup locally..."
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"
 test -s "$sql_file"
-if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$sql_file"; then
-  echo "Refusing backup containing schema-changing SQL; expected application-data-only export." >&2
-  exit 2
-fi
 
-cd "$worker_dir"
-[[ "$(pwd)" == "$worker_dir" ]] || { echo "Unexpected TEST restore working directory." >&2; exit 2; }
-[[ -d "$worker_dir/migrations" ]] || { echo "TEST migration directory not found: $worker_dir/migrations" >&2; exit 2; }
-for migration in 0001_initial.sql 0002_email_outbox_delivery_metadata.sql 0003_midtrans_checkout.sql 0004_child3_config_admin.sql; do
-  [[ -f "$worker_dir/migrations/$migration" ]] || { echo "Missing TEST migration file: $worker_dir/migrations/$migration" >&2; exit 2; }
-done
-echo "TEST restore Wrangler config: $restore_config"
-echo "TEST restore migrations directory: $worker_dir/migrations"
-grep -F "migrations_dir = \"$worker_dir/migrations\"" "$restore_config" >/dev/null
-# Preserve schema and d1_migrations history under Wrangler's ordered migration system.
-npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --force
-
-legacy_table_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name='hwid_claims';")"
-if node - "$legacy_table_json" <<'NODE'
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
-  throw new Error("Could not inspect legacy HWID claim table.");
-}
-process.exit(sets.flatMap((set) => set.results).some((row) => row.name === "hwid_claims") ? 0 : 1);
-NODE
-then
-  legacy_claims_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "SELECT hwid,customer_id,claim_type,created_at FROM hwid_claims ORDER BY created_at,hwid;")"
-  legacy_claim_sql="$restore_dir/finalize-legacy-hwid-claims.sql"
-  node "$script_dir/finalize-child3-legacy-hwid-claims.mjs" "$legacy_claims_json" > "$legacy_claim_sql"
-  if [[ -s "$legacy_claim_sql" ]]; then
-    npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --yes --file "$legacy_claim_sql"
-  fi
-  npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --command "DROP TABLE hwid_claims;"
-fi
-
-schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name;")"
+# Read-only preflight against the pinned TEST D1 REST API. This avoids
+# Wrangler/workerd, which is not supported on Android ARM64.
+schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name;"
+schema_json="$(node "$api_helper" --sql "$schema_sql")"
 node - "$schema_json" <<'NODE'
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
-  throw new Error("Could not verify TEST D1 final schema before restore.");
-}
-const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
+const payload = JSON.parse(process.argv[2] ?? "");
+if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not query TEST D1 schema.");
+const actual = payload.result.flatMap(item => item.results ?? []).map(row => row.name).sort();
 const expected = [
-  "admin_auth", "admin_sessions", "audit_log", "clock_recovery_tokens",
-  "customers", "email_outbox", "licence_config", "licenses", "orders",
-  "reminders_log", "verification_tokens", "webhook_events"
+  "admin_auth","admin_sessions","audit_log","clock_recovery_tokens",
+  "customers","email_outbox","licence_config","licenses","orders",
+  "reminders_log","verification_tokens","webhook_events"
 ].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-  throw new Error("TEST D1 final schema mismatch; expected exactly 12 application tables.");
+  throw new Error("Refusing restore: TEST D1 does not have the exact 12-table Child 3 schema. Found: " + actual.join(", "));
 }
-console.log("TEST D1 final schema verified before restore.");
+console.log("TEST D1 schema verified: exactly 12 application tables.");
 NODE
 
-cat > "$reset_file" <<'SQL'
+migration_sql="SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;"
+migration_json="$(node "$api_helper" --sql "$migration_sql")"
+node - "$migration_json" <<'NODE'
+const payload = JSON.parse(process.argv[2] ?? "");
+if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not query TEST D1 migration history.");
+const actual = new Set(payload.result.flatMap(item => item.results ?? []).map(row => row.name));
+for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql"]) {
+  if (!actual.has(name)) throw new Error("Refusing restore: TEST D1 migration is missing: " + name);
+}
+console.log("TEST D1 migration history verified: 0001 through 0004.");
+NODE
+
+legacy_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name='hwid_claims';"
+legacy_json="$(node "$api_helper" --sql "$legacy_sql")"
+node - "$legacy_json" <<'NODE'
+const payload = JSON.parse(process.argv[2] ?? "");
+if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not inspect legacy HWID claims table.");
+const rows = payload.result.flatMap(item => item.results ?? []);
+if (rows.length) throw new Error("Refusing restore: legacy hwid_claims table still exists; resolve migration finalization before replacing TEST data.");
+console.log("Legacy HWID claims finalization verified: no legacy table remains.");
+NODE
+
+fk_before="$(node "$api_helper" --sql "PRAGMA foreign_key_check;")"
+node - "$fk_before" <<'NODE'
+const payload = JSON.parse(process.argv[2] ?? "");
+if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not inspect TEST D1 foreign keys.");
+const violations = payload.result.flatMap(item => item.results ?? []);
+if (violations.length) throw new Error("Refusing restore: TEST D1 has foreign-key violations: " + JSON.stringify(violations));
+console.log("Pre-restore TEST D1 foreign-key check passed.");
+NODE
+
+cat > "$restore_batch_file" <<'SQL'
 DELETE FROM email_outbox;
 DELETE FROM reminders_log;
 DELETE FROM webhook_events;
@@ -158,35 +144,32 @@ DELETE FROM customers;
 DELETE FROM admin_auth;
 DELETE FROM licence_config;
 SQL
+printf '\n' >> "$restore_batch_file"
+cat "$sql_file" >> "$restore_batch_file"
 
-# The encrypted dump is application data only. Restore exactly the final
-# 12 allowlisted tables; D1 schema and d1_migrations remain untouched.
-npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --yes --file "$reset_file"
-npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --yes --file "$sql_file"
-rm -f "$sql_file"
+echo "Validating and applying one TEST-only D1 REST batch..."
+# Helper restricts every statement to INSERT/DELETE on the fixed 12-table
+# allowlist. The D1 REST API target is hard-coded to the TEST database UUID.
+node "$api_helper" --restore-file "$restore_batch_file"
 
-foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "PRAGMA foreign_key_check;")"
+rm -f "$sql_file" "$restore_batch_file"
+
+foreign_keys_json="$(node "$api_helper" --sql "PRAGMA foreign_key_check;")"
 node - "$foreign_keys_json" <<'NODE'
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
-  throw new Error("Could not verify TEST D1 foreign keys.");
-}
-const violations = sets.flatMap((set) => set.results);
+const payload = JSON.parse(process.argv[2] ?? "");
+if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not verify TEST D1 foreign keys.");
+const violations = payload.result.flatMap(item => item.results ?? []);
 if (violations.length) throw new Error("TEST D1 has foreign-key violations: " + JSON.stringify(violations));
 console.log("TEST D1 foreign-key check passed: zero violations.");
 NODE
 
 count_sql="SELECT (SELECT COUNT(*) FROM customers) AS customers, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM licenses) AS licenses, (SELECT COUNT(*) FROM verification_tokens) AS verification_tokens, (SELECT COUNT(*) FROM reminders_log) AS reminders_log, (SELECT COUNT(*) FROM audit_log) AS audit_log, (SELECT COUNT(*) FROM licence_config) AS licence_config, (SELECT COUNT(*) FROM admin_auth) AS admin_auth, (SELECT COUNT(*) FROM webhook_events) AS webhook_events, (SELECT COUNT(*) FROM admin_sessions) AS admin_sessions, (SELECT COUNT(*) FROM email_outbox) AS email_outbox, (SELECT COUNT(*) FROM clock_recovery_tokens) AS clock_recovery_tokens;"
-counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "$count_sql")"
+counts_json="$(node "$api_helper" --sql "$count_sql")"
 node - "$counts_json" "$BACKUP_MANIFEST" <<'NODE'
 const fs = require("node:fs");
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
-  throw new Error("Could not retrieve TEST D1 table counts.");
-}
-const rows = sets.flatMap((set) => set.results);
+const payload = JSON.parse(process.argv[2] ?? "");
+if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Could not retrieve TEST D1 table counts.");
+const rows = payload.result.flatMap(item => item.results ?? []);
 if (rows.length !== 1) throw new Error("Expected one scalar row containing counts for exactly 12 application tables.");
 const manifest = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const actual = {};
@@ -203,32 +186,7 @@ if (Object.keys(rows[0]).length !== 12) throw new Error("Unexpected restored TES
 console.log("All 12 restored TEST table counts match the encrypted backup manifest.");
 NODE
 
-# Confirm the restored Worker can read server time/config and report health
-# through the isolated TEST D1 binding; no Production route is invoked.
-port="${RESTORE_TEST_PORT:-18791}"
-npx --yes wrangler@4.173.1 dev --config "$restore_config" --remote --ip 127.0.0.1 --port "$port" > "$restore_dir/wrangler-dev.log" 2>&1 &
-dev_pid=$!
-health_response=""
-config_response=""
-for attempt in $(seq 1 30); do
-  health_response="$(curl --fail --silent --show-error --max-time 3 "http://127.0.0.1:$port/api/health" 2>/dev/null || true)"
-  config_response="$(curl --fail --silent --show-error --max-time 3 "http://127.0.0.1:$port/api/config" 2>/dev/null || true)"
-  if [[ -n "$health_response" && -n "$config_response" ]]; then break; fi
-  if ! kill -0 "$dev_pid" 2>/dev/null; then cat "$restore_dir/wrangler-dev.log" >&2; exit 1; fi
-  sleep 1
-done
-node - "$health_response" "$config_response" <<'NODE'
-const health = JSON.parse(process.argv[2] ?? "");
-const config = JSON.parse(process.argv[3] ?? "");
-if (health.ok !== true || health.data?.status !== "OK") throw new Error("TEST Worker health did not return OK.");
-if (config.ok !== true || typeof config.data?.server_time_utc !== "string" ||
-    Number.isNaN(Date.parse(config.data.server_time_utc))) throw new Error("TEST Worker config/server time response is invalid.");
-console.log("TEST Worker health and /api/config server_time_utc checks passed.");
-NODE
-
-kill "$dev_pid" 2>/dev/null || true
-wait "$dev_pid" 2>/dev/null || true
-dev_pid=""
 elapsed="$(( $(date +%s) - started_at ))"
-echo "TEST-only 12-table restore and verification completed in ${elapsed}s."
-echo "Production D1, QRIS D1, public Worker routes, deployment, and secrets were not used or changed."
+echo "TEST-only 12-table restore and D1 REST verification completed in $elapsed seconds."
+echo "Worker /api/health and /api/config runtime checks are deferred because workerd does not support Android ARM64."
+echo "Production D1, QRIS D1, public Worker routes, deployments, and secrets were not used or changed."
