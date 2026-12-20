@@ -87,7 +87,7 @@ function cookieValue(request: Request, name: string): string | null {
 }
 function maskedIp(request: Request): string {
   const raw = request.headers.get("CF-Connecting-IP") ?? "";
-  if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(raw)) return raw.split(".").slice(0, 3).join(".") + ".0/24";
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(raw)) return raw.split(".").slice(0, 3).join(".") + ".0/24";
   if (/^[0-9a-f:]+$/i.test(raw) && raw.includes(":")) {
     return raw.split(":").slice(0, 4).join(":") + "::/64";
   }
@@ -161,7 +161,7 @@ async function totpAt(secret: string, step: number): Promise<string> {
   return String(binary % 1_000_000).padStart(6, "0");
 }
 async function validTotp(secret: string, supplied: unknown, nowEpoch = Date.now()): Promise<number | null> {
-  if (typeof supplied !== "string" || !/^\\d{6}$/.test(supplied)) return null;
+  if (typeof supplied !== "string" || !/^\d{6}$/.test(supplied)) return null;
   const step = Math.floor(nowEpoch / 30_000);
   for (const candidate of [step, step - 1, step + 1]) {
     if (candidate < 0) continue;
