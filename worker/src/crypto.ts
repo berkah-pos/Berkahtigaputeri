@@ -22,7 +22,7 @@ export function base64ToBytes(value: string): Uint8Array {
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 export function base64Url(bytes: Uint8Array): string {
-  return bytesToBase64(bytes).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 export function base64UrlToBytes(value: string): Uint8Array {
   if (!value || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("INVALID_FORMAT");
@@ -82,14 +82,14 @@ function escapeCanonicalString(value: string): string {
     if (code >= 0xdc00 && code <= 0xdfff) throw new Error("INVALID_FORMAT");
     switch (character) {
       case '"': result += '\\"'; break;
-      case "\\\\": result += "\\\\\\\\"; break;
-      case "\\b": result += "\\\\b"; break;
-      case "\\t": result += "\\\\t"; break;
-      case "\\n": result += "\\\\n"; break;
-      case "\\f": result += "\\\\f"; break;
-      case "\\r": result += "\\\\r"; break;
+      case "\\": result += "\\\\"; break;
+      case "\b": result += "\\b"; break;
+      case "\t": result += "\\t"; break;
+      case "\n": result += "\\n"; break;
+      case "\f": result += "\\f"; break;
+      case "\r": result += "\\r"; break;
       default:
-        if (code < 0x20) result += "\\\\u00" + code.toString(16).toUpperCase().padStart(2, "0");
+        if (code < 0x20) result += "\\u00" + code.toString(16).toUpperCase().padStart(2, "0");
         else result += character;
     }
   }
@@ -102,8 +102,8 @@ export function canonicalLicenseJson(payload: CanonicalLicensePayload): string {
       !["TRIAL", "MONTHLY", "ANNUAL"].includes(payload.plan) ||
       !Array.isArray(payload.modules) || payload.modules.length !== 1 ||
       payload.modules[0] !== "COMPLETE" ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.exp) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.issued) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(payload.issued) ||
       payload.exp <= payload.issued) throw new Error("INVALID_FORMAT");
   return '{"v":' + payload.v +
     ',"email":' + escapeCanonicalString(payload.email) +
