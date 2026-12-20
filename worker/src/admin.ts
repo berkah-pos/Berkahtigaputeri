@@ -489,13 +489,13 @@ export async function adminConfigPut(request: Request, env: AdminEnvironment): P
   let next;
   try { next = validateLicenseConfig(body.config); }
   catch { return fail("INVALID_CONFIG", "Nilai config di luar rentang atau format tidak valid.", 400); }
+  if (!env.OWNER_ALERT_EMAIL || !env.EMAIL_OUTBOX_ENCRYPTION_KEY) {
+    return fail("INVALID_CONFIG", "Alert owner belum dikonfigurasi; perubahan config diblokir.", 503);
+  }
   const previous = await getLicenseConfig(env.DB);
   const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"] as const;
   const requiresTotp = sensitive.some(key => previous[key] !== next[key]);
   if (requiresTotp) {
-    if (!env.OWNER_ALERT_EMAIL || !env.EMAIL_OUTBOX_ENCRYPTION_KEY) {
-      return fail("INVALID_CONFIG", "Alert owner belum dikonfigurasi; perubahan config diblokir.", 503);
-    }
     const reauth = await requireFreshTotp(request, env, body);
     if (reauth) return reauth;
   }
@@ -508,11 +508,7 @@ export async function adminConfigPut(request: Request, env: AdminEnvironment): P
   ).bind(
     auditId, JSON.stringify(previous), JSON.stringify(next), maskedIp(request), now
   ).run();
-  if (requiresTotp) {
-    await queueAlert(env, "LICENSE_CONFIG_UPDATED", "ADMIN", previous, next, maskedIp(request), auditId);
-  } else if (env.OWNER_ALERT_EMAIL && env.EMAIL_OUTBOX_ENCRYPTION_KEY) {
-    await queueAlert(env, "LICENSE_CONFIG_UPDATED", "ADMIN", previous, next, maskedIp(request), auditId);
-  }
+  await queueAlert(env, "LICENSE_CONFIG_UPDATED", "ADMIN", previous, next, maskedIp(request), auditId);
   return ok({ config: next, audit_id: auditId });
 }
 
