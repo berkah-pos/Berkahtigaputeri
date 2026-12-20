@@ -1,5 +1,6 @@
 import { addUtcDays } from "./dates.ts";
 import { getLicenseConfig, publicLicenseConfig } from "./config.ts";
+import { normalizeEmail } from "./identity.ts";
 import {
   requestTrial, resendVerification, verificationPage, confirmVerification,
   checkLicenseStatus, resendLicense
@@ -150,8 +151,10 @@ async function readJson(request: Request): Promise<Record<string, unknown>> {
   if (!isObject(value)) throw new Error("INVALID_FORMAT");
   return value;
 }
-function exactKeys(body: Record<string, unknown>, keys: string[]): boolean {
-  return Object.keys(body).length === keys.length && keys.every(key => Object.hasOwn(body, key));
+function exactKeys(body: Record<string, unknown>, required: string[], optional: string[] = []): boolean {
+  const allowed = new Set([...required, ...optional]);
+  const keys = Object.keys(body);
+  return required.every(key => Object.hasOwn(body, key)) && keys.every(key => allowed.has(key));
 }
 function randomBytes(length: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(length));
@@ -200,14 +203,18 @@ async function orderRoute(request: Request, env: Env): Promise<Response> {
       Object.hasOwn(body, "price") || Object.hasOwn(body, "price_snapshot")) {
     return apiError("INVALID_FORMAT", "Harga tidak boleh ditentukan oleh aplikasi.", 400);
   }
-  if (!exactKeys(body, ["email", "hwid", "term"])) return apiError("INVALID_FORMAT", "Data order tidak valid.", 400);
+  if (!exactKeys(body, ["email", "hwid", "term"], ["store_name", "whatsapp"])) {
+    return apiError("INVALID_FORMAT", "Data order tidak valid.", 400);
+  }
   const idempotencyKey = request.headers.get("Idempotency-Key") ?? "";
   const result = await createPaidOrder(
     env,
     {
-      email: String(body.email),
+      email: normalizeEmail(body.email),
       hwid: String(body.hwid),
-      term: body.term as "MONTHLY" | "ANNUAL"
+      term: body.term as "MONTHLY" | "ANNUAL",
+      storeName: typeof body.store_name === "string" ? body.store_name : "",
+      whatsapp: typeof body.whatsapp === "string" ? body.whatsapp : ""
     },
     idempotencyKey
   );
