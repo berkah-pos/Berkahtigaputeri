@@ -27,13 +27,16 @@ worker_dir="$(cd "$script_dir/.." && pwd)"
 restore_dir="$(mktemp -d "$worker_dir/.restore-test.XXXXXX")"
 sql_file="$restore_dir/restore-data.sql"
 reset_file="$restore_dir/clear-test-data.sql"
-restore_config="$restore_dir/wrangler.toml"
+# Keep Wrangler config in worker/ so relative main/migrations paths resolve
+# against the checked-in worker source, not the restore scratch directory.
+restore_config="$worker_dir/.wrangler-restore-$(basename "$restore_dir").toml"
 dev_pid=""
 cleanup() {
   if [[ -n "$dev_pid" ]]; then
     kill "$dev_pid" 2>/dev/null || true
     wait "$dev_pid" 2>/dev/null || true
   fi
+  rm -f "$restore_config"
   rm -rf "$restore_dir"
 }
 trap cleanup EXIT INT TERM
