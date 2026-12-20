@@ -138,6 +138,7 @@ export async function createPaidOrder(
   }
   const config = await getLicenseConfig(env.DB, nowEpochMillis);
   const credentials = readMidtransCredentials(env);
+  if (!credentials.merchantId) throw new Error("MIDTRANS_CREDENTIALS_UNAVAILABLE");
   const keyHash = await sha256(idempotencyKey);
   const existing = await env.DB.prepare(
     "SELECT o.id,o.customer_id,c.email,c.hwid,c.store_name,c.whatsapp,c.email_verified_at,o.term,o.price_snapshot,o.term_days_snapshot," +
@@ -324,6 +325,7 @@ export async function acceptMidtransWebhook(
   nowEpochMillis = Date.now()
 ): Promise<ApiResult> {
   const credentials = readMidtransCredentials(env);
+  if (!credentials.merchantId) throw new Error("MIDTRANS_CREDENTIALS_UNAVAILABLE");
   if (!await verifyMidtransNotificationSignature(
     notification, credentials.signatureSecretKey, credentials.previousSignatureSecretKey
   )) return error("INVALID_SIGNATURE_MIDTRANS", "Signature notifikasi pembayaran tidak valid.", 401);
@@ -331,7 +333,7 @@ export async function acceptMidtransWebhook(
   if (required.some(key => typeof notification[key] !== "string" || String(notification[key]).length === 0)) {
     return error("INVALID_FORMAT", "Field notifikasi pembayaran tidak lengkap.", 400);
   }
-  if (notification.currency !== "IDR" || (credentials.merchantId && notification.merchant_id !== credentials.merchantId)) {
+  if (notification.currency !== "IDR" || notification.merchant_id !== credentials.merchantId) {
     return error("INVALID_SIGNATURE_MIDTRANS", "Identitas merchant atau mata uang tidak cocok.", 401);
   }
   const normalized = {
@@ -537,7 +539,7 @@ async function markManualReview(
 ): Promise<void> {
   const now = nowIso(nowEpochMillis);
   await env.DB.prepare(
-    "UPDATE orders SET payment_state='NEEDS_MANUAL_REVIEW',updated_at=? WHERE id=?"
+    "UPDATE orders SET payment_state=CASE WHEN payment_state IN ('REFUNDED','CHARGEBACK') THEN payment_state ELSE 'NEEDS_MANUAL_REVIEW' END,updated_at=? WHERE id=?"
   ).bind(now, order.id).run();
   await env.DB.prepare(
     "INSERT INTO audit_log(id,actor_type,event_type,target_type,target_id_hash,metadata_json,created_at) VALUES(?,'SYSTEM','PAYMENT_NEEDS_MANUAL_REVIEW','ORDER',?,?,?)"
@@ -569,8 +571,9 @@ async function processWebhookEvent(
     ).bind(new Date(nowEpochMillis + 30_000).toISOString(), event.id).run();
     return;
   }
-  if (parseIdrAmount(webhook.gross_amount) !== order.price_snapshot || webhook.currency !== "IDR" ||
-      webhook.merchant_id !== readMidtransCredentials(env).merchantId) {
+  const credentials = readMidtransCredentials(env);
+  if (!credentials.merchantId || parseIdrAmount(webhook.gross_amount) !== order.price_snapshot ||
+      webhook.currency !== "IDR" || webhook.merchant_id !== credentials.merchantId) {
     await markEventRetry(env, event, "WEBHOOK_ORDER_SNAPSHOT_MISMATCH", nowEpochMillis, true);
     await markManualReview(env, order, "WEBHOOK_ORDER_SNAPSHOT_MISMATCH", nowEpochMillis);
     return;
@@ -581,13 +584,11 @@ async function processWebhookEvent(
       String(actual.transaction_id ?? "") !== String(webhook.transaction_id) ||
       parseIdrAmount(actual.gross_amount) !== order.price_snapshot ||
       actual.currency !== "IDR" ||
-      (readMidtransCredentials(env).merchantId && actual.merchant_id !== readMidtransCredentials(env).merchantId)) {
+      actual.merchant_id !== credentials.merchantId ||
+      String(actual.status_code ?? "") !== String(webhook.status_code ?? "") ||
+      String(actual.payment_type ?? "") !== String(webhook.payment_type ?? "")) {
     await markEventRetry(env, event, "MIDTRANS_STATUS_UNVERIFIED", nowEpochMillis, true);
     await markManualReview(env, order, "MIDTRANS_STATUS_UNVERIFIED", nowEpochMillis);
-    return;
-  }
-  if (statusCode !== "200") {
-    await markEventRetry(env, event, "MIDTRANS_STATUS_UNVERIFIED", nowEpochMillis, false);
     return;
   }
   const status = String(actual.transaction_status ?? "");
@@ -604,6 +605,12 @@ async function processWebhookEvent(
   }
   const classified = classifyMidtransStatus(actual);
   if (classified === "PAID") {
+    if (statusCode !== "200" ||
+        (typeof actual.fraud_status === "string" && actual.fraud_status !== "accept")) {
+      await markEventRetry(env, event, "MIDTRANS_STATUS_UNVERIFIED", nowEpochMillis, true);
+      await markManualReview(env, order, "MIDTRANS_SUCCESS_STATUS_NOT_CONFIRMED", nowEpochMillis);
+      return;
+    }
     if (order.payment_state === "REFUNDED" || order.payment_state === "CHARGEBACK" || order.payment_state === "NEEDS_MANUAL_REVIEW") {
       await markManualReview(env, order, "LATE_PAID_EVENT_AFTER_TERMINAL", nowEpochMillis);
       await markEventRetry(env, event, "LATE_PAID_EVENT_AFTER_TERMINAL", nowEpochMillis, true);
