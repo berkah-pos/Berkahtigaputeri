@@ -472,7 +472,7 @@ export async function processMidtransNotification(
     env.DB.prepare(
       "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,"+
       "hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot) "+
-      "SELECT ?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',?,?,?,?,? "+
+      "SELECT ?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',?,?,?,?,?,? "+
       "WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND payment_state='PAID') "+
       "ON CONFLICT(order_id) DO NOTHING"
     ).bind(licenseId,order.customer_id,order.id,signed.canonical,signed.file,modulesJson,dates.issued,dates.exp,now,
