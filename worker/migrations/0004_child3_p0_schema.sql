@@ -155,8 +155,10 @@ INSERT INTO licence_config(config_key,value_json,updated_at,updated_by) VALUES
 CREATE TABLE admin_auth (
  id TEXT PRIMARY KEY CHECK(id='primary'),
  password_hash TEXT,
+ totp_secret_encrypted TEXT,
  totp_secret_ciphertext TEXT,
  totp_secret_nonce TEXT,
+ recovery_codes_hash TEXT,
  recovery_codes_hash_json TEXT,
  failed_login_count INTEGER NOT NULL DEFAULT 0,
  failed_login_window_started_at TEXT,
