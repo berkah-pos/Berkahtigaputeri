@@ -145,7 +145,7 @@ jobs:
           console.log("TEST D1 foreign-key check passed: zero violations.");
           NODE
 
-          count_sql="SELECT 'customers' AS table_name,COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders',COUNT(*) FROM orders UNION ALL SELECT 'licenses',COUNT(*) FROM licenses UNION ALL SELECT 'verification_tokens',COUNT(*) FROM verification_tokens UNION ALL SELECT 'reminders_log',COUNT(*) FROM reminders_log UNION ALL SELECT 'audit_log',COUNT(*) FROM audit_log UNION ALL SELECT 'licence_config',COUNT(*) FROM licence_config UNION ALL SELECT 'admin_auth',COUNT(*) FROM admin_auth UNION ALL SELECT 'webhook_events',COUNT(*) FROM webhook_events UNION ALL SELECT 'admin_sessions',COUNT(*) FROM admin_sessions UNION ALL SELECT 'email_outbox',COUNT(*) FROM email_outbox UNION ALL SELECT 'clock_recovery_tokens',COUNT(*) FROM clock_recovery_tokens;"
+          count_sql="SELECT (SELECT COUNT(*) FROM customers) AS customers, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM licenses) AS licenses, (SELECT COUNT(*) FROM verification_tokens) AS verification_tokens, (SELECT COUNT(*) FROM reminders_log) AS reminders_log, (SELECT COUNT(*) FROM audit_log) AS audit_log, (SELECT COUNT(*) FROM licence_config) AS licence_config, (SELECT COUNT(*) FROM admin_auth) AS admin_auth, (SELECT COUNT(*) FROM webhook_events) AS webhook_events, (SELECT COUNT(*) FROM admin_sessions) AS admin_sessions, (SELECT COUNT(*) FROM email_outbox) AS email_outbox, (SELECT COUNT(*) FROM clock_recovery_tokens) AS clock_recovery_tokens;"
           echo "Counting rows in the 12 TEST application tables..."
           if ! counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$count_sql" 2>&1)"; then
             echo "TEST D1 row-count query failed:"
@@ -197,16 +197,16 @@ jobs:
             "customers","email_outbox","licence_config","licenses","orders",
             "reminders_log","verification_tokens","webhook_events"
           ];
-          if (rows.length !== 12) throw new Error("Expected row counts for exactly 12 TEST tables.");
+          if (rows.length !== 1) throw new Error("Expected one scalar row containing counts for exactly 12 TEST tables.");
           const tables = {};
-          for (const row of rows) {
-            const count = Number(row.row_count);
-            if (!names.includes(row.table_name) || !Number.isSafeInteger(count) || count < 0) {
-              throw new Error("Unexpected TEST table count row.");
+          for (const name of names) {
+            const count = Number(rows[0][name]);
+            if (!Number.isSafeInteger(count) || count < 0) {
+              throw new Error("Missing or invalid TEST table count for " + name);
             }
-            tables[row.table_name] = count;
+            tables[name] = count;
           }
-          if (Object.keys(tables).length !== 12) throw new Error("Duplicate or missing TEST table count.");
+          if (Object.keys(rows[0]).length !== 12) throw new Error("Unexpected scalar TEST table count columns.");
           const manifest = {
             version: 1,
             database_name: "berkah-pos-licensing-test",
