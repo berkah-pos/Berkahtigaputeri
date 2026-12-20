@@ -20,7 +20,7 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 [[ "$TEST_D1_DATABASE_ID" != "$PRODUCTION_D1_DATABASE_ID" ]] || { echo "Refusing Production database ID." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" != "$EXPECTED_QRIS_D1_ID" ]] || { echo "Refusing QRIS database ID." >&2; exit 2; }
 [[ "$CONFIRM_TEST_D1_OVERWRITE" == "YES" ]] || { echo "Refusing unconfirmed TEST restore." >&2; exit 2; }
-[[ -f "$AGE_IDENTITY_FILE" && -f "$ENCRYPTED_BACKUP" ]] || { echo "Restore input missing." >&2; exit 2; }
+[[ -f "$AGE_IDENTITY_FILE" && -f "$ENCRYPTED_BACKUP" && -f "$BACKUP_MANIFEST" ]] || { echo "Restore input missing." >&2; exit 2; }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
@@ -54,6 +54,38 @@ migrations_dir = "$worker_dir/migrations"
 EOF
 
 started_at="$(date +%s)"
+node - "$BACKUP_MANIFEST" "$ENCRYPTED_BACKUP" <<'NODE'
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+const manifest = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const expected = [
+  "admin_auth","admin_sessions","audit_log","clock_recovery_tokens",
+  "customers","email_outbox","licence_config","licenses","orders",
+  "reminders_log","verification_tokens","webhook_events"
+].sort();
+if (manifest.version !== 1 ||
+    manifest.database_name !== "berkah-pos-licensing-test" ||
+    manifest.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b") {
+  throw new Error("Backup manifest is not for the pinned TEST D1 database.");
+}
+const actualTables = Object.keys(manifest.tables ?? {}).sort();
+if (JSON.stringify(actualTables) !== JSON.stringify(expected)) {
+  throw new Error("Backup manifest does not contain exactly the 12 expected TEST tables.");
+}
+for (const name of expected) {
+  const value = manifest.tables[name];
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error("Invalid backup row count for " + name);
+  }
+}
+const digest = crypto.createHash("sha256")
+  .update(fs.readFileSync(process.argv[3]))
+  .digest("hex");
+if (digest !== manifest.encrypted_sha256) {
+  throw new Error("Encrypted backup SHA-256 does not match its manifest.");
+}
+console.log("TEST backup manifest and encrypted-file SHA-256 verified.");
+NODE
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"
 test -s "$sql_file"
 if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$sql_file"; then
@@ -146,7 +178,8 @@ NODE
 
 count_sql="SELECT 'customers' AS table_name,COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders',COUNT(*) FROM orders UNION ALL SELECT 'licenses',COUNT(*) FROM licenses UNION ALL SELECT 'verification_tokens',COUNT(*) FROM verification_tokens UNION ALL SELECT 'reminders_log',COUNT(*) FROM reminders_log UNION ALL SELECT 'audit_log',COUNT(*) FROM audit_log UNION ALL SELECT 'licence_config',COUNT(*) FROM licence_config UNION ALL SELECT 'admin_auth',COUNT(*) FROM admin_auth UNION ALL SELECT 'webhook_events',COUNT(*) FROM webhook_events UNION ALL SELECT 'admin_sessions',COUNT(*) FROM admin_sessions UNION ALL SELECT 'email_outbox',COUNT(*) FROM email_outbox UNION ALL SELECT 'clock_recovery_tokens',COUNT(*) FROM clock_recovery_tokens;"
 counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "$count_sql")"
-node - "$counts_json" <<'NODE'
+node - "$counts_json" "$BACKUP_MANIFEST" <<'NODE'
+const fs = require("node:fs");
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
 if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
@@ -154,14 +187,20 @@ if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(
 }
 const rows = sets.flatMap((set) => set.results);
 if (rows.length !== 12) throw new Error("Expected a row count for exactly 12 application tables.");
+const manifest = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+const actual = {};
 for (const row of rows) {
   const count = Number(row.row_count);
   if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid row count for " + row.table_name);
+  actual[row.table_name] = count;
   console.log(row.table_name + ": " + count);
 }
-if (Number(rows.find(row => row.table_name === "licenses")?.row_count ?? 0) < 1) {
-  throw new Error("Restore acceptance requires at least one license row to verify.");
+for (const [name, expected] of Object.entries(manifest.tables)) {
+  if (actual[name] !== expected) {
+    throw new Error("Restored row count mismatch for " + name + ": expected " + expected + ", found " + actual[name]);
+  }
 }
+console.log("All 12 restored TEST table counts match the encrypted backup manifest.");
 NODE
 
 # Confirm the restored Worker can read server time/config and report health
