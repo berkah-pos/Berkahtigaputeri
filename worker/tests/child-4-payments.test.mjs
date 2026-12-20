@@ -171,7 +171,7 @@ test("valid paid notification atomically settles order, issues one snapshotted l
     const license = DB.sqlite.prepare(
       "SELECT plan,plan_term,issued,exp,term_days_snapshot,key_version,status FROM licenses WHERE order_id='order-123'"
     ).get();
-    assert.deepEqual(license,{
+    assert.deepEqual({...license},{
       plan:"COMPLETE",plan_term:"MONTHLY",issued:"2026-12-20",exp:"2027-02-02",
       term_days_snapshot:40,key_version:1,status:"ACTIVE"
     });
