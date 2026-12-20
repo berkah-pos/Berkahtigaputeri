@@ -37,10 +37,18 @@ compatibility_date = "2026-12-17"
 binding = "DB"
 database_name = "$EXPECTED_TEST_D1_NAME"
 database_id = "$EXPECTED_TEST_D1_ID"
-migrations_dir = "migrations"
+migrations_dir = "$worker_dir/migrations"
 EOF
 
 cd "$worker_dir"
+[[ "$(pwd)" == "$worker_dir" ]] || { echo "Unexpected TEST migration working directory." >&2; exit 2; }
+[[ -d "$worker_dir/migrations" ]] || { echo "TEST migration directory not found: $worker_dir/migrations" >&2; exit 2; }
+for migration in 0001_initial.sql 0002_email_outbox_delivery_metadata.sql 0003_midtrans_checkout.sql 0004_child3_config_admin.sql; do
+  [[ -f "$worker_dir/migrations/$migration" ]] || { echo "Missing TEST migration file: $worker_dir/migrations/$migration" >&2; exit 2; }
+done
+echo "TEST Wrangler config: $config"
+echo "TEST Wrangler migrations directory: $worker_dir/migrations"
+grep -F "migrations_dir = \"$worker_dir/migrations\"" "$config" >/dev/null
 npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --force
 
 # 0004 retains the legacy HWID claims just long enough to hash them outside SQLite.
