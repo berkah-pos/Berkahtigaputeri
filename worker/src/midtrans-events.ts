@@ -124,9 +124,10 @@ async function addReviewAlert(
     reason: reason.slice(0, 160)
   });
   await env.DB.prepare(
-    "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json," +
+    "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json," +
     "alert_payload_json,alert_status,alert_attempts,created_at) " +
-    "VALUES(?,'SYSTEM','MIDTRANS_NEEDS_MANUAL_REVIEW','ORDER',?,?,?,'PENDING',0,?)"
+    "VALUES(?,'SYSTEM','MIDTRANS_NEEDS_MANUAL_REVIEW','ORDER',?,?,?,'PENDING',0,?) " +
+    "ON CONFLICT(id) DO NOTHING"
   ).bind(id, event.order_id, JSON.stringify({ reason: reason.slice(0, 160), event_key: event.event_key }),
     payload, now).run();
 }

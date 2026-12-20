@@ -357,9 +357,10 @@ async function markPaymentManualReview(
       providerValues.refundAmount ?? null, now, order.id, order.payment_state
     ),
     env.DB.prepare(
-      "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
+      "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
       "alert_payload_json,alert_status,alert_attempts,created_at) " +
-      "VALUES(?,'SYSTEM','MIDTRANS_NEEDS_MANUAL_REVIEW','ORDER',?,?,?,?, 'PENDING',0,?)"
+      "VALUES(?,'SYSTEM','MIDTRANS_NEEDS_MANUAL_REVIEW','ORDER',?,?,?,?, 'PENDING',0,?) " +
+      "ON CONFLICT(id) DO NOTHING"
     ).bind(
       "MIDTRANS-REVIEW:" + eventKey,
       order.id,
