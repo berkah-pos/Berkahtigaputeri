@@ -43,9 +43,13 @@ test("ordered migrations 0001 to 0004 converge to exactly the frozen 12-table sc
     // Match the guarded remote migration scripts before asserting the final schema.
     finalizeLegacyHwidClaims(db);
 
+    // Cloudflare D1 owns reserved _cf_* system tables (including _cf_KV).
+    // They must not be counted as application tables or modified by this project.
+    db.exec("CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID;");
     const tables = db.prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-    ).all().map(row => row.name).filter(name => name !== "d1_migrations").sort();
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+      "AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name"
+    ).all().map(row => row.name).sort();
     assert.deepEqual(tables, expectedTables);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
@@ -81,6 +85,7 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.match(script, /clock_recovery_tokens/);
     assert.match(script, /foreign_key_check/);
     assert.match(script, /exactly 12 application tables/);
+    assert.ok(script.includes("name NOT GLOB '_cf_*'"));
     assert.match(script, /finalize-child3-legacy-hwid-claims\.mjs/);
     assert.match(script, /DROP TABLE hwid_claims/);
     assert.match(script, /--force/);
@@ -128,5 +133,6 @@ test("monthly restore helper is TEST-only and validates the final schema without
   assert.match(restore, /verification_tokens/);
   assert.match(restore, /foreign_key_check/);
   assert.match(restore, /exactly 12 application tables/);
+  assert.ok(restore.includes("name NOT GLOB '_cf_*'"));
   assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
 });
