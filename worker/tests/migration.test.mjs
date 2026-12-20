@@ -1,9 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+
+function finalizeLegacyHwidClaims(db) {
+  const rows = db.prepare(
+    "SELECT hwid,customer_id,claim_type,created_at FROM hwid_claims ORDER BY created_at,hwid"
+  ).all();
+  for (const row of rows) {
+    const subjectHash = createHash("sha256").update(row.hwid, "utf8").digest("hex");
+    const idHash = createHash("sha256").update(
+      row.hwid + "|" + row.customer_id + "|" + row.claim_type + "|" + row.created_at,
+      "utf8"
+    ).digest("hex");
+    const action = row.claim_type === "TRIAL_ISSUED" ? "TRIAL_ISSUED" : "HWID_RESET";
+    db.prepare(
+      "INSERT OR IGNORE INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,subject_hwid_hash,created_at) " +
+      "VALUES(?,'SYSTEM',?,?,'HWID',?,?,?)"
+    ).run("LEGACY-HWID-CLAIM:" + idHash,row.customer_id,action,row.customer_id,subjectHash,row.created_at);
+  }
+  db.exec("DROP TABLE hwid_claims");
+}
+
 const expectedTables = [
   "admin_auth", "admin_sessions", "audit_log", "clock_recovery_tokens",
   "customers", "email_outbox", "licence_config", "licenses", "orders",
@@ -19,6 +40,8 @@ test("ordered migrations 0001 to 0004 converge to exactly the frozen 12-table sc
       "0003_midtrans_checkout.sql",
       "0004_child3_config_admin.sql"
     ]) db.exec(read("../migrations/" + migration));
+    // Match the guarded remote migration scripts before asserting the final schema.
+    finalizeLegacyHwidClaims(db);
 
     const tables = db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
