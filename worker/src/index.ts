@@ -293,7 +293,6 @@ async function route(request:Request,env:Env):Promise<Response> {
     unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":forbidden?"Notifikasi pembayaran tidak dapat diverifikasi.":conflict?"Status pesanan memerlukan pemeriksaan sebelum dicoba kembali.":rejected?"Notifikasi atau sesi pembayaran tidak sesuai dengan pesanan.":"Terjadi kesalahan layanan.",
     unavailable?503:invalid?400:forbidden?403:conflict?409:rejected?422:500);
  }
- }
  return cors(request,response);
 }
 export default {
