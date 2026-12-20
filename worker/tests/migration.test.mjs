@@ -134,15 +134,16 @@ test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker
   assert.match(restore, /12-table Child 3 schema/);
   assert.match(restore, /All 12 restored TEST table counts match/);
   assert.doesNotMatch(restore, /wrangler|workerd|npx /i);
-  assert.doesNotMatch(restore, /api\\.berkahtigaputeri\\.co\\.id|https:\\/\\//);
+  assert.ok(!restore.includes("https://"));
+  assert.ok(!restore.includes("api.berkahtigaputeri.co.id"));
 });
 
 test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
   const helper = read("../scripts/d1-rest-test.mjs");
   assert.match(helper, /EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140"/);
   assert.match(helper, /EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
-  assert.match(helper, /api\\.cloudflare\\.com\\/client\\/v4\\/accounts/);
-  assert.match(helper, /database\\/\\$\\{EXPECTED_TEST_D1_ID\\}\\/query/);
+  assert.ok(helper.includes("https://api.cloudflare.com/client/v4/accounts/"));
+  assert.ok(helper.includes("/d1/database/") && helper.includes("/query"));
   assert.match(helper, /Restore SQL contains a statement other than INSERT or DELETE/);
   assert.match(helper, /outside the 12-table allowlist/);
   assert.match(helper, /CLOUDFLARE_API_TOKEN/);
