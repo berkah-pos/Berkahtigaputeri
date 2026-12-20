@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 const tagline = "Kelola Lebih Cerdas. Berkembang Lebih Luas.";
-const { title = "BERKAH POS — Kelola Lebih Cerdas. Berkembang Lebih Luas.", description = "Informasi organisasi dan pengembangan solusi digital BERKAH POS.", canonicalPath = Astro.url.pathname } = Astro.props;
+const { title = "BERKAH POS — Kelola Lebih Cerdas. Berkembang Lebih Luas.", description = "Informasi organisasi dan pengembangan solusi digital BERKAH POS.", canonicalPath = Astro.url.pathname, noindex = false } = Astro.props;
 const pageDescription = description.includes(tagline) ? description : `${tagline} ${description}`;
 const canonical = new URL(canonicalPath, "https://berkahtigaputeri.co.id").toString();
 const navItems = [
@@ -21,7 +21,7 @@ const navItems = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f8f8f3" />
     <meta name="description" content={pageDescription} />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content={noindex ? "noindex, nofollow, noarchive" : "index, follow"} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
