@@ -271,7 +271,7 @@ async function createVerificationAttempt(
   await env.DB.prepare(
     "INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) " +
     "ON CONFLICT(email,hwid) DO UPDATE SET updated_at=excluded.updated_at"
-  ).bind(customerId,"","",email,hwid,now,now).run();
+  ).bind(customerId,"Pelanggan BERKAH POS",email,"",hwid,now,now).run();
   const customer=await env.DB.prepare("SELECT id FROM customers WHERE email=? AND hwid=?")
     .bind(email,hwid).first<{id:string}>();
   if(!customer) throw new Error("CUSTOMER_WRITE_FAILED");
