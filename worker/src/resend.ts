@@ -1,5 +1,6 @@
 import type { MailMessage, MailResult, MailSender } from "./outbox.ts";
 import { addUtcDays } from "./dates.ts";
+import { base64UrlToBytes } from "./crypto.ts";
 
 interface ResendEnvironment {
   RESEND_API_KEY?: string;
@@ -7,10 +8,10 @@ interface ResendEnvironment {
 }
 
 interface LicencePayload {
-  v: 1;
+  v: 1 | 2;
   email: string;
   hwid: string;
-  plan: "COMPLETE";
+  plan: "TRIAL" | "MONTHLY" | "ANNUAL";
   modules: ["COMPLETE"];
   exp: string;
   issued: string;
@@ -39,12 +40,21 @@ function decodeLicence(file: unknown): LicencePayload {
   if (typeof file !== "string") throw new Error("OUTBOX_LICENSE_MISSING");
   const parts = file.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) throw new Error("OUTBOX_LICENSE_INVALID");
-  const binary = atob(parts[0]);
-  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-  const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as LicencePayload;
-  if (parsed.v !== 1 || parsed.plan !== "COMPLETE" || parsed.modules?.length !== 1 ||
-      parsed.modules[0] !== "COMPLETE" || !/^[0-9a-f]{64}$/.test(parsed.hwid) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.issued) || !/^\d{4}-\d{2}-\d{2}$/.test(parsed.exp)) {
+  let parsed: LicencePayload;
+  try {
+    const bytes = base64UrlToBytes(parts[0]);
+    parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as LicencePayload;
+  } catch {
+    throw new Error("OUTBOX_LICENSE_INVALID");
+  }
+  if ((parsed.v !== 1 && parsed.v !== 2) ||
+      !["TRIAL", "MONTHLY", "ANNUAL"].includes(parsed.plan) ||
+      parsed.modules?.length !== 1 || parsed.modules[0] !== "COMPLETE" ||
+      !/^[0-9a-f]{64}$/.test(parsed.hwid) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.issued) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.exp) ||
+      addUtcDays(parsed.issued, 0) !== parsed.issued ||
+      addUtcDays(parsed.exp, 0) !== parsed.exp || parsed.exp <= parsed.issued) {
     throw new Error("OUTBOX_LICENSE_INVALID");
   }
   return parsed;
@@ -82,29 +92,24 @@ function renderTrialVerification(payload: Record<string, unknown>): RenderedEmai
   try { parsed = new URL(verifyUrl); } catch { throw new Error("OUTBOX_VERIFICATION_LINK_INVALID"); }
   if (parsed.origin !== SITE_ORIGIN || parsed.pathname !== "/api/license/verify" ||
       !/^[A-Za-z0-9_-]{43}$/.test(parsed.searchParams.get("token") ?? "") ||
-      !/^[0-9a-f]{64}$/.test(parsed.searchParams.get("csrf") ?? "") ||
-      typeof payload.code !== "string" || !/^\d{8}$/.test(payload.code)) {
+      [...parsed.searchParams.keys()].some(key => key !== "token")) {
     throw new Error("OUTBOX_VERIFICATION_LINK_INVALID");
   }
-  const code = payload.code;
   return {
     subject: "Konfirmasi email untuk Trial BERKAH POS",
     html: "<h1>Konfirmasi email BERKAH POS</h1>" +
-      "<p>Tekan tombol berikut untuk mengonfirmasi alamat email Anda. Trial 7 hari baru dimulai setelah konfirmasi berhasil.</p>" +
+      "<p>Tekan tombol berikut untuk mengonfirmasi alamat email Anda. Trial dimulai setelah konfirmasi berhasil.</p>" +
       '<p><a href="' + escapeHtml(parsed.toString()) + '">Konfirmasi email</a></p>' +
-      "<p>Atau masukkan kode berikut di aplikasi BERKAH POS:</p>" +
-      "<p style=\"font-size:24px;font-weight:bold;letter-spacing:4px\">" + escapeHtml(code) + "</p>" +
-      "<p>Tautan dan kode berlaku 30 menit. Jika Anda tidak meminta trial, abaikan email ini.</p>",
+      "<p>Tautan berlaku sesuai masa berlaku yang diberikan saat permintaan dibuat. Jika Anda tidak meminta trial, abaikan email ini.</p>",
     text: "Konfirmasi email BERKAH POS: " + parsed.toString() +
-      "\nKode verifikasi: " + code +
-      "\nTrial dimulai setelah konfirmasi berhasil. Tautan dan kode berlaku 30 menit."
+      "\nTrial dimulai setelah konfirmasi berhasil. Jika Anda tidak meminta trial, abaikan email ini."
   };
 }
 
 function renderLicenceEmail(eventType: string, payload: Record<string, unknown>): RenderedEmail {
   const license = decodeLicence(payload.license);
   const through = activeThrough(license.exp);
-  const trial = addUtcDays(license.issued, 7) === license.exp;
+  const trial = license.plan === "TRIAL";
   const term = trial ? "Trial 7 hari" : payload.term === "ANNUAL" ? "Tahunan (365 hari)" : "Bulanan (30 hari)";
   const amount = typeof payload.amountRupiah === "number" &&
     Number.isSafeInteger(payload.amountRupiah) && payload.amountRupiah >= 0
