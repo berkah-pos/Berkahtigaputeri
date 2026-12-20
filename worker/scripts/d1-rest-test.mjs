@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 
 const EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140";
 const EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b";
@@ -23,7 +24,7 @@ function fail(message) {
   process.exit(1);
 }
 
-function splitSqlStatements(sql) {
+export function splitSqlStatements(sql) {
   const statements = [];
   let current = "";
   let quote = null;
@@ -119,6 +120,16 @@ function restoreStatementTable(statement) {
   return table;
 }
 
+export function validateRestoreSql(sql) {
+  const statements = splitSqlStatements(sql);
+  if (!statements.length) throw new Error("Restore SQL contains no statements.");
+  const tables = statements.map(restoreStatementTable);
+  return {
+    statementCount: statements.length,
+    tables: [...new Set(tables)].sort(),
+  };
+}
+
 async function main() {
   const [mode, value] = process.argv.slice(2);
   if (!["--sql", "--restore-file"].includes(mode) || !value) {
@@ -137,11 +148,7 @@ async function main() {
   const sql = isRestore ? await readFile(value, "utf8") : value;
   if (!sql.trim()) fail("SQL input is empty.");
 
-  if (isRestore) {
-    const statements = splitSqlStatements(sql);
-    if (!statements.length) fail("Restore SQL contains no statements.");
-    for (const statement of statements) restoreStatementTable(statement);
-  }
+  if (isRestore) validateRestoreSql(sql);
 
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${EXPECTED_ACCOUNT_ID}/d1/database/${EXPECTED_TEST_D1_ID}/query`;
   const response = await fetch(endpoint, {
@@ -178,4 +185,6 @@ async function main() {
   }
 }
 
-main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
+}
