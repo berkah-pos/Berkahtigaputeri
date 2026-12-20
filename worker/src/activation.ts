@@ -341,17 +341,21 @@ export async function checkLicenseStatus(
     ).bind(customer.id, body.hwid).first<{ license_plan: string; exp: string; status: string; license_file: string }>();
     if (license) {
       const today = new Date(nowEpochMillis).toISOString().slice(0, 10);
-      const state = entitlementStatus(license.exp, today, config.grace_days);
-      const status = state === "ACTIVE"
+      const entitlement = license.status === "ACTIVE"
+        ? entitlementStatus(license.exp, today, config.grace_days)
+        : "EXPIRED";
+      const status = entitlement === "ACTIVE"
         ? license.license_plan === "TRIAL" ? "TRIAL_ACTIVE" : "ACTIVE"
-        : state;
+        : entitlement;
       return ok({
         status,
         plan: license.license_plan,
         exp: license.exp,
         aktif_sampai: addUtcDays(license.exp, -1),
         email_verified: !!customer.email_verified_at,
-        writes_locked: status !== "ACTIVE" && status !== "TRIAL_ACTIVE"
+        writes_locked: license.status !== "ACTIVE" || status !== "ACTIVE" && status !== "TRIAL_ACTIVE",
+        payment_state: license.status === "ACTIVE" ? undefined : license.status,
+        server_time_utc: new Date(nowEpochMillis).toISOString()
       });
     }
   }
@@ -361,7 +365,7 @@ export async function checkLicenseStatus(
   ).bind(email, body.hwid, new Date(nowEpochMillis).toISOString(), new Date(nowEpochMillis).toISOString()).first<{ id: string }>();
   if (pending) return ok({ status: "PENDING_VERIFICATION" });
   if (await hasTrialClaim(env.DB, body.hwid)) return ok({ status: "TRIAL_ALREADY_USED" });
-  return ok({ status: "NOT_FOUND" });
+  return ok({ status: "NOT_FOUND", server_time_utc: new Date(nowEpochMillis).toISOString() });
 }
 
 export async function resendLicense(
