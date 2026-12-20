@@ -23,6 +23,8 @@ export interface MidtransOrderInput {
   storeName: string;
   email: string;
   whatsapp: string;
+  amountRupiah?: number;
+  termDays?: number;
 }
 
 export interface MidtransSnapSession {
@@ -104,7 +106,10 @@ export async function createSnapTransaction(
   fetcher: typeof fetch = fetch
 ): Promise<MidtransSnapSession> {
   if (!/^[A-Za-z0-9._~-]{1,50}$/.test(order.orderId)) throw new Error("MIDTRANS_ORDER_ID_INVALID");
-  const amount = amountForTerm(order.term);
+  const amount = order.amountRupiah ?? amountForTerm(order.term);
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("INVALID_CONFIG");
+  const termDays = order.termDays ?? (order.term === "MONTHLY" ? 30 : 365);
+  if (!Number.isSafeInteger(termDays) || termDays <= 0) throw new Error("INVALID_CONFIG");
   const endpoint = credentials.environment === "sandbox"
     ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
     : "https://app.midtrans.com/snap/v1/transactions";
@@ -114,7 +119,7 @@ export async function createSnapTransaction(
       id: "BERKAH-POS-COMPLETE",
       price: amount,
       quantity: 1,
-      name: order.term === "MONTHLY" ? "BERKAH POS COMPLETE - 30 hari" : "BERKAH POS COMPLETE - 365 hari"
+      name: "BERKAH POS COMPLETE - " + termDays + " hari"
     }],
     customer_details: { first_name: order.storeName.slice(0, 50), email: order.email, phone: order.whatsapp }
   };
