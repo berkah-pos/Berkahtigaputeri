@@ -204,7 +204,14 @@ test("authoritative settlement issues one license and one email outbox entry", a
     const queued = await acceptMidtransWebhook(env, event, Date.parse(NOW));
     const remote = { ...event };
     await dispatchPendingMidtransEvents(env, 10, statusFetcher(remote), Date.parse(NOW));
-    assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state, "PAID");
+    const paidState = DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state;
+    if (paidState !== "PAID") {
+      const diagnostic = {
+        event: DB.sqlite.prepare("SELECT processing_status,attempts FROM webhook_events WHERE event_key=?").get(queued.event_key),
+        audit: DB.sqlite.prepare("SELECT id,action,alert_payload_json FROM audit_log").all().results
+      };
+      assert.equal(paidState, "PAID", JSON.stringify(diagnostic));
+    }
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses WHERE order_id=?").get(event.order_id).count, 1);
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id=?").get(event.order_id).count, 1);
     assert.equal(DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?").get(queued.event_key).processing_status, "PROCESSED");

@@ -263,7 +263,7 @@ export async function dispatchPendingMidtransEvents(
         continue;
       }
 
-      const result = await processStoredMidtransEvent(env, notification, nowEpochMillis, undefined, fetcher);
+      const result = await processStoredMidtransEvent(env, notification, nowEpochMillis, undefined, fetcher, event.event_key);
       const processedAt = utcNow(nowEpochMillis);
       const review = result.status === "NEEDS_MANUAL_REVIEW";
       const terminal = result.status === "REFUNDED" || result.status === "CHARGEBACK";

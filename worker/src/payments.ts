@@ -384,7 +384,8 @@ async function processVerifiedMidtransStatus(
   webhook: MidtransNotification,
   verified: MidtransNotification,
   nowEpochMillis = Date.now(),
-  expectedPublicKeySha256?: string
+  expectedPublicKeySha256?: string,
+  persistedEventKey?: string
 ): Promise<{ status: string; duplicate?: boolean }> {
   const event = webhook as Record<string, unknown>;
   const provider = verified as Record<string, unknown>;
@@ -471,7 +472,7 @@ async function processVerifiedMidtransStatus(
     new Date(nowEpochMillis).toISOString().slice(0, 10);
   const fee = parseIdrAmount(provider.fee_amount) ?? parseIdrAmount(event.fee_amount);
   const net = parseIdrAmount(provider.net_amount) ?? parseIdrAmount(event.net_amount);
-  const eventKey = await paymentEventKey(webhook);
+  const eventKey = persistedEventKey ?? await paymentEventKey(webhook);
 
   const terminal = order.payment_state === "REFUNDED" || order.payment_state === "CHARGEBACK";
   const fullRefund = providerStatus === "refund";
@@ -719,11 +720,12 @@ export async function processStoredMidtransEvent(
   normalizedEvent: MidtransNotification,
   nowEpochMillis = Date.now(),
   expectedPublicKeySha256?: string,
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  persistedEventKey?: string
 ): Promise<{ status: string; duplicate?: boolean }> {
   const credentials = readMidtransCredentials(env);
   const orderId = safeProviderString((normalizedEvent as Record<string, unknown>).order_id, 128);
   if (!orderId) throw new Error("MIDTRANS_NOTIFICATION_INVALID");
   const status = await getMidtransTransactionStatus(credentials, orderId, fetcher);
-  return processVerifiedMidtransStatus(env, normalizedEvent, status, nowEpochMillis, expectedPublicKeySha256);
+  return processVerifiedMidtransStatus(env, normalizedEvent, status, nowEpochMillis, expectedPublicKeySha256, persistedEventKey);
 }
