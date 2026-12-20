@@ -197,6 +197,8 @@ CREATE TABLE admin_auth (
   failed_login_count INTEGER NOT NULL DEFAULT 0,
   failed_login_window_started_at TEXT,
   locked_until TEXT,
+  locked_ip_hash TEXT CHECK(locked_ip_hash IS NULL OR
+    (length(locked_ip_hash)=64 AND locked_ip_hash NOT GLOB '*[^0-9a-f]*')),
   pending_enrollment_id TEXT,
   pending_totp_secret_encrypted TEXT,
   pending_totp_secret_nonce TEXT,
