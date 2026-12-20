@@ -81,14 +81,14 @@ export function canonicalJsonString(value: string): string {
 }
 
 function validUtcDate(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 export function canonicalLicenseJson(payload: LicensePayload): string {
   if ((payload.v !== 1 && payload.v !== 2) ||
-      !/^[^\\s\\u0000-\\u001f\\u007f]{3,254}$/.test(payload.email) ||
+      !/^[^\s\u0000-\u001f\u007f]{3,254}$/.test(payload.email) ||
       !/^[0-9a-f]{64}$/.test(payload.hwid) ||
       !["TRIAL", "MONTHLY", "ANNUAL"].includes(payload.plan) ||
       !Array.isArray(payload.modules) || payload.modules.length !== 1 || payload.modules[0] !== "COMPLETE" ||
