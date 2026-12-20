@@ -21,7 +21,7 @@ test("Production and TEST migration guards verify the Child 4 table and both mig
   for (const script of [production, testScript]) {
     assert.match(script, /receipt_tokens/);
     assert.match(script, /0001_initial\.sql/);
-    assert.match(script, /0002_midtrans_checkout\.sql/);
+    assert.match(script, /0003_midtrans_checkout\.sql/);
   }
   assert.match(production, /EXPECTED_PRODUCTION_D1_ID/);
   assert.match(production, /EXPECTED_TEST_D1_ID/);
