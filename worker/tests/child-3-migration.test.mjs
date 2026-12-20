@@ -108,12 +108,12 @@ test("Child 3 D1 constraints enforce trial-per-HWID, canonical payment states an
       .run("c2","Warung Test 2","buyer2@example.com","+628222222222",hwid,now,now);
     db.prepare(
       "INSERT INTO licenses(id,customer_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot,trial_days_snapshot) " +
-      "VALUES(?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?,?,?,?,?,?)"
-    ).run("l1","c2","{}","a.b","COMPLETE",'["COMPLETE"]',"2026-12-20","2026-12-27","ACTIVE",now,hwid,"TRIAL",1,"{}",7,7);
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).run("l1","c2","{}","a.b","COMPLETE",'["COMPLETE"]',"2026-12-20","2026-12-27","ACTIVE","TRIAL",now,hwid,"TRIAL",1,"{}",7,7);
     assert.throws(() => db.prepare(
       "INSERT INTO licenses(id,customer_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot,trial_days_snapshot) " +
-      "VALUES(?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?,?,?,?,?,?)"
-    ).run("l2","c2","{}","a.b","COMPLETE",'["COMPLETE"]',"2026-12-20","2026-12-27","ACTIVE",now,hwid,"TRIAL",1,"{}",7,7));
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).run("l2","c2","{}","a.b","COMPLETE",'["COMPLETE"]',"2026-12-20","2026-12-27","ACTIVE","TRIAL",now,hwid,"TRIAL",1,"{}",7,7));
     assert.throws(() => db.prepare(
       "INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,payment_state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)"
     ).run("o1","c2","MONTHLY",99900,"IDR","PENDING","SETTLED",now,now));
