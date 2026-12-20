@@ -141,7 +141,9 @@ The TEST database is backed up separately from the Production daily backup:
 - It exports exactly the 12 TEST application tables, encrypts the SQL with age, removes plaintext, and uploads only the encrypted archive and a manifest containing database identity, table row counts and encrypted SHA-256.
 - The temporary GitHub artifact expires after 7 days. It is solely for the TEST restore acceptance checkpoint; it is not the durable Production backup.
 - The age private identity must remain with the owner and must never be uploaded to GitHub. Use that local identity to decrypt the downloaded artifact.
-- `worker/scripts/restore-test-d1.sh` requires `BACKUP_MANIFEST` and verifies TEST database identity, encrypted SHA-256 and all 12 post-restore row counts. It never targets Production or QRIS.
+- `worker/scripts/restore-test-d1.sh` uses the pinned Cloudflare D1 REST API helper `worker/scripts/d1-rest-test.mjs`, not Wrangler/workerd, so the restore can run from Android/Termux. The helper is hard-coded to the TEST account and database UUID and allows only INSERT/DELETE statements for the 12 approved TEST tables.
+- The restore requires `BACKUP_MANIFEST` and verifies TEST database identity, encrypted SHA-256, schema and migration history before replacing data; it then verifies all 12 row counts and foreign-key integrity. It never targets Production or QRIS.
+- The Termux restore does not run local Worker runtime smoke tests because `workerd` does not support Android ARM64. TEST `/api/health` and `/api/config` runtime verification must be performed separately on a supported Linux runner without deploying a Worker.
 
 The existing `.github/workflows/licensing-d1-backup.yml` is a separate Production backup workflow. Never use it for this TEST checkpoint.
 
