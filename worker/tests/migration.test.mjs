@@ -58,6 +58,8 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.match(script, /clock_recovery_tokens/);
     assert.match(script, /foreign_key_check/);
     assert.match(script, /exactly 12 application tables/);
+    assert.match(script, /finalize-child3-legacy-hwid-claims\\.mjs/);
+    assert.match(script, /DROP TABLE hwid_claims/);
     assert.match(script, /--force/);
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
