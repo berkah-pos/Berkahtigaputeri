@@ -39,12 +39,16 @@ export interface NewOrderInput {
   email: string;
   hwid: string;
   term: "MONTHLY" | "ANNUAL";
+  storeName?: string;
+  whatsapp?: string;
 }
 interface OrderRow {
   id: string;
   customer_id: string;
   email: string;
   hwid: string;
+  store_name: string;
+  whatsapp: string;
   email_verified_at: string | null;
   term: "MONTHLY" | "ANNUAL";
   price_snapshot: number;
@@ -134,17 +138,17 @@ export async function createPaidOrder(
   const credentials = readMidtransCredentials(env);
   const keyHash = await sha256(idempotencyKey);
   const existing = await env.DB.prepare(
-    "SELECT o.id,o.customer_id,c.email,c.hwid,c.email_verified_at,o.term,o.price_snapshot,o.term_days_snapshot," +
+    "SELECT o.id,o.customer_id,c.email,c.hwid,c.store_name,c.whatsapp,c.email_verified_at,o.term,o.price_snapshot,o.term_days_snapshot," +
     "o.grace_days_snapshot,o.currency,o.payment_state,o.payment_status,o.snap_state,o.snap_token,o.snap_redirect_url," +
     "o.provider_transaction_id,o.provider_status,o.settlement_at,o.merchant_order_id,o.updated_at " +
     "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.idempotency_key=?"
   ).bind(keyHash).first<OrderRow>();
 
   if (existing) {
-    if (existing.email !== input.email || existing.hwid !== input.hwid || existing.term !== input.term) {
+    if (existing.email !== input.email || existing.hwid !== input.hwid || existing.term !== input.term ||
+        existing.store_name !== (input.storeName ?? "") || existing.whatsapp !== (input.whatsapp ?? "")) {
       return error("IDEMPOTENCY_CONFLICT", "Idempotency-Key telah digunakan untuk data pesanan yang berbeda.", 409);
     }
-    if (!existing.email_verified_at) return error("EMAIL_NOT_VERIFIED", "Verifikasi email diperlukan sebelum pembelian.", 403);
     const token = base64Url(randomBytes(32));
     const tokenHash = await sha256(token);
     const expires = new Date(nowEpochMillis + 24 * 60 * 60_000).toISOString();
@@ -154,12 +158,17 @@ export async function createPaidOrder(
     return checkoutResponse(env, existing, token, credentials, fetcher, nowEpochMillis);
   }
 
+  const storeName = (input.storeName ?? "").trim().slice(0, 120);
+  const whatsapp = (input.whatsapp ?? "").trim().slice(0, 30);
+  const now = nowIso(nowEpochMillis);
+  await env.DB.prepare(
+    "INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) " +
+    "ON CONFLICT(email,hwid) DO UPDATE SET store_name=excluded.store_name,whatsapp=excluded.whatsapp,updated_at=excluded.updated_at"
+  ).bind(base64Url(randomBytes(18)), storeName, input.email, whatsapp, input.hwid, now, now).run();
   const customer = await env.DB.prepare(
-    "SELECT id,email,hwid,email_verified_at FROM customers WHERE email=? AND hwid=?"
-  ).bind(input.email, input.hwid).first<{ id: string; email: string; hwid: string; email_verified_at: string | null }>();
-  if (!customer || !customer.email_verified_at) {
-    return error("EMAIL_NOT_VERIFIED", "Verifikasi email diperlukan sebelum pembelian.", 403);
-  }
+    "SELECT id,email,hwid FROM customers WHERE email=? AND hwid=?"
+  ).bind(input.email, input.hwid).first<{ id: string; email: string; hwid: string }>();
+  if (!customer) throw new Error("CUSTOMER_WRITE_FAILED");
   const price = input.term === "MONTHLY" ? config.price_monthly : config.price_annual;
   const termDays = input.term === "MONTHLY" ? config.monthly_days : config.annual_days;
   const amountLegacy = input.term === "MONTHLY" ? 99_900 : 999_000;
@@ -185,7 +194,7 @@ export async function createPaidOrder(
   ).run();
 
   const order = await env.DB.prepare(
-    "SELECT o.id,o.customer_id,c.email,c.hwid,c.email_verified_at,o.term,o.price_snapshot,o.term_days_snapshot," +
+    "SELECT o.id,o.customer_id,c.email,c.hwid,c.store_name,c.whatsapp,c.email_verified_at,o.term,o.price_snapshot,o.term_days_snapshot," +
     "o.grace_days_snapshot,o.currency,o.payment_state,o.payment_status,o.snap_state,o.snap_token,o.snap_redirect_url," +
     "o.provider_transaction_id,o.provider_status,o.settlement_at,o.merchant_order_id,o.updated_at " +
     "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?"
@@ -233,7 +242,9 @@ async function checkoutResponse(
       term: order.term,
       termDaysSnapshot: order.term_days_snapshot,
       priceSnapshot: order.price_snapshot,
-      email: order.email
+      email: order.email,
+      storeName: order.store_name,
+      whatsapp: order.whatsapp
     }, fetcher);
     await env.DB.prepare(
       "UPDATE orders SET snap_state='READY',snap_token=?,snap_redirect_url=?,provider_status='pending',updated_at=? WHERE id=? AND snap_state='CREATING'"
@@ -287,7 +298,7 @@ export async function readOrderStatus(
   const outbox = await env.DB.prepare(
     "SELECT status FROM email_outbox WHERE order_id=? AND event_type='PAID_LICENSE' ORDER BY created_at DESC LIMIT 1"
   ).bind(orderId).first<{ status: string }>();
-  const isCurrentPaid = row.payment_state === "PAID" && row.email_verified_at !== null &&
+  const isCurrentPaid = row.payment_state === "PAID" &&
     license?.status === "ACTIVE" && !!license.license_file;
   return success({
     order_id: row.id,
@@ -387,7 +398,6 @@ async function issuePaidLicence(
   nowEpochMillis: number
 ): Promise<void> {
   if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY) throw new Error("INVALID_CONFIG");
-  if (!order.email_verified_at) throw new Error("EMAIL_NOT_VERIFIED");
   const settlementAt = dateFromTimestamp(confirmed.settlement_time ?? confirmed.transaction_time, nowIso(nowEpochMillis));
   const latest = await env.DB.prepare(
     "SELECT MAX(exp) AS exp FROM licenses WHERE customer_id=? AND hwid=? AND status='ACTIVE' " +
