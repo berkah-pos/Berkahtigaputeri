@@ -154,8 +154,54 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
   ].filter(Boolean).join("\\n");
   return { subject: title, html: "<h1>" + escapeHtml(title) + "</h1><p>" + escapeHtml(intro) + "</p>" + html, text, attachments: [attachment] };
 }
+function renderReminderEmail(message: MailMessage): RenderedEmail {
+  const payload = message.payload;
+  const days = Number(payload.days_until_exp ?? message.templateVariables.daysUntilExp ?? 0);
+  const activeUntil = String(payload.aktif_sampai ?? message.templateVariables.activeUntil ?? "");
+  const isTrial = message.eventType === "TRIAL_REMINDER";
+  const title = isTrial ? "Pengingat lisensi Trial BERKAH POS" : "Pengingat lisensi BERKAH POS";
+  const lead = days === 0 ? "Masa lisensi berakhir hari ini." : "Masa lisensi berakhir dalam " + days + " hari.";
+  const body = lead + " Aktif sampai: " + activeUntil + ".";
+  const link = SITE_ORIGIN + "/aktivasi";
+  return {
+    subject: title,
+    html: "<h1>" + escapeHtml(title) + "</h1><p>" + escapeHtml(body) + "</p>" +
+      "<p>Perpanjang secara prepaid melalui aplikasi atau situs BERKAH POS. Tidak ada debit otomatis.</p>" +
+      '<p><a href="' + link + '">Panduan aktivasi dan perpanjangan</a></p>',
+    text: title + "\\n" + body +
+      "\\nPerpanjangan prepaid: " + link +
+      "\\nTidak ada debit otomatis."
+  };
+}
+function renderAdminAlert(payload: Record<string, unknown>): RenderedEmail {
+  const eventType = String(payload.event_type ?? "ADMIN_EVENT");
+  const actor = String(payload.actor ?? "SYSTEM");
+  const time = String(payload.occurred_at ?? "");
+  const ip = String(payload.ip_mask ?? "unknown");
+  const oldValues = JSON.stringify(payload.old_values ?? null, null, 2);
+  const newValues = JSON.stringify(payload.new_values ?? null, null, 2);
+  const html = "<h1>BERKAH POS — Admin Alert</h1>" +
+    "<p>Event: " + escapeHtml(eventType) + "</p>" +
+    "<p>Waktu UTC: " + escapeHtml(time) + "</p>" +
+    "<p>Aktor: " + escapeHtml(actor) + "</p>" +
+    "<p>IP mask: " + escapeHtml(ip) + "</p>" +
+    "<h2>Nilai lama</h2><pre>" + escapeHtml(oldValues) + "</pre>" +
+    "<h2>Nilai baru</h2><pre>" + escapeHtml(newValues) + "</pre>";
+  return {
+    subject: "BERKAH POS Admin Alert: " + eventType,
+    html,
+    text: "BERKAH POS Admin Alert\\nEvent: " + eventType + "\\nWaktu UTC: " + time +
+      "\\nAktor: " + actor + "\\nIP mask: " + ip +
+      "\\nNilai lama: " + oldValues + "\\nNilai baru: " + newValues
+  };
+}
 export function renderOutboxEmail(message: MailMessage): RenderedEmail {
   switch (message.eventType) {
+    case "ADMIN_ALERT":
+      return renderAdminAlert(message.payload);
+    case "TRIAL_REMINDER":
+    case "PAID_REMINDER":
+      return renderReminderEmail(message);
     case "TRIAL_VERIFICATION":
       return renderTrialVerification(message.payload);
     case "TRIAL_WELCOME":
