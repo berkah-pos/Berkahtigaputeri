@@ -106,7 +106,11 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
   const through = activeThrough(license.exp);
   const trial = addUtcDays(license.issued, 7) === license.exp;
   const term = trial ? "Trial 7 hari" : payload.term === "ANNUAL" ? "Tahunan (365 hari)" : "Bulanan (30 hari)";
-  const amount = typeof payload.amountRupiah === "number" ? payload.amountRupiah : null;
+  const amount = typeof payload.amountRupiah === "number" &&
+    Number.isSafeInteger(payload.amountRupiah) && payload.amountRupiah >= 0
+    ? payload.amountRupiah
+    : null;
+  const amountLine = amount === null ? "" : "\nJumlah: Rp" + amount.toLocaleString("id-ID");
   const orderId = typeof payload.orderId === "string" ? payload.orderId : "";
   const title = trial ? "Trial BERKAH POS COMPLETE" : "Lisensi BERKAH POS COMPLETE";
   const intro = trial
@@ -130,7 +134,9 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
   return {
     subject: title,
     html: "<h1>" + escapeHtml(title) + "</h1><p>" + escapeHtml(intro) + "</p>" + rows,
-    text: title + "\n" + intro + "\n" + term + "\nAktif sampai: " + through +
+    text: title + "\n" + intro + "\n" + term + amountLine +
+      (orderId ? "\nReferensi pesanan: " + orderId : "") +
+      "\nAktif sampai: " + through +
       "\nImpor file .btplic terlampir melalui menu Aktivasi Lisensi." +
       "\nPerpanjang: " + link +
       "\nPanduan aktivasi: " + SITE_ORIGIN + "/aktivasi" +
