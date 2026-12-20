@@ -136,3 +136,34 @@ test("monthly restore helper is TEST-only and validates the final schema without
   assert.ok(restore.includes("name NOT GLOB '_cf_*'"));
   assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
 });
+
+
+test("manual TEST backup workflow is isolated, age-encrypted, and never exports Production D1", () => {
+  const workflow = read("../../.github/workflows/licensing-d1-test-backup.yml");
+  assert.match(workflow, /confirm_test_backup/);
+  assert.match(workflow, /EXPORT_TEST_BACKUP/);
+  assert.match(workflow, /environment: licensing-d1-test-migration/);
+  assert.match(workflow, /berkah-pos-licensing-test/);
+  assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.match(workflow, /AGE_BACKUP_RECIPIENT/);
+  assert.match(workflow, /age --encrypt/);
+  assert.match(workflow, /retention-days: 7/);
+  assert.match(workflow, /encrypted_sha256/);
+  assert.match(workflow, /database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.doesNotMatch(workflow, /D1_DATABASE_NAME: berkah-pos-licensing-prod/);
+  assert.doesNotMatch(workflow, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c.*d1 export/s);
+  assert.doesNotMatch(workflow, /age --decrypt/);
+  assert.doesNotMatch(workflow, /R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
+});
+
+test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row counts", () => {
+  const restore = read("../scripts/restore-test-d1.sh");
+  assert.match(restore, /BACKUP_MANIFEST/);
+  assert.match(restore, /manifest\.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.match(restore, /manifest\.encrypted_sha256/);
+  assert.match(restore, /Restored row count mismatch/);
+  assert.match(restore, /All 12 restored TEST table counts match/);
+  assert.match(restore, /EXPECTED_PRODUCTION_D1_ID/);
+  assert.match(restore, /EXPECTED_QRIS_D1_ID/);
+  assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
+});
