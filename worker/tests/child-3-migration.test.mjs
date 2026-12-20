@@ -80,7 +80,10 @@ test("Child 3 migration finalizes to exactly 12 tables and preserves permanent h
     const claims = db.prepare(
       "SELECT action,subject_hwid_hash FROM audit_log WHERE action IN ('TRIAL_ISSUED','HWID_RESET') ORDER BY action"
     ).all();
-    assert.deepEqual(claims,[
+    assert.deepEqual(claims.map(row => ({
+      action: row.action,
+      subject_hwid_hash: row.subject_hwid_hash
+    })),[
       {action:"HWID_RESET",subject_hwid_hash:hash(resetHwid)},
       {action:"TRIAL_ISSUED",subject_hwid_hash:hash(oldTrialHwid)}
     ]);
