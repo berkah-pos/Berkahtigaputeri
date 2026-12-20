@@ -5,17 +5,21 @@ umask 077
 readonly EXPECTED_TEST_D1_NAME="berkah-pos-licensing-test"
 readonly EXPECTED_TEST_D1_ID="c482177c-fcbf-4082-abcc-f8e868a4347b"
 readonly EXPECTED_PRODUCTION_D1_ID="bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
+readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 
-: "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"
-: "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
-: "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
+: "\${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"
+: "\${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
+: "\${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
+: "\${CONFIRM_TEST_D1_MIGRATION:?Set CONFIRM_TEST_D1_MIGRATION=APPLY_TEST_MIGRATION}"
 
 [[ "$TEST_D1_DATABASE_NAME" == "$EXPECTED_TEST_D1_NAME" ]] || { echo "Refusing unexpected TEST D1 name." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" == "$EXPECTED_TEST_D1_ID" ]] || { echo "Refusing unexpected TEST D1 UUID." >&2; exit 2; }
 [[ "$PRODUCTION_D1_DATABASE_ID" == "$EXPECTED_PRODUCTION_D1_ID" ]] || { echo "Refusing unexpected Production D1 UUID." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" != "$PRODUCTION_D1_DATABASE_ID" ]] || { echo "Refusing Production database ID." >&2; exit 2; }
+[[ "$TEST_D1_DATABASE_ID" != "$EXPECTED_QRIS_D1_ID" ]] || { echo "Refusing QRIS database ID." >&2; exit 2; }
+[[ "$CONFIRM_TEST_D1_MIGRATION" == "APPLY_TEST_MIGRATION" ]] || { echo "Refusing missing TEST migration confirmation." >&2; exit 2; }
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 config_dir="$(mktemp -d "$worker_dir/.migrate-test.XXXXXX")"
 config="$config_dir/wrangler.toml"
@@ -29,74 +33,77 @@ compatibility_date = "2026-12-17"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "$TEST_D1_DATABASE_NAME"
-database_id = "$TEST_D1_DATABASE_ID"
+database_name = "$EXPECTED_TEST_D1_NAME"
+database_id = "$EXPECTED_TEST_D1_ID"
 migrations_dir = "../migrations"
 EOF
 
 cd "$worker_dir"
-npx --yes wrangler@4.173.1 d1 migrations apply "$TEST_D1_DATABASE_NAME" --config "$config" --remote --force
+npx --yes wrangler@4.173.1 d1 migrations apply "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --force
 
-schema_sql="SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('customers','orders','licenses','hwid_claims','trial_verifications','email_outbox','reminders','request_rate_limit_events','receipt_tokens') ORDER BY name;"
-schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$schema_sql")"
+schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name<>'d1_migrations' ORDER BY name;")"
 node - "$schema_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
-  throw new Error("Could not verify TEST D1 schema.");
+if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify TEST D1 final schema.");
 }
 const actual = sets.flatMap((set) => set.results).map((row) => row.name).sort();
-const expected = ["customers", "email_outbox", "hwid_claims", "licenses", "orders", "reminders", "receipt_tokens", "request_rate_limit_events", "trial_verifications"].sort();
+const expected = [
+  "admin_auth", "admin_sessions", "audit_log", "clock_recovery_tokens",
+  "customers", "email_outbox", "licence_config", "licenses", "orders",
+  "reminders_log", "verification_tokens", "webhook_events"
+].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-  throw new Error(`TEST D1 schema mismatch. Expected ${expected.join(", ")}; found ${actual.join(", ")}.`);
+  throw new Error("TEST D1 final schema mismatch. Expected exactly 12 Child 3 tables; found: " + actual.join(", "));
 }
-console.log("TEST D1 schema verified: all nine licensing tables exist.");
+console.log("TEST D1 final schema verified: exactly 12 application tables.");
 NODE
 
-outbox_columns_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA table_info(email_outbox);")"
-node - "$outbox_columns_json" <<'NODE'
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify TEST email_outbox columns.");
-const columns = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
-for (const name of ["trial_verification_id", "template_variables_json"]) if (!columns.has(name)) throw new Error("TEST email_outbox is missing " + name + ".");
-console.log("TEST email_outbox metadata columns verified.");
-NODE
-
-outbox_foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_list(email_outbox);")"
-node - "$outbox_foreign_keys_json" <<'NODE'
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) throw new Error("Could not verify TEST email_outbox foreign keys.");
-const rows = sets.flatMap((set) => set.results);
-if (!rows.some((row) => row.table === "trial_verifications" && row.from === "trial_verification_id")) throw new Error("TEST email_outbox trial-verification foreign key is missing.");
-console.log("TEST email_outbox trial-verification foreign key verified.");
-NODE
-foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
-node - "$foreign_keys_json" <<'NODE'
-const parsed = JSON.parse(process.argv[2] ?? "");
-const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
-  throw new Error("Could not verify TEST D1 foreign-key results.");
-}
-const violations = sets.flatMap((set) => set.results);
-if (violations.length !== 0) throw new Error(`TEST D1 has ${violations.length} foreign-key violation(s).`);
-console.log("TEST D1 foreign-key check passed: zero violations.");
-NODE
-
-migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql') ORDER BY name;")"
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;")"
 node - "$migration_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
-if (sets.length === 0 || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
   throw new Error("Could not verify TEST D1 migration history.");
 }
 const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
-for (const name of ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql", "0003_midtrans_checkout.sql"]) {
-  if (!actual.has(name)) throw new Error("TEST D1 migration history is missing " + name + ".");
+for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql"]) {
+  if (!actual.has(name)) throw new Error("TEST D1 migration history is missing " + name);
 }
-console.log("TEST D1 migration history verified: Child 1, Child 3 and Child 4 migrations are recorded.");
+console.log("TEST D1 migration history verified: 0001 through 0004.");
 NODE
 
-echo "TEST-only D1 migration and schema verification completed."
-echo "Production D1 and public Worker routes were not used by this script."
+config_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days,price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled FROM licence_config WHERE id=1;")"
+node - "$config_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+const rows = sets.flatMap((set) => set?.results ?? []);
+if (rows.length !== 1) throw new Error("TEST licence_config singleton is missing.");
+const row = rows[0];
+const expected = {
+  trial_days:7,monthly_days:30,annual_days:365,grace_days:3,
+  reminder_paid_days:"[7,3,1,0]",reminder_trial_days:"[3,1,0]",
+  price_monthly:99900,price_annual:999000,
+  hwid_reset_cooldown_days:30,verification_expiry_minutes:30,trial_enabled:1
+};
+for (const [key,value] of Object.entries(expected)) {
+  if (row[key] !== value) throw new Error("Unexpected TEST licence_config default: " + key);
+}
+console.log("TEST licence_config seed values verified.");
+NODE
+
+foreign_keys_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
+node - "$foreign_keys_json" <<'NODE'
+const parsed = JSON.parse(process.argv[2] ?? "");
+const sets = Array.isArray(parsed) ? parsed : [parsed];
+if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(set?.results))) {
+  throw new Error("Could not verify TEST D1 foreign keys.");
+}
+const violations = sets.flatMap((set) => set.results);
+if (violations.length) throw new Error("TEST D1 has foreign-key violations: " + JSON.stringify(violations));
+console.log("TEST D1 foreign-key check passed: zero violations.");
+NODE
+
+echo "TEST-only D1 migration and exact 12-table verification completed."
+echo "Production D1, QRIS D1, Worker deployment, and secrets were not used or changed."
