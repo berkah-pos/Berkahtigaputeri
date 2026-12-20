@@ -19,7 +19,7 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 [[ "$TEST_D1_DATABASE_ID" != "$EXPECTED_QRIS_D1_ID" ]] || { echo "Refusing QRIS database ID." >&2; exit 2; }
 [[ "$CONFIRM_TEST_D1_MIGRATION" == "APPLY_TEST_MIGRATION" ]] || { echo "Refusing missing TEST migration confirmation." >&2; exit 2; }
 
-script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 config_dir="$(mktemp -d "$worker_dir/.migrate-test.XXXXXX")"
 # Wrangler resolves migrations_dir relative to the config file, so keep this
