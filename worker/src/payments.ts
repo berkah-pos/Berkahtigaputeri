@@ -1,6 +1,7 @@
 import { base64Url, encryptEnvelope, sha256, signLicense } from "./crypto.ts";
 import { addUtcDays } from "./dates.ts";
 import { getLicenseConfig } from "./config.ts";
+import { queueAlert } from "./admin.ts";
 import { readMidtransCredentials, createSnapTransaction, parseIdrAmount, verifyMidtransNotificationSignature, fetchMidtransTransactionStatus, classifyMidtransStatus, type MidtransNotification, type MidtransStatus } from "./midtrans.ts";
 
 interface Statement {
@@ -32,6 +33,7 @@ export interface PaymentsEnvironment {
   MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?: string;
   MIDTRANS_PRODUCTION_CLIENT_KEY?: string;
   MIDTRANS_MERCHANT_ID?: string;
+  OWNER_ALERT_EMAIL?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_ADDRESS?: string;
 }
@@ -388,6 +390,13 @@ async function markEventRetry(
       "INSERT INTO audit_log(id,actor_type,event_type,target_type,target_id_hash,metadata_json,created_at) " +
       "VALUES(?, 'SYSTEM','WEBHOOK_NEEDS_MANUAL_REVIEW','WEBHOOK_EVENT',?,?,?)"
     ).bind(base64Url(randomBytes(18)), await sha256(event.id), JSON.stringify({ code, attempts }), nowIso(nowEpochMillis)).run();
+    if (env.OWNER_ALERT_EMAIL && env.EMAIL_OUTBOX_ENCRYPTION_KEY) {
+      await queueAlert(
+        env, "WEBHOOK_NEEDS_MANUAL_REVIEW", "SYSTEM", null,
+        { event_id_hash: await sha256(event.id), safe_error_code: code, attempts },
+        "unknown", await sha256("webhook-event:" + event.id)
+      ).catch(() => undefined);
+    }
   }
 }
 
@@ -522,6 +531,13 @@ async function markManualReview(
   await env.DB.prepare(
     "INSERT INTO audit_log(id,actor_type,event_type,target_type,target_id_hash,metadata_json,created_at) VALUES(?,'SYSTEM','PAYMENT_NEEDS_MANUAL_REVIEW','ORDER',?,?,?)"
   ).bind(base64Url(randomBytes(18)), await sha256(order.id), JSON.stringify({ reason }), now).run();
+  if (env.OWNER_ALERT_EMAIL && env.EMAIL_OUTBOX_ENCRYPTION_KEY) {
+    await queueAlert(
+      env, "PAYMENT_NEEDS_MANUAL_REVIEW", "SYSTEM", null,
+      { order_id_hash: await sha256(order.id), reason },
+      "unknown", await sha256("payment-manual-review:" + order.id)
+    ).catch(() => undefined);
+  }
 }
 
 async function processWebhookEvent(
