@@ -35,5 +35,5 @@ test("TEST restore clears ephemeral receipt tokens and does not add them to the 
   const readme = await read("../README.md");
   assert.match(restore, /DELETE FROM receipt_tokens;/);
   assert.match(restore, /request_rate_limit_events/);
-  assert.match(readme, /receipt.token table is deliberately excluded from the weekly data backup|receipt tokens are deliberately excluded from the weekly data backup/i);
+  assert.match(readme, /receipt-token table is deliberately excluded from the weekly backup/i);
 });
