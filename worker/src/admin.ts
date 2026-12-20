@@ -237,6 +237,16 @@ async function queueAlert(
   if (!env.OWNER_ALERT_EMAIL || !env.EMAIL_OUTBOX_ENCRYPTION_KEY) throw new Error("ADMIN_ALERT_NOT_CONFIGURED");
   const key = "ADMIN_ALERT:" + eventType + ":" + idempotencySuffix;
   const now = new Date().toISOString();
+  const systemHwid = "0".repeat(64);
+  await env.DB.prepare(
+    "INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) " +
+    "VALUES('system-owner-alert','OWNER_ALERT_SYSTEM',?,'',?,?,?) " +
+    "ON CONFLICT(id) DO UPDATE SET email=excluded.email,updated_at=excluded.updated_at"
+  ).bind(env.OWNER_ALERT_EMAIL, now, now).run();
+  const systemCustomer = await env.DB.prepare(
+    "SELECT id FROM customers WHERE id='system-owner-alert' AND email=? AND hwid=?"
+  ).bind(env.OWNER_ALERT_EMAIL, systemHwid).first<{ id: string }>();
+  if (!systemCustomer) throw new Error("ADMIN_ALERT_RECIPIENT_UNAVAILABLE");
   const payload = {
     event_type: eventType,
     actor,
@@ -252,9 +262,9 @@ async function queueAlert(
     "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,recipient_email," +
     "sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at," +
     "dedupe_key,template,recipient_hash,payload_json_minimal,attempts) " +
-    "VALUES(?,?, 'ADMIN_ALERT',NULL,NULL,?,?,?, ?,1,'PENDING',0,?,?,?,?,?,?,0) ON CONFLICT(idempotency_key) DO NOTHING"
+    "VALUES(?,?, 'ADMIN_ALERT',?,NULL,?,?,?, ?,1,'PENDING',0,?,?,?,?,?,?,0) ON CONFLICT(idempotency_key) DO NOTHING"
   ).bind(
-    base64Url(randomBytes(18)), key, variables, env.OWNER_ALERT_EMAIL,
+    base64Url(randomBytes(18)), key, systemCustomer.id, variables, env.OWNER_ALERT_EMAIL,
     encrypted.ciphertext, encrypted.nonce, now, now, key, "ADMIN_ALERT", recipientHash, variables
   ).run();
 }
