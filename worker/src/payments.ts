@@ -469,6 +469,6 @@ export async function processMidtransNotification(
       "ON CONFLICT(idempotency_key) DO NOTHING"
     ).bind(outboxId, outboxKey, envelope.ciphertext, envelope.nonce, now, now, order.id)
   ]);
-  return { status: "PAID" };
+  return { status: "PAID", duplicate: false };
 }
 
