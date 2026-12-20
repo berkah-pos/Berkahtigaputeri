@@ -50,12 +50,15 @@ jobs:
           node --version
           npm --version
 
-      - name: Install age
+      - name: Install age 1.4.0 with post-quantum support
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes age
-          age --version
+          go version
+          go install filippo.io/age/cmd/...@v1.4.0
+          age_bin="$(go env GOPATH)/bin"
+          echo "$age_bin" >> "$GITHUB_PATH"
+          "$age_bin/age" --version | tee "$RUNNER_TEMP/age-version.txt"
+          grep -Fq "v1.4.0" "$RUNNER_TEMP/age-version.txt"
 
       - name: Verify TEST schema, migration history, row counts, and export
         env:
@@ -72,7 +75,32 @@ jobs:
           test "$TEST_D1_DATABASE_ID" != "$PRODUCTION_D1_DATABASE_ID"
           test "$TEST_D1_DATABASE_ID" != "3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 
-          schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name;")"
+          worker_dir="$GITHUB_WORKSPACE/worker"
+          config="$worker_dir/.wrangler-test-backup-$GITHUB_RUN_ID.toml"
+          raw="$RUNNER_TEMP/berkah-pos-test-d1.sql"
+          encrypted="$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.sql.age"
+          manifest="$RUNNER_TEMP/backup-manifest.json"
+          cleanup() { rm -f "$config" "$raw"; }
+          trap cleanup EXIT
+
+          [[ -d "$worker_dir/migrations" ]]
+          cat > "$config" <<EOF
+          name = "berkah-pos-test-d1-backup"
+          main = "src/index.ts"
+          compatibility_date = "2026-12-17"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$TEST_D1_DATABASE_NAME"
+          database_id = "$TEST_D1_DATABASE_ID"
+          migrations_dir = "$worker_dir/migrations"
+          EOF
+
+          cd "$worker_dir"
+          echo "TEST backup Wrangler config: $config"
+          echo "TEST backup database: $TEST_D1_DATABASE_NAME ($TEST_D1_DATABASE_ID)"
+
+          schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name;")"
           node - "$schema_json" <<'NODE'
           const parsed = JSON.parse(process.argv[2] ?? "");
           const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -91,7 +119,7 @@ jobs:
           console.log("TEST D1 schema verified: exactly 12 application tables.");
           NODE
 
-          migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;")"
+          migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;")"
           node - "$migration_json" <<'NODE'
           const parsed = JSON.parse(process.argv[2] ?? "");
           const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -105,7 +133,7 @@ jobs:
           console.log("TEST D1 migration history verified: 0001 through 0004.");
           NODE
 
-          fk_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --remote --json --command "PRAGMA foreign_key_check;")"
+          fk_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
           node - "$fk_json" <<'NODE'
           const parsed = JSON.parse(process.argv[2] ?? "");
           const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -118,12 +146,8 @@ jobs:
           NODE
 
           count_sql="SELECT 'customers' AS table_name,COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders',COUNT(*) FROM orders UNION ALL SELECT 'licenses',COUNT(*) FROM licenses UNION ALL SELECT 'verification_tokens',COUNT(*) FROM verification_tokens UNION ALL SELECT 'reminders_log',COUNT(*) FROM reminders_log UNION ALL SELECT 'audit_log',COUNT(*) FROM audit_log UNION ALL SELECT 'licence_config',COUNT(*) FROM licence_config UNION ALL SELECT 'admin_auth',COUNT(*) FROM admin_auth UNION ALL SELECT 'webhook_events',COUNT(*) FROM webhook_events UNION ALL SELECT 'admin_sessions',COUNT(*) FROM admin_sessions UNION ALL SELECT 'email_outbox',COUNT(*) FROM email_outbox UNION ALL SELECT 'clock_recovery_tokens',COUNT(*) FROM clock_recovery_tokens;"
-          counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --remote --json --command "$count_sql")"
-          raw="$RUNNER_TEMP/berkah-pos-test-d1.sql"
-          encrypted="$RUNNER_TEMP/berkah-pos-test-d1-${GITHUB_RUN_ID}.sql.age"
-          manifest="$RUNNER_TEMP/backup-manifest.json"
-
-          npx --yes wrangler@4.173.1 d1 export "$TEST_D1_DATABASE_NAME" --remote --no-schema --output "$raw" \
+          counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$count_sql")"
+          npx --yes wrangler@4.173.1 d1 export "$TEST_D1_DATABASE_NAME" --config "$config" --remote --no-schema --output "$raw" \
             --table customers \
             --table orders \
             --table licenses \
@@ -207,3 +231,10 @@ jobs:
             ${{ steps.export.outputs.manifest_file }}
           if-no-files-found: error
           retention-days: 7
+
+      - name: Remove temporary encrypted backup files
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.sql.age"
+          rm -f "$RUNNER_TEMP/backup-manifest.json"
+          rm -f "$GITHUB_WORKSPACE/worker/.wrangler-test-backup-$GITHUB_RUN_ID.toml"
