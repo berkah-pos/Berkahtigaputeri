@@ -48,7 +48,7 @@ export async function purgeExpiredVerificationPayloads(
   now = new Date().toISOString()
 ): Promise<number> {
   const result = await env.DB.prepare(
-    "UPDATE email_outbox SET sensitive_payload_ciphertext=NULL,sensitive_payload_nonce=NULL,safe_error_code=COALESCE(safe_error_code,'VERIFICATION_EXPIRED'),updated_at=? WHERE status='UNKNOWN' AND event_type='TRIAL_VERIFICATION' AND trial_verification_id IS NOT NULL AND EXISTS(SELECT 1 FROM trial_verifications v WHERE v.id=email_outbox.trial_verification_id AND v.expires_at<=?)"
+    "UPDATE email_outbox SET sensitive_payload_ciphertext=NULL,sensitive_payload_nonce=NULL,safe_error_code=COALESCE(safe_error_code,'VERIFICATION_EXPIRED'),updated_at=? WHERE status='UNKNOWN' AND event_type='TRIAL_VERIFICATION' AND trial_verification_id IS NOT NULL AND EXISTS(SELECT 1 FROM verification_tokens v WHERE v.id=email_outbox.trial_verification_id AND v.expires_at<=?)"
   ).bind(now, now).run();
   return result.meta?.changes ?? 0;
 }
