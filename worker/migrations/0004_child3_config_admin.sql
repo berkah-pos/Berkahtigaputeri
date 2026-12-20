@@ -258,8 +258,10 @@ CREATE TABLE clock_recovery_tokens (
 );
 CREATE INDEX idx_clock_recovery_expiry ON clock_recovery_tokens(expires_at,used_at);
 
+-- hwid_claims is deliberately retained for the guarded post-migration finalizer.
+-- The finalizer SHA-256 hashes each legacy HWID in application code, writes
+-- permanent TRIAL_ISSUED/HWID_RESET audit markers, then drops this table.
 DROP TABLE receipt_tokens;
-DROP TABLE hwid_claims;
 DROP TABLE request_rate_limit_events;
 
 PRAGMA foreign_keys = ON;
