@@ -229,6 +229,7 @@ ALTER TABLE email_outbox ADD COLUMN payload_json_minimal TEXT NOT NULL DEFAULT '
 ALTER TABLE email_outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE email_outbox ADD COLUMN next_retry_at TEXT;
 ALTER TABLE email_outbox ADD COLUMN last_error_code TEXT;
+CREATE UNIQUE INDEX idx_email_outbox_dedupe_key ON email_outbox(dedupe_key);
 UPDATE email_outbox
  SET dedupe_key=idempotency_key,
      template=event_type,
