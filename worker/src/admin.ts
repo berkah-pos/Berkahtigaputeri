@@ -694,7 +694,7 @@ async function adminResend(
   if (!exactKeys(body, ["license_id"])) return error("INVALID_FORMAT", "Permintaan tidak valid.", 400);
   if (typeof body.license_id !== "string" || body.license_id.length > 128) return error("INVALID_FORMAT", "Lisensi tidak ditemukan.", 400);
   const row = await env.DB.prepare(
-    "SELECT l.id,l.license_file,l.status,l.order_id,l.plan_term,c.id AS customer_id,c.email " +
+    "SELECT l.id,l.license_file,l.status,l.order_id,l.plan_term,l.term_days_snapshot,c.id AS customer_id,c.email " +
     "FROM licenses l JOIN customers c ON c.id=l.customer_id WHERE l.id=?"
   ).bind(body.license_id).first<Record<string, unknown>>();
   if (!row || typeof row.license_file !== "string" || typeof row.email !== "string") {
@@ -703,7 +703,7 @@ async function adminResend(
   if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY) return error("DELIVERY_UNAVAILABLE", "Pengiriman email belum dikonfigurasi.", 503);
   const day = now.slice(0, 10);
   const key = "ADMIN_LICENSE_RESEND:" + row.id + ":" + day;
-  const payload = JSON.stringify({ license: row.license_file, orderId: row.order_id ?? undefined, term: row.plan_term });
+  const payload = JSON.stringify({ license: row.license_file, orderId: row.order_id ?? undefined, term: row.plan_term, termDays: row.term_days_snapshot ?? undefined });
   const encrypted = await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY, payload, key);
   const outboxId = base64Url(randomBytes(18));
   await env.DB.prepare(
