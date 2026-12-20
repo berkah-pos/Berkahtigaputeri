@@ -46,11 +46,11 @@ Child 3 implements trial request, read-only verification-link GET, explicit veri
 
 ### Checkout and receipt contract
 
-- `POST /api/order` accepts only `storeName`, `email`, `whatsapp`, `hwid`, and `term`; amount is calculated server-side from the fixed monthly/annual IDR prices.
-- Every intentional checkout request requires a 16–128 character URL-safe `Idempotency-Key`. D1 stores only its SHA-256 hash and rejects reuse with different customer or term data.
-- A ready response contains the Midtrans Snap session, server amount/currency, publishable Client Key, environment, order ID and a high-entropy receipt token. D1 stores only the receipt-token hash and a 24-hour expiry.
-- `GET /api/order/status` requires `Authorization: Bearer <receiptToken>`. It never accepts the receipt token in a URL. The signed `.btplic` is returned only for an authenticated paid order with an active licence.
-- Ambiguous Snap creation remains pending as `CREATE_UNKNOWN`; the Worker does not silently create another Snap session on retry.
+- The frozen Child 4 contract accepts only `{email, hwid, term}` on `POST /api/order`. The browser does not supply store name, WhatsApp or amount.
+- Checkout is currently **FAIL-CLOSED**. Current Child 3 `main` has no `licence_config` registry or price/duration snapshot reader. Until Child 3 supplies it, the route validates the request and returns `INVALID_CONFIG` without writing an order, calling Midtrans or creating a receipt token.
+- Do not enable the lower-level Snap helper or replace the guard with fixed `MONTHLY`/`ANNUAL` prices. When Child 3 config exists, the order must snapshot `price_snapshot`, `term_days_snapshot`, and the required grace/refund/expiry values at creation; settlement must use those saved values.
+- The pending receipt design is documented for the eventual enabled flow: high-entropy receipt token, hash only in D1, short expiry, and `GET /api/order/status` requiring the agreed receipt authorization. No status response may return a signed licence before email verification and valid receipt authorization.
+- Ambiguous Snap creation must remain pending as `CREATE_UNKNOWN`; the Worker must not silently create a second Snap session on retry.
 
 ### Midtrans security
 
@@ -64,7 +64,7 @@ Resend is the selected email provider. The adapter dispatches the existing encry
 
 Child 4 uses `0003_midtrans_checkout.sql`, after Child 3's `0002_email_outbox_delivery_metadata.sql`. It adds checkout/idempotency/provider metadata and the short-lived `receipt_tokens` table. The receipt-token table is deliberately excluded from the weekly backup: only token hashes are stored and tokens expire after 24 hours. The TEST restore applies all migrations, clears receipt tokens, restores the eight allowlisted application tables, and verifies that the nine-table schema is intact with receipt tokens empty.
 
-Source and automated tests do not prove a real Midtrans Sandbox payment, live Resend delivery, or Production payment acceptance. Configure sandbox credentials and verify provider callbacks/email delivery in an isolated acceptance environment before any deployment or migration. No Worker deployment, D1 migration, secret provisioning, real payment, or live email delivery is claimed by Child 4 source changes.
+Source and automated tests do not prove a real Midtrans Sandbox payment, live Resend delivery, or Production payment acceptance. Current Child 3 `main` does not yet provide the `licence_config` prerequisite required by frozen Child 4; checkout is therefore deliberately fail-closed. Configure sandbox credentials and verify provider callbacks/email delivery in an isolated acceptance environment only after the config/snapshot prerequisite and acceptance checks are complete. No Worker deployment, D1 migration, secret provisioning, real payment, or live email delivery is claimed by Child 4 source changes.
 
 ## Backup and restore
 
