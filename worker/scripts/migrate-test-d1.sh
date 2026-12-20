@@ -22,8 +22,10 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 config_dir="$(mktemp -d "$worker_dir/.migrate-test.XXXXXX")"
-config="$config_dir/wrangler.toml"
-cleanup() { rm -rf "$config_dir"; }
+# Wrangler resolves migrations_dir relative to the config file, so keep this
+# temporary config in worker/ beside the real migrations/ directory.
+config="$worker_dir/.wrangler-test-$(basename "$config_dir").toml"
+cleanup() { rm -f "$config"; rm -rf "$config_dir"; }
 trap cleanup EXIT INT TERM
 
 cat > "$config" <<EOF
