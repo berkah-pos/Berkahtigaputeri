@@ -49,7 +49,7 @@ test("licence email attaches the exact btp licence and displays exp minus one da
   });
   assert.match(rendered.html, /Aktif sampai: 2026-12-30/);
   assert.match(rendered.text, /Rp99\.900/);
-  assert.match(rendered.html, /\\/aktivasi/);
+  assert.ok(rendered.html.includes("/aktivasi"));
   assert.equal(rendered.attachments.length, 1);
   assert.equal(atob(rendered.attachments[0].content), licenceFile);
   assert.match(rendered.attachments[0].filename, /\\.btplic$/);
