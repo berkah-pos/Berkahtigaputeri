@@ -87,6 +87,7 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
   assert.ok(testScript.includes('main = "src/index.ts"'));
+  assert.ok(!testScript.includes("\\${BASH_SOURCE[0]}"));
   assert.ok(testScript.includes('migrations_dir = "$worker_dir/migrations"'));
   assert.match(testScript, /Missing TEST migration file/);
   assert.match(testScript, /TEST Wrangler migrations directory/);
@@ -114,6 +115,7 @@ test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock"
 test("monthly restore helper is TEST-only and validates the final schema without deployment", () => {
   const restore = read("../scripts/restore-test-d1.sh");
   assert.ok(restore.includes('main = "src/index.ts"'));
+  assert.ok(!restore.includes("\\${BASH_SOURCE[0]}"));
   assert.ok(restore.includes('migrations_dir = "$worker_dir/migrations"'));
   assert.match(restore, /Missing TEST migration file/);
   assert.match(restore, /TEST restore migrations directory/);
