@@ -1,9 +1,12 @@
 import {
+  activeLicenseKeyVersion,
   encryptEnvelope,
   base64Url,
   sha256,
   signLicense
 } from "./crypto.ts";
+import { loadLicenseConfig } from "./config.ts";
+import { normalizeEmail, validHwid } from "./validation.ts";
 import { addUtcDays, calculateNewExpiry } from "./dates.ts";
 import {
   amountForTerm,
@@ -39,9 +42,7 @@ export interface PaymentsEnvironment {
   MIDTRANS_MERCHANT_ID?: string;
 }
 export interface PaidOrderInput {
-  storeName: string;
   email: string;
-  whatsapp: string;
   hwid: string;
   term: "MONTHLY" | "ANNUAL";
 }
@@ -52,6 +53,7 @@ interface OrderRow {
   amount_rupiah: number;
   currency: string;
   payment_status: string;
+  payment_state: string;
   provider_status: string | null;
   snap_state: string;
   snap_token: string | null;
@@ -61,6 +63,11 @@ interface OrderRow {
   hwid: string;
   whatsapp: string;
   updated_at: string;
+  price_snapshot: number;
+  term_days_snapshot: number;
+  grace_days_snapshot: number;
+  refund_window_days_snapshot: number;
+  config_snapshot_json: string;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -88,8 +95,9 @@ function isRefundedStatus(value: string | null | undefined): boolean {
 }
 
 /**
- * Creates one server-priced Snap order. The caller must supply a unique
- * Idempotency-Key for each intentional purchase attempt.
+ * Server-priced order creation. Price, duration, grace and refund-window values
+ * are copied from the validated D1 config at order creation; later config edits
+ * do not mutate existing orders.
  */
 export async function createPaidOrder(
   env: PaymentsEnvironment,
@@ -98,228 +106,203 @@ export async function createPaidOrder(
   nowEpochMillis = Date.now(),
   fetcher: typeof fetch = fetch
 ): Promise<{ body: Record<string, unknown>; status: number }> {
-  if (!/^[A-Za-z0-9._~-]{16,128}$/.test(idempotencyKey)) {
-    throw new Error("IDEMPOTENCY_KEY_INVALID");
-  }
-  const credentials = readMidtransCredentials(env);
+  if (!/^[A-Za-z0-9._~-]{16,128}$/.test(idempotencyKey)) throw new Error("IDEMPOTENCY_KEY_INVALID");
+  const email = normalizeEmail(input.email);
+  if (!validHwid(input.hwid)) throw new Error("INVALID_HWID");
+  if (input.term !== "MONTHLY" && input.term !== "ANNUAL") throw new Error("INVALID_TERM");
+
+  const loaded = await loadLicenseConfig(env, nowEpochMillis, true);
+  if (!loaded.valid) throw new Error("INVALID_CONFIG");
+  const config = loaded.config;
+  const priceSnapshot = input.term === "MONTHLY" ? config.price_monthly : config.price_annual;
+  const termDaysSnapshot = input.term === "MONTHLY" ? config.monthly_days : config.annual_days;
   const keyHash = await sha256(idempotencyKey);
   const existing = await env.DB.prepare(
-    "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
-    "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid,c.whatsapp,o.updated_at " +
-    "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
+    "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state,o.provider_status," +
+    "o.snap_state,o.snap_token,o.snap_redirect_url,o.updated_at,o.price_snapshot,o.term_days_snapshot," +
+    "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json," +
+    "c.store_name,c.email,c.hwid,c.whatsapp FROM orders o JOIN customers c ON c.id=o.customer_id " +
+    "WHERE o.idempotency_key=?"
   ).bind(keyHash).first<OrderRow>();
 
   if (existing && (
     existing.term !== input.term ||
-    existing.store_name !== input.storeName.trim() ||
-    existing.email !== input.email ||
-    existing.hwid !== input.hwid ||
-    existing.whatsapp !== input.whatsapp
-  )) {
-    return {
-      body: { error: "IDEMPOTENCY_KEY_REUSED", message: "Kunci idempotensi sudah digunakan untuk data pesanan yang berbeda." },
-      status: 409
-    };
-  }
+    existing.email !== email ||
+    existing.hwid !== input.hwid
+  )) throw new Error("IDEMPOTENCY_CONFLICT");
 
+  const now = new Date(nowEpochMillis).toISOString();
+  const receiptToken = base64Url(randomBytes(32));
+  const receiptHash = await sha256(receiptToken);
+  const receiptExpires = new Date(nowEpochMillis + 24 * 60 * 60 * 1000).toISOString();
   let order = existing;
+
   if (!order) {
-    const now = new Date(nowEpochMillis).toISOString();
     const customerId = base64Url(randomBytes(18));
     const orderId = base64Url(randomBytes(24));
     await env.DB.prepare(
       "INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) " +
-      "ON CONFLICT(email,hwid) DO UPDATE SET store_name=excluded.store_name,whatsapp=excluded.whatsapp,updated_at=excluded.updated_at"
-    ).bind(customerId, input.storeName.trim(), input.email, input.whatsapp, input.hwid, now, now).run();
+      "ON CONFLICT(email,hwid) DO UPDATE SET updated_at=excluded.updated_at"
+    ).bind(customerId, "Pelanggan BERKAH POS", email, "", input.hwid, now, now).run();
     const customer = await env.DB.prepare(
       "SELECT id FROM customers WHERE email=? AND hwid=?"
-    ).bind(input.email, input.hwid).first<{ id: string }>();
+    ).bind(email, input.hwid).first<{ id: string }>();
     if (!customer) throw new Error("CUSTOMER_WRITE_FAILED");
 
+    const snapshot = JSON.stringify({
+      price_monthly: config.price_monthly,
+      price_annual: config.price_annual,
+      monthly_days: config.monthly_days,
+      annual_days: config.annual_days,
+      grace_days: config.grace_days,
+      refund_window_days: 7,
+      selected_term: input.term,
+      selected_price: priceSnapshot,
+      selected_term_days: termDaysSnapshot
+    });
     await env.DB.prepare(
-      "INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at,request_idempotency_key_hash,snap_state) " +
-      "VALUES(?,?,?,?,'IDR','PENDING',?,?,?,'NOT_CREATED') ON CONFLICT(request_idempotency_key_hash) DO NOTHING"
-    ).bind(orderId, customer.id, input.term, amountForTerm(input.term), now, now, keyHash).run();
+      "INSERT INTO orders(" +
+      "id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at," +
+      "request_idempotency_key_hash,snap_state,price_snapshot,term_days_snapshot,grace_days_snapshot," +
+      "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json" +
+      ") VALUES(?,?,?,?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?) " +
+      "ON CONFLICT(idempotency_key) DO NOTHING"
+    ).bind(
+      orderId, customer.id, input.term, priceSnapshot, now, now, keyHash,
+      priceSnapshot, termDaysSnapshot, config.grace_days, 7, keyHash,
+      receiptHash, receiptExpires, snapshot
+    ).run();
 
     order = await env.DB.prepare(
-      "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status," +
-      "o.snap_state,o.snap_token,o.snap_redirect_url,c.store_name,c.email,c.hwid,c.whatsapp " +
-      "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.request_idempotency_key_hash=?"
+      "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state,o.provider_status," +
+      "o.snap_state,o.snap_token,o.snap_redirect_url,o.updated_at,o.price_snapshot,o.term_days_snapshot," +
+      "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json," +
+      "c.store_name,c.email,c.hwid,c.whatsapp FROM orders o JOIN customers c ON c.id=o.customer_id " +
+      "WHERE o.idempotency_key=?"
     ).bind(keyHash).first<OrderRow>();
     if (!order) throw new Error("ORDER_WRITE_FAILED");
+  } else {
+    await env.DB.prepare(
+      "UPDATE orders SET receipt_token_hash=?,receipt_token_expires_at=? WHERE id=?"
+    ).bind(receiptHash, receiptExpires, order.id).run();
   }
 
-  const receiptToken = base64Url(randomBytes(32));
-  const receiptHash = await sha256(receiptToken);
-  const now = new Date(nowEpochMillis).toISOString();
-  const expires = new Date(nowEpochMillis + 24 * 60 * 60 * 1000).toISOString();
-  await env.DB.prepare(
-    "INSERT INTO receipt_tokens(id,order_id,token_hash,created_at,expires_at) VALUES(?,?,?,?,?)"
-  ).bind(base64Url(randomBytes(18)), order.id, receiptHash, now, expires).run();
-
+  const credentials = readMidtransCredentials(env);
+  const responseBase = {
+    order_id: order.id,
+    payment_state: order.payment_state,
+    price_snapshot: order.price_snapshot,
+    term_days_snapshot: order.term_days_snapshot,
+    currency: order.currency,
+    receipt_token: receiptToken
+  };
   if (order.snap_state === "READY" && order.snap_token && order.snap_redirect_url) {
     return {
       body: {
-        orderId: order.id,
-        status: order.payment_status,
-        amountRupiah: order.amount_rupiah,
-        currency: order.currency,
-        snapToken: order.snap_token,
-        redirectUrl: order.snap_redirect_url,
-        clientKey: credentials.clientKey,
-        environment: credentials.environment,
-        receiptToken
+        ...responseBase,
+        snap_token: order.snap_token,
+        redirect_url: order.snap_redirect_url,
+        client_key: credentials.clientKey,
+        environment: credentials.environment
       },
       status: 200
     };
   }
-
-  if (order.snap_state === "CREATING" &&
-      Date.now() - Date.parse(order.updated_at) >= 120_000) {
+  if (order.snap_state === "CREATING" && nowEpochMillis - Date.parse(order.updated_at) >= 120_000) {
     await env.DB.prepare(
       "UPDATE orders SET snap_state='CREATE_UNKNOWN',provider_status='SNAP_CREATE_UNKNOWN',updated_at=? " +
       "WHERE id=? AND snap_state='CREATING' AND updated_at=?"
     ).bind(utcNow(), order.id, order.updated_at).run();
-    return {
-      body: {
-        orderId: order.id,
-        status: "PENDING",
-        amountRupiah: order.amount_rupiah,
-        currency: order.currency,
-        checkoutState: "UNKNOWN",
-        receiptToken
-      },
-      status: 202
-    };
+    return { body: { ...responseBase, checkout_state: "UNKNOWN" }, status: 202 };
   }
   if (order.snap_state === "CREATE_UNKNOWN" || order.snap_state === "CREATING") {
     return {
-      body: {
-        orderId: order.id,
-        status: "PENDING",
-        amountRupiah: order.amount_rupiah,
-        currency: order.currency,
-        checkoutState: order.snap_state === "CREATING" ? "PROCESSING" : "UNKNOWN",
-        receiptToken
-      },
+      body: { ...responseBase, checkout_state: order.snap_state === "CREATING" ? "PROCESSING" : "UNKNOWN" },
       status: 202
     };
   }
-  if (order.snap_state === "CREATE_FAILED") {
-    return {
-      body: { error: "CHECKOUT_CREATION_FAILED", message: "Sesi pembayaran tidak berhasil dibuat. Buat pesanan baru setelah memeriksa status pesanan ini." },
-      status: 409
-    };
-  }
+  if (order.snap_state === "CREATE_FAILED") throw new Error("MIDTRANS_SNAP_CREATE_REJECTED");
 
   const claim = await env.DB.prepare(
     "UPDATE orders SET snap_state='CREATING',updated_at=? WHERE id=? AND snap_state='NOT_CREATED' RETURNING id"
   ).bind(now, order.id).first<{ id: string }>();
-  if (!claim) {
-    return {
-      body: { orderId: order.id, status: "PENDING", amountRupiah: order.amount_rupiah, currency: "IDR", receiptToken, checkoutState: "PROCESSING" },
-      status: 202
-    };
-  }
+  if (!claim) return { body: { ...responseBase, checkout_state: "PROCESSING" }, status: 202 };
 
   try {
     const snap = await createSnapTransaction(credentials, {
       orderId: order.id,
       term: input.term,
-      storeName: input.storeName,
-      email: input.email,
-      whatsapp: input.whatsapp
+      storeName: order.store_name,
+      email: order.email,
+      whatsapp: order.whatsapp,
+      amountRupiah: order.price_snapshot,
+      termDays: order.term_days_snapshot
     }, fetcher);
     await env.DB.prepare(
       "UPDATE orders SET snap_state='READY',snap_token=?,snap_redirect_url=?,provider_status='pending',updated_at=? " +
       "WHERE id=? AND snap_state='CREATING'"
     ).bind(snap.token, snap.redirectUrl, utcNow(), order.id).run();
-
     return {
       body: {
-        orderId: order.id,
-        status: "PENDING",
-        amountRupiah: order.amount_rupiah,
-        currency: "IDR",
-        snapToken: snap.token,
-        redirectUrl: snap.redirectUrl,
-        clientKey: snap.clientKey,
-        environment: snap.environment,
-        receiptToken
+        ...responseBase,
+        snap_token: snap.token,
+        redirect_url: snap.redirectUrl,
+        client_key: snap.clientKey,
+        environment: snap.environment
       },
       status: 201
     };
-  } catch (error) {
-    const unknown = error instanceof Error && error.message === "MIDTRANS_SNAP_RESULT_UNKNOWN";
+  } catch (caught) {
+    const unknown = caught instanceof Error && caught.message === "MIDTRANS_SNAP_RESULT_UNKNOWN";
     await env.DB.prepare(
-      "UPDATE orders SET snap_state=?,provider_status=?,payment_status=?,updated_at=? WHERE id=? AND snap_state='CREATING'"
-    ).bind(
-      unknown ? "CREATE_UNKNOWN" : "CREATE_FAILED",
-      unknown ? "SNAP_CREATE_UNKNOWN" : "SNAP_CREATE_FAILED",
-      unknown ? "PENDING" : "FAILED",
-      utcNow(),
-      order.id
-    ).run();
-    if (unknown) {
-      return {
-        body: {
-          orderId: order.id,
-          status: "PENDING",
-          amountRupiah: order.amount_rupiah,
-          currency: "IDR",
-          checkoutState: "UNKNOWN",
-          receiptToken
-        },
-        status: 202
-      };
-    }
-    throw error;
+      "UPDATE orders SET snap_state=?,provider_status=?,payment_status='FAILED',updated_at=? WHERE id=? AND snap_state='CREATING'"
+    ).bind(unknown ? "CREATE_UNKNOWN" : "CREATE_FAILED",
+      unknown ? "SNAP_CREATE_UNKNOWN" : "SNAP_CREATE_FAILED", utcNow(), order.id).run();
+    if (unknown) return { body: { ...responseBase, checkout_state: "UNKNOWN" }, status: 202 };
+    throw caught;
   }
 }
 
-export async function readOrderStatus(
+export async function readOrderStatusByReceipt(
   env: PaymentsEnvironment,
-  authorization: string | null,
+  orderId: string,
+  receiptToken: string,
   now = utcNow()
 ): Promise<Record<string, unknown> | null> {
-  const match = authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/);
-  if (!match) return null;
-  const tokenHash = await sha256(match[1]);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(receiptToken)) return null;
+  const tokenHash = await sha256(receiptToken);
   const row = await env.DB.prepare(
-    "SELECT o.id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.provider_status,o.payment_method,o.settlement_at," +
-    "o.snap_state,r.expires_at AS receipt_expires_at " +
-    "FROM receipt_tokens r JOIN orders o ON o.id=r.order_id " +
-    "WHERE r.token_hash=? AND r.expires_at>?"
-  ).bind(tokenHash, now).first<{
-    id: string; term: string; amount_rupiah: number; currency: string;
-    payment_status: string; provider_status: string | null; payment_method: string | null;
-    settlement_at: string | null; snap_state: string; receipt_expires_at: string;
+    "SELECT id,term,price_snapshot,term_days_snapshot,currency,payment_state,provider_status,payment_method," +
+    "settlement_at,snap_state,receipt_token_expires_at FROM orders " +
+    "WHERE id=? AND receipt_token_hash=? AND receipt_token_expires_at>?"
+  ).bind(orderId,tokenHash,now).first<{
+    id:string;term:string;price_snapshot:number;term_days_snapshot:number;currency:string;
+    payment_state:string;provider_status:string|null;payment_method:string|null;
+    settlement_at:string|null;snap_state:string;receipt_token_expires_at:string;
   }>();
   if (!row) return null;
-
   const license = await env.DB.prepare(
-    "SELECT license_file,exp,status FROM licenses WHERE order_id=?"
-  ).bind(row.id).first<{ license_file: string; exp: string; status: string }>();
+    "SELECT license_file,exp,status,plan_term FROM licenses WHERE order_id=?"
+  ).bind(row.id).first<{license_file:string;exp:string;status:string;plan_term:string}>();
   const emailEvent = await env.DB.prepare(
     "SELECT status FROM email_outbox WHERE order_id=? AND event_type='PAID_LICENSE' ORDER BY created_at DESC LIMIT 1"
-  ).bind(row.id).first<{ status: string }>();
-
-  const refunded = isRefundedStatus(row.provider_status);
-  const canCopy = row.payment_status === "PAID" && !refunded &&
+  ).bind(row.id).first<{status:string}>();
+  const canCopy = row.payment_state === "PAID" && !isRefundedStatus(row.provider_status) &&
     license?.status === "ACTIVE" && !!license.license_file;
   return {
-    orderId: row.id,
-    paymentStatus: row.payment_status,
-    providerStatus: row.provider_status,
-    checkoutState: row.snap_state,
+    order_id: row.id,
+    payment_state: row.payment_state,
+    provider_status: row.provider_status,
+    checkout_state: row.snap_state,
     term: row.term,
-    amountRupiah: row.amount_rupiah,
+    price_snapshot: row.price_snapshot,
+    term_days_snapshot: row.term_days_snapshot,
     currency: row.currency,
-    paymentMethod: row.payment_method,
-    settlementAt: row.settlement_at,
-    emailDeliveryStatus: emailEvent?.status ?? "NOT_QUEUED",
-    activeThrough: canCopy && license ? addUtcDays(license.exp, -1) : null,
-    licenseFile: canCopy ? license?.license_file : null
+    payment_method: row.payment_method,
+    settlement_at: row.settlement_at,
+    email_delivery_status: emailEvent?.status ?? "NOT_QUEUED",
+    aktif_sampai: canCopy && license ? addUtcDays(license.exp,-1) : null,
+    license_token: canCopy ? license?.license_file : null
   };
 }
 
