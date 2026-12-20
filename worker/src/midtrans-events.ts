@@ -207,7 +207,8 @@ export async function dispatchPendingMidtransEvents(
   env: MidtransWebhookEnvironment,
   limit = 10,
   fetcher: typeof fetch = fetch,
-  nowEpochMillis = Date.now()
+  nowEpochMillis = Date.now(),
+  expectedPublicKeySha256?: string
 ): Promise<void> {
   const now = utcNow(nowEpochMillis);
   const rows = await env.DB.prepare(
@@ -264,7 +265,7 @@ export async function dispatchPendingMidtransEvents(
         continue;
       }
 
-      const result = await processStoredMidtransEvent(env, notification, nowEpochMillis, undefined, fetcher, event.event_key);
+      const result = await processStoredMidtransEvent(env, notification, nowEpochMillis, expectedPublicKeySha256, fetcher, event.event_key);
       const processedAt = utcNow(nowEpochMillis);
       const review = result.status === "NEEDS_MANUAL_REVIEW";
       const terminal = result.status === "REFUNDED" || result.status === "CHARGEBACK";

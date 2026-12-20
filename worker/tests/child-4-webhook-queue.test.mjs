@@ -80,14 +80,21 @@ function notification(overrides = {}, secret = MIDTRANS.MIDTRANS_SANDBOX_SIGNATU
 }
 function envFor(DB) {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const publicSpki = publicKey.export({ format: "der", type: "spki" });
   return {
     DB,
     ...MIDTRANS,
     LICENSE_ACTIVE_KEY_VERSION: "1",
     LICENSE_PRIVATE_KEY_PKCS8_BASE64_V1: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
-    LICENSE_PUBLIC_KEY_SPKI_BASE64_V1: publicKey.export({ format: "der", type: "spki" }).toString("base64"),
+    LICENSE_PUBLIC_KEY_SPKI_BASE64_V1: publicSpki.toString("base64"),
+    TEST_EXPECTED_PUBLIC_KEY_SHA256: createHash("sha256").update(publicSpki).digest("hex"),
     EMAIL_OUTBOX_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64")
   };
+}
+async function dispatchForTest(env, limit, fetcher, nowEpochMillis) {
+  return dispatchPendingMidtransEvents(
+    env, limit, fetcher, nowEpochMillis, env.TEST_EXPECTED_PUBLIC_KEY_SHA256
+  );
 }
 function seedOrder(DB, id = "order-queue-123", state = "PENDING") {
   DB.sqlite.prepare(
@@ -163,7 +170,7 @@ test("waiting webhook is retried after its order appears and GET Status controls
       payment_type: "qris",
       transaction_time: "2026-12-20 10:00:00"
     };
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher(remote), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher(remote), Date.parse(NOW));
     assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state, "PENDING");
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses").get().count, 0);
     assert.equal(DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?").get(queued.event_key).processing_status, "PROCESSED");
@@ -188,7 +195,7 @@ test("GET Status mismatch is retried and never issues a license", async () => {
       payment_type: "qris",
       transaction_time: "2026-12-20 10:00:00"
     };
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher(conflictingStatus), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher(conflictingStatus), Date.parse(NOW));
     assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state, "PENDING");
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses").get().count, 0);
     assert.equal(DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?").get(queued.event_key).processing_status, "RETRY");
@@ -203,7 +210,7 @@ test("authoritative settlement issues one license and one email outbox entry", a
     const event = notification();
     const queued = await acceptMidtransWebhook(env, event, Date.parse(NOW));
     const remote = { ...event };
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher(remote), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher(remote), Date.parse(NOW));
     const paidState = DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state;
     if (paidState !== "PAID") {
       const diagnostic = {
@@ -229,7 +236,7 @@ test("partial refund after payment requires manual review and creates a pending 
       refund_chargeback_id: "refund-001"
     });
     const queued = await acceptMidtransWebhook(env, event, Date.parse(NOW));
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...event }), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher({ ...event }), Date.parse(NOW));
     assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state, "NEEDS_MANUAL_REVIEW");
     const audit = DB.sqlite.prepare(
       "SELECT action,alert_status,alert_payload_json FROM audit_log WHERE id=?"
@@ -252,13 +259,13 @@ test("chargeback is terminal; a late settlement is reviewed and cannot reopen or
       refund_chargeback_id: "chargeback-001"
     });
     const first = await acceptMidtransWebhook(env, chargeback, Date.parse(NOW));
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...chargeback }), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher({ ...chargeback }), Date.parse(NOW));
     assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(chargeback.order_id).payment_state, "CHARGEBACK");
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses").get().count, 0);
 
     const lateSettlement = notification({ transaction_status: "settlement" });
     const second = await acceptMidtransWebhook(env, lateSettlement, Date.parse(NOW) + 1000);
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...lateSettlement }), Date.parse(NOW) + 1000);
+    await dispatchForTest(env, 10, statusFetcher({ ...lateSettlement }), Date.parse(NOW) + 1000);
 
     assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(chargeback.order_id).payment_state, "CHARGEBACK");
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses").get().count, 0);
@@ -281,7 +288,7 @@ test("capture followed by settlement updates final settlement metadata without i
       settlement_time: undefined
     });
     const first = await acceptMidtransWebhook(env, capture, Date.parse(NOW));
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...capture }), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher({ ...capture }), Date.parse(NOW));
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses").get().count, 1);
 
     const settlement = notification({
@@ -291,7 +298,7 @@ test("capture followed by settlement updates final settlement metadata without i
       settlement_time: "2026-12-20 11:30:00"
     });
     const second = await acceptMidtransWebhook(env, settlement, Date.parse(NOW) + 1000);
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...settlement }), Date.parse(NOW) + 1000);
+    await dispatchForTest(env, 10, statusFetcher({ ...settlement }), Date.parse(NOW) + 1000);
 
     const order = DB.sqlite.prepare("SELECT payment_state,provider_status,settlement_at FROM orders WHERE id=?")
       .get(settlement.order_id);
@@ -315,7 +322,7 @@ test("settlement close to Jakarta midnight uses UTC settlement date for license 
     });
     const queued = await acceptMidtransWebhook(env, event, Date.parse(NOW));
     const processedAt = Date.parse("2026-12-20T18:00:00.000Z");
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...event }), processedAt);
+    await dispatchForTest(env, 10, statusFetcher({ ...event }), processedAt);
 
     const order = DB.sqlite.prepare("SELECT settlement_date_utc FROM orders WHERE id=?").get(event.order_id);
     const license = DB.sqlite.prepare("SELECT issued FROM licenses WHERE order_id=?").get(event.order_id);
@@ -337,14 +344,14 @@ test("full refund is terminal; late settlement cannot restore PAID and legacy pa
       refund_chargeback_id: "refund-full-001"
     });
     const first = await acceptMidtransWebhook(env, refund, Date.parse(NOW));
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...refund }), Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher({ ...refund }), Date.parse(NOW));
     const afterRefund = DB.sqlite.prepare("SELECT payment_state,payment_status FROM orders WHERE id=?").get(refund.order_id);
     assert.equal(afterRefund.payment_state, "REFUNDED");
     assert.equal(afterRefund.payment_status, "PAID");
 
     const lateSettlement = notification({ transaction_status: "settlement" });
     const second = await acceptMidtransWebhook(env, lateSettlement, Date.parse(NOW) + 1000);
-    await dispatchPendingMidtransEvents(env, 10, statusFetcher({ ...lateSettlement }), Date.parse(NOW) + 1000);
+    await dispatchForTest(env, 10, statusFetcher({ ...lateSettlement }), Date.parse(NOW) + 1000);
 
     const afterLateEvent = DB.sqlite.prepare("SELECT payment_state,payment_status FROM orders WHERE id=?").get(refund.order_id);
     assert.equal(afterLateEvent.payment_state, "REFUNDED");
