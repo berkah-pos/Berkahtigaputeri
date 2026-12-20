@@ -119,7 +119,7 @@ function seedPaidOrderPrerequisites(DB, receiptToken) {
   DB.sqlite.prepare(
     "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,"+
     "hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot,trial_days_snapshot) "+
-    "VALUES(?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?,?,?,?,?,?)"
+    "VALUES(?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?,?,?,?,?,?,?)"
   ).run(
     "trial-123","customer-123",null,"{}","trial.payload.signature",'["COMPLETE"]',
     "2026-12-17","2026-12-24",now,HWID,"TRIAL",1,
