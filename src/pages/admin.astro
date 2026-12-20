@@ -1,0 +1,285 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout title="Admin BERKAH POS" description="Panel operasional privat BERKAH POS." canonicalPath="/admin/">
+  <meta name="robots" content="noindex, nofollow, noarchive" slot="head" />
+  <section class="admin-shell">
+    <div class="admin-heading">
+      <p class="eyebrow">Panel privat</p>
+      <h1>Admin BERKAH POS</h1>
+      <p>Pengelolaan lisensi, konfigurasi komersial, keamanan, dan monitoring layanan.</p>
+    </div>
+
+    <div id="admin-alert" class="admin-alert" role="status" aria-live="polite"></div>
+
+    <section class="admin-card" id="login-panel">
+      <h2>Login administrator</h2>
+      <p>Gunakan password dan kode TOTP 6 digit. Sesi berlaku 8 jam dan dicabut di server saat logout.</p>
+      <form id="login-form" class="admin-form">
+        <label>Password<input name="password" type="password" autocomplete="current-password" minlength="14" required /></label>
+        <label>Kode TOTP<input name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
+        <button type="submit">Login</button>
+      </form>
+      <details>
+        <summary>Enrolment administrator pertama kali</summary>
+        <form id="enroll-start-form" class="admin-form">
+          <label>Setup token<input name="setup_token" type="password" autocomplete="off" required /></label>
+          <button type="submit">Mulai enrolment</button>
+        </form>
+        <div id="enroll-start-result" class="admin-result" hidden></div>
+        <form id="enroll-confirm-form" class="admin-form" hidden>
+          <label>Enrollment ID<input name="enrollment_id" autocomplete="off" required /></label>
+          <label>Password baru (min. 14 karakter, huruf besar/kecil, angka, simbol)<input name="password" type="password" autocomplete="new-password" minlength="14" required /></label>
+          <label>Konfirmasi TOTP<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required /></label>
+          <label>Setup token<input name="setup_token" type="password" autocomplete="off" required /></label>
+          <button type="submit">Selesaikan enrolment</button>
+        </form>
+        <div id="recovery-codes" class="admin-result" hidden></div>
+      </details>
+    </section>
+
+    <div id="admin-workspace" hidden>
+      <div class="admin-toolbar">
+        <p id="session-state">Sesi admin aktif.</p>
+        <button class="button-secondary" id="logout-button" type="button">Logout</button>
+      </div>
+
+      <section class="admin-card">
+        <div class="admin-section-title"><div><h2>Konfigurasi lisensi</h2><p>Harga dan durasi order menjadi snapshot saat order dibuat. Perubahan sensitif memerlukan TOTP ulang.</p></div><button id="load-config" type="button" class="button-secondary">Muat ulang</button></div>
+        <form id="config-form" class="admin-form admin-grid">
+          <label>Trial days<input name="trial_days" type="number" min="1" max="30" required /></label>
+          <label>Monthly days<input name="monthly_days" type="number" min="7" max="90" required /></label>
+          <label>Annual days<input name="annual_days" type="number" min="300" max="400" required /></label>
+          <label>Grace days<input name="grace_days" type="number" min="0" max="14" required /></label>
+          <label>Harga bulanan (Rp)<input name="price_monthly" type="number" min="1" max="2000000000" required /></label>
+          <label>Harga tahunan (Rp)<input name="price_annual" type="number" min="1" max="2000000000" required /></label>
+          <label>Reminder paid days (JSON)<input name="reminder_paid_days" type="text" value="[7,3,1,0]" required /></label>
+          <label>Reminder trial days (JSON)<input name="reminder_trial_days" type="text" value="[3,1,0]" required /></label>
+          <label>HWID reset cooldown days<input name="hwid_reset_cooldown_days" type="number" min="1" max="365" required /></label>
+          <label>Verification expiry minutes<input name="verification_expiry_minutes" type="number" min="5" max="1440" required /></label>
+          <label class="admin-check"><input name="trial_enabled" type="checkbox" /> Trial aktif untuk permintaan baru</label>
+          <label>TOTP ulang untuk perubahan sensitif<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 digit" /></label>
+          <button type="submit">Simpan konfigurasi</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <div class="admin-section-title"><div><h2>Lisensi</h2><p>Email dan HWID ditampilkan dalam bentuk tersamarkan.</p></div><button id="load-licenses" type="button" class="button-secondary">Muat lisensi</button></div>
+        <div id="licenses-result" class="admin-result">Belum dimuat.</div>
+        <form id="resend-form" class="admin-form admin-inline-form">
+          <label>License ID<input name="license_id" required /></label><button type="submit">Kirim ulang lisensi</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <h2>Reset HWID</h2>
+        <p>Wajib TOTP ulang dan alasan. Plan, modules, issued, serta exp tidak berubah. Reset tidak menerbitkan trial baru.</p>
+        <form id="hwid-form" class="admin-form admin-grid">
+          <label>License ID<input name="license_id" required /></label>
+          <label>HWID baru (64 karakter hex)<input name="new_hwid" minlength="64" maxlength="64" pattern="[0-9a-f]{64}" required /></label>
+          <label>Alasan<input name="reason" minlength="8" maxlength="500" required /></label>
+          <label>TOTP ulang<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required /></label>
+          <button type="submit">Reset HWID</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <h2>Pemulihan jam perangkat</h2>
+        <p>Token sekali pakai, terikat email dan HWID, berlaku 24 jam. Jangan membagikan token selain kepada pemilik perangkat terkait.</p>
+        <form id="clock-form" class="admin-form admin-grid">
+          <label>Email terdaftar<input name="email" type="email" required /></label>
+          <label>HWID perangkat<input name="hwid" minlength="64" maxlength="64" pattern="[0-9a-f]{64}" required /></label>
+          <label>Alasan<input name="reason" minlength="8" maxlength="500" required /></label>
+          <label>TOTP ulang<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required /></label>
+          <button type="submit">Terbitkan token pemulihan</button>
+        </form>
+        <div id="clock-result" class="admin-result" hidden></div>
+      </section>
+
+      <section class="admin-card">
+        <div class="admin-section-title"><div><h2>Monitoring</h2><p>Status cron, backup, webhook, dan outbox email.</p></div><button id="load-monitoring" type="button" class="button-secondary">Perbarui</button></div>
+        <div id="monitoring-result" class="admin-result">Belum dimuat.</div>
+      </section>
+
+      <section class="admin-card">
+        <div class="admin-section-title"><div><h2>Audit</h2><p>Riwayat tindakan administrator dan sistem.</p></div><button id="load-audit" type="button" class="button-secondary">Muat audit</button></div>
+        <div id="audit-result" class="admin-result">Belum dimuat.</div>
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .admin-shell{width:min(1080px,calc(100% - 32px));margin:42px auto 90px}.admin-heading{margin-bottom:24px}.admin-heading h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;margin:8px 0}.admin-heading p:last-child{color:var(--muted)}.admin-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;margin:18px 0;box-shadow:0 8px 30px rgba(25,55,40,.05)}.admin-card h2{font-size:1.25rem;margin:0 0 8px}.admin-card p{color:var(--muted);margin:0 0 16px}.admin-form{display:grid;gap:14px;margin-top:16px}.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-form label{display:grid;gap:6px;font-size:.88rem;font-weight:700}.admin-form input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;min-width:0}.admin-form input:focus{outline:2px solid var(--green);outline-offset:2px}.admin-form button,.button-secondary{min-height:42px;padding:0 18px;border:1px solid var(--green);border-radius:999px;background:var(--green);color:white;font:inherit;font-weight:750;cursor:pointer}.button-secondary{background:white;color:var(--green)}.admin-check{display:flex!important;align-items:center;gap:9px}.admin-check input{width:auto}.admin-alert{display:none;padding:12px 14px;background:#fff3dc;border:1px solid #e8c887;border-radius:10px;margin-bottom:16px;color:#5b4218}.admin-alert[data-visible=true]{display:block}.admin-alert[data-kind=error]{background:#fff0f0;border-color:#e2aaaa;color:#7f2424}.admin-result{padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8f8f3;white-space:pre-wrap;overflow-wrap:anywhere;font: .84rem/1.55 ui-monospace,monospace;margin-top:14px;max-height:360px;overflow:auto}.admin-section-title,.admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px}.admin-inline-form{grid-template-columns:minmax(0,1fr) auto;align-items:end}.admin-toolbar{margin:18px 0}.admin-toolbar p{margin:0;color:var(--muted)}details{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}summary{font-weight:750;cursor:pointer}.admin-result a{color:var(--green);text-decoration:underline}@media(max-width:650px){.admin-shell{margin-top:24px}.admin-card{padding:18px}.admin-grid{grid-template-columns:1fr}.admin-section-title{align-items:flex-start;flex-direction:column}.admin-inline-form{grid-template-columns:1fr}.admin-toolbar{align-items:flex-start}.admin-form button{width:100%}}
+</style>
+
+<script>
+  let csrfToken = "";
+  const alertBox = document.querySelector("#admin-alert");
+  const loginPanel = document.querySelector("#login-panel");
+  const workspace = document.querySelector("#admin-workspace");
+  const showMessage = (message, kind = "info") => {
+    alertBox.textContent = message;
+    alertBox.dataset.kind = kind;
+    alertBox.dataset.visible = "true";
+  };
+  const showResult = (id, value) => {
+    const node = document.querySelector(id);
+    node.hidden = false;
+    node.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  };
+  const jsonRequest = async (path, { method = "GET", body, csrf = false } = {}) => {
+    const headers = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (csrf && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+    const response = await fetch(path, {
+      method, credentials: "same-origin", headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store"
+    });
+    const text = await response.text();
+    let result;
+    try { result = JSON.parse(text); } catch { throw new Error("Respons server tidak valid (HTTP " + response.status + ")."); }
+    if (!response.ok || result.ok === false) {
+      const error = result.error || {};
+      throw new Error(error.message || "Permintaan gagal (HTTP " + response.status + ").");
+    }
+    return result.data ?? result;
+  };
+  const formValues = form => Object.fromEntries(new FormData(form).entries());
+  const requireWorkspace = () => {
+    if (!csrfToken) throw new Error("Sesi belum aktif. Login terlebih dahulu.");
+  };
+  const run = async (action, successMessage) => {
+    try { await action(); if (successMessage) showMessage(successMessage); }
+    catch (error) { showMessage(error.message || "Permintaan gagal.", "error"); }
+  };
+  document.querySelector("#login-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      const form = event.currentTarget;
+      const value = formValues(form);
+      const data = await jsonRequest("/api/admin/login", { method: "POST", body: value });
+      csrfToken = data.csrf_token;
+      loginPanel.hidden = true;
+      workspace.hidden = false;
+      form.reset();
+      showMessage("Login berhasil. Sesi aktif sampai " + data.expires_at + ".");
+      await loadConfig();
+    });
+  });
+  document.querySelector("#enroll-start-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      const data = await jsonRequest("/api/admin/enroll/start", { method: "POST", body: formValues(event.currentTarget) });
+      const result = document.querySelector("#enroll-start-result");
+      result.hidden = false;
+      result.textContent = "URI authenticator (salin ke aplikasi authenticator):\n" + data.otpauth_uri +
+        "\n\nEnrollment ID:\n" + data.enrollment_id +
+        "\n\nMasa berlaku: " + data.expires_at;
+      const confirm = document.querySelector("#enroll-confirm-form");
+      confirm.hidden = false;
+      confirm.elements.enrollment_id.value = data.enrollment_id;
+      confirm.elements.setup_token.value = event.currentTarget.elements.setup_token.value;
+      showMessage("Enrolment dimulai. Tambahkan TOTP ke authenticator sebelum menyelesaikan enrolment.");
+    });
+  });
+  document.querySelector("#enroll-confirm-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      const data = await jsonRequest("/api/admin/enroll/confirm", { method: "POST", body: formValues(event.currentTarget) });
+      showResult("#recovery-codes", "RECOVERY CODES — tampil satu kali, simpan di tempat aman:\n" + data.recovery_codes.join("\n"));
+      event.currentTarget.hidden = true;
+      document.querySelector("#enroll-start-result").hidden = true;
+      showMessage("Enrolment selesai. Recovery codes hanya ditampilkan sekali.");
+    });
+  });
+  async function loadConfig() {
+    requireWorkspace();
+    const data = await jsonRequest("/api/admin/config");
+    const config = data.config;
+    const form = document.querySelector("#config-form");
+    for (const key of ["trial_days","monthly_days","annual_days","grace_days","price_monthly","price_annual","hwid_reset_cooldown_days","verification_expiry_minutes"]) form.elements[key].value = config[key];
+    form.elements.reminder_paid_days.value = JSON.stringify(config.reminder_paid_days);
+    form.elements.reminder_trial_days.value = JSON.stringify(config.reminder_trial_days);
+    form.elements.trial_enabled.checked = config.trial_enabled;
+    form.elements.totp.value = "";
+  }
+  document.querySelector("#load-config").addEventListener("click", () => run(loadConfig));
+  document.querySelector("#config-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      requireWorkspace();
+      const form = event.currentTarget;
+      const raw = formValues(form);
+      const config = {
+        trial_days: Number(raw.trial_days), monthly_days: Number(raw.monthly_days),
+        annual_days: Number(raw.annual_days), grace_days: Number(raw.grace_days),
+        reminder_paid_days: JSON.parse(raw.reminder_paid_days),
+        reminder_trial_days: JSON.parse(raw.reminder_trial_days),
+        price_monthly: Number(raw.price_monthly), price_annual: Number(raw.price_annual),
+        hwid_reset_cooldown_days: Number(raw.hwid_reset_cooldown_days),
+        verification_expiry_minutes: Number(raw.verification_expiry_minutes),
+        trial_enabled: form.elements.trial_enabled.checked
+      };
+      const body = { config };
+      if (raw.totp) body.totp = raw.totp;
+      const data = await jsonRequest("/api/admin/config", { method: "PUT", body, csrf: true });
+      showResult("#monitoring-result", { config: data.config, audit_id: data.audit_id });
+      form.elements.totp.value = "";
+      showMessage("Konfigurasi berhasil disimpan. Nilai order yang sudah dibuat tetap memakai snapshot lama.");
+    });
+  });
+  async function loadLicenses() {
+    requireWorkspace();
+    const data = await jsonRequest("/api/admin/licenses");
+    showResult("#licenses-result", data.items);
+  }
+  document.querySelector("#load-licenses").addEventListener("click", () => run(loadLicenses));
+  document.querySelector("#resend-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      requireWorkspace();
+      const data = await jsonRequest("/api/admin/resend", { method: "POST", body: formValues(event.currentTarget), csrf: true });
+      showMessage("Permintaan kirim ulang dimasukkan ke antrean.");
+      showResult("#licenses-result", data);
+      event.currentTarget.reset();
+    });
+  });
+  document.querySelector("#hwid-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      requireWorkspace();
+      const data = await jsonRequest("/api/admin/hwid-reset", { method: "POST", body: formValues(event.currentTarget), csrf: true });
+      showResult("#licenses-result", { status: "HWID reset", exp: data.exp, aktif_sampai: data.aktif_sampai, license_token: data.license_token });
+      event.currentTarget.reset();
+    });
+  });
+  document.querySelector("#clock-form").addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      requireWorkspace();
+      const data = await jsonRequest("/api/admin/clock-recovery", { method: "POST", body: formValues(event.currentTarget), csrf: true });
+      showResult("#clock-result", "TOKEN PEMULIHAN — tampil satu kali\n" + data.recovery_token + "\nBerlaku sampai: " + data.expires_at);
+      event.currentTarget.reset();
+    });
+  });
+  async function loadMonitoring() {
+    requireWorkspace();
+    showResult("#monitoring-result", await jsonRequest("/api/admin/monitoring"));
+  }
+  async function loadAudit() {
+    requireWorkspace();
+    showResult("#audit-result", await jsonRequest("/api/admin/audit"));
+  }
+  document.querySelector("#load-monitoring").addEventListener("click", () => run(loadMonitoring));
+  document.querySelector("#load-audit").addEventListener("click", () => run(loadAudit));
+  document.querySelector("#logout-button").addEventListener("click", () => run(async () => {
+    requireWorkspace();
+    await jsonRequest("/api/admin/logout", { method: "POST", body: {}, csrf: true });
+    csrfToken = "";
+    workspace.hidden = true;
+    loginPanel.hidden = false;
+    showMessage("Logout berhasil. Sesi dicabut di server.");
+  }));
+</script>
