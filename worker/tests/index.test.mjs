@@ -466,7 +466,7 @@ test("admin enrolment is one-time, TOTP is mandatory, CSRF is checked, and logou
       setup_token: env.ADMIN_SETUP_TOKEN,
       enrollment_id: startData.enrollment_id,
       password,
-      totp: totp(secret, base + 30000)
+      totp: totp(secret, base)
     }), env);
     assert.equal(confirm.status, 200);
     const confirmData = (await confirm.json()).data;
@@ -477,7 +477,7 @@ test("admin enrolment is one-time, TOTP is mandatory, CSRF is checked, and logou
     assert.ok(storedHashes.every(hash => !confirmData.recovery_codes.includes(hash)));
 
     const login = await route(post("/api/admin/login", {
-      password, totp: totp(secret, base + 60000)
+      password, totp: totp(secret, base + 30000)
     }), env);
     assert.equal(login.status, 200);
     const loginBody = await login.json();
