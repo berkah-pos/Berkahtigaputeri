@@ -396,15 +396,22 @@ export async function resendLicense(
   }>();
   if (license && license.license_file) {
     const version = Number(env.LICENSE_ACTIVE_KEY_VERSION ?? "1");
-    const signed = await signLicense(env, {
-      v: version as 1 | 2,
-      email: license.email,
-      hwid: license.hwid,
-      plan: license.license_plan,
-      modules: ["COMPLETE"],
-      issued: license.issued,
-      exp: license.exp
-    });
+    let signed: Awaited<ReturnType<typeof signLicense>>;
+    try {
+      signed = await signLicense(env, {
+        v: version as 1 | 2,
+        email: license.email,
+        hwid: license.hwid,
+        plan: license.license_plan,
+        modules: ["COMPLETE"],
+        issued: license.issued,
+        exp: license.exp
+      });
+    } catch {
+      // Keep the public response non-enumerating if an account exists but
+      // delivery cannot be prepared with the active signing configuration.
+      return ok(EMAIL_ACK, 202);
+    }
     const key = "LICENSE_RESEND:" + license.license_id + ":" + rate.window_started_at;
     const now = new Date(nowEpochMillis).toISOString();
     const envelope = await encryptEnvelope(
