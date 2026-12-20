@@ -77,7 +77,7 @@ function purchaseUrl(email: string, hwid: string): string {
 }
 
 function licenceAttachment(license: string, label: string): { filename: string; content: string } {
-  if (license.length > 64 * 1024 || !/^[A-Za-z0-9+/=.-]+$/.test(license)) {
+  if (license.length > 64 * 1024 || !/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(license)) {
     throw new Error("OUTBOX_LICENSE_INVALID");
   }
   return {
