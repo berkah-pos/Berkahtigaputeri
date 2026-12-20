@@ -11,8 +11,9 @@ export function calculateNewExpiry(today: string, termDays: 30 | 365, trialExp?:
   const base = activePaid ?? activeTrial ?? today;
   return { issued: today, exp: addUtcDays(base, termDays) };
 }
-export function entitlementStatus(exp: string, today: string) {
+export function entitlementStatus(exp: string, today: string, graceDays = 3) {
+  if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 14) throw new Error("INVALID_CONFIG");
   if (exp > today) return "ACTIVE";
-  if (today < addUtcDays(exp, 3)) return "EXPIRED_GRACE";
+  if (graceDays > 0 && today < addUtcDays(exp, graceDays)) return "EXPIRED_GRACE";
   return "EXPIRED";
 }
