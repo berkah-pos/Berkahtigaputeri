@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { validateRestoreSql } from "../scripts/d1-rest-test.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -136,6 +137,20 @@ test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker
   assert.doesNotMatch(restore, /wrangler|workerd|npx /i);
   assert.ok(!restore.includes("https://"));
   assert.ok(!restore.includes("api.berkahtigaputeri.co.id"));
+});
+
+test("TEST D1 REST restore SQL parser accepts only allowlisted INSERT and DELETE statements", () => {
+  const valid = [
+    "-- TEST-only data restore",
+    'DELETE FROM "customers";',
+    'INSERT INTO "licence_config" ("id","value") VALUES (1,\'config;value\');'
+  ].join("\n");
+  const result = validateRestoreSql(valid);
+  assert.equal(result.statementCount, 2);
+  assert.deepEqual(result.tables, ["customers", "licence_config"]);
+  assert.throws(() => validateRestoreSql("DROP TABLE customers;"), /other than INSERT or DELETE/);
+  assert.throws(() => validateRestoreSql("INSERT INTO production_licenses VALUES (1);"), /outside the 12-table allowlist/);
+  assert.throws(() => validateRestoreSql("UPDATE customers SET email='x';"), /other than INSERT or DELETE/);
 });
 
 test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 TEST tables", () => {
