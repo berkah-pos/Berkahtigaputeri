@@ -99,7 +99,7 @@ class FakeDatabase {
           payment_status: "PENDING", provider_status: null,
           snap_state: "NOT_CREATED", snap_token: null, snap_redirect_url: null,
           store_name: customer.store_name, email: customer.email, hwid: customer.hwid,
-          created_at, updated_at
+          whatsapp: customer.whatsapp, created_at, updated_at
         });
       }
       return { meta: { changes: 1 } };
