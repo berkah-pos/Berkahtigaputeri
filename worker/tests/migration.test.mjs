@@ -119,7 +119,7 @@ test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock"
 
 test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker deployment", () => {
   const restore = read("../scripts/restore-test-d1.sh");
-  assert.match(restore, /d1-rest-test\\.mjs/);
+  assert.ok(restore.includes("d1-rest-test.mjs"));
   assert.match(restore, /--restore-file/);
   assert.match(restore, /CLOUDFLARE_API_TOKEN/);
   assert.match(restore, /CLOUDFLARE_ACCOUNT_ID/);
@@ -147,7 +147,7 @@ test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 
   assert.match(helper, /Restore SQL contains a statement other than INSERT or DELETE/);
   assert.match(helper, /outside the 12-table allowlist/);
   assert.match(helper, /CLOUDFLARE_API_TOKEN/);
-  assert.match(helper, /D1 REST API request failed/);
+  assert.match(helper, /Cloudflare D1 TEST API request failed/);
   assert.doesNotMatch(helper, /EXPECTED_PRODUCTION_D1_ID|EXPECTED_QRIS_D1_ID/);
 });
 
