@@ -7,6 +7,7 @@ import { normalizeEmail } from "../src/validation.ts";
 import {
   base64Url,
   canonicalLicenseJson,
+  escapeLicenseJsonString,
   signLicense,
   verifyLicenseToken
 } from "../src/crypto.ts";
@@ -54,19 +55,11 @@ test("all shared email normalization vectors preserve plus tags and NFC", () => 
 
 test("canonical string escaping matches the exact shared UTF-8 JSON vector", () => {
   const item = vectors.canonical_json_escape;
-  const json = canonicalLicenseJson({
-    v: 1,
-    email: item.input,
-    hwid: vectors.hwid_v2[0].expected_hwid,
-    plan: "TRIAL",
-    modules: ["COMPLETE"],
-    exp: "2026-12-24",
-    issued: "2026-12-17"
-  });
-  const parsed = JSON.parse(json);
-  assert.equal(JSON.stringify(parsed.email), item.expected_json_string);
-  assert.equal(json.includes("slash/"), true);
-  assert.equal(Buffer.from(json, "utf8").includes(Buffer.from("\\u0001")), true);
+  const escaped = escapeLicenseJsonString(item.input);
+  assert.equal(escaped, item.expected_json_string);
+  assert.equal(escaped.includes("slash/"), true);
+  assert.equal(escaped.includes("\\\\u0001"), true);
+  assert.equal(JSON.parse(escaped), item.input);
 });
 
 test("Worker Ed25519 signer emits byte-exact canonical v1 and v2 shared licenses", async () => {
