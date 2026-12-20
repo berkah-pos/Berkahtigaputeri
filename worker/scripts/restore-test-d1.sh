@@ -7,12 +7,13 @@ readonly EXPECTED_TEST_D1_ID="c482177c-fcbf-4082-abcc-f8e868a4347b"
 readonly EXPECTED_PRODUCTION_D1_ID="bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
 readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 
-: "\${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"
-: "\${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
-: "\${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
-: "\${CONFIRM_TEST_D1_OVERWRITE:?Set CONFIRM_TEST_D1_OVERWRITE=YES to replace TEST licensing data}"
-: "\${AGE_IDENTITY_FILE:?Set owner-vault age identity path}"
-: "\${ENCRYPTED_BACKUP:?Set encrypted backup file path}"
+: "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"
+: "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
+: "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
+: "${CONFIRM_TEST_D1_OVERWRITE:?Set CONFIRM_TEST_D1_OVERWRITE=YES to replace TEST licensing data}"
+: "${AGE_IDENTITY_FILE:?Set owner-vault age identity path}"
+: "${ENCRYPTED_BACKUP:?Set encrypted backup file path}"
+: "${BACKUP_MANIFEST:?Set backup manifest JSON file path}"
 
 [[ "$TEST_D1_DATABASE_NAME" == "$EXPECTED_TEST_D1_NAME" ]] || { echo "Refusing unexpected TEST D1 name." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" == "$EXPECTED_TEST_D1_ID" ]] || { echo "Refusing unexpected TEST D1 UUID." >&2; exit 2; }
@@ -204,7 +205,7 @@ NODE
 
 # Confirm the restored Worker can read server time/config and report health
 # through the isolated TEST D1 binding; no Production route is invoked.
-port="\${RESTORE_TEST_PORT:-18791}"
+port="${RESTORE_TEST_PORT:-18791}"
 npx --yes wrangler@4.173.1 dev --config "$restore_config" --remote --ip 127.0.0.1 --port "$port" > "$restore_dir/wrangler-dev.log" 2>&1 &
 dev_pid=$!
 health_response=""
@@ -229,5 +230,5 @@ kill "$dev_pid" 2>/dev/null || true
 wait "$dev_pid" 2>/dev/null || true
 dev_pid=""
 elapsed="$(( $(date +%s) - started_at ))"
-echo "TEST-only 12-table restore and verification completed in \${elapsed}s."
+echo "TEST-only 12-table restore and verification completed in ${elapsed}s."
 echo "Production D1, QRIS D1, public Worker routes, deployment, and secrets were not used or changed."
