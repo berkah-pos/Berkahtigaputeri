@@ -83,8 +83,8 @@ jobs:
               raise SystemExit(f"Unexpected compatibility date: {config['compatibility_date']!r}")
           if config["workers_dev"] is not False:
               raise SystemExit("workers_dev must remain false")
-          if config["triggers"] != {"crons": ["0 * * * *"]}:
-              raise SystemExit("Worker must retain only the hourly expired-verification cleanup cron")
+          if config["triggers"] != {"crons": ["0 1 * * *"]}:
+              raise SystemExit("Worker must run daily reminders and maintenance at 08:00 WIB")
 
           expected_routes = [
               {
@@ -116,6 +116,7 @@ jobs:
               "0001_initial.sql",
               "0002_email_outbox_delivery_metadata.sql",
               "0003_midtrans_checkout.sql",
+              "0004_child3_p0_schema.sql",
           ]
           if not migration_dir.is_dir() or any(not (migration_dir / name).is_file() for name in required_migrations):
               raise SystemExit("Configured Production migration directory or ordered Child 1/3/4 migrations are missing")
@@ -123,6 +124,42 @@ jobs:
           for required in ("CREATE TABLE receipt_tokens", "request_idempotency_key_hash", "idx_orders_request_idempotency"):
               if required not in child4_sql:
                   raise SystemExit(f"Child 4 migration is missing required schema element: {required}")
+
+          child3_sql = (migration_dir / "0004_child3_p0_schema.sql").read_text(encoding="utf-8")
+          required_tables = (
+              "verification_tokens", "reminders_log", "audit_log", "licence_config",
+              "admin_auth", "webhook_events", "admin_sessions", "clock_recovery_tokens"
+          )
+          for required in required_tables:
+              if f"CREATE TABLE {required}" not in child3_sql:
+                  raise SystemExit(f"Child 3 migration is missing required table: {required}")
+          for required in (
+              "ALTER TABLE trial_verifications RENAME TO verification_tokens",
+              "ALTER TABLE reminders RENAME TO reminders_log",
+              "CREATE UNIQUE INDEX idx_licenses_one_trial_per_hwid",
+              "CREATE UNIQUE INDEX idx_email_outbox_dedupe_key",
+          ):
+              if required not in child3_sql:
+                  raise SystemExit(f"Child 3 migration is missing required constraint: {required}")
+
+          staging_path = Path("worker/wrangler.staging.toml")
+          staging = tomllib.loads(staging_path.read_text(encoding="utf-8"))
+          if staging.get("name") != "berkah-pos-licensing-staging":
+              raise SystemExit("Staging Worker name mismatch")
+          if staging.get("d1_databases") != [{
+              "binding": "DB",
+              "database_name": "berkah-pos-licensing-test",
+              "database_id": "c482177c-fcbf-4082-abcc-f8e868a4347b",
+              "migrations_dir": "migrations",
+          }]:
+              raise SystemExit("Staging Worker must bind only the pinned TEST D1")
+          if staging.get("routes") != [
+              {"pattern": "staging.berkahtigaputeri.co.id/api/*", "zone_name": "berkahtigaputeri.co.id"},
+              {"pattern": "staging.berkahtigaputeri.co.id/version.json", "zone_name": "berkahtigaputeri.co.id"},
+          ]:
+              raise SystemExit("Staging Worker route differs from the isolated staging subdomain")
+          if staging.get("vars") != {"MIDTRANS_ENVIRONMENT": "sandbox"}:
+              raise SystemExit("Staging must use Midtrans sandbox and contain no Production variables")
 
           expected_vars = {
               "LICENSE_PUBLIC_KEY_SPKI_BASE64":
@@ -135,7 +172,7 @@ jobs:
           print("PASS: Both exact Production routes verified.")
           print("PASS: Exactly one pinned Production D1 binding verified.")
           print("PASS: No TEST or QRIS D1 binding or extra Wrangler configuration is present.")
-          print("PASS: Ordered Child 1/3/4 migrations, Child 4 receipt-token schema, hourly cleanup trigger and public-key variable verified.")
+          print("PASS: Ordered Child 1/3/4 migrations, Child 4 receipt-token schema, 08:00 WIB cron, Child 3 12-table migration, isolated staging TEST D1, and public-key variable verified.")
           PY
 
       - name: Verify pinned Wrangler version
