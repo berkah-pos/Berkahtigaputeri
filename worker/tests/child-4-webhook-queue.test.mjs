@@ -208,7 +208,7 @@ test("authoritative settlement issues one license and one email outbox entry", a
     if (paidState !== "PAID") {
       const diagnostic = {
         event: DB.sqlite.prepare("SELECT processing_status,attempts FROM webhook_events WHERE event_key=?").get(queued.event_key),
-        audit: DB.sqlite.prepare("SELECT id,action,alert_payload_json FROM audit_log").all().results
+        audit: DB.sqlite.prepare("SELECT id,action,alert_payload_json FROM audit_log").all()
       };
       assert.equal(paidState, "PAID", JSON.stringify(diagnostic));
     }
