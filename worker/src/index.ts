@@ -496,7 +496,7 @@ async function resend(request:Request,env:Env):Promise<Response> {
   if(!rate) return accepted();
   const today=new Date().toISOString().slice(0,10),now=new Date().toISOString();
   const license=await env.DB.prepare(
-    "SELECT c.id AS customer_id,l.id AS license_id,l.license_file,l.plan_term,l.term_days_snapshot,l.exp,l.issued,l.key_version " +
+    "SELECT c.id AS customer_id,l.id AS license_id,l.license_file,l.plan_term,l.term_days_snapshot,l.exp,l.issued,l.key_version,o.price_snapshot " +
     "FROM customers c JOIN licenses l ON l.customer_id=c.id WHERE c.email=? AND l.hwid=? " +
     "AND l.status='ACTIVE' AND l.exp>? ORDER BY l.exp DESC LIMIT 1"
   ).bind(email,body.hwid,today).first<Record<string,unknown>>();
@@ -504,7 +504,7 @@ async function resend(request:Request,env:Env):Promise<Response> {
     const key="LICENSE_RESEND:"+String(license.license_id)+":"+rate.window_started_at;
     const envelope=await encryptEnvelope(
       env.EMAIL_OUTBOX_ENCRYPTION_KEY,
-      JSON.stringify({license:license.license_file,term:license.plan_term,termDays:license.term_days_snapshot??undefined,exp:license.exp,aktifSampai:addUtcDays(String(license.exp),-1)}),
+      JSON.stringify({license:license.license_file,term:license.plan_term,termDays:license.term_days_snapshot??undefined,amountRupiah:license.price_snapshot??undefined,exp:license.exp,aktifSampai:addUtcDays(String(license.exp),-1)}),
       key
     );
     await env.DB.prepare(
