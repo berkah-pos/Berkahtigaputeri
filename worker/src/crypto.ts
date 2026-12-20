@@ -1,3 +1,4 @@
+import { normalizeEmail } from "./validation.ts";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -68,6 +69,12 @@ export async function decryptEnvelope(secretB64: string, ciphertextB64: string, 
 
 const EXPECTED_ANDROID_PUBLIC_KEY_SHA256_V1 = "1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f";
 
+function validDateOnly(value: string): boolean {
+  const date = new Date(value + "T00:00:00.000Z");
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+
 function escapeCanonicalString(value: string): string {
   let result = '"';
   for (let index = 0; index < value.length; index++) {
@@ -104,7 +111,8 @@ export function canonicalLicenseJson(payload: CanonicalLicensePayload): string {
       payload.modules[0] !== "COMPLETE" ||
       !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(payload.issued) ||
-      payload.exp <= payload.issued) throw new Error("INVALID_FORMAT");
+      !validDateOnly(payload.exp) || !validDateOnly(payload.issued) ||
+      payload.exp <= payload.issued || normalizeEmail(payload.email) !== payload.email) throw new Error("INVALID_FORMAT");
   return '{"v":' + payload.v +
     ',"email":' + escapeCanonicalString(payload.email) +
     ',"hwid":' + escapeCanonicalString(payload.hwid) +
@@ -138,6 +146,15 @@ function keyForVersion(env: LicenseSigningEnvironment, version: number) {
     };
   }
   throw new Error("UNKNOWN_KEY_VERSION");
+}
+
+export function activeLicenseKeyVersion(env: LicenseSigningEnvironment): 1 | 2 {
+  const configured = env.LICENSE_ACTIVE_KEY_VERSION ?? "1";
+  if (configured !== "1" && configured !== "2") throw new Error("INVALID_CONFIG");
+  const selected = keyForVersion(env, Number(configured));
+  if (!selected.privateKey) throw new Error("SIGNING_KEY_UNAVAILABLE");
+  if (!selected.publicKey) throw new Error("PUBLIC_KEY_UNAVAILABLE");
+  return Number(configured) as 1 | 2;
 }
 
 export async function signLicense(
