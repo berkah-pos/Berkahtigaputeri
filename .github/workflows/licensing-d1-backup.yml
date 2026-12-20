@@ -87,13 +87,13 @@ jobs:
             --table orders \
             --table licenses \
             --table verification_tokens \
-            --table reminders_log \
             --table audit_log \
             --table licence_config \
             --table admin_auth \
             --table webhook_events \
             --table admin_sessions \
             --table email_outbox \
+            --table reminders_log \
             --table clock_recovery_tokens
           test -s "$raw"
           if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$raw"; then
@@ -111,7 +111,7 @@ jobs:
           digest="$(sha256sum "$encrypted" | awk '{print $1}')"
           backup_id="backup-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           npx --yes wrangler@4.173.1 d1 execute "$D1_DATABASE_NAME" --remote --json --command \
-            "INSERT INTO audit_log(id,actor_type,event_type,metadata_json,created_at) VALUES('$backup_id','SYSTEM','BACKUP_SUCCESS','{""sha256"":""$digest""}',strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            "INSERT INTO audit_log(id,actor_type,event_type,metadata_json,created_at) VALUES('$backup_id','SYSTEM','BACKUP_SUCCESS','{}',strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
           {
             echo "## Licensing D1 encrypted backup"
             echo "- UTC date: $stamp"
