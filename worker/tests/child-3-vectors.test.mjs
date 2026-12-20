@@ -58,7 +58,7 @@ test("canonical string escaping matches the exact shared UTF-8 JSON vector", () 
   const escaped = escapeLicenseJsonString(item.input);
   assert.equal(escaped, item.expected_json_string);
   assert.equal(escaped.includes("slash/"), true);
-  assert.equal(escaped.includes("\\\\u0001"), true);
+  assert.equal(escaped.includes("\\u0001"), true);
   assert.equal(JSON.parse(escaped), item.input);
 });
 
