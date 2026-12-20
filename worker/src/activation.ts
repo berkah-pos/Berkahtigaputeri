@@ -379,33 +379,63 @@ export async function resendLicense(
 
   const today = new Date(nowEpochMillis).toISOString().slice(0, 10);
   const license = await env.DB.prepare(
-    "SELECT c.id AS customer_id,c.email,l.id AS license_id,l.license_file,l.order_id,l.license_plan,o.price_snapshot " +
+    "SELECT c.id AS customer_id,c.email,l.id AS license_id,l.license_file,l.order_id,l.license_plan," +
+    "l.hwid,l.issued,l.exp,o.price_snapshot,o.term_days_snapshot " +
     "FROM customers c JOIN licenses l ON l.customer_id=c.id LEFT JOIN orders o ON o.id=l.order_id " +
-    "WHERE c.email=? AND c.hwid=? AND l.status='ACTIVE' AND l.exp>? ORDER BY l.exp DESC LIMIT 1"
+    "WHERE c.email=? AND c.hwid=? AND l.status='ACTIVE' AND l.exp>? AND l.license_plan IN ('TRIAL','MONTHLY','ANNUAL') " +
+    "ORDER BY l.exp DESC LIMIT 1"
   ).bind(email, body.hwid, today).first<{
     customer_id: string; email: string; license_id: string; license_file: string;
-    order_id: string | null; license_plan: string; price_snapshot: number | null;
+    order_id: string | null; license_plan: "TRIAL" | "MONTHLY" | "ANNUAL";
+    hwid: string; issued: string; exp: string;
+    price_snapshot: number | null; term_days_snapshot: number | null;
   }>();
   if (license && license.license_file) {
+    const version = Number(env.LICENSE_ACTIVE_KEY_VERSION ?? "1");
+    const signed = await signLicense(env, {
+      v: version as 1 | 2,
+      email: license.email,
+      hwid: license.hwid,
+      plan: license.license_plan,
+      modules: ["COMPLETE"],
+      issued: license.issued,
+      exp: license.exp
+    });
     const key = "LICENSE_RESEND:" + license.license_id + ":" + rate.window_started_at;
     const now = new Date(nowEpochMillis).toISOString();
     const envelope = await encryptEnvelope(
       env.EMAIL_OUTBOX_ENCRYPTION_KEY,
-      JSON.stringify({ license: license.license_file, orderId: license.order_id, amountRupiah: license.price_snapshot }),
+      JSON.stringify({
+        license: signed.file,
+        orderId: license.order_id,
+        term: license.license_plan,
+        termDaysSnapshot: license.term_days_snapshot,
+        trialDays: license.license_plan === "TRIAL" ? license.term_days_snapshot : undefined,
+        amountRupiah: license.price_snapshot
+      }),
       key
     );
     const recipientHash = await sha256(email);
     const variables = JSON.stringify({ template: "LICENSE_RESEND", licenseId: license.license_id });
-    await env.DB.prepare(
-      "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,license_id,order_id,recipient_email," +
-      "sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at," +
-      "dedupe_key,template,recipient_hash,payload_json_minimal,attempts) " +
-      "VALUES(?,?,'LICENSE_RESEND',?,?,?,?,?,?,1,'PENDING',0,?,?,?,?,?,?,0) ON CONFLICT(idempotency_key) DO NOTHING"
-    ).bind(
-      base64Url(randomBytes(18)), key, license.customer_id, license.license_id, license.order_id,
-      email, envelope.ciphertext, envelope.nonce, now, now, key, "LICENSE_RESEND",
-      recipientHash, variables
-    ).run();
+    const batch = await env.DB.batch([
+      env.DB.prepare("UPDATE licenses SET payload=?,license_file=? WHERE id=? AND status='ACTIVE' AND hwid=? AND exp=?")
+        .bind(signed.canonical, signed.file, license.license_id, license.hwid, license.exp),
+      env.DB.prepare(
+        "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,license_id,order_id,recipient_email," +
+        "sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at," +
+        "dedupe_key,template,recipient_hash,payload_json_minimal,attempts) " +
+        "SELECT ?,?,'LICENSE_RESEND',?,?,?,?,?,?,1,'PENDING',0,?,?,?,?,?,?,0 " +
+        "WHERE EXISTS(SELECT 1 FROM licenses WHERE id=? AND status='ACTIVE' AND license_file=?) " +
+        "ON CONFLICT(idempotency_key) DO NOTHING"
+      ).bind(
+        base64Url(randomBytes(18)), key, license.customer_id, license.license_id, license.order_id,
+        email, envelope.ciphertext, envelope.nonce, now, now, key, "LICENSE_RESEND",
+        recipientHash, variables, license.license_id, signed.file
+      )
+    ]);
+    if (((batch[0] as { meta?: { changes?: number } })?.meta?.changes ?? 0) !== 1) {
+      return ok(EMAIL_ACK, 202);
+    }
   }
   return ok(EMAIL_ACK, 202);
 }
