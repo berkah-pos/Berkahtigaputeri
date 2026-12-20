@@ -456,33 +456,45 @@ export async function processMidtransNotification(
     grace_days:order.grace_days_snapshot
   });
   const modulesJson=JSON.stringify(["COMPLETE"]);
-  const updated=await env.DB.prepare(
-    "UPDATE orders SET payment_status='PAID',payment_state='PAID',provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),"+
-    "payment_method=?,provider_transaction_time=?,settlement_at=?,paid_at=?,settlement_date_utc=?,fee_amount=?,net_amount=?,fee_source=?,updated_at=? "+
-    "WHERE id=? AND payment_state='PENDING'"
-  ).bind(providerStatus,transactionId,paymentMethod,providerTime,settlementAt,settlementAt??providerTime,
-    settlementDate,fee,net,fee===null?null:"MIDTRANS_WEBHOOK",now,order.id).run();
-  if ((updated.meta?.changes??0)!==1) {
-    const current=await env.DB.prepare("SELECT payment_state FROM orders WHERE id=?").bind(order.id).first<{payment_state:string}>();
-    if (current?.payment_state==="PAID" && await env.DB.prepare("SELECT id FROM licenses WHERE order_id=?").bind(order.id).first()) {
-      return {status:"PAID",duplicate:true};
-    }
-    return {status:current?.payment_state??"NEEDS_MANUAL_REVIEW",duplicate:true};
-  }
-  await env.DB.batch([
+  // A single D1 batch keeps payment transition, licence insertion and email-outbox
+  // enqueue atomic. If any statement fails, D1 rolls back the complete batch.
+  const committed = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE orders SET payment_status='PAID',payment_state='PAID',provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),"+
+      "payment_method=?,provider_transaction_time=?,settlement_at=?,paid_at=?,settlement_date_utc=?,fee_amount=?,net_amount=?,fee_source=?,updated_at=? "+
+      "WHERE id=? AND payment_state='PENDING'"
+    ).bind(providerStatus,transactionId,paymentMethod,providerTime,settlementAt,settlementAt??providerTime,
+      settlementDate,fee,net,fee===null?null:"MIDTRANS_WEBHOOK",now,order.id),
     env.DB.prepare(
       "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,"+
       "hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot) "+
-      "VALUES(?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',?,?,?,?,?,?) ON CONFLICT(order_id) DO NOTHING"
+      "SELECT ?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',?,?,?,?,? "+
+      "WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND payment_state='PAID') "+
+      "ON CONFLICT(order_id) DO NOTHING"
     ).bind(licenseId,order.customer_id,order.id,signed.canonical,signed.file,modulesJson,dates.issued,dates.exp,now,
-      order.hwid,order.term,version,configSnapshot,order.term_days_snapshot),
+      order.hwid,order.term,version,configSnapshot,order.term_days_snapshot,order.id),
     env.DB.prepare(
       "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,"+
       "license_id,order_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) "+
       "SELECT ?,?,'PAID_LICENSE',o.customer_id,NULL,?,?,?,?,?,?,1,'PENDING',0,?,? FROM orders o "+
-      "JOIN licenses l ON l.order_id=o.id WHERE o.id=? ON CONFLICT(idempotency_key) DO NOTHING"
+      "JOIN licenses l ON l.order_id=o.id WHERE o.id=? AND o.payment_state='PAID' "+
+      "ON CONFLICT(idempotency_key) DO NOTHING"
     ).bind(outboxId,outboxKey,JSON.stringify({template:"PAID_LICENSE",licenseId}),licenseId,order.id,
       order.email,envelope.ciphertext,envelope.nonce,now,now,order.id)
   ]);
+  if ((committed[0]?.meta?.changes??0)!==1) {
+    const current=await env.DB.prepare("SELECT payment_state FROM orders WHERE id=?").bind(order.id).first<{payment_state:string}>();
+    if (current?.payment_state==="PAID" &&
+        await env.DB.prepare("SELECT id FROM licenses WHERE order_id=?").bind(order.id).first()) {
+      return {status:"PAID",duplicate:true};
+    }
+    return {status:current?.payment_state??"NEEDS_MANUAL_REVIEW",duplicate:true};
+  }
+  if ((committed[1]?.meta?.changes??0)!==1) {
+    throw new Error("LICENSE_ISSUANCE_ATOMICITY_FAILURE");
+  }
+  if ((committed[2]?.meta?.changes??0)!==1) {
+    throw new Error("LICENSE_EMAIL_OUTBOX_ATOMICITY_FAILURE");
+  }
   return {status:"PAID",duplicate:false};
 }
