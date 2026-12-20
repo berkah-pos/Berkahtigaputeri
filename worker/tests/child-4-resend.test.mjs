@@ -52,7 +52,7 @@ test("licence email attaches the exact btp licence and displays exp minus one da
   assert.ok(rendered.html.includes("/aktivasi"));
   assert.equal(rendered.attachments.length, 1);
   assert.equal(atob(rendered.attachments[0].content), licenceFile);
-  assert.match(rendered.attachments[0].filename, /\\.btplic$/);
+  assert.ok(rendered.attachments[0].filename.endsWith(".btplic"));
 });
 
 test("licence emails reject a recipient that differs from the signed payload", () => {
