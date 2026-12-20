@@ -2,7 +2,7 @@ import { addUtcDays, entitlementStatus } from "./dates.ts";
 import { base64ToBytes, base64Url, encryptEnvelope, hmacHex, sha256, signLicense } from "./crypto.ts";
 import { persistTrialIssuance } from "./trial-issuance.ts";
 import { purgeExpiredVerificationPayloads } from "./outbox.ts";
-import { createPaidOrder, readOrderStatus, processMidtransNotification } from "./payments.ts";
+import { readOrderStatus, processMidtransNotification } from "./payments.ts";
 import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
 import type { MidtransNotification } from "./midtrans.ts";
 
@@ -110,23 +110,23 @@ async function version(env:Env) {
 }
 async function order(request:Request,env:Env) {
  const b=await bodyJson(request);
- if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) return error("CLIENT_PRICE_REJECTED","Harga dihitung oleh server.",400);
- if(!exactKeys(b,["storeName","email","whatsapp","hwid","term"])) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
- const email=normalizeEmail(b.email);
- const hwid=b.hwid;
- if(!validHwid(hwid)||typeof b.storeName!=="string"||!b.storeName.trim()||b.storeName.length>120||
-    typeof b.whatsapp!=="string"||!/^\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) {
-  return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
+ if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) {
+  return error("CLIENT_PRICE_REJECTED","Harga tidak boleh ditentukan oleh browser.",400);
  }
+ if(!exactKeys(b,["email","hwid","term"])) {
+  return error("INVALID_REQUEST","Pesanan harus memuat email, HWID, dan term saja.",400);
+ }
+ const email=normalizeEmail(b.email);
+ if(!validHwid(b.hwid)) return error("INVALID_HWID","HWID tidak valid.",400);
  if(b.term!=="MONTHLY"&&b.term!=="ANNUAL") return error("INVALID_TERM","Pilihan masa berlaku tidak valid.",400);
- const result=await createPaidOrder(env,{
-  storeName:b.storeName.trim(),
-  email,
-  whatsapp:b.whatsapp,
-  hwid,
-  term:b.term
- },request.headers.get("Idempotency-Key")??"");
- return json(result.body,result.status);
+
+ // Fail closed until Child 3 exposes its persisted licence_config snapshot.
+ // Do not create a fixed-price order or a Snap session without price/term snapshots.
+ return error(
+  "INVALID_CONFIG",
+  "Checkout belum tersedia karena konfigurasi harga dan durasi server belum disiapkan.",
+  503
+ );
 }
 async function midtransWebhook(request:Request,env:Env) {
  const notification=await bodyJson(request) as unknown as MidtransNotification;
