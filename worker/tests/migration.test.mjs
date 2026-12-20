@@ -116,5 +116,7 @@ test("verification email generations are invalidated and expired UNKNOWN payload
  assert.match(config,/crons = \["0 \* \* \* \*"\]/);
  assert.match(dryRun,/"triggers"/);
  assert.match(dryRun,/0002_email_outbox_delivery_metadata\.sql/);
+ assert.match(dryRun,/0003_midtrans_checkout\.sql/);
+ assert.match(dryRun,/CREATE TABLE receipt_tokens/);
  assert.match(dryRun,/hourly expired-verification cleanup cron/);
 });
