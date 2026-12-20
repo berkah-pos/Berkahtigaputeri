@@ -131,6 +131,20 @@ Credential separation is mandatory:
 
 The payment implementation snapshots price/term and uses the separate Signature Secret Key. Full production acceptance still requires Child 04's GET Status verification before issuing a license, event deduplication/retry, capture/settlement reconciliation, refund/chargeback terminal states and reversal/manual-review handling. Until that suite is complete, production payments remain NO-GO even if Child 03 CI is green.
 
+## TEST backup and restore checkpoint
+
+The TEST database is backed up separately from the Production daily backup:
+
+- `.github/workflows/licensing-d1-test-backup.yml` is manually dispatched with `EXPORT_TEST_BACKUP` and pins `berkah-pos-licensing-test` / `c482177c-fcbf-4082-abcc-f8e868a4347b`.
+- It uses the existing `licensing-d1-test-migration` GitHub environment and requires the owner-provided public `AGE_BACKUP_RECIPIENT` environment variable.
+- It verifies the 12-table application schema, migration history 0001–0004, and foreign keys before export.
+- It exports exactly the 12 TEST application tables, encrypts the SQL with age, removes plaintext, and uploads only the encrypted archive and a manifest containing database identity, table row counts and encrypted SHA-256.
+- The temporary GitHub artifact expires after 7 days. It is solely for the TEST restore acceptance checkpoint; it is not the durable Production backup.
+- The age private identity must remain with the owner and must never be uploaded to GitHub. Use that local identity to decrypt the downloaded artifact.
+- `worker/scripts/restore-test-d1.sh` requires `BACKUP_MANIFEST` and verifies TEST database identity, encrypted SHA-256 and all 12 post-restore row counts. It never targets Production or QRIS.
+
+The existing `.github/workflows/licensing-d1-backup.yml` is a separate Production backup workflow. Never use it for this TEST checkpoint.
+
 ## Backup, restore and monitoring
 
 - `.github/workflows/licensing-d1-backup.yml` is scheduled at 19:00 UTC daily (02:00 WIB).
