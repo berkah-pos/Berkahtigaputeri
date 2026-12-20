@@ -156,6 +156,7 @@ test("manual TEST backup workflow is isolated, age-encrypted, and never exports 
   assert.match(workflow, /database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.doesNotMatch(workflow, /D1_DATABASE_NAME: berkah-pos-licensing-prod/);
   assert.match(workflow, /d1 export "\$TEST_D1_DATABASE_NAME"/);
+  assert.ok(workflow.includes("--remote --skip-confirmation --no-schema"));
   assert.doesNotMatch(workflow, /d1 export "\$D1_DATABASE_NAME"/);
   assert.doesNotMatch(workflow, /age --decrypt/);
   assert.doesNotMatch(workflow, /R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
