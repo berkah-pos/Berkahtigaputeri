@@ -522,7 +522,7 @@ async function adminLogin(request: Request, env: AdminEnvironment, now: string):
       ).bind(total, now, total, locked, now),
       env.DB.prepare(
         "INSERT INTO audit_log(id,actor_type,action,ip_mask,user_agent_hash,rate_key_hash,created_at) " +
-        "VALUES(?,'ADMIN','ADMIN_LOGIN_FAILED',?,?,?,?,?)"
+        "VALUES(?,'ADMIN','ADMIN_LOGIN_FAILED',?,?,?,?)"
       ).bind(base64Url(randomBytes(18)), identity.ipMask, identity.userAgentHash, ipHash, now)
     ]);
     if ((failures?.count ?? 0) === 4) {
