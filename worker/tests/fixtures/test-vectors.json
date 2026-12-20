@@ -1,0 +1,168 @@
+{
+  "schema": "berkah-pos-test-vectors/v1",
+  "warning": "TEST ONLY. Private seeds in this fixture must never be used in staging with real data or production.",
+  "encoding": {
+    "license_token": "payloadBase64Url.signatureBase64Url",
+    "padding": "none",
+    "plans": [
+      "TRIAL",
+      "MONTHLY",
+      "ANNUAL"
+    ],
+    "modules": [
+      "COMPLETE"
+    ]
+  },
+  "hwid_v2": [
+    {
+      "android_id_input": "0123456789ABCDEF",
+      "model_input": " SM-A145F ",
+      "manufacturer_input": "samsung",
+      "canonical_input": "BPT-HWID-V2|0123456789abcdef|SM-A145F|SAMSUNG",
+      "expected_hwid": "d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1"
+    },
+    {
+      "android_id_input": "fedcba9876543210",
+      "model_input": "Redmi  Note   12",
+      "manufacturer_input": "Xiaomi",
+      "canonical_input": "BPT-HWID-V2|fedcba9876543210|REDMI NOTE 12|XIAOMI",
+      "expected_hwid": "24af8aef003df0e5d774748f8f1b9d2b4e519a858dd378de0f0d5a6bac57fcd2"
+    },
+    {
+      "android_id_input": "0011223344556677",
+      "model_input": "CPH2387",
+      "manufacturer_input": "OPPO",
+      "canonical_input": "BPT-HWID-V2|0011223344556677|CPH2387|OPPO",
+      "expected_hwid": "f91144784b5497322208cd7c7d91aa52465f58062c80e1b562b50d2c912a7ec1"
+    }
+  ],
+  "email_normalization": [
+    {
+      "input": "  User+Promo@Example.COM\t",
+      "expected": "user+promo@example.com"
+    },
+    {
+      "input": "Café+Trial@Example.com",
+      "expected": "café+trial@example.com"
+    },
+    {
+      "input": "\r\nADMIN@BERKAHTIGAPUTERI.CO.ID\n",
+      "expected": "admin@berkahtigaputeri.co.id"
+    }
+  ],
+  "canonical_json_escape": {
+    "input": "quote\" slash/ backslash\\ newline\n control\u0001",
+    "expected_json_string": "\"quote\\\" slash/ backslash\\\\ newline\\n control\\u0001\""
+  },
+  "ed25519_keys": {
+    "1": {
+      "seed_hex_test_only": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "public_key_raw_base64url": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ"
+    },
+    "2": {
+      "seed_hex_test_only": "2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40",
+      "public_key_raw_base64url": "5_FioQvsVZr-oZXk3OhLaVaNXSywlj60RsBoXisX8vA"
+    }
+  },
+  "licenses": [
+    {
+      "name": "valid_v1",
+      "payload": {
+        "v": 1,
+        "email": "user+promo@example.com",
+        "hwid": "d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1",
+        "plan": "TRIAL",
+        "modules": [
+          "COMPLETE"
+        ],
+        "exp": "2026-12-24",
+        "issued": "2026-12-17"
+      },
+      "canonical_json": "{\"v\":1,\"email\":\"user+promo@example.com\",\"hwid\":\"d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1\",\"plan\":\"TRIAL\",\"modules\":[\"COMPLETE\"],\"exp\":\"2026-12-24\",\"issued\":\"2026-12-17\"}",
+      "canonical_utf8_hex": "7b2276223a312c22656d61696c223a22757365722b70726f6d6f406578616d706c652e636f6d222c2268776964223a2264386239353462383934633565326561653832376139353363303466366130643830623033653864646336333735313261313565623132343236336361326331222c22706c616e223a22545249414c222c226d6f64756c6573223a5b22434f4d504c455445225d2c22657870223a22323032362d31322d3234222c22697373756564223a22323032362d31322d3137227d",
+      "payload_base64url": "eyJ2IjoxLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJUUklBTCIsIm1vZHVsZXMiOlsiQ09NUExFVEUiXSwiZXhwIjoiMjAyNi0xMi0yNCIsImlzc3VlZCI6IjIwMjYtMTItMTcifQ",
+      "signature_base64url": "ArcDjiMQF1v_Lx8X16cjUmp3ciavy3T7kSett3W_Ui4O4-jNq5162wscPaULdx1PMzAiGPtvO0Dxt5Lc3XfnCg",
+      "license_token": "eyJ2IjoxLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJUUklBTCIsIm1vZHVsZXMiOlsiQ09NUExFVEUiXSwiZXhwIjoiMjAyNi0xMi0yNCIsImlzc3VlZCI6IjIwMjYtMTItMTcifQ.ArcDjiMQF1v_Lx8X16cjUmp3ciavy3T7kSett3W_Ui4O4-jNq5162wscPaULdx1PMzAiGPtvO0Dxt5Lc3XfnCg",
+      "expected": "VALID"
+    },
+    {
+      "name": "valid_v2",
+      "payload": {
+        "v": 2,
+        "email": "user+promo@example.com",
+        "hwid": "d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1",
+        "plan": "MONTHLY",
+        "modules": [
+          "COMPLETE"
+        ],
+        "exp": "2027-01-23",
+        "issued": "2026-12-24"
+      },
+      "canonical_json": "{\"v\":2,\"email\":\"user+promo@example.com\",\"hwid\":\"d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1\",\"plan\":\"MONTHLY\",\"modules\":[\"COMPLETE\"],\"exp\":\"2027-01-23\",\"issued\":\"2026-12-24\"}",
+      "canonical_utf8_hex": "7b2276223a322c22656d61696c223a22757365722b70726f6d6f406578616d706c652e636f6d222c2268776964223a2264386239353462383934633565326561653832376139353363303466366130643830623033653864646336333735313261313565623132343236336361326331222c22706c616e223a224d4f4e54484c59222c226d6f64756c6573223a5b22434f4d504c455445225d2c22657870223a22323032372d30312d3233222c22697373756564223a22323032362d31322d3234227d",
+      "payload_base64url": "eyJ2IjoyLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJNT05USExZIiwibW9kdWxlcyI6WyJDT01QTEVURSJdLCJleHAiOiIyMDI3LTAxLTIzIiwiaXNzdWVkIjoiMjAyNi0xMi0yNCJ9",
+      "signature_base64url": "IQqDXmBp4r2ZcSpal6URTa1SoHDrhkT03JwfMEFxe7cZAANh-V6hHHL_H5gZbBqifvCkCR6VI-ocGCBlBa5KBw",
+      "license_token": "eyJ2IjoyLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJNT05USExZIiwibW9kdWxlcyI6WyJDT01QTEVURSJdLCJleHAiOiIyMDI3LTAxLTIzIiwiaXNzdWVkIjoiMjAyNi0xMi0yNCJ9.IQqDXmBp4r2ZcSpal6URTa1SoHDrhkT03JwfMEFxe7cZAANh-V6hHHL_H5gZbBqifvCkCR6VI-ocGCBlBa5KBw",
+      "expected": "VALID"
+    },
+    {
+      "name": "invalid_signature",
+      "license_token": "eyJ2IjoyLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJNT05USExZIiwibW9kdWxlcyI6WyJDT01QTEVURSJdLCJleHAiOiIyMDI3LTAxLTIzIiwiaXNzdWVkIjoiMjAyNi0xMi0yNCJ9.IAqDXmBp4r2ZcSpal6URTa1SoHDrhkT03JwfMEFxe7cZAANh-V6hHHL_H5gZbBqifvCkCR6VI-ocGCBlBa5KBw",
+      "expected": "INVALID_SIGNATURE"
+    },
+    {
+      "name": "modified_payload",
+      "canonical_json": "{\"v\":2,\"email\":\"user+promo@example.com\",\"hwid\":\"d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1\",\"plan\":\"MONTHLY\",\"modules\":[\"COMPLETE\"],\"exp\":\"2027-02-23\",\"issued\":\"2026-12-24\"}",
+      "license_token": "eyJ2IjoyLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJNT05USExZIiwibW9kdWxlcyI6WyJDT01QTEVURSJdLCJleHAiOiIyMDI3LTAyLTIzIiwiaXNzdWVkIjoiMjAyNi0xMi0yNCJ9.IQqDXmBp4r2ZcSpal6URTa1SoHDrhkT03JwfMEFxe7cZAANh-V6hHHL_H5gZbBqifvCkCR6VI-ocGCBlBa5KBw",
+      "expected": "INVALID_SIGNATURE"
+    },
+    {
+      "name": "unknown_key_version",
+      "payload": {
+        "v": 99,
+        "email": "user+promo@example.com",
+        "hwid": "d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1",
+        "plan": "MONTHLY",
+        "modules": [
+          "COMPLETE"
+        ],
+        "exp": "2027-01-23",
+        "issued": "2026-12-24"
+      },
+      "canonical_json": "{\"v\":99,\"email\":\"user+promo@example.com\",\"hwid\":\"d8b954b894c5e2eae827a953c04f6a0d80b03e8ddc637512a15eb124263ca2c1\",\"plan\":\"MONTHLY\",\"modules\":[\"COMPLETE\"],\"exp\":\"2027-01-23\",\"issued\":\"2026-12-24\"}",
+      "license_token": "eyJ2Ijo5OSwiZW1haWwiOiJ1c2VyK3Byb21vQGV4YW1wbGUuY29tIiwiaHdpZCI6ImQ4Yjk1NGI4OTRjNWUyZWFlODI3YTk1M2MwNGY2YTBkODBiMDNlOGRkYzYzNzUxMmExNWViMTI0MjYzY2EyYzEiLCJwbGFuIjoiTU9OVEhMWSIsIm1vZHVsZXMiOlsiQ09NUExFVEUiXSwiZXhwIjoiMjAyNy0wMS0yMyIsImlzc3VlZCI6IjIwMjYtMTItMjQifQ.VfE8N2NJVrQQTmuDO9u7vJ0Xpy6wZH3W_HAUdye8EMKNNv1OT78cgWqkn8ggNKddB3CuCpxNj-Z5oUyzkhFvDQ",
+      "expected": "UNKNOWN_KEY_VERSION"
+    },
+    {
+      "name": "padding_rejected",
+      "license_token": "eyJ2IjoyLCJlbWFpbCI6InVzZXIrcHJvbW9AZXhhbXBsZS5jb20iLCJod2lkIjoiZDhiOTU0Yjg5NGM1ZTJlYWU4MjdhOTUzYzA0ZjZhMGQ4MGIwM2U4ZGRjNjM3NTEyYTE1ZWIxMjQyNjNjYTJjMSIsInBsYW4iOiJNT05USExZIiwibW9kdWxlcyI6WyJDT01QTEVURSJdLCJleHAiOiIyMDI3LTAxLTIzIiwiaXNzdWVkIjoiMjAyNi0xMi0yNCJ9.IQqDXmBp4r2ZcSpal6URTa1SoHDrhkT03JwfMEFxe7cZAANh-V6hHHL_H5gZbBqifvCkCR6VI-ocGCBlBa5KBw=",
+      "expected": "INVALID_FORMAT"
+    }
+  ],
+  "date_rules": [
+    {
+      "exp": "2026-12-24",
+      "effective_today": "2026-12-23",
+      "grace_days": 3,
+      "expected": "ACTIVE_OR_TRIAL_ACTIVE",
+      "aktif_sampai": "2026-12-23"
+    },
+    {
+      "exp": "2026-12-24",
+      "effective_today": "2026-12-24",
+      "grace_days": 3,
+      "expected": "EXPIRED_GRACE"
+    },
+    {
+      "exp": "2026-12-24",
+      "effective_today": "2026-12-27",
+      "grace_days": 3,
+      "expected": "EXPIRED"
+    },
+    {
+      "issued": "2026-12-24",
+      "effective_today": "2026-12-20",
+      "expected": "CLOCK_TAMPERED"
+    }
+  ]
+}
