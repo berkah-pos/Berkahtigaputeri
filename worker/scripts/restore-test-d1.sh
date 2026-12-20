@@ -176,7 +176,7 @@ if (violations.length) throw new Error("TEST D1 has foreign-key violations: " + 
 console.log("TEST D1 foreign-key check passed: zero violations.");
 NODE
 
-count_sql="SELECT 'customers' AS table_name,COUNT(*) AS row_count FROM customers UNION ALL SELECT 'orders',COUNT(*) FROM orders UNION ALL SELECT 'licenses',COUNT(*) FROM licenses UNION ALL SELECT 'verification_tokens',COUNT(*) FROM verification_tokens UNION ALL SELECT 'reminders_log',COUNT(*) FROM reminders_log UNION ALL SELECT 'audit_log',COUNT(*) FROM audit_log UNION ALL SELECT 'licence_config',COUNT(*) FROM licence_config UNION ALL SELECT 'admin_auth',COUNT(*) FROM admin_auth UNION ALL SELECT 'webhook_events',COUNT(*) FROM webhook_events UNION ALL SELECT 'admin_sessions',COUNT(*) FROM admin_sessions UNION ALL SELECT 'email_outbox',COUNT(*) FROM email_outbox UNION ALL SELECT 'clock_recovery_tokens',COUNT(*) FROM clock_recovery_tokens;"
+count_sql="SELECT (SELECT COUNT(*) FROM customers) AS customers, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM licenses) AS licenses, (SELECT COUNT(*) FROM verification_tokens) AS verification_tokens, (SELECT COUNT(*) FROM reminders_log) AS reminders_log, (SELECT COUNT(*) FROM audit_log) AS audit_log, (SELECT COUNT(*) FROM licence_config) AS licence_config, (SELECT COUNT(*) FROM admin_auth) AS admin_auth, (SELECT COUNT(*) FROM webhook_events) AS webhook_events, (SELECT COUNT(*) FROM admin_sessions) AS admin_sessions, (SELECT COUNT(*) FROM email_outbox) AS email_outbox, (SELECT COUNT(*) FROM clock_recovery_tokens) AS clock_recovery_tokens;"
 counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$restore_config" --remote --json --command "$count_sql")"
 node - "$counts_json" "$BACKUP_MANIFEST" <<'NODE'
 const fs = require("node:fs");
@@ -186,21 +186,19 @@ if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(
   throw new Error("Could not retrieve TEST D1 table counts.");
 }
 const rows = sets.flatMap((set) => set.results);
-if (rows.length !== 12) throw new Error("Expected a row count for exactly 12 application tables.");
+if (rows.length !== 1) throw new Error("Expected one scalar row containing counts for exactly 12 application tables.");
 const manifest = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const actual = {};
-for (const row of rows) {
-  const count = Number(row.row_count);
-  if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid row count for " + row.table_name);
-  actual[row.table_name] = count;
-  console.log(row.table_name + ": " + count);
-}
 for (const [name, expected] of Object.entries(manifest.tables)) {
+  const count = Number(rows[0][name]);
+  if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid row count for " + name);
+  actual[name] = count;
+  console.log(name + ": " + count);
   if (actual[name] !== expected) {
     throw new Error("Restored row count mismatch for " + name + ": expected " + expected + ", found " + actual[name]);
   }
 }
-console.log("All 12 restored TEST table counts match the encrypted backup manifest.");
+if (Object.keys(rows[0]).length !== 12) throw new Error("Unexpected restored TEST row-count columns.");
 NODE
 
 # Confirm the restored Worker can read server time/config and report health
