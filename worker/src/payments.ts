@@ -443,6 +443,7 @@ export async function processMidtransNotification(
       license:signed.file,
       orderId:order.id,
       term:order.term,
+      termDays:order.term_days_snapshot,
       amountRupiah:order.price_snapshot,
       aktifSampai:addUtcDays(dates.exp,-1)
     }),
