@@ -1,16 +1,11 @@
 export function addUtcDays(iso: string, days: number): string {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(iso) || !Number.isInteger(days)) throw new Error("INVALID_DATE");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isInteger(days)) throw new Error("INVALID_DATE");
   const date = new Date(iso + "T00:00:00.000Z");
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) throw new Error("INVALID_DATE");
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * Renewal is measured from the later of the confirmed settlement date and
- * the latest valid licence expiry. Old expired entitlements are not silently
- * discarded as a base date; the caller excludes refunded/chargeback licences.
- */
 export function calculateNewExpiry(
   settlementDateUtc: string,
   termDays: 30 | 365,
@@ -18,10 +13,12 @@ export function calculateNewExpiry(
   latestPaidExp?: string | null
 ) {
   addUtcDays(settlementDateUtc, 0);
-  const latestExistingExp = [latestTrialExp, latestPaidExp]
-    .filter((date): date is string => typeof date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(date))
-    .sort()
-    .at(-1) ?? settlementDateUtc;
+  const validExpiries = [latestTrialExp, latestPaidExp]
+    .filter((date): date is string => {
+      if (typeof date !== "string") return false;
+      try { addUtcDays(date, 0); return true; } catch { return false; }
+    });
+  const latestExistingExp = validExpiries.sort().at(-1) ?? settlementDateUtc;
   const base = latestExistingExp > settlementDateUtc ? latestExistingExp : settlementDateUtc;
   return { issued: settlementDateUtc, exp: addUtcDays(base, termDays) };
 }
