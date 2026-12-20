@@ -875,6 +875,7 @@ export async function handleAdminRoute(
   path: string,
   method: string
 ): Promise<Response | null> {
+  if (!path.startsWith("/api/admin/")) return null;
   const now = new Date().toISOString();
   try {
     if (method === "POST" && path === "/api/admin/enroll/start") return await enrollStart(request,env,now);
