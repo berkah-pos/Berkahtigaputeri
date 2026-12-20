@@ -107,7 +107,7 @@ function restoreStatementTable(statement) {
   ));
   const deletion = statement.match(new RegExp("^DELETE\\s+FROM\\s+" + identifier, "i"));
   const match = insert ?? deletion;
-  if (!match) throw new Error("Restore SQL contains a statement other than INSERT or DELETE.");
+  if (!match) throw new Error("Restore SQL contains a statement other than INSERT or DELETE or the exact PRAGMA defer_foreign_keys = ON directive.");
   const token = match[1];
   const table = token.startsWith('"')
     ? token.slice(1, -1).replaceAll('""', '"')
@@ -123,10 +123,39 @@ function restoreStatementTable(statement) {
 export function validateRestoreSql(sql) {
   const statements = splitSqlStatements(sql);
   if (!statements.length) throw new Error("Restore SQL contains no statements.");
-  const tables = statements.map(restoreStatementTable);
+
+  let deferForeignKeys = false;
+  const dataStatements = [];
+  const tables = [];
+
+  for (const statement of statements) {
+    if (/^PRAGMA\\s+defer_foreign_keys\\s*=\\s*(?:ON|TRUE|1)$/i.test(statement)) {
+      if (deferForeignKeys) {
+        throw new Error("Restore SQL contains a duplicate defer_foreign_keys directive.");
+      }
+      deferForeignKeys = true;
+      continue;
+    }
+    tables.push(restoreStatementTable(statement));
+    dataStatements.push(statement);
+  }
+
+  if (!dataStatements.length) {
+    throw new Error("Restore SQL contains no allowlisted data statements.");
+  }
+
+  // D1 executes the SQL string as one implicit transaction. Keep the one
+  // permitted deferral directive first, even when the export placed it after
+  // the script's DELETE statements.
+  const orderedStatements = [
+    ...(deferForeignKeys ? ["PRAGMA defer_foreign_keys = ON"] : []),
+    ...dataStatements,
+  ];
+
   return {
     statementCount: statements.length,
     tables: [...new Set(tables)].sort(),
+    sql: orderedStatements.join(";\\n") + ";",
   };
 }
 
@@ -148,7 +177,7 @@ async function main() {
   const sql = isRestore ? await readFile(value, "utf8") : value;
   if (!sql.trim()) fail("SQL input is empty.");
 
-  if (isRestore) validateRestoreSql(sql);
+  const requestSql = isRestore ? validateRestoreSql(sql).sql : sql;
 
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${EXPECTED_ACCOUNT_ID}/d1/database/${EXPECTED_TEST_D1_ID}/query`;
   const response = await fetch(endpoint, {
@@ -157,7 +186,7 @@ async function main() {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ sql }),
+    body: JSON.stringify({ sql: requestSql }),
   });
   const text = await response.text();
   let payload;
