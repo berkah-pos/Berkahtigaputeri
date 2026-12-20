@@ -17,7 +17,7 @@ test("Ed25519 output matches Android SPKI verification and exact seven-field byt
  },createHash("sha256").update(publicDer).digest("hex"));
  const parts=result.file.split(".");
  assert.equal(parts.length,2);
- assert.equal(parts[0],Buffer.from(result.canonical,"utf8").toString("base64"));
+ assert.equal(parts[0],Buffer.from(result.canonical,"utf8").toString("base64url"));
  assert.deepEqual(Object.keys(JSON.parse(result.canonical)),["v","email","hwid","plan","modules","exp","issued"]);
  const signature=Buffer.from(parts[1].replace(/-/g,"+").replace(/_/g,"/"),"base64");
  assert.equal(signature.length,64);
