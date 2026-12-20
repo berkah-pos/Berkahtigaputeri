@@ -146,7 +146,11 @@ test("manual TEST backup workflow is isolated, age-encrypted, and never exports 
   assert.match(workflow, /berkah-pos-licensing-test/);
   assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(workflow, /AGE_BACKUP_RECIPIENT/);
+  assert.match(workflow, /go install filippo\\.io\\/age\\/cmd\\/\.\.\.@v1\\.4\\.0/);
   assert.match(workflow, /age --encrypt/);
+  assert.ok(workflow.includes('database_id = "$TEST_D1_DATABASE_ID"'));
+  assert.ok(workflow.includes('--config "$config" --remote'));
+  assert.ok(workflow.includes('migrations_dir = "$worker_dir/migrations"'));
   assert.match(workflow, /retention-days: 7/);
   assert.match(workflow, /encrypted_sha256/);
   assert.match(workflow, /database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
