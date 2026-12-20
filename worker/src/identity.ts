@@ -2,15 +2,15 @@ import { base64Url, sha256 } from "./crypto.ts";
 
 export function normalizeEmail(value: unknown): string {
   if (typeof value !== "string") throw new Error("INVALID_EMAIL");
-  const email = value.replace(/^[ \\t\\r\\n]+|[ \\t\\r\\n]+$/g, "").normalize("NFC").toLowerCase();
-  if (email.length > 254 || /[\\s\\u0000-\\u001f\\u007f]/u.test(email) || email.split("@").length !== 2) {
+  const email = value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "").normalize("NFC").toLowerCase();
+  if (email.length > 254 || /[\s\u0000-\u001f\u007f]/u.test(email) || email.split("@").length !== 2) {
     throw new Error("INVALID_EMAIL");
   }
   const [local, domain] = email.split("@");
   if (!local || !domain || Array.from(local).length > 64 || !domain.includes(".") ||
       local.startsWith(".") || local.endsWith(".") || local.includes("..") ||
-      !/^[\\p{L}\\p{N}!#$%&'*+\\/=?^_`{|}~.-]+$/u.test(local) ||
-      /[\\/:?#@]/.test(domain)) {
+      !/^[\p{L}\p{N}!#$%&'*+\/=?^_`{|}~.-]+$/u.test(local) ||
+      /[\/:?#@]/.test(domain)) {
     throw new Error("INVALID_EMAIL");
   }
   let asciiDomain: string;
@@ -47,7 +47,7 @@ export async function consumeRateLimit(
 ): Promise<RateLimitResult> {
   const now = new Date(nowEpochMillis).toISOString();
   const cutoff = new Date(nowEpochMillis - windowMillis).toISOString();
-  const subjectHash = await sha256(scope + "\\u0000" + email + "\\u0000" + hwid);
+  const subjectHash = await sha256(scope + "\u0000" + email + "\u0000" + hwid);
   const id = base64Url(crypto.getRandomValues(new Uint8Array(18)));
   const inserted = await db.prepare(
     "INSERT INTO audit_log(id,actor_type,event_type,target_type,subject_hash,metadata_json,created_at) " +
