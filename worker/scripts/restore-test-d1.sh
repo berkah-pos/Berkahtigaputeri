@@ -40,14 +40,14 @@ trap cleanup EXIT INT TERM
 
 cat > "$restore_config" <<EOF
 name = "berkah-pos-restore-test"
-main = "../src/index.ts"
+main = "src/index.ts"
 compatibility_date = "2026-12-17"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "$EXPECTED_TEST_D1_NAME"
 database_id = "$EXPECTED_TEST_D1_ID"
-migrations_dir = "../migrations"
+migrations_dir = "migrations"
 EOF
 
 started_at="$(date +%s)"
