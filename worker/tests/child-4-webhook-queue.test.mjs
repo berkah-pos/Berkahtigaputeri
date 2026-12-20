@@ -507,3 +507,33 @@ test("deny or cancel after PAID requires manual review and owner alert", async (
     } finally { DB.close(); }
   }
 });
+
+
+test("non-paid webhook status code is not required to equal the GET Status response code", async () => {
+  const DB = new SqliteD1();
+  try {
+    const env = envFor(DB);
+    seedOrder(DB);
+    const event = notification({
+      status_code: "202",
+      transaction_status: "deny",
+      settlement_time: undefined,
+      fee_amount: undefined,
+      net_amount: undefined
+    });
+    const accepted = await acceptMidtransWebhook(env, event, Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher({
+      status_code: "200",
+      order_id: event.order_id,
+      transaction_id: event.transaction_id,
+      transaction_status: "deny",
+      gross_amount: event.gross_amount,
+      currency: "IDR",
+      merchant_id: "merchant-test",
+      payment_type: "qris"
+    }), Date.parse(NOW));
+    assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state, "DENIED");
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses").get().count, 0);
+    assert.equal(DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?").get(accepted.event_key).processing_status, "PROCESSED");
+  } finally { DB.close(); }
+});

@@ -404,15 +404,12 @@ async function processVerifiedMidtransStatus(
       !transactionId || !paymentMethod || currency !== "IDR" ||
       !env.MIDTRANS_MERCHANT_ID || merchantId !== env.MIDTRANS_MERCHANT_ID ||
       grossAmount === null || notificationStatus !== providerStatus ||
-      (event.status_code !== undefined && event.status_code !== null &&
-       provider.status_code !== undefined && provider.status_code !== null &&
-       String(event.status_code) !== String(provider.status_code)) ||
       safeProviderString(event.transaction_id, 120) !== transactionId ||
       safeProviderString(event.payment_type, 80)?.toLowerCase() !== paymentMethod ||
       safeProviderString(event.merchant_id, 80) !== merchantId ||
       safeProviderString(event.currency, 8)?.toUpperCase() !== currency ||
       parseIdrAmount(event.gross_amount) !== grossAmount ||
-      !["200", "201"].includes(String(provider.status_code ?? ""))) {
+      !/^2\d{2}$/.test(String(provider.status_code ?? ""))) {
     throw new Error("MIDTRANS_STATUS_UNVERIFIED");
   }
 
