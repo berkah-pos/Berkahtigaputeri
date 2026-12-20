@@ -2,6 +2,9 @@ import { addUtcDays, entitlementStatus } from "./dates.ts";
 import { base64ToBytes, base64Url, encryptEnvelope, hmacHex, sha256, signLicense } from "./crypto.ts";
 import { persistTrialIssuance } from "./trial-issuance.ts";
 import { purgeExpiredVerificationPayloads } from "./outbox.ts";
+import { readOrderStatus, processMidtransNotification } from "./payments.ts";
+import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
+import type { MidtransNotification } from "./midtrans.ts";
 
 interface Statement { bind(...values: unknown[]): Statement; first<T=Record<string,unknown>>(): Promise<T|null>; all<T=Record<string,unknown>>(): Promise<{results:T[]}>; run(): Promise<{meta?:{changes?:number}}>; }
 interface Database { prepare(sql:string):Statement; batch<T=unknown>(statements:Statement[]):Promise<T[]>; }
@@ -16,6 +19,16 @@ interface Env {
  PRODUCTION_APK_URL?:string;
  PRODUCTION_APK_SHA256?:string;
  PRODUCTION_RELEASE_NOTES?:string;
+ MIDTRANS_ENVIRONMENT?:string;
+ MIDTRANS_SANDBOX_SERVER_KEY?:string;
+ MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY?:string;
+ MIDTRANS_SANDBOX_CLIENT_KEY?:string;
+ MIDTRANS_PRODUCTION_SERVER_KEY?:string;
+ MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?:string;
+ MIDTRANS_PRODUCTION_CLIENT_KEY?:string;
+ MIDTRANS_MERCHANT_ID?:string;
+ RESEND_API_KEY?:string;
+ RESEND_FROM_ADDRESS?:string;
 }
 const ORIGIN="https://berkahtigaputeri.co.id";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
@@ -97,18 +110,33 @@ async function version(env:Env) {
 }
 async function order(request:Request,env:Env) {
  const b=await bodyJson(request);
- if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) return error("CLIENT_PRICE_REJECTED","Harga dihitung oleh server.",400);
- if(!exactKeys(b,["storeName","email","whatsapp","hwid","term"])) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
- const email=normalizeEmail(b.email), hwid=b.hwid;
- if(!validHwid(hwid)||typeof b.storeName!=="string"||!b.storeName.trim()||b.storeName.length>120||typeof b.whatsapp!=="string"||! /^\+[1-9][0-9]{7,14}$/.test(b.whatsapp)) return error("INVALID_REQUEST","Data pesanan tidak valid.",400);
+ if(Object.hasOwn(b,"amount")||Object.hasOwn(b,"amountRupiah")) {
+  return error("CLIENT_PRICE_REJECTED","Harga tidak boleh ditentukan oleh browser.",400);
+ }
+ if(!exactKeys(b,["email","hwid","term"])) {
+  return error("INVALID_REQUEST","Pesanan harus memuat email, HWID, dan term saja.",400);
+ }
+ const email=normalizeEmail(b.email);
+ if(!validHwid(b.hwid)) return error("INVALID_HWID","HWID tidak valid.",400);
  if(b.term!=="MONTHLY"&&b.term!=="ANNUAL") return error("INVALID_TERM","Pilihan masa berlaku tidak valid.",400);
- const id=base64Url(randomBytes(24)), now=new Date().toISOString();
- const amount=b.term==="MONTHLY"?99900:999000;
- await env.DB.prepare("INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email,hwid) DO UPDATE SET store_name=excluded.store_name,whatsapp=excluded.whatsapp,updated_at=excluded.updated_at").bind(id,b.storeName.trim(),email,b.whatsapp,hwid,now,now).run();
- const customer=await env.DB.prepare("SELECT id FROM customers WHERE email=? AND hwid=?").bind(email,hwid).first<{id:string}>();
- if(!customer) throw new Error("DB_WRITE_FAILED");
- await env.DB.prepare("INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at) VALUES(?,?,?,?,?,'PENDING',?,?)").bind(id,customer.id,b.term,amount,"IDR",now,now).run();
- return json({orderId:id,status:"PENDING",amountRupiah:amount,currency:"IDR"},201);
+
+ // Fail closed until Child 3 exposes its persisted licence_config snapshot.
+ // Do not create a fixed-price order or a Snap session without price/term snapshots.
+ return error(
+  "INVALID_CONFIG",
+  "Checkout belum tersedia karena konfigurasi harga dan durasi server belum disiapkan.",
+  503
+ );
+}
+async function midtransWebhook(request:Request,env:Env) {
+ const notification=await bodyJson(request) as unknown as MidtransNotification;
+ const result=await processMidtransNotification(env,notification);
+ return json({status:result.status,duplicate:result.duplicate??false});
+}
+async function orderStatus(request:Request,env:Env) {
+ const result=await readOrderStatus(env,request.headers.get("Authorization"));
+ if(!result) return error("ORDER_NOT_FOUND","Pesanan tidak ditemukan atau akses sudah kedaluwarsa.",404);
+ return json(result);
 }
 async function trialRequest(request:Request,env:Env) {
  const b=await bodyJson(request);
@@ -130,7 +158,7 @@ async function trialRequest(request:Request,env:Env) {
  const templateVariables=JSON.stringify({template:"TRIAL_VERIFICATION",pendingVerificationId:pendingId});
  const results=await env.DB.batch([
   env.DB.prepare("INSERT INTO customers(id,store_name,email,whatsapp,hwid,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(email,hwid) DO NOTHING").bind(base64Url(randomBytes(18)),"",email,"",hwid,iso,iso),
-  env.DB.prepare("INSERT INTO trial_verifications(id,customer_id,email,hwid,token_hash,code_hmac,token_generation,status,created_at,expires_at,token_expires_at,send_attempts,failed_code_attempts,delivery_state) SELECT ?,id,?,?,?,?,1,'PENDING',?,?,?,1,0,'PROVIDER_UNAVAILABLE' FROM customers WHERE email=? AND hwid=? AND NOT EXISTS(SELECT 1 FROM hwid_claims WHERE hwid=?)").bind(pendingId,email,hwid,tokenHash,codeHash,iso,new Date(now+86400000).toISOString(),new Date(now+1800000).toISOString(),email,hwid,hwid),
+  env.DB.prepare("INSERT INTO trial_verifications(id,customer_id,email,hwid,token_hash,code_hmac,token_generation,status,created_at,expires_at,token_expires_at,send_attempts,failed_code_attempts,delivery_state) SELECT ?,id,?,?,?,?,1,'PENDING',?,?,?,1,0,'QUEUED' FROM customers WHERE email=? AND hwid=? AND NOT EXISTS(SELECT 1 FROM hwid_claims WHERE hwid=?)").bind(pendingId,email,hwid,tokenHash,codeHash,iso,new Date(now+86400000).toISOString(),new Date(now+1800000).toISOString(),email,hwid,hwid),
   env.DB.prepare("UPDATE trial_verifications SET status='SUPERSEDED' WHERE email=? AND hwid=? AND status='PENDING' AND id<>? AND EXISTS(SELECT 1 FROM trial_verifications WHERE id=? AND status='PENDING')").bind(email,hwid,pendingId,pendingId),
   env.DB.prepare("UPDATE email_outbox SET status='FAILED',safe_error_code='VERIFICATION_SUPERSEDED',sensitive_payload_ciphertext=NULL,sensitive_payload_nonce=NULL,lease_until=NULL,updated_at=? WHERE event_type='TRIAL_VERIFICATION' AND status IN ('PENDING','FAILED') AND trial_verification_id IN (SELECT id FROM trial_verifications WHERE email=? AND hwid=? AND status='SUPERSEDED')").bind(iso,email,hwid),
   env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) SELECT ?,?,'TRIAL_VERIFICATION',id,?,?,?,?,?,1,'PENDING',0,?,? FROM customers WHERE email=? AND hwid=? AND EXISTS(SELECT 1 FROM trial_verifications WHERE id=? AND status='PENDING')").bind(outboxId,key,pendingId,templateVariables,email,encrypted.ciphertext,encrypted.nonce,iso,iso,email,hwid,pendingId)
@@ -140,7 +168,7 @@ async function trialRequest(request:Request,env:Env) {
   if(await env.DB.prepare("SELECT hwid FROM hwid_claims WHERE hwid=?").bind(hwid).first()) return error("TRIAL_ALREADY_USED","Trial untuk perangkat ini sudah pernah digunakan.",409);
   throw new Error("TRIAL_REQUEST_FAILED");
  }
- return json({status:"PENDING_VERIFICATION",deliveryState:"PROVIDER_UNAVAILABLE",message:"Permintaan diterima. Pengiriman email belum tersedia; trial belum dimulai."},202);
+ return json({status:"PENDING_VERIFICATION",deliveryState:"QUEUED",message:"Permintaan diterima. Periksa email Anda untuk menyelesaikan verifikasi; masa trial belum dimulai."},202);
 }
 async function verifyGet(request:Request) {
  const verifyUrl=new URL(request.url);
@@ -194,7 +222,7 @@ async function verifyPost(request:Request,env:Env) {
   if(await env.DB.prepare("SELECT hwid FROM hwid_claims WHERE hwid=?").bind(hwid).first()) return error("TRIAL_ALREADY_USED","Trial untuk perangkat ini sudah pernah digunakan.",409);
   return error("VERIFICATION_EXPIRED","Permintaan verifikasi tidak berlaku.",400);
  }
- return json({status:"VERIFIED",message:"Email terverifikasi. Pengiriman file lisensi menunggu konfigurasi email."});
+ return json({status:"VERIFIED",message:"Email terverifikasi. File lisensi sedang diproses untuk dikirim."});
 }
 async function check(request:Request,env:Env) {
  const url=new URL(request.url),hwid=url.searchParams.get("hwid"),email=normalizeEmail(url.searchParams.get("email"));
@@ -224,10 +252,11 @@ async function resend(request:Request,env:Env) {
  const rate=await consumeRateLimit(env,"LICENSE_RESEND",email,hwid,3);
  if(!rate) return acknowledgement();
  const today=new Date().toISOString().slice(0,10);
- const license=await env.DB.prepare("SELECT c.id AS customer_id,l.id AS license_id,l.license_file FROM customers c JOIN licenses l ON l.customer_id=c.id WHERE c.email=? AND c.hwid=? AND l.status='ACTIVE' AND l.exp>? ORDER BY l.exp DESC LIMIT 1").bind(email,hwid,today).first<any>();
+ const license=await env.DB.prepare("SELECT c.id AS customer_id,l.id AS license_id,l.license_file,l.order_id,o.term,o.amount_rupiah FROM customers c JOIN licenses l ON l.customer_id=c.id LEFT JOIN orders o ON o.id=l.order_id WHERE c.email=? AND c.hwid=? AND l.status='ACTIVE' AND l.exp>? ORDER BY l.exp DESC LIMIT 1").bind(email,hwid,today).first<any>();
  if(license) {
   const id=base64Url(randomBytes(18)),key="LICENSE_RESEND:"+license.license_id+":"+rate.window_started_at,now=new Date().toISOString();
-  const encrypted=await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY,JSON.stringify({license:license.license_file}),key);
+  const payload={license:license.license_file,orderId:license.order_id??undefined,term:license.term??undefined,amountRupiah:license.amount_rupiah??undefined};
+  const encrypted=await encryptEnvelope(env.EMAIL_OUTBOX_ENCRYPTION_KEY,JSON.stringify(payload),key);
   const templateVariables=JSON.stringify({template:"LICENSE_RESEND",licenseId:license.license_id});
   await env.DB.prepare("INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,license_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) VALUES(?,?,'LICENSE_RESEND',?,NULL,?,?,?,?,?,1,'PENDING',0,?,?) ON CONFLICT(idempotency_key) DO NOTHING").bind(id,key,license.customer_id,templateVariables,license.license_id,email,encrypted.ciphertext,encrypted.nonce,now,now).run();
  }
@@ -237,7 +266,7 @@ async function route(request:Request,env:Env):Promise<Response> {
  const url=new URL(request.url),path=url.pathname,method=request.method;
  if(method==="OPTIONS") {
   if(request.headers.get("Origin")!==ORIGIN) return error("CORS_ORIGIN_REJECTED","Origin tidak diizinkan.",403);
-  return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"600","Vary":"Origin","Cache-Control":"no-store"}});
+  return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization,Idempotency-Key","Access-Control-Max-Age":"600","Vary":"Origin","Cache-Control":"no-store"}});
  }
  const origin=request.headers.get("Origin");
  if(origin&&origin!==ORIGIN) return error("CORS_ORIGIN_REJECTED","Origin tidak diizinkan.",403);
@@ -245,6 +274,8 @@ async function route(request:Request,env:Env):Promise<Response> {
  try {
   if(method==="GET"&&(path==="/api/version"||path==="/version.json")) response=await version(env);
   else if(method==="POST"&&path==="/api/order") response=await order(request,env);
+  else if(method==="POST"&&path==="/api/midtrans-webhook") response=await midtransWebhook(request,env);
+  else if(method==="GET"&&path==="/api/order/status") response=await orderStatus(request,env);
   else if(method==="POST"&&path==="/api/license/trial-request") response=await trialRequest(request,env);
   else if(method==="GET"&&path==="/api/license/verify") response=await verifyGet(request);
   else if(method==="POST"&&path==="/api/license/verify") response=await verifyPost(request,env);
@@ -253,16 +284,36 @@ async function route(request:Request,env:Env):Promise<Response> {
   else response=error("NOT_FOUND","Endpoint tidak ditemukan.",404);
  } catch(e) {
   const code=e instanceof Error?e.message:"INTERNAL_ERROR";
-  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","PUBLIC_KEY_FINGERPRINT_MISMATCH","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE"].includes(code);
-  const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_JSON","INVALID_REQUEST","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED"].includes(code);
-  response=error(unavailable?code:invalid?code:"INTERNAL_ERROR",unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":"Terjadi kesalahan layanan.",unavailable?503:invalid?400:500);
+  const unavailable=["SIGNING_KEY_UNAVAILABLE","PUBLIC_KEY_UNAVAILABLE","PUBLIC_KEY_FINGERPRINT_MISMATCH","SIGNING_KEY_MISMATCH","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER","VERIFICATION_UNAVAILABLE","DELIVERY_UNAVAILABLE","MIDTRANS_CREDENTIALS_UNAVAILABLE","MIDTRANS_ENVIRONMENT_INVALID"].includes(code);
+  const invalid=["INVALID_EMAIL","CONTENT_TYPE","BODY_TOO_LARGE","INVALID_JSON","INVALID_REQUEST","INVALID_TERM","INVALID_HWID","EMAIL_EAI_UNSUPPORTED","IDEMPOTENCY_KEY_INVALID"].includes(code);
+  const forbidden=["MIDTRANS_SIGNATURE_INVALID","MIDTRANS_MERCHANT_MISMATCH"].includes(code);
+  const conflict=["IDEMPOTENCY_KEY_REUSED","MIDTRANS_TRANSACTION_REUSED","MIDTRANS_TRANSACTION_MISMATCH","ORDER_REQUIRES_NEW_KEY"].includes(code);
+  const rejected=["MIDTRANS_AMOUNT_MISMATCH","MIDTRANS_NOTIFICATION_INVALID","MIDTRANS_ORDER_NOT_FOUND","MIDTRANS_ORDER_CURRENCY_INVALID","MIDTRANS_SNAP_CREATE_REJECTED","MIDTRANS_SNAP_RESPONSE_INVALID","MIDTRANS_ORDER_ID_INVALID"].includes(code);
+  response=error(unavailable?code:invalid?code:forbidden?code:conflict?code:rejected?code:"INTERNAL_ERROR",
+    unavailable?"Layanan belum dikonfigurasi untuk permintaan ini.":invalid?"Data permintaan tidak valid.":forbidden?"Notifikasi pembayaran tidak dapat diverifikasi.":conflict?"Status pesanan memerlukan pemeriksaan sebelum dicoba kembali.":rejected?"Notifikasi atau sesi pembayaran tidak sesuai dengan pesanan.":"Terjadi kesalahan layanan.",
+    unavailable?503:invalid?400:forbidden?403:conflict?409:rejected?422:500);
  }
  return cors(request,response);
 }
 export default {
- fetch(request:Request,env:Env) { return route(request,env); },
+ async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}) {
+  const response=await route(request,env);
+  const url=new URL(request.url);
+  const shouldDispatch=request.method==="POST"&&[
+   "/api/order",
+   "/api/midtrans-webhook",
+   "/api/license/trial-request",
+   "/api/license/verify",
+   "/api/license/resend"
+  ].includes(url.pathname);
+  if(shouldDispatch&&ctx?.waitUntil) {
+   ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
+  }
+  return response;
+ },
  scheduled(_controller:unknown,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}) {
   ctx.waitUntil(purgeExpiredVerificationPayloads({DB:env.DB}));
+  ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
  }
 };
 export { route };

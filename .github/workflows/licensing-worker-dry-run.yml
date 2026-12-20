@@ -112,9 +112,17 @@ jobs:
               )
 
           migration_dir = config_path.parent / expected_database["migrations_dir"]
-          required_migrations = ["0001_initial.sql", "0002_email_outbox_delivery_metadata.sql"]
+          required_migrations = [
+              "0001_initial.sql",
+              "0002_email_outbox_delivery_metadata.sql",
+              "0003_midtrans_checkout.sql",
+          ]
           if not migration_dir.is_dir() or any(not (migration_dir / name).is_file() for name in required_migrations):
-              raise SystemExit("Configured Production migration directory or Child 3 migrations are missing")
+              raise SystemExit("Configured Production migration directory or ordered Child 1/3/4 migrations are missing")
+          child4_sql = (migration_dir / "0003_midtrans_checkout.sql").read_text(encoding="utf-8")
+          for required in ("CREATE TABLE receipt_tokens", "request_idempotency_key_hash", "idx_orders_request_idempotency"):
+              if required not in child4_sql:
+                  raise SystemExit(f"Child 4 migration is missing required schema element: {required}")
 
           expected_vars = {
               "LICENSE_PUBLIC_KEY_SPKI_BASE64":
@@ -127,7 +135,7 @@ jobs:
           print("PASS: Both exact Production routes verified.")
           print("PASS: Exactly one pinned Production D1 binding verified.")
           print("PASS: No TEST or QRIS D1 binding or extra Wrangler configuration is present.")
-          print("PASS: Both Child 3 migrations, hourly cleanup trigger and public-key variable verified.")
+          print("PASS: Ordered Child 1/3/4 migrations, Child 4 receipt-token schema, hourly cleanup trigger and public-key variable verified.")
           PY
 
       - name: Verify pinned Wrangler version

@@ -51,8 +51,13 @@ test("TEST D1 migration and restore scripts reject non-owned database IDs",()=>{
  assert.match(migrate,/trial_verification_id/);
  assert.match(migrate,/template_variables_json/);
  assert.match(migrate,/foreign_key_list\(email_outbox\)/);
+ assert.match(migrate,/0003_midtrans_checkout/);
+ assert.match(migrate,/receipt_tokens/);
  assert.match(restore,/0002_email_outbox_delivery_metadata/);
  assert.match(restore,/trial_verification_id/);
+ assert.match(restore,/0003_midtrans_checkout/);
+ assert.match(restore,/receipt_tokens/);
+ assert.match(restore,/DELETE FROM receipt_tokens/);
  assert.ok(restore.indexOf("d1 migrations apply") < restore.indexOf("DELETE FROM reminders;"));
  assert.ok(restore.indexOf("DELETE FROM reminders;") < restore.indexOf('--file "$sql_file"'));
 });
@@ -70,6 +75,8 @@ test("Production D1 migration helper pins only the Production database and requi
  assert.match(prod,/trial_verification_id/);
  assert.match(prod,/template_variables_json/);
  assert.match(prod,/foreign_key_list\(email_outbox\)/);
+ assert.match(prod,/0003_midtrans_checkout/);
+ assert.match(prod,/receipt_tokens/);
  assert.match(prod,/CONFIRM_PRODUCTION_D1_MIGRATION/);
  assert.match(prod,/APPLY_PRODUCTION_MIGRATION/);
  assert.match(prod,/--force/);
@@ -109,5 +116,7 @@ test("verification email generations are invalidated and expired UNKNOWN payload
  assert.match(config,/crons = \["0 \* \* \* \*"\]/);
  assert.match(dryRun,/"triggers"/);
  assert.match(dryRun,/0002_email_outbox_delivery_metadata\.sql/);
+ assert.match(dryRun,/0003_midtrans_checkout\.sql/);
+ assert.match(dryRun,/CREATE TABLE receipt_tokens/);
  assert.match(dryRun,/hourly expired-verification cleanup cron/);
 });

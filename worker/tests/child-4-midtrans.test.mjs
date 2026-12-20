@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import {
+  amountForTerm,
+  classifyMidtransStatus,
+  createSnapTransaction,
+  parseIdrAmount,
+  readMidtransCredentials,
+  verifyMidtransNotificationSignature
+} from "../src/midtrans.ts";
+
+const credentials = {
+  environment: "sandbox",
+  serverKey: "SB-Mid-server-secret",
+  signatureSecretKey: "SB-Mid-signature-secret",
+  clientKey: "SB-Mid-client-public"
+};
+
+test("fixed server-side prices are the only supported terms", () => {
+  assert.equal(amountForTerm("MONTHLY"), 99900);
+  assert.equal(amountForTerm("ANNUAL"), 999000);
+  assert.equal(parseIdrAmount("99900.00"), 99900);
+  assert.equal(parseIdrAmount("99900.01"), null);
+  assert.equal(parseIdrAmount("99900.1"), null);
+  assert.equal(parseIdrAmount("not-an-amount"), null);
+});
+
+test("sandbox and production use separate Server, Signature Secret and Client keys", () => {
+  assert.deepEqual(readMidtransCredentials({
+    MIDTRANS_ENVIRONMENT: "sandbox",
+    MIDTRANS_SANDBOX_SERVER_KEY: "SB-server",
+    MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY: "SB-signature",
+    MIDTRANS_SANDBOX_CLIENT_KEY: "SB-client"
+  }), {
+    environment: "sandbox",
+    serverKey: "SB-server",
+    signatureSecretKey: "SB-signature",
+    clientKey: "SB-client"
+  });
+  assert.throws(() => readMidtransCredentials({
+    MIDTRANS_ENVIRONMENT: "production",
+    MIDTRANS_PRODUCTION_SERVER_KEY: "P-server",
+    MIDTRANS_PRODUCTION_CLIENT_KEY: "P-client"
+  }), /MIDTRANS_CREDENTIALS_UNAVAILABLE/);
+});
+
+test("Snap request uses only server-derived amount and the sandbox endpoint", async () => {
+  let requestUrl = "";
+  let requestOptions;
+  const result = await createSnapTransaction(credentials, {
+    orderId: "dQw4w9WgXcQ12345678901234567890",
+    term: "MONTHLY",
+    storeName: "Warung Test",
+    email: "owner@example.com",
+    whatsapp: "+6281234567890"
+  }, async (url, options) => {
+    requestUrl = String(url);
+    requestOptions = options;
+    return new Response(JSON.stringify({
+      token: "snap_token_123456",
+      redirect_url: "https://app.sandbox.midtrans.com/snap/v2/vtweb/snap_token_123456"
+    }), { status: 201, headers: { "Content-Type": "application/json" } });
+  });
+
+  assert.equal(requestUrl, "https://app.sandbox.midtrans.com/snap/v1/transactions");
+  assert.equal(requestOptions.method, "POST");
+  assert.equal(requestOptions.headers.Authorization, "Basic " + btoa(credentials.serverKey + ":"));
+  const body = JSON.parse(requestOptions.body);
+  assert.equal(body.transaction_details.gross_amount, 99900);
+  assert.equal(body.item_details[0].price, 99900);
+  assert.equal(body.customer_details.email, "owner@example.com");
+  assert.equal(result.token, "snap_token_123456");
+  assert.equal(result.clientKey, credentials.clientKey);
+  assert.equal(result.environment, "sandbox");
+});
+
+test("Snap response rejects redirects to an unapproved host", async () => {
+  await assert.rejects(
+    createSnapTransaction(credentials, {
+      orderId: "order-12345678901234567890",
+      term: "ANNUAL",
+      storeName: "Warung Test",
+      email: "owner@example.com",
+      whatsapp: "+6281234567890"
+    }, async () => new Response(JSON.stringify({
+      token: "snap_token_123456",
+      redirect_url: "https://evil.example/snap/v2/vtweb/fake"
+    }), { status: 201 })),
+    /MIDTRANS_SNAP_RESPONSE_INVALID/
+  );
+});
+
+test("Snap transport ambiguity is not treated as a safe failure", async () => {
+  await assert.rejects(
+    createSnapTransaction(credentials, {
+      orderId: "order-12345678901234567890",
+      term: "MONTHLY",
+      storeName: "Warung Test",
+      email: "owner@example.com",
+      whatsapp: "+6281234567890"
+    }, async () => { throw new Error("socket closed"); }),
+    /MIDTRANS_SNAP_RESULT_UNKNOWN/
+  );
+});
+
+test("webhook signature uses SHA-512 and rejects modified fields", async () => {
+  const secret = "signature-secret";
+  const notification = {
+    order_id: "order-123",
+    status_code: "200",
+    gross_amount: "99900.00"
+  };
+  const signature = createHash("sha512")
+    .update(notification.order_id + notification.status_code + notification.gross_amount + secret)
+    .digest("hex");
+  const signed = { ...notification, signature_key: signature };
+  assert.equal(await verifyMidtransNotificationSignature(signed, secret), true);
+  assert.equal(await verifyMidtransNotificationSignature({ ...signed, gross_amount: "1.00" }, secret), false);
+  assert.equal(await verifyMidtransNotificationSignature({ ...signed, signature_key: "x" }, secret), false);
+});
+
+test("Midtrans statuses only become paid after accepted settlement/capture", () => {
+  assert.equal(classifyMidtransStatus({ transaction_status: "settlement" }), "PAID");
+  assert.equal(classifyMidtransStatus({ transaction_status: "capture", fraud_status: "accept" }), "PAID");
+  assert.equal(classifyMidtransStatus({ transaction_status: "capture", fraud_status: "challenge" }), "PENDING");
+  assert.equal(classifyMidtransStatus({ transaction_status: "capture", fraud_status: "deny" }), "FAILED");
+  assert.equal(classifyMidtransStatus({ transaction_status: "pending" }), "PENDING");
+  assert.equal(classifyMidtransStatus({ transaction_status: "expire" }), "EXPIRED");
+  assert.equal(classifyMidtransStatus({ transaction_status: "cancel" }), "FAILED");
+  assert.equal(classifyMidtransStatus({ transaction_status: "refund" }), "REFUNDED");
+  assert.equal(classifyMidtransStatus({ transaction_status: "partial_refund" }), "PARTIALLY_REFUNDED");
+  assert.equal(classifyMidtransStatus({ transaction_status: "unrecognised" }), "UNKNOWN");
+});
