@@ -172,12 +172,11 @@ export async function createPaidOrder(
       selected_term_days: termDaysSnapshot
     });
     await env.DB.prepare(
-      "INSERT INTO orders(" +
+      "INSERT OR IGNORE INTO orders(" +
       "id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at," +
       "request_idempotency_key_hash,snap_state,price_snapshot,term_days_snapshot,grace_days_snapshot," +
       "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json" +
-      ") VALUES(?,?,?,?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?) " +
-      "ON CONFLICT(idempotency_key) DO NOTHING"
+      ") VALUES(?,?,?,?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?)"
     ).bind(
       orderId, customer.id, input.term, legacyAmountRupiah, now, now, keyHash,
       priceSnapshot, termDaysSnapshot, config.grace_days, 7, keyHash,

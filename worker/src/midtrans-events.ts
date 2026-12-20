@@ -148,7 +148,7 @@ export async function acceptMidtransWebhook(
     typeof event.order_id !== "string" ||
     typeof event.transaction_id !== "string" ||
     typeof event.transaction_status !== "string" ||
-    typeof event.status_code !== "string" || !/^\\d{3}$/.test(event.status_code) ||
+    typeof event.status_code !== "string" || !/^\d{3}$/.test(event.status_code) ||
     typeof event.gross_amount !== "string" || safeAmount(event.gross_amount) === null || safeAmount(event.gross_amount)! <= 0 ||
     event.currency !== "IDR" ||
     typeof event.merchant_id !== "string" ||

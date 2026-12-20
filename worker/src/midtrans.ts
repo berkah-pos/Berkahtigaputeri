@@ -235,7 +235,7 @@ export function midtransTimestampToUtc(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const text = value.trim();
   let date: Date;
-  const local = text.match(/^(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?$/);
+  const local = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/);
   if (local) {
     const [, year, month, day, hour, minute, second, fraction = "0"] = local;
     date = new Date(Date.UTC(
