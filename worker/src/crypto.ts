@@ -74,7 +74,7 @@ export function canonicalJsonString(value: string): string {
     else if (code === 0x0a) output += '\\n';
     else if (code === 0x0c) output += '\\f';
     else if (code === 0x0d) output += '\\r';
-    else if (code <= 0x1f) output += "\\u00" + code.toString(16).padStart(2, "0");
+    else if (code <= 0x1f) output += "\\u00" + code.toString(16).padStart(2, "0").toUpperCase();
     else output += value[index];
   }
   return output + '"';
