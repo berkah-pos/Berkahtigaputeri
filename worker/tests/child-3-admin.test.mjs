@@ -336,7 +336,7 @@ test("HWID reset requires TOTP, writes a masked audit alert, respects cooldown a
     assert.equal(result.aktif_sampai,"2026-12-31");
     assert.ok(result.license_token.includes("."));
     const updated=DB.sqlite.prepare("SELECT hwid,exp,plan_term,key_version FROM licenses WHERE id='license-reset'").get();
-    assert.deepEqual(updated,{hwid:newHwid,exp:"2027-01-01",plan_term:"MONTHLY",key_version:2});
+    assert.deepEqual({...updated},{hwid:newHwid,exp:"2027-01-01",plan_term:"MONTHLY",key_version:2});
     const audit=DB.sqlite.prepare("SELECT old_value_json,new_value_json,subject_hwid_hash,alert_status FROM audit_log WHERE id=?").get(result.audit_id);
     assert.equal(audit.alert_status,"PENDING");
     assert.equal(JSON.parse(audit.old_value_json).old_hwid_hash.length,64);
