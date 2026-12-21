@@ -54,7 +54,7 @@ test("licence email attaches the exact btp licence and displays exp minus one da
 
 test("paid licence email displays a copyable .btplic payload in HTML and text", () => {
   const rendered = renderOutboxEmail({
-    to: "admin@berkahtigaputeri.co.id",
+    to: "owner@example.com",
     eventType: "PAID_LICENSE",
     payload: { license: licenceFile, orderId: "order-copy-123", term: "MONTHLY", termDays: 30 }
   });
