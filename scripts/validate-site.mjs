@@ -452,7 +452,7 @@ const requiredContent = [
     "halaman tes ESC/POS",
     "Pencetakan otomatis struk penjualan belum tersedia",
     "tidak ada model printer yang disertifikasi",
-    "bukan klaim dukungan BLE atau USB"
+    "bukan klaim dukungan BLE atau USB",
     "Versi:</strong> 1.9",
     "Terakhir diperbarui:</strong> 21 Desember 2026",
     "Aplikasi meminta izin Android",
@@ -496,7 +496,7 @@ const requiredContent = [
     "teks status provider asli",
     "File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi",
     "Kata sandi tidak disimpan",
-    "tidak termasuk file JSON"
+    "tidak termasuk file JSON",
     "Trial diberikan satu kali untuk setiap HWID yang memenuhi syarat",
     "tidak ada penagihan atau perpanjangan otomatis",
     "Harga dan durasi mengikuti konfigurasi saat order dibuat",
