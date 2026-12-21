@@ -565,8 +565,52 @@ async function adminLogin(request: Request, env: AdminEnvironment, now: string):
   });
 }
 
+function csvCell(value: unknown): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+export function serializeAccountingCsv(rows: Array<Record<string, unknown>>): string {
+  const columns = [
+    "order_id","term","payment_state","provider_status","gross_idr","fee_idr","net_idr",
+    "payment_method","transaction_id","settlement_at_utc","settlement_date_utc",
+    "refund_at_utc","refund_amount_idr","email_masked"
+  ];
+  return [columns.join(","), ...rows.map(row => columns.map(column =>
+    csvCell(column === "email_masked" ? maskEmail(String(row.customer_email ?? "")) : row[column])
+  ).join(","))].join("\r\n") + "\r\n";
+}
+async function readAccountingCsv(env: AdminEnvironment, month: string): Promise<Response> {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return error("INVALID_FORMAT","Parameter month wajib berformat YYYY-MM.",400);
+  }
+  const [year, monthNumber] = month.split("-").map(Number);
+  const start = new Date(Date.UTC(year, monthNumber - 1, 1)).toISOString();
+  const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString();
+  const rows = await env.DB.prepare(
+    "SELECT o.id AS order_id,o.term,o.payment_state,o.provider_status,o.price_snapshot AS gross_idr," +
+    "o.fee_amount AS fee_idr,o.net_amount AS net_idr,o.payment_method," +
+    "o.provider_transaction_id AS transaction_id,o.settlement_at AS settlement_at_utc," +
+    "o.settlement_date_utc,o.refund_at AS refund_at_utc,o.refund_amount AS refund_amount_idr,c.email AS customer_email " +
+    "FROM orders o JOIN customers c ON c.id=o.customer_id " +
+    "WHERE (o.settlement_at>=? AND o.settlement_at<?) OR (o.refund_at>=? AND o.refund_at<?) " +
+    "ORDER BY COALESCE(o.settlement_at,o.refund_at,o.created_at),o.id"
+  ).bind(start,end,start,end).all<Record<string,unknown>>();
+  return new Response(serializeAccountingCsv(rows.results), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="berkah-pos-accounting-' + month + '.csv"',
+      "Cache-Control": "no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer"
+    }
+  });
+}
 async function readAdminLicenses(request: Request, env: AdminEnvironment): Promise<Response> {
   const url = new URL(request.url);
+  if (url.searchParams.get("format") === "csv" || url.searchParams.get("export") === "accounting-csv") {
+    return readAccountingCsv(env,url.searchParams.get("month") ?? "");
+  }
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25));
   const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
   const status = url.searchParams.get("status");
