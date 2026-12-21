@@ -55,10 +55,14 @@ if (!Array.isArray(matrix.physical_devices) || matrix.physical_devices.length !=
 if (matrix.physical_devices.some(d => d.status !== "PASS")) {
   if (!report.includes("BLOCKED — NO GO LIVE")) throw new Error("Report must disclose the BLOCKED release decision.");
 }
-if (!report.includes("## Required 34-scenario acceptance matrix") ||
-    !report.includes("## Production prerequisites") ||
-    !report.includes("## Anti-clock disclosure")) {
-  throw new Error("Required Child 07 report sections are missing.");
+for (const section of [
+  "Required 34-scenario acceptance matrix",
+  "Production prerequisites",
+  "Anti-clock disclosure"
+]) {
+  if (!report.includes(section)) {
+    throw new Error("Required Child 07 report section is missing: " + section);
+  }
 }
 for (let id=1; id<=34; id++) {
   if (!report.includes("| " + id + " |")) throw new Error("Markdown report is missing scenario " + id);
