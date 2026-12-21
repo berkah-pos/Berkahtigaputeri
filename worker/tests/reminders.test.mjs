@@ -121,7 +121,7 @@ test("daily reminders use configured dates, encrypt outbox payload and deduplica
       "SELECT event_type,idempotency_key,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce " +
       "FROM email_outbox ORDER BY idempotency_key"
     ).all();
-    assert.equal(outbox.length, 2);
+    assert.equal(outbox.length, 3);
     assert.ok(outbox.every(row => row.event_type === "LICENSE_REMINDER"));
     assert.ok(outbox.every(row => row.sensitive_payload_ciphertext && row.sensitive_payload_nonce));
     assert.ok(outbox.every(row => row.idempotency_key.endsWith(TODAY)));
