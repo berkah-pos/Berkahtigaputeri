@@ -328,8 +328,9 @@
           "Tidak ada event bounce yang tercatat dari provider.");
         const backup = data.backup || {};
         renderStatusCard("#backup-state","#backup-detail",backup.status,
-          backup.last_event ? backup.last_event.action + " · " + safeDate(backup.last_event.occurred_at) :
-          "Belum ada event backup pada audit log.");
+          (backup.last_event ? backup.last_event.action + " · " + safeDate(backup.last_event.occurred_at) :
+          "Belum ada event backup pada audit log.") +
+          (backup.missed_24h ? " · Tidak ada backup sukses dalam 24 jam terakhir." : ""));
         const health = data.health || {};
         renderStatusCard("#health-state","#health-detail",health.status,
           "Database: " + (health.database || "UNKNOWN") + " · Config: " +
