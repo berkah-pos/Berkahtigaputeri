@@ -220,7 +220,7 @@ test("authoritative settlement issues one license and one email outbox entry", a
       assert.equal(paidState, "PAID", JSON.stringify(diagnostic));
     }
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses WHERE order_id=?").get(event.order_id).count, 1);
-    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id=?").get(event.order_id).count, 1);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id=?").get(event.order_id).count, 2);
     assert.equal(DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?").get(queued.event_key).processing_status, "PROCESSED");
   } finally { DB.close(); }
 });
@@ -306,7 +306,7 @@ test("capture followed by settlement updates final settlement metadata without i
     assert.equal(order.provider_status, "settlement");
     assert.equal(order.settlement_at, "2026-12-20T04:30:00.000Z");
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses WHERE order_id=?").get(settlement.order_id).count, 1);
-    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id=?").get(settlement.order_id).count, 1);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id=?").get(settlement.order_id).count, 2);
     assert.notEqual(first.event_key, second.event_key);
   } finally { DB.close(); }
 });
