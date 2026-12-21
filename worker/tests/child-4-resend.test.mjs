@@ -52,6 +52,62 @@ test("licence email attaches the exact btp licence and displays exp minus one da
   assert.ok(rendered.attachments[0].filename.endsWith(".btplic"));
 });
 
+test("paid licence email displays a copyable .btplic payload in HTML and text", () => {
+  const rendered = renderOutboxEmail({
+    to: "admin@berkahtigaputeri.co.id",
+    eventType: "PAID_LICENSE",
+    payload: { license: licenceFile, orderId: "order-copy-123", term: "MONTHLY", termDays: 30 }
+  });
+  assert.match(rendered.html, /Salin Lisensi/);
+  assert.match(rendered.html, new RegExp(licenceFile.replace(/[.*+?^${}()|[\]\\]/g, "\\test("licence emails reject a recipient that differs from the signed payload", () => {")));
+  assert.match(rendered.text, /Salin Lisensi/);
+  assert.ok(rendered.text.includes(licenceFile));
+  assert.match(rendered.html, /prabayar/i);
+  assert.match(rendered.html, /tidak ada penagihan atau perpanjangan otomatis/i);
+});
+
+test("payment receipt includes snapshot gross, fee, net, transaction and settlement time", () => {
+  const rendered = renderOutboxEmail({
+    to: "admin@berkahtigaputeri.co.id",
+    eventType: "PAYMENT_RECEIPT",
+    payload: {
+      orderId: "order-receipt-123",
+      term: "MONTHLY",
+      termDays: 42,
+      currency: "IDR",
+      grossAmountRupiah: 123456,
+      feeAmountRupiah: 2500,
+      netAmountRupiah: 120956,
+      paymentMethod: "qris",
+      transactionId: "midtrans-tx-123",
+      settlementAt: "2026-12-20T10:15:00.000Z",
+      paymentConfirmedAt: "2026-12-20T10:15:00.000Z"
+    }
+  });
+  assert.match(rendered.subject, /order-receipt-123/);
+  for (const value of ["Gross", "Rp123.456", "Fee", "Rp2.500", "Net", "Rp120.956",
+    "qris", "midtrans-tx-123", "2026-12-20T10:15:00.000Z"]) {
+    assert.ok(rendered.html.includes(value), value);
+    assert.ok(rendered.text.includes(value), value);
+  }
+});
+
+test("license reminder displays H+0 write-lock date and active-through date", () => {
+  const rendered = renderOutboxEmail({
+    to: "admin@berkahtigaputeri.co.id",
+    eventType: "LICENSE_REMINDER",
+    payload: {
+      reminderType: "PAID",
+      daysRemaining: 0,
+      exp: "2026-12-21",
+      aktifSampai: "2026-12-20"
+    }
+  });
+  assert.match(rendered.html, /fitur tulis terkunci mulai tanggal exp/i);
+  assert.match(rendered.html, /Aktif sampai: 2026-12-20/);
+  assert.match(rendered.text, /2026-12-21/);
+});
+
 test("licence emails reject a recipient that differs from the signed payload", () => {
   assert.throws(() => renderOutboxEmail({
     to: "attacker@example.com",
