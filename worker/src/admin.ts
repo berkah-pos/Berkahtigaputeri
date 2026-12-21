@@ -735,14 +735,26 @@ async function readMonitoring(env: AdminEnvironment, now: string): Promise<Respo
     (Object.values(outboxCounts).some(value => value > 0) ? "OK" : "UNKNOWN");
 
   const latestBackup = backupRuns.results[0] ?? null;
-  const backupAction = typeof latestBackup?.action === "string" ? latestBackup.action : "";
-  const backupAt = typeof latestBackup?.created_at === "string" ? latestBackup.created_at : null;
-  const backupTime = backupAt ? Date.parse(backupAt) : Number.NaN;
-  const backupMissed24h = !Number.isFinite(backupTime) ||
-    !Number.isFinite(nowTime) || nowTime - backupTime > 24 * 60 * 60 * 1000;
+  const latestBackupSuccess = backupRuns.results.find(row =>
+    typeof row.action === "string" && /SUCCESS|COMPLETED/i.test(row.action)
+  ) ?? null;
+  const latestBackupFailure = backupRuns.results.find(row =>
+    typeof row.action === "string" && /FAIL|ERROR/i.test(row.action)
+  ) ?? null;
+  const backupSuccessAt = typeof latestBackupSuccess?.created_at === "string"
+    ? latestBackupSuccess.created_at : null;
+  const backupFailureAt = typeof latestBackupFailure?.created_at === "string"
+    ? latestBackupFailure.created_at : null;
+  const backupSuccessTime = backupSuccessAt ? Date.parse(backupSuccessAt) : Number.NaN;
+  const backupFailureTime = backupFailureAt ? Date.parse(backupFailureAt) : Number.NaN;
+  const backupMissed24h = !Number.isFinite(backupSuccessTime) ||
+    !Number.isFinite(nowTime) || nowTime - backupSuccessTime > 24 * 60 * 60 * 1000;
+  const backupFailedAfterSuccess = Number.isFinite(backupFailureTime) &&
+    (!Number.isFinite(backupSuccessTime) || backupFailureTime > backupSuccessTime);
   const backupStatus = !latestBackup ? "NOT_RECORDED" :
-    backupMissed24h || /FAIL|ERROR/i.test(backupAction) ? "FAILED" :
-    /SUCCESS|COMPLETED/i.test(backupAction) ? "OK" : "UNKNOWN";
+    backupMissed24h || backupFailedAfterSuccess ? "FAILED" :
+    latestBackup.action === "BACKUP_DAILY_SUCCESS" || latestBackup.action === "BACKUP_DAILY_COMPLETED"
+      ? "OK" : "UNKNOWN";
 
   let databaseStatus = "OK";
   try {
@@ -784,6 +796,8 @@ async function readMonitoring(env: AdminEnvironment, now: string): Promise<Respo
     backup: {
       status: backupStatus,
       missed_24h: backupMissed24h,
+      last_success_at: backupSuccessAt,
+      last_failure_at: backupFailureAt,
       last_event: latestBackup ? {
         action: latestBackup.action,
         occurred_at: latestBackup.created_at
