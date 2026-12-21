@@ -9,12 +9,13 @@ import { loadLicenseConfig } from "./config.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
 import { addUtcDays, calculateNewExpiry } from "./dates.ts";
 import {
-  amountForTerm,
   classifyMidtransStatus,
   createSnapTransaction,
   parseIdrAmount,
   readMidtransCredentials,
-  verifyMidtransNotificationSignature,
+  getMidtransTransactionStatus,
+  midtransTimestampToUtc,
+  verifyMidtransNotificationSignatureWithKeys,
   type MidtransNotification
 } from "./midtrans.ts";
 
@@ -44,6 +45,7 @@ export interface PaymentsEnvironment {
   MIDTRANS_PRODUCTION_SERVER_KEY?: string;
   MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?: string;
   MIDTRANS_PRODUCTION_CLIENT_KEY?: string;
+  MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS?: string;
   MIDTRANS_MERCHANT_ID?: string;
 }
 export interface PaidOrderInput {
@@ -73,6 +75,7 @@ interface OrderRow {
   grace_days_snapshot: number;
   refund_window_days_snapshot: number;
   config_snapshot_json: string;
+  order_payload_hash: string | null;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -122,19 +125,26 @@ export async function createPaidOrder(
   const priceSnapshot = input.term === "MONTHLY" ? config.price_monthly : config.price_annual;
   const termDaysSnapshot = input.term === "MONTHLY" ? config.monthly_days : config.annual_days;
   const keyHash = await sha256(idempotencyKey);
+  const payloadHash = await sha256(JSON.stringify({ email, hwid: input.hwid, term: input.term }));
   const existing = await env.DB.prepare(
     "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state,o.provider_status," +
     "o.snap_state,o.snap_token,o.snap_redirect_url,o.updated_at,o.price_snapshot,o.term_days_snapshot," +
-    "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json," +
+    "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json,o.order_payload_hash," +
     "c.store_name,c.email,c.hwid,c.whatsapp FROM orders o JOIN customers c ON c.id=o.customer_id " +
     "WHERE o.idempotency_key=?"
   ).bind(keyHash).first<OrderRow>();
 
   if (existing && (
-    existing.term !== input.term ||
-    existing.email !== email ||
-    existing.hwid !== input.hwid
+    (existing.order_payload_hash !== null && existing.order_payload_hash !== payloadHash) ||
+    (existing.order_payload_hash === null && (
+      existing.term !== input.term || existing.email !== email || existing.hwid !== input.hwid
+    ))
   )) throw new Error("IDEMPOTENCY_CONFLICT");
+  if (existing && existing.order_payload_hash === null) {
+    await env.DB.prepare(
+      "UPDATE orders SET order_payload_hash=? WHERE id=? AND order_payload_hash IS NULL"
+    ).bind(payloadHash, existing.id).run();
+  }
 
   const now = new Date(nowEpochMillis).toISOString();
   const receiptToken = base64Url(randomBytes(32));
@@ -154,9 +164,10 @@ export async function createPaidOrder(
     ).bind(email, input.hwid).first<{ id: string }>();
     if (!customer) throw new Error("CUSTOMER_WRITE_FAILED");
 
-    // Legacy column amount_rupiah retains its original CHECK-constrained compatibility value.
-    // price_snapshot is the sole authoritative current amount for all commercial operations.
-    const legacyAmountRupiah = input.term === "MONTHLY" ? 99_900 : 999_000;
+    // Compatibility placeholder only: the pre-existing amount_rupiah CHECK accepts only
+    // the original catalog values. This column is not read for checkout, receipts, renewals,
+    // accounting or license issuance; those use the immutable price/term snapshots below.
+    const legacyConstraintAmountRupiah = input.term === "MONTHLY" ? 99_900 : 999_000;
     const snapshot = JSON.stringify({
       price_monthly: config.price_monthly,
       price_annual: config.price_annual,
@@ -169,26 +180,36 @@ export async function createPaidOrder(
       selected_term_days: termDaysSnapshot
     });
     await env.DB.prepare(
-      "INSERT INTO orders(" +
+      "INSERT OR IGNORE INTO orders(" +
       "id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at," +
       "request_idempotency_key_hash,snap_state,price_snapshot,term_days_snapshot,grace_days_snapshot," +
-      "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json" +
-      ") VALUES(?,?,?,?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?) " +
-      "ON CONFLICT(idempotency_key) DO NOTHING"
+      "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json,order_payload_hash" +
+      ") VALUES(?,?,?, ?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?,?)"
     ).bind(
-      orderId, customer.id, input.term, legacyAmountRupiah, now, now, keyHash,
+      orderId, customer.id, input.term, legacyConstraintAmountRupiah, now, now, keyHash,
       priceSnapshot, termDaysSnapshot, config.grace_days, 7, keyHash,
-      receiptHash, receiptExpires, snapshot
+      receiptHash, receiptExpires, snapshot, payloadHash
     ).run();
 
     order = await env.DB.prepare(
       "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state,o.provider_status," +
       "o.snap_state,o.snap_token,o.snap_redirect_url,o.updated_at,o.price_snapshot,o.term_days_snapshot," +
-      "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json," +
+      "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json,o.order_payload_hash," +
       "c.store_name,c.email,c.hwid,c.whatsapp FROM orders o JOIN customers c ON c.id=o.customer_id " +
       "WHERE o.idempotency_key=?"
     ).bind(keyHash).first<OrderRow>();
     if (!order) throw new Error("ORDER_WRITE_FAILED");
+    if (order.order_payload_hash !== payloadHash) {
+      if (order.order_payload_hash !== null) throw new Error("IDEMPOTENCY_CONFLICT");
+      const backfilled = await env.DB.prepare(
+        "UPDATE orders SET order_payload_hash=? WHERE id=? AND order_payload_hash IS NULL"
+      ).bind(payloadHash, order.id).run();
+      if ((backfilled.meta?.changes ?? 0) !== 1) {
+        const refreshed = await env.DB.prepare("SELECT order_payload_hash FROM orders WHERE id=?")
+          .bind(order.id).first<{ order_payload_hash: string | null }>();
+        if (refreshed?.order_payload_hash !== payloadHash) throw new Error("IDEMPOTENCY_CONFLICT");
+      }
+    }
   } else {
     await env.DB.prepare(
       "UPDATE orders SET receipt_token_hash=?,receipt_token_expires_at=? WHERE id=?"
@@ -314,118 +335,308 @@ export async function readOrderStatusByReceipt(
   };
 }
 
-export async function processMidtransNotification(
+
+async function paymentEventKey(notification: MidtransNotification): Promise<string> {
+  const value = notification as Record<string, unknown>;
+  const refunds = Array.isArray(value.refunds) ? value.refunds as Array<Record<string, unknown>> : [];
+  const refundId = value.refund_chargeback_id ?? refunds[0]?.refund_chargeback_id ?? "";
+  return sha256([
+    String(value.transaction_id ?? ""),
+    String(value.transaction_status ?? "").toLowerCase(),
+    String(value.status_code ?? ""),
+    String(value.settlement_time ?? refundId ?? ""),
+    String(value.refund_amount ?? "")
+  ].join("\u0000"));
+}
+
+async function markPaymentManualReview(
   env: PaymentsEnvironment,
-  rawNotification: MidtransNotification,
+  order: { id: string; payment_state: string },
+  eventKey: string,
+  providerStatus: string,
+  reason: string,
+  now: string,
+  providerValues: {
+    transactionId?: string | null;
+    paymentMethod?: string | null;
+    providerTime?: string | null;
+    refundAmount?: number | null;
+  } = {},
+  preserveTerminal = false
+): Promise<string> {
+  const nextState = preserveTerminal ? order.payment_state : "NEEDS_MANUAL_REVIEW";
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE orders SET payment_state=?,provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?)," +
+      "payment_method=COALESCE(?,payment_method),provider_transaction_time=COALESCE(?,provider_transaction_time)," +
+      "refund_amount=COALESCE(?,refund_amount),updated_at=? WHERE id=? AND payment_state=?"
+    ).bind(
+      nextState, providerStatus, providerValues.transactionId ?? null,
+      providerValues.paymentMethod ?? null, providerValues.providerTime ?? null,
+      providerValues.refundAmount ?? null, now, order.id, order.payment_state
+    ),
+    env.DB.prepare(
+      "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
+      "alert_payload_json,alert_status,alert_attempts,created_at) " +
+      "VALUES(?,'SYSTEM','MIDTRANS_NEEDS_MANUAL_REVIEW','ORDER',?,?,?,?, 'PENDING',0,?) " +
+      "ON CONFLICT(id) DO NOTHING"
+    ).bind(
+      "MIDTRANS-REVIEW:" + eventKey,
+      order.id,
+      JSON.stringify({ payment_state: order.payment_state }),
+      JSON.stringify({ payment_state: nextState, provider_status: providerStatus, reason }),
+      JSON.stringify({
+        action: "MIDTRANS_NEEDS_MANUAL_REVIEW",
+        target_type: "ORDER",
+        target_id: order.id,
+        event_key: eventKey,
+        reason: reason.slice(0, 160),
+        provider_status: providerStatus
+      }),
+      now
+    )
+  ]);
+  return nextState;
+}
+
+async function processVerifiedMidtransStatus(
+  env: PaymentsEnvironment,
+  webhook: MidtransNotification,
+  verified: MidtransNotification,
   nowEpochMillis = Date.now(),
-  expectedPublicKeySha256?: string
+  expectedPublicKeySha256?: string,
+  persistedEventKey?: string
 ): Promise<{ status: string; duplicate?: boolean }> {
-  const credentials = readMidtransCredentials(env);
-  if (!await verifyMidtransNotificationSignature(rawNotification, credentials.signatureSecretKey)) {
-    throw new Error("MIDTRANS_SIGNATURE_INVALID");
+  const event = webhook as Record<string, unknown>;
+  const provider = verified as Record<string, unknown>;
+  const orderId = safeProviderString(event.order_id, 128);
+  const transactionId = safeProviderString(provider.transaction_id, 120);
+  const providerStatus = safeProviderString(provider.transaction_status, 40)?.toLowerCase() ?? "unknown";
+  const notificationStatus = safeProviderString(event.transaction_status, 40)?.toLowerCase() ?? "";
+  const paymentMethod = safeProviderString(provider.payment_type, 80)?.toLowerCase();
+  const currency = safeProviderString(provider.currency, 8)?.toUpperCase();
+  const merchantId = safeProviderString(provider.merchant_id, 80);
+  const grossAmount = parseIdrAmount(provider.gross_amount);
+  const now = new Date(nowEpochMillis).toISOString();
+
+  if (!orderId || safeProviderString(provider.order_id, 128) !== orderId ||
+      !transactionId || !paymentMethod || currency !== "IDR" ||
+      !env.MIDTRANS_MERCHANT_ID || merchantId !== env.MIDTRANS_MERCHANT_ID ||
+      grossAmount === null || notificationStatus !== providerStatus ||
+      safeProviderString(event.transaction_id, 120) !== transactionId ||
+      safeProviderString(event.payment_type, 80)?.toLowerCase() !== paymentMethod ||
+      safeProviderString(event.merchant_id, 80) !== merchantId ||
+      safeProviderString(event.currency, 8)?.toUpperCase() !== currency ||
+      parseIdrAmount(event.gross_amount) !== grossAmount ||
+      !/^2\d{2}$/.test(String(provider.status_code ?? ""))) {
+    throw new Error("MIDTRANS_STATUS_UNVERIFIED");
   }
-  if (typeof rawNotification.order_id !== "string" ||
-      typeof rawNotification.currency !== "string" || rawNotification.currency !== "IDR") {
-    throw new Error("MIDTRANS_NOTIFICATION_INVALID");
+
+  const state = classifyMidtransStatus(verified);
+  const paidCandidate = state === "PAID";
+  if (paidCandidate) {
+    if (String(provider.status_code) !== "200" || String(event.status_code) !== "200") {
+      throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+    }
+    if ((typeof provider.fraud_status === "string" && provider.fraud_status.toLowerCase() !== "accept") ||
+        (typeof event.fraud_status === "string" && event.fraud_status.toLowerCase() !== "accept")) {
+      throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+    }
+    if (providerStatus === "capture" &&
+        (paymentMethod !== "credit_card" || provider.fraud_status !== "accept")) {
+      throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+    }
   }
-  if (env.MIDTRANS_MERCHANT_ID && rawNotification.merchant_id !== env.MIDTRANS_MERCHANT_ID) {
-    throw new Error("MIDTRANS_MERCHANT_MISMATCH");
-  }
+
   const order = await env.DB.prepare(
     "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state," +
     "o.price_snapshot,o.term_days_snapshot,o.grace_days_snapshot,o.config_snapshot_json,o.provider_status," +
     "o.provider_transaction_id,c.email,c.hwid FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?"
-  ).bind(rawNotification.order_id).first<{
+  ).bind(orderId).first<{
     id:string;customer_id:string;term:"MONTHLY"|"ANNUAL";amount_rupiah:number;currency:string;
     payment_status:string;payment_state:string;price_snapshot:number;term_days_snapshot:number;
     grace_days_snapshot:number;config_snapshot_json:string;provider_status:string|null;
     provider_transaction_id:string|null;email:string;hwid:string;
   }>();
   if (!order) throw new Error("MIDTRANS_ORDER_NOT_FOUND");
-  if (order.currency !== "IDR") throw new Error("MIDTRANS_ORDER_CURRENCY_INVALID");
-  if (parseIdrAmount(rawNotification.gross_amount) !== order.price_snapshot) throw new Error("MIDTRANS_AMOUNT_MISMATCH");
-
-  const transactionId = safeProviderString(rawNotification.transaction_id, 120);
-  if (order.provider_transaction_id && transactionId && order.provider_transaction_id !== transactionId) {
+  if (order.currency !== "IDR" || grossAmount !== order.price_snapshot) {
+    throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+  }
+  if (order.provider_transaction_id && order.provider_transaction_id !== transactionId) {
     throw new Error("MIDTRANS_TRANSACTION_MISMATCH");
   }
-  if (transactionId) {
-    const reused = await env.DB.prepare(
-      "SELECT id FROM orders WHERE provider_transaction_id=? AND id<>?"
-    ).bind(transactionId,order.id).first<{id:string}>();
-    if (reused) throw new Error("MIDTRANS_TRANSACTION_REUSED");
+  const reused = await env.DB.prepare(
+    "SELECT id FROM orders WHERE provider_transaction_id=? AND id<>?"
+  ).bind(transactionId, order.id).first<{ id: string }>();
+  if (reused) throw new Error("MIDTRANS_TRANSACTION_REUSED");
+
+  const webhookRefund = parseIdrAmount(event.refund_amount);
+  const providerRefund = parseIdrAmount(provider.refund_amount);
+  const refundAmount = providerRefund ?? webhookRefund;
+  const refunds = Array.isArray(provider.refunds)
+    ? provider.refunds as Array<Record<string, unknown>>
+    : [];
+  const refundTime = refunds
+    .map(item => midtransTimestampToUtc(item.created_at ?? item.bank_confirmed_at))
+    .filter((value): value is string => value !== null)
+    .sort()
+    .at(-1) ?? null;
+  const providerTransactionTime = midtransTimestampToUtc(provider.transaction_time);
+  const settlementAt = midtransTimestampToUtc(provider.settlement_time);
+  const settlementCandidate = providerStatus === "settlement"
+    ? settlementAt
+    : providerStatus === "capture" && paymentMethod === "credit_card"
+      ? providerTransactionTime
+      : null;
+  const settlementDate = settlementCandidate?.slice(0, 10) ?? null;
+  const fee = parseIdrAmount(provider.fee_amount);
+  const net = parseIdrAmount(provider.net_amount);
+  if (state === "PAID" && (!settlementCandidate || !settlementDate)) {
+    throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+  }
+  const eventKey = persistedEventKey ?? await paymentEventKey(webhook);
+
+  const terminal = order.payment_state === "REFUNDED" || order.payment_state === "CHARGEBACK";
+  const fullRefund = providerStatus === "refund";
+  const chargeback = providerStatus === "chargeback";
+  const partial = providerStatus === "partial_refund" || providerStatus === "partial_chargeback";
+  const reversal = ["deny", "cancel", "expire", "failure"].includes(providerStatus);
+
+  if (terminal) {
+    const expectedTerminal = order.payment_state === "REFUNDED" ? fullRefund : chargeback;
+    if (expectedTerminal && !partial) {
+      return { status: order.payment_state, duplicate: true };
+    }
+    await markPaymentManualReview(
+      env, order, eventKey, providerStatus,
+      "Conflicting Midtrans status arrived after a terminal refund or chargeback; terminal order state was preserved.",
+      now,
+      { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount },
+      true
+    );
+    return { status: "NEEDS_MANUAL_REVIEW", duplicate: true };
   }
 
-  const state = classifyMidtransStatus(rawNotification);
-  const providerStatus = safeProviderString(rawNotification.transaction_status,40)?.toLowerCase() ?? "unknown";
-  const paymentMethod = safeProviderString(rawNotification.payment_type,80);
-  const providerTime = safeProviderString(rawNotification.transaction_time,40);
-  const settlementAt = safeProviderString(rawNotification.settlement_time,40);
-  const fee = parseIdrAmount(rawNotification.fee_amount);
-  const net = parseIdrAmount(rawNotification.net_amount);
-  const refund = parseIdrAmount((rawNotification as Record<string,unknown>).refund_amount);
-  const now = new Date(nowEpochMillis).toISOString();
-
-  const rawState = typeof rawNotification.transaction_status === "string"
-    ? rawNotification.transaction_status.toLowerCase() : "";
-  if (rawState === "refund" || rawState === "chargeback" ||
-      rawState === "partial_refund" || rawState === "partial_chargeback") {
-    const partial = rawState.startsWith("partial_");
-    const paymentState = partial ? "NEEDS_MANUAL_REVIEW" :
-      rawState === "refund" ? "REFUNDED" : "CHARGEBACK";
+  if (partial) {
+    const next = await markPaymentManualReview(
+      env, order, eventKey, providerStatus,
+      "Partial refund or partial chargeback requires owner review; automatic renewal is blocked.",
+      now,
+      { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount }
+    );
     await env.DB.prepare(
-      "UPDATE orders SET payment_state=?,payment_status=CASE WHEN ?='REFUNDED' THEN 'REFUNDED' ELSE payment_status END," +
-      "provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),payment_method=COALESCE(?,payment_method)," +
-      "provider_transaction_time=COALESCE(?,provider_transaction_time),refund_amount=?,updated_at=? " +
-      "WHERE id=? AND payment_state IN ('PAID','REFUNDED','CHARGEBACK','PARTIAL_REFUND','PARTIAL_CHARGEBACK','NEEDS_MANUAL_REVIEW')"
-    ).bind(paymentState,paymentState,providerStatus,transactionId,paymentMethod,providerTime,refund,now,order.id).run();
-    return { status: paymentState };
+      "UPDATE orders SET refund_amount=COALESCE(?,refund_amount),refund_at=COALESCE(?,refund_at) WHERE id=?"
+    ).bind(refundAmount, refundTime, order.id).run();
+    return { status: next };
   }
 
-  if (order.payment_state === "REFUNDED" || order.payment_state === "CHARGEBACK" ||
-      order.payment_state === "PARTIAL_REFUND" || order.payment_state === "PARTIAL_CHARGEBACK" ||
-      order.payment_state === "NEEDS_MANUAL_REVIEW") {
-    return { status: order.payment_state, duplicate: true };
+  if (reversal && order.payment_state === "PAID") {
+    const next = await markPaymentManualReview(
+      env, order, eventKey, providerStatus,
+      "Midtrans reversal or non-paid status conflicts with an order already marked PAID.",
+      now,
+      { transactionId, paymentMethod, providerTime: providerTransactionTime, refundAmount }
+    );
+    return { status: next };
+  }
+
+  if (fullRefund || chargeback) {
+    const nextState = fullRefund ? "REFUNDED" : "CHARGEBACK";
+    const changed = await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE orders SET payment_state=?,provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),payment_method=COALESCE(?,payment_method)," +
+        "provider_transaction_time=COALESCE(?,provider_transaction_time),refund_amount=?,refund_at=COALESCE(?,refund_at),updated_at=? " +
+        "WHERE id=? AND payment_state NOT IN ('REFUNDED','CHARGEBACK')"
+      ).bind(nextState, providerStatus, transactionId, paymentMethod,
+        providerTransactionTime, refundAmount, fullRefund ? refundTime : null, now, order.id),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
+        "alert_payload_json,alert_status,alert_attempts,created_at) " +
+        "VALUES(?,'SYSTEM',?,'ORDER',?,?,?,?,?,0,?)"
+      ).bind(
+        "MIDTRANS-AUDIT:" + eventKey,
+        fullRefund ? "MIDTRANS_FULL_REFUND" : "MIDTRANS_CHARGEBACK",
+        order.id,
+        JSON.stringify({ payment_state: order.payment_state }),
+        JSON.stringify({ payment_state: nextState, refund_amount: refundAmount, transaction_id: transactionId }),
+        chargeback ? JSON.stringify({
+          action: "MIDTRANS_CHARGEBACK",
+          target_type: "ORDER",
+          target_id: order.id,
+          event_key: eventKey
+        }) : null,
+        chargeback ? "PENDING" : "NOT_REQUIRED",
+        now
+      )
+    ]);
+    return { status: nextState, duplicate: (changed[0]?.meta?.changes ?? 0) !== 1 };
   }
 
   if (state !== "PAID") {
-    const paymentState = rawState === "expire" ? "EXPIRED" :
-      rawState === "cancel" ? "CANCELLED" :
-      rawState === "deny" || rawState === "failure" ? "DENIED" : "PENDING";
-    const oldStatus = paymentState === "EXPIRED" ? "EXPIRED" :
+    if (order.payment_state === "PAID") {
+      const next = await markPaymentManualReview(
+        env, order, eventKey, providerStatus,
+        "A non-paid Midtrans state conflicts with a previously paid order.",
+        now,
+        { transactionId, paymentMethod, providerTime: providerTransactionTime, refundAmount }
+      );
+      return { status: next };
+    }
+    const paymentState = providerStatus === "expire" ? "EXPIRED" :
+      providerStatus === "cancel" ? "CANCELLED" :
+      providerStatus === "deny" || providerStatus === "failure" ? "DENIED" : "PENDING";
+    const legacyStatus = paymentState === "EXPIRED" ? "EXPIRED" :
       paymentState === "CANCELLED" || paymentState === "DENIED" ? "FAILED" : "PENDING";
-    await env.DB.prepare(
-      "UPDATE orders SET payment_state=?,payment_status=CASE WHEN payment_status='PENDING' THEN ? ELSE payment_status END," +
-      "provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),payment_method=COALESCE(?,payment_method)," +
-      "provider_transaction_time=COALESCE(?,provider_transaction_time),updated_at=? " +
-      "WHERE id=? AND payment_state='PENDING'"
-    ).bind(paymentState,oldStatus,providerStatus,transactionId,paymentMethod,providerTime,now,order.id).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE orders SET payment_state=?,payment_status=CASE WHEN payment_status='PENDING' THEN ? ELSE payment_status END," +
+        "provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),payment_method=COALESCE(?,payment_method)," +
+        "provider_transaction_time=COALESCE(?,provider_transaction_time),updated_at=? " +
+        "WHERE id=? AND payment_state='PENDING'"
+      ).bind(paymentState, legacyStatus, providerStatus, transactionId, paymentMethod,
+        providerTransactionTime, now, order.id),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,created_at) " +
+        "VALUES(?,'SYSTEM','MIDTRANS_PAYMENT_STATUS','ORDER',?,?,?)"
+      ).bind("MIDTRANS-AUDIT:" + eventKey, order.id,
+        JSON.stringify({ payment_state: paymentState, provider_status: providerStatus }), now)
+    ]);
     return { status: paymentState };
   }
 
-  if (order.payment_state !== "PENDING" && order.payment_state !== "PAID") {
+  if (order.payment_state === "NEEDS_MANUAL_REVIEW") {
     return { status: "NEEDS_MANUAL_REVIEW", duplicate: true };
   }
-  const existingLicense = await env.DB.prepare("SELECT id FROM licenses WHERE order_id=?")
-    .bind(order.id).first<{id:string}>();
-  if (existingLicense) return { status: "PAID", duplicate: true };
-  if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY) throw new Error("INVALID_ENCRYPTION_KEY");
 
-  const settlementCandidate = settlementAt ?? providerTime;
-  let settlementDate = new Date(nowEpochMillis).toISOString().slice(0,10);
-  if (settlementCandidate) {
-    const parsed = new Date(settlementCandidate);
-    if (!Number.isNaN(parsed.getTime())) settlementDate = parsed.toISOString().slice(0,10);
+  const existingLicense = await env.DB.prepare("SELECT id FROM licenses WHERE order_id=?")
+    .bind(order.id).first<{ id: string }>();
+  if (existingLicense) {
+    await env.DB.prepare(
+      "UPDATE orders SET payment_status='PAID',payment_state='PAID',provider_status=?," +
+      "provider_transaction_id=COALESCE(provider_transaction_id,?),payment_method=COALESCE(?,payment_method)," +
+      "provider_transaction_time=COALESCE(?,provider_transaction_time),settlement_at=COALESCE(?,settlement_at)," +
+      "paid_at=COALESCE(?,paid_at),settlement_date_utc=COALESCE(?,settlement_date_utc)," +
+      "fee_amount=COALESCE(?,fee_amount),net_amount=COALESCE(?,net_amount)," +
+      "fee_source=CASE WHEN ? IS NOT NULL THEN 'MIDTRANS_STATUS_API' ELSE fee_source END,updated_at=? " +
+      "WHERE id=? AND payment_state='PAID'"
+    ).bind(providerStatus, transactionId, paymentMethod, providerTransactionTime,
+      settlementAt, settlementAt ?? providerTransactionTime, settlementDate,
+      fee, net, fee, now, order.id).run();
+    return { status: "PAID", duplicate: true };
   }
+
+  if (!env.EMAIL_OUTBOX_ENCRYPTION_KEY) throw new Error("INVALID_ENCRYPTION_KEY");
+  if (!settlementCandidate) throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+
   const trial = await env.DB.prepare(
     "SELECT MAX(exp) AS exp FROM licenses WHERE hwid=? AND plan_term='TRIAL'"
-  ).bind(order.hwid).first<{exp:string|null}>();
+  ).bind(order.hwid).first<{ exp: string | null }>();
   const paid = await env.DB.prepare(
     "SELECT MAX(l.exp) AS exp FROM licenses l JOIN orders o ON o.id=l.order_id " +
     "WHERE l.hwid=? AND l.plan_term IN ('MONTHLY','ANNUAL') AND " +
     "o.payment_state NOT IN ('REFUNDED','CHARGEBACK','PARTIAL_REFUND','PARTIAL_CHARGEBACK','NEEDS_MANUAL_REVIEW')"
-  ).bind(order.hwid).first<{exp:string|null}>();
-  const dates = calculateNewExpiry(settlementDate,order.term_days_snapshot as 30|365,trial?.exp,paid?.exp);
+  ).bind(order.hwid).first<{ exp: string | null }>();
+  const dates = calculateNewExpiry(settlementDate, order.term_days_snapshot as 30 | 365, trial?.exp, paid?.exp);
   const version = activeLicenseKeyVersion(env);
   const payload = {
     v: version,
@@ -437,68 +648,136 @@ export async function processMidtransNotification(
     exp: dates.exp
   };
   const signed = expectedPublicKeySha256
-    ? await signLicense(env,payload,expectedPublicKeySha256)
-    : await signLicense(env,payload);
+    ? await signLicense(env, payload, expectedPublicKeySha256)
+    : await signLicense(env, payload);
   const outboxKey = "PAID_LICENSE:" + order.id;
   const envelope = await encryptEnvelope(
     env.EMAIL_OUTBOX_ENCRYPTION_KEY,
     JSON.stringify({
-      license:signed.file,
-      orderId:order.id,
-      term:order.term,
-      termDays:order.term_days_snapshot,
-      amountRupiah:order.price_snapshot,
-      aktifSampai:addUtcDays(dates.exp,-1)
+      license: signed.file,
+      orderId: order.id,
+      term: order.term,
+      termDays: order.term_days_snapshot,
+      amountRupiah: order.price_snapshot,
+      aktifSampai: addUtcDays(dates.exp, -1)
     }),
     outboxKey
   );
-  const licenseId=base64Url(randomBytes(18));
-  const outboxId=base64Url(randomBytes(18));
-  const configSnapshot=JSON.stringify({
-    order_config_snapshot:JSON.parse(order.config_snapshot_json),
-    term_days:order.term_days_snapshot,
-    grace_days:order.grace_days_snapshot
+  const receiptKey = "PAYMENT_RECEIPT:" + order.id;
+  const receiptEnvelope = await encryptEnvelope(
+    env.EMAIL_OUTBOX_ENCRYPTION_KEY,
+    JSON.stringify({
+      orderId: order.id,
+      term: order.term,
+      termDays: order.term_days_snapshot,
+      currency: "IDR",
+      grossAmountRupiah: order.price_snapshot,
+      feeAmountRupiah: fee,
+      netAmountRupiah: net,
+      paymentMethod,
+      transactionId,
+      settlementAt,
+      paymentConfirmedAt: settlementCandidate
+    }),
+    receiptKey
+  );
+  const licenseId = base64Url(randomBytes(18));
+  const outboxId = base64Url(randomBytes(18));
+  const receiptOutboxId = base64Url(randomBytes(18));
+  const configSnapshot = JSON.stringify({
+    order_config_snapshot: JSON.parse(order.config_snapshot_json),
+    term_days: order.term_days_snapshot,
+    grace_days: order.grace_days_snapshot
   });
-  const modulesJson=JSON.stringify(["COMPLETE"]);
-  // A single D1 batch keeps payment transition, licence insertion and email-outbox
-  // enqueue atomic. If any statement fails, D1 rolls back the complete batch.
+  const modulesJson = JSON.stringify(["COMPLETE"]);
   const committed = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE orders SET payment_status='PAID',payment_state='PAID',provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),"+
-      "payment_method=?,provider_transaction_time=?,settlement_at=?,paid_at=?,settlement_date_utc=?,fee_amount=?,net_amount=?,fee_source=?,updated_at=? "+
-      "WHERE id=? AND payment_state='PENDING'"
-    ).bind(providerStatus,transactionId,paymentMethod,providerTime,settlementAt,settlementAt??providerTime,
-      settlementDate,fee,net,fee===null?null:"MIDTRANS_WEBHOOK",now,order.id),
+      "UPDATE orders SET payment_status='PAID',payment_state='PAID',provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?)," +
+      "payment_method=?,provider_transaction_time=?,settlement_at=?,paid_at=?,settlement_date_utc=?,fee_amount=?,net_amount=?,fee_source=?,updated_at=? " +
+      "WHERE id=? AND payment_state IN ('PENDING','PAID')"
+    ).bind(providerStatus, transactionId, paymentMethod, providerTransactionTime,
+      settlementAt, settlementAt ?? providerTransactionTime, settlementDate,
+      fee, net, fee === null ? null : "MIDTRANS_STATUS_API", now, order.id),
     env.DB.prepare(
-      "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,"+
-      "hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot) "+
-      "SELECT ?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',?,?,?,?,?,? "+
-      "WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND payment_state='PAID') "+
+      "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at," +
+      "hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot) " +
+      "SELECT ?,?,?,?,?,'COMPLETE',?,?,?,'ACTIVE','PAID',?,?,?,?,?,? " +
+      "WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND payment_state='PAID') " +
       "ON CONFLICT(order_id) DO NOTHING"
-    ).bind(licenseId,order.customer_id,order.id,signed.canonical,signed.file,modulesJson,dates.issued,dates.exp,now,
-      order.hwid,order.term,version,configSnapshot,order.term_days_snapshot,order.id),
+    ).bind(licenseId, order.customer_id, order.id, signed.canonical, signed.file, modulesJson,
+      dates.issued, dates.exp, now, order.hwid, order.term, version, configSnapshot,
+      order.term_days_snapshot, order.id),
     env.DB.prepare(
-      "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json,"+
-      "license_id,order_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) "+
-      "SELECT ?,?,'PAID_LICENSE',o.customer_id,NULL,?,?,?,?,?,?,1,'PENDING',0,?,? FROM orders o "+
-      "JOIN licenses l ON l.order_id=o.id WHERE o.id=? AND o.payment_state='PAID' "+
+      "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json," +
+      "license_id,order_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) " +
+      "SELECT ?,?,'PAID_LICENSE',o.customer_id,NULL,?,?,?,?,?,?,1,'PENDING',0,?,? FROM orders o " +
+      "JOIN licenses l ON l.order_id=o.id WHERE o.id=? AND o.payment_state='PAID' " +
       "ON CONFLICT(idempotency_key) DO NOTHING"
-    ).bind(outboxId,outboxKey,JSON.stringify({template:"PAID_LICENSE",licenseId}),licenseId,order.id,
-      order.email,envelope.ciphertext,envelope.nonce,now,now,order.id)
+    ).bind(outboxId, outboxKey, JSON.stringify({ template: "PAID_LICENSE", licenseId }),
+      licenseId, order.id, order.email, envelope.ciphertext, envelope.nonce, now, now, order.id),
+    env.DB.prepare(
+      "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json," +
+      "license_id,order_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) " +
+      "SELECT ?,?,'PAYMENT_RECEIPT',o.customer_id,NULL,?,NULL,o.id,c.email,?,?,1,'PENDING',0,?,? " +
+      "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.payment_state='PAID' " +
+      "ON CONFLICT(idempotency_key) DO NOTHING"
+    ).bind(receiptOutboxId, receiptKey, JSON.stringify({ template: "PAYMENT_RECEIPT" }),
+      receiptEnvelope.ciphertext, receiptEnvelope.nonce, now, now, order.id),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,created_at) " +
+      "SELECT ?,'SYSTEM','MIDTRANS_PAYMENT_PAID','ORDER',?,?,? FROM orders WHERE id=? AND payment_state='PAID'"
+    ).bind("MIDTRANS-AUDIT:" + eventKey, order.id,
+      JSON.stringify({ payment_state: "PAID", provider_status: providerStatus, transaction_id: transactionId,
+        settlement_date_utc: settlementDate, price_snapshot: order.price_snapshot }), now, order.id)
   ]);
-  if ((committed[0]?.meta?.changes??0)!==1) {
-    const current=await env.DB.prepare("SELECT payment_state FROM orders WHERE id=?").bind(order.id).first<{payment_state:string}>();
-    if (current?.payment_state==="PAID" &&
-        await env.DB.prepare("SELECT id FROM licenses WHERE order_id=?").bind(order.id).first()) {
-      return {status:"PAID",duplicate:true};
-    }
-    return {status:current?.payment_state??"NEEDS_MANUAL_REVIEW",duplicate:true};
+
+  const licenseInsert = committed[1]?.meta?.changes ?? 0;
+  if (licenseInsert !== 1) {
+    const current = await env.DB.prepare("SELECT payment_state FROM orders WHERE id=?")
+      .bind(order.id).first<{ payment_state: string }>();
+    const license = await env.DB.prepare("SELECT id FROM licenses WHERE order_id=?")
+      .bind(order.id).first<{ id: string }>();
+    if (current?.payment_state === "PAID" && license) return { status: "PAID", duplicate: true };
+    return { status: current?.payment_state ?? "NEEDS_MANUAL_REVIEW", duplicate: true };
   }
-  if ((committed[1]?.meta?.changes??0)!==1) {
-    throw new Error("LICENSE_ISSUANCE_ATOMICITY_FAILURE");
+  if ((committed[0]?.meta?.changes ?? 0) !== 1) {
+    throw new Error("PAYMENT_TRANSITION_ATOMICITY_FAILURE");
   }
-  if ((committed[2]?.meta?.changes??0)!==1) {
-    throw new Error("LICENSE_EMAIL_OUTBOX_ATOMICITY_FAILURE");
-  }
-  return {status:"PAID",duplicate:false};
+  // A duplicate outbox idempotency key is safe: the unique key prevents a second email.
+  return { status: "PAID", duplicate: false };
+}
+
+/** Direct test/one-off path: authenticate the webhook, then require authoritative GET Status. */
+export async function processMidtransNotification(
+  env: PaymentsEnvironment,
+  rawNotification: MidtransNotification,
+  nowEpochMillis = Date.now(),
+  expectedPublicKeySha256?: string,
+  fetcher: typeof fetch = fetch
+): Promise<{ status: string; duplicate?: boolean }> {
+  const credentials = readMidtransCredentials(env);
+  const keySource = await verifyMidtransNotificationSignatureWithKeys(
+    rawNotification, credentials.signatureSecretKey, credentials.previousSignatureSecretKey
+  );
+  if (!keySource) throw new Error("INVALID_SIGNATURE_MIDTRANS");
+  const orderId = safeProviderString((rawNotification as Record<string, unknown>).order_id, 128);
+  if (!orderId) throw new Error("MIDTRANS_NOTIFICATION_INVALID");
+  const status = await getMidtransTransactionStatus(credentials, orderId, fetcher);
+  return processVerifiedMidtransStatus(env, rawNotification, status, nowEpochMillis, expectedPublicKeySha256);
+}
+
+/** Stored queue events have already passed signature verification before persistence. */
+export async function processStoredMidtransEvent(
+  env: PaymentsEnvironment,
+  normalizedEvent: MidtransNotification,
+  nowEpochMillis = Date.now(),
+  expectedPublicKeySha256?: string,
+  fetcher: typeof fetch = fetch,
+  persistedEventKey?: string
+): Promise<{ status: string; duplicate?: boolean }> {
+  const credentials = readMidtransCredentials(env);
+  const orderId = safeProviderString((normalizedEvent as Record<string, unknown>).order_id, 128);
+  if (!orderId) throw new Error("MIDTRANS_NOTIFICATION_INVALID");
+  const status = await getMidtransTransactionStatus(credentials, orderId, fetcher);
+  return processVerifiedMidtransStatus(env, normalizedEvent, status, nowEpochMillis, expectedPublicKeySha256, persistedEventKey);
 }

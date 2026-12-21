@@ -16,7 +16,7 @@ class D1 {
   constructor(){
     this.sqlite=new DatabaseSync(":memory:");
     this.sqlite.exec("PRAGMA foreign_keys=ON");
-    for(const migration of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql"]){
+    for(const migration of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"]){
       this.sqlite.exec(readFileSync(new URL("../migrations/"+migration,import.meta.url),"utf8"));
     }
   }

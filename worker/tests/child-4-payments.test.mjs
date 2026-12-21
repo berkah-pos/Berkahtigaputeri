@@ -27,7 +27,7 @@ class SqliteD1 {
       "0001_initial.sql",
       "0002_email_outbox_delivery_metadata.sql",
       "0003_midtrans_checkout.sql",
-      "0004_child3_config_admin.sql"
+      "0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"
     ]) {
       this.sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
     }
@@ -152,8 +152,17 @@ test("valid paid notification atomically settles order, issues one snapshotted l
     seedPaidOrderPrerequisites(DB,receipt);
     const { env, fingerprint } = createSigningEnvironment(DB);
     const notification = signedNotification(MIDTRANS.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY);
+    const statusFetcher = async (url, init) => {
+      assert.equal(String(url), "https://api.sandbox.midtrans.com/v2/order-123/status");
+      assert.equal(init.method, "GET");
+      assert.equal(init.headers.Authorization, "Basic " + btoa(MIDTRANS.MIDTRANS_SANDBOX_SERVER_KEY + ":"));
+      return new Response(JSON.stringify({ ...notification }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    };
     const result = await processMidtransNotification(
-      env,notification,Date.parse(TEST_TIME),fingerprint
+      env,notification,Date.parse(TEST_TIME),fingerprint,statusFetcher
     );
     assert.deepEqual(result,{status:"PAID",duplicate:false});
 
@@ -176,12 +185,14 @@ test("valid paid notification atomically settles order, issues one snapshotted l
       term_days_snapshot:40,key_version:1,status:"ACTIVE"
     });
     const outbox = DB.sqlite.prepare(
-      "SELECT idempotency_key,status,sensitive_payload_ciphertext,sensitive_payload_nonce FROM email_outbox WHERE order_id='order-123'"
-    ).get();
-    assert.equal(outbox.idempotency_key,"PAID_LICENSE:order-123");
-    assert.equal(outbox.status,"PENDING");
-    assert.ok(outbox.sensitive_payload_ciphertext);
-    assert.ok(outbox.sensitive_payload_nonce);
+      "SELECT event_type,idempotency_key,status,sensitive_payload_ciphertext,sensitive_payload_nonce " +
+      "FROM email_outbox WHERE order_id='order-123' ORDER BY event_type"
+    ).all();
+    assert.deepEqual(outbox.map(row => row.event_type), ["PAID_LICENSE","PAYMENT_RECEIPT"]);
+    assert.deepEqual(outbox.map(row => row.idempotency_key), ["PAID_LICENSE:order-123","PAYMENT_RECEIPT:order-123"]);
+    assert.ok(outbox.every(row => row.status === "PENDING"));
+    assert.ok(outbox.every(row => row.sensitive_payload_ciphertext));
+    assert.ok(outbox.every(row => row.sensitive_payload_nonce));
 
     const status = await readOrderStatusByReceipt(env,"order-123",receipt,TEST_TIME);
     assert.equal(status.payment_state,"PAID");
@@ -191,11 +202,11 @@ test("valid paid notification atomically settles order, issues one snapshotted l
     assert.ok(status.license_token);
 
     const duplicate = await processMidtransNotification(
-      env,notification,Date.parse(TEST_TIME)+1000,fingerprint
+      env,notification,Date.parse(TEST_TIME)+1000,fingerprint,statusFetcher
     );
     assert.deepEqual(duplicate,{status:"PAID",duplicate:true});
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses WHERE order_id='order-123'").get().count,1);
-    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id='order-123'").get().count,1);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id='order-123'").get().count,2);
   } finally {
     DB.close();
   }
@@ -207,7 +218,7 @@ test("invalid Midtrans signature is rejected before D1 reads or writes", async (
   const {env,fingerprint}=createSigningEnvironment(DB);
   const notification=signedNotification(MIDTRANS.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY);
   notification.signature_key="0".repeat(128);
-  await assert.rejects(processMidtransNotification(env,notification,Date.now(),fingerprint),/MIDTRANS_SIGNATURE_INVALID/);
+  await assert.rejects(processMidtransNotification(env,notification,Date.now(),fingerprint),/INVALID_SIGNATURE_MIDTRANS/);
   assert.equal(calls,0);
 });
 
@@ -225,4 +236,79 @@ test("malformed receipt tokens are rejected before D1 access", async () => {
   assert.equal(await readOrderStatusByReceipt({DB},"order-123","Bearer "+"R".repeat(43),TEST_TIME),null);
   assert.equal(await readOrderStatusByReceipt({DB},"order-123","R".repeat(42)+"=",TEST_TIME),null);
   assert.equal(calls,0);
+});
+
+
+test("same Idempotency-Key reuses one order and changed payload is rejected", async () => {
+  const DB = new SqliteD1();
+  try {
+    const env = { DB, ...MIDTRANS };
+    let snapCalls = 0;
+    const snapFetcher = async () => {
+      snapCalls++;
+      return new Response(JSON.stringify({
+        token: "snap_token_123456",
+        redirect_url: "https://app.sandbox.midtrans.com/snap/v2/vtweb/snap_token_123456"
+      }), { status: 201, headers: { "Content-Type": "application/json" } });
+    };
+    const key = "idempotency-key-monthly-0001";
+    const first = await createPaidOrder(env, {
+      email: "Buyer+Shop@Example.com",
+      hwid: HWID,
+      term: "MONTHLY"
+    }, key, Date.parse(TEST_TIME), snapFetcher);
+    const retry = await createPaidOrder(env, {
+      email: "buyer+shop@example.com",
+      hwid: HWID,
+      term: "MONTHLY"
+    }, key, Date.parse(TEST_TIME) + 1000, snapFetcher);
+
+    assert.equal(first.body.order_id, retry.body.order_id);
+    const persistedHash = DB.sqlite.prepare("SELECT order_payload_hash FROM orders WHERE id=?")
+      .get(first.body.order_id).order_payload_hash;
+    const expectedPayloadHash = createHash("sha256")
+      .update(JSON.stringify({ email: "buyer+shop@example.com", hwid: HWID, term: "MONTHLY" }))
+      .digest("hex");
+    assert.equal(persistedHash, expectedPayloadHash);
+    assert.equal(first.body.price_snapshot, 99900);
+    assert.equal(retry.body.price_snapshot, 99900);
+    assert.equal(snapCalls, 1);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get().count, 1);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM customers").get().count, 1);
+
+    await assert.rejects(
+      createPaidOrder(env, {
+        email: "buyer+shop@example.com",
+        hwid: HWID,
+        term: "ANNUAL"
+      }, key, Date.parse(TEST_TIME) + 2000, snapFetcher),
+      /IDEMPOTENCY_CONFLICT/
+    );
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM orders").get().count, 1);
+  } finally { DB.close(); }
+});
+
+test("price and term-day changes affect new orders but never mutate an existing order snapshot", async () => {
+  const DB = new SqliteD1();
+  try {
+    const env = { DB, ...MIDTRANS };
+    const snapFetcher = async () => new Response(JSON.stringify({
+      token: "snap_token_123456",
+      redirect_url: "https://app.sandbox.midtrans.com/snap/v2/vtweb/snap_token_123456"
+    }), { status: 201, headers: { "Content-Type": "application/json" } });
+    const oldOrder = await createPaidOrder(env, {
+      email: "old@example.com", hwid: "b".repeat(64), term: "MONTHLY"
+    }, "idempotency-key-old-order-001", Date.parse(TEST_TIME), snapFetcher);
+    DB.sqlite.prepare("UPDATE licence_config SET price_monthly=123456,monthly_days=45 WHERE id=1").run();
+    const newOrder = await createPaidOrder(env, {
+      email: "new@example.com", hwid: "c".repeat(64), term: "MONTHLY"
+    }, "idempotency-key-new-order-001", Date.parse(TEST_TIME) + 1000, snapFetcher);
+
+    const oldRow = DB.sqlite.prepare("SELECT price_snapshot,term_days_snapshot FROM orders WHERE id=?")
+      .get(oldOrder.body.order_id);
+    const newRow = DB.sqlite.prepare("SELECT price_snapshot,term_days_snapshot FROM orders WHERE id=?")
+      .get(newOrder.body.order_id);
+    assert.deepEqual({ ...oldRow }, { price_snapshot: 99900, term_days_snapshot: 30 });
+    assert.deepEqual({ ...newRow }, { price_snapshot: 123456, term_days_snapshot: 45 });
+  } finally { DB.close(); }
 });

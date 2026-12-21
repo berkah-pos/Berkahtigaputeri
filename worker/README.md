@@ -75,10 +75,11 @@ Migrations are ordered and immutable once applied:
 - `0002_email_outbox_delivery_metadata.sql`: encrypted outbox metadata and delivery state.
 - `0003_midtrans_checkout.sql`: order idempotency, Snap state, provider metadata and a transitional receipt-token table.
 - `0004_child3_config_admin.sql`: config/admin/monitoring/recovery tables, receipt-token hash migration into `orders`, rate-table migration, and retention of `hwid_claims` until the guarded finalizer runs.
+- `0005_child04_payload_hash_refund_timestamp.sql`: dedicated `orders.order_payload_hash` and provider-confirmed `orders.refund_at`; adds no application table.
 
-The migration scripts run `worker/scripts/finalize-child3-legacy-hwid-claims.mjs` after 0004: legacy `hwid_claims` rows are SHA-256 hashed outside SQLite into `audit_log.subject_hwid_hash` with permanent `TRIAL_ISSUED` / `HWID_RESET` actions, then the legacy table is dropped. This step is idempotent and resumable; deterministic audit IDs plus `INSERT OR IGNORE` prevent duplicate history after interruption. Never bypass the guarded TEST/Production migration scripts with a direct Wrangler migration command on an existing licensing database.
+The migration scripts apply through 0005, then run `worker/scripts/finalize-child3-legacy-hwid-claims.mjs`: legacy `hwid_claims` rows are SHA-256 hashed outside SQLite into `audit_log.subject_hwid_hash` with permanent `TRIAL_ISSUED` / `HWID_RESET` actions, then the legacy table is dropped. This step is idempotent and resumable; deterministic audit IDs plus `INSERT OR IGNORE` prevent duplicate history after interruption. Never bypass the guarded TEST/Production migration scripts with a direct Wrangler migration command on an existing licensing database.
 
-The old `orders.amount_rupiah` column retains its historical CHECK-constrained compatibility value. `orders.price_snapshot` is the authoritative price for newly created orders, Snap requests, webhook amount comparison, receipt display and email content. Do not use the legacy amount column for current commercial calculations.
+The old `orders.amount_rupiah` column retains its historical CHECK-constrained compatibility placeholder and is not a commercial input. `orders.price_snapshot` is the authoritative price for newly created orders, Snap requests, webhook amount comparison, receipt display, license email and accounting CSV. `orders.term_days_snapshot` is authoritative for license duration/extension. `orders.order_payload_hash` stores SHA-256 of the canonical normalized `{email, hwid, term}` order request; same key with a changed payload is rejected. `orders.refund_at` is populated only from a provider-supplied refund timestamp.
 
 ## Live config and snapshots
 
@@ -98,7 +99,7 @@ The singleton `licence_config` row is seeded with:
 | `verification_expiry_minutes` | 30 | 5–1440 |
 | `trial_enabled` | true | boolean |
 
-The Worker validates the D1 row server-side and caches a valid result for 60 seconds. A missing/corrupt row returns safe defaults with `valid=false`; public config can remain observable, but trial/order creation and admin mutation fail closed until configuration is repaired. Unknown or out-of-range updates are rejected without changing the previous values.
+The Worker validates the D1 row server-side and caches a valid result for 60 seconds. Daily reminder generation runs at `01:00 UTC` (`08:00 WIB`) using the live `reminder_paid_days` and `reminder_trial_days` arrays; `reminders_log` and unique outbox idempotency keys make reruns safe. A missing/corrupt row returns safe defaults with `valid=false`; public config can remain observable, but trial/order creation and admin mutation fail closed until configuration is repaired. Unknown or out-of-range updates are rejected without changing the previous values.
 
 Snapshots:
 - Order creation: price, term days, grace days, refund window and config snapshot.
@@ -108,6 +109,7 @@ Snapshots:
 
 ## Admin security
 
+- Monthly accounting export: `GET /api/admin/licenses?format=csv&month=YYYY-MM`. It uses UTC month boundaries, includes gross snapshot, Midtrans fee/net, payment method, transaction/settlement/refund details, and masks customer email. It reuses the authenticated licenses route; it does not add a 26th API route.
 - First enrollment is open only while no ACTIVE admin exists and the Worker setup secret is valid. The setup secret cannot re-enroll an existing admin.
 - Password is stored as PBKDF2-SHA256 hash. TOTP is RFC 6238, six digits, 30-second step; the secret is encrypted with AES-GCM.
 - Recovery codes are displayed once and stored as hashes.
@@ -129,7 +131,7 @@ Credential separation is mandatory:
 - `MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS`: only during an owner-confirmed overlap window.
 - Never substitute the Server Key for the Signature Secret Key.
 
-The payment implementation snapshots price/term and uses the separate Signature Secret Key. Full production acceptance still requires Child 04's GET Status verification before issuing a license, event deduplication/retry, capture/settlement reconciliation, refund/chargeback terminal states and reversal/manual-review handling. Until that suite is complete, production payments remain NO-GO even if Child 03 CI is green.
+The implementation verifies the notification signature with the separate Signature Secret Key, confirms paid status through GET Status before issuance, uses provider-side UTC timestamps and immutable order snapshots, deduplicates webhook/outbox events, and handles refunds/chargebacks/manual review. Production payments remain NO-GO until the additive migration 0005 is accepted on isolated TEST D1, the TEST Worker runtime/acceptance workflow passes, and Child 07 completes its release matrix.
 
 ## TEST backup and restore checkpoint
 
@@ -137,7 +139,7 @@ The TEST database is backed up separately from the Production daily backup:
 
 - `.github/workflows/licensing-d1-test-backup.yml` is manually dispatched with `EXPORT_TEST_BACKUP` and pins `berkah-pos-licensing-test` / `c482177c-fcbf-4082-abcc-f8e868a4347b`.
 - It uses the existing `licensing-d1-test-migration` GitHub environment and requires the owner-provided public `AGE_BACKUP_RECIPIENT` environment variable.
-- It verifies the 12-table application schema, migration history 0001–0004, and foreign keys before export.
+- It verifies the 12-table application schema, migration history 0001–0005, and foreign keys before export.
 - It exports exactly the 12 TEST application tables, encrypts the SQL with age, removes plaintext, and uploads only the encrypted archive and a manifest containing database identity, table row counts and encrypted SHA-256.
 - The temporary GitHub artifact expires after 7 days. It is solely for the TEST restore acceptance checkpoint; it is not the durable Production backup.
 - The age private identity must remain with the owner and must never be uploaded to GitHub. Use that local identity to decrypt the downloaded artifact.

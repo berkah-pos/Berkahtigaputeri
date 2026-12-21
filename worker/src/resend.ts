@@ -129,16 +129,21 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
     : "Pembayaran Anda telah dikonfirmasi dan lisensi BERKAH POS COMPLETE telah diterbitkan.";
   const link = purchaseUrl(license.email, license.hwid);
   const attachment = licenceAttachment(String(payload.license), trial ? "trial" : "lisensi");
+  const licenceText = String(payload.license);
   const rows = [
     "<p>Produk: BERKAH POS COMPLETE</p>",
     "<p>Masa lisensi: " + escapeHtml(term) + "</p>",
     amount === null ? "" : "<p>Jumlah: Rp" + amount.toLocaleString("id-ID") + "</p>",
     orderId ? "<p>Referensi pesanan: " + escapeHtml(orderId) + "</p>" : "",
     "<p><strong>Aktif sampai: " + escapeHtml(through) + "</strong></p>",
+    "<h2>Salin Lisensi</h2>",
+    "<p>Pilih dan salin seluruh teks lisensi berikut untuk aktivasi manual. File .btplic juga terlampir untuk impor langsung.</p>",
+    '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #d1d5db;border-radius:6px">' + escapeHtml(licenceText) + "</pre>",
     "<p>Impor file .btplic terlampir melalui menu Aktivasi Lisensi di aplikasi BERKAH POS.</p>",
     '<p><a href="' + escapeHtml(link) + '">Perpanjang / beli lisensi</a></p>',
     '<p><a href="' + SITE_ORIGIN + '/aktivasi">Panduan aktivasi dan bantuan</a></p>',
     "<p>Data penjualan, produk, dan stok tetap tersimpan lokal di perangkat Anda.</p>",
+    trial ? "" : "<p>Pembayaran bersifat prabayar. Tidak ada penagihan atau perpanjangan otomatis.</p>",
     "<p>Ketentuan pengembalian dana tujuh hari berlaku hanya bila aplikasi tidak dapat berjalan di ponsel Anda, sesuai kebijakan yang dipublikasikan.</p>",
     "<p>Tanggal lisensi menggunakan batas hari UTC; di WIB pergantian tanggal UTC terjadi pukul 07.00.</p>"
   ].join("");
@@ -148,6 +153,7 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
     text: title + "\n" + intro + "\n" + term + amountLine +
       (orderId ? "\nReferensi pesanan: " + orderId : "") +
       "\nAktif sampai: " + through +
+      "\nSalin Lisensi:\n" + licenceText +
       "\nImpor file .btplic terlampir melalui menu Aktivasi Lisensi." +
       "\nPerpanjang: " + link +
       "\nPanduan aktivasi: " + SITE_ORIGIN + "/aktivasi" +
@@ -157,8 +163,86 @@ function renderLicenceEmail(eventType: string, payload: Record<string, unknown>)
   };
 }
 
+function formatIdr(value: unknown): string {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? "Rp" + value.toLocaleString("id-ID")
+    : "Belum tersedia dari Midtrans";
+}
+function renderPaymentReceipt(payload: Record<string, unknown>): RenderedEmail {
+  const orderId = typeof payload.orderId === "string" ? payload.orderId : "";
+  const term = payload.term === "MONTHLY" ? "Bulanan" : payload.term === "ANNUAL" ? "Tahunan" : "";
+  const days = typeof payload.termDays === "number" && Number.isSafeInteger(payload.termDays) ? payload.termDays : null;
+  const paymentMethod = typeof payload.paymentMethod === "string" ? payload.paymentMethod : "Belum tersedia";
+  const transactionId = typeof payload.transactionId === "string" ? payload.transactionId : "Belum tersedia";
+  const settlementAt = typeof payload.settlementAt === "string" ? payload.settlementAt : null;
+  const confirmedAt = typeof payload.paymentConfirmedAt === "string" ? payload.paymentConfirmedAt : null;
+  const paymentStatus = typeof payload.paymentStatus === "string" ? payload.paymentStatus : "PAID";
+  if (!orderId || !term || days === null || typeof payload.grossAmountRupiah !== "number") {
+    throw new Error("OUTBOX_RECEIPT_INVALID");
+  }
+  const rows = [
+    "<p>Nomor pesanan: <strong>" + escapeHtml(orderId) + "</strong></p>",
+    "<p>Paket: " + term + " (" + days + " hari)</p>",
+    "<p>Metode pembayaran: " + escapeHtml(paymentMethod) + "</p>",
+    "<p>Transaction ID: " + escapeHtml(transactionId) + "</p>",
+    "<p>Gross: <strong>" + formatIdr(payload.grossAmountRupiah) + "</strong></p>",
+    "<p>Fee: " + formatIdr(payload.feeAmountRupiah) + "</p>",
+    "<p>Net: " + formatIdr(payload.netAmountRupiah) + "</p>",
+    "<p>Status Midtrans: " + escapeHtml(paymentStatus) + "</p>",
+    "<p>Waktu settlement: " + escapeHtml(settlementAt ?? "Belum tersedia (status capture kartu)") + "</p>",
+    "<p>Waktu konfirmasi pembayaran: " + escapeHtml(confirmedAt ?? "Belum tersedia") + "</p>",
+    "<p>Pembayaran bersifat prabayar. Tidak ada penagihan atau perpanjangan otomatis.</p>"
+  ].join("");
+  return {
+    subject: "Struk pembayaran BERKAH POS — " + orderId,
+    html: "<h1>Struk pembayaran BERKAH POS</h1>" + rows,
+    text: [
+      "Struk pembayaran BERKAH POS",
+      "Order ID: " + orderId,
+      "Paket: " + term + " (" + days + " hari)",
+      "Metode: " + paymentMethod,
+      "Transaction ID: " + transactionId,
+      "Gross: " + formatIdr(payload.grossAmountRupiah),
+      "Fee: " + formatIdr(payload.feeAmountRupiah),
+      "Net: " + formatIdr(payload.netAmountRupiah),
+      "Status Midtrans: " + paymentStatus,
+      "Waktu settlement: " + (settlementAt ?? "Belum tersedia (status capture kartu)"),
+      "Waktu konfirmasi pembayaran: " + (confirmedAt ?? "Belum tersedia"),
+      "Pembayaran prabayar; tanpa penagihan atau perpanjangan otomatis."
+    ].join("\n")
+  };
+}
+function renderLicenseReminder(payload: Record<string, unknown>): RenderedEmail {
+  const trial = payload.reminderType === "TRIAL";
+  const days = payload.daysRemaining;
+  const through = typeof payload.aktifSampai === "string" ? payload.aktifSampai : "";
+  const exp = typeof payload.exp === "string" ? payload.exp : "";
+  if (!Number.isSafeInteger(days) || (days as number) < 0 || !through || !/^\d{4}-\d{2}-\d{2}$/.test(exp)) {
+    throw new Error("OUTBOX_REMINDER_INVALID");
+  }
+  const title = trial ? "Pengingat masa Trial BERKAH POS" : "Pengingat masa lisensi BERKAH POS";
+  const state = days === 0
+    ? "Lisensi mencapai tanggal exp hari ini. Fitur tulis terkunci mulai tanggal exp."
+    : "Sisa masa lisensi " + days + " hari.";
+  const rows = "<p>" + escapeHtml(state) + "</p>" +
+    "<p><strong>Aktif sampai: " + escapeHtml(through) + "</strong></p>" +
+    "<p>Tanggal exp (UTC): " + escapeHtml(exp) + "</p>" +
+    (trial ? '<p><a href="' + SITE_ORIGIN + '/beli">Lihat paket berbayar</a></p>' :
+      '<p><a href="' + SITE_ORIGIN + '/beli">Perpanjang lisensi</a></p>') +
+    '<p><a href="' + SITE_ORIGIN + '/aktivasi">Panduan aktivasi</a></p>';
+  return {
+    subject: title,
+    html: "<h1>" + title + "</h1>" + rows,
+    text: title + "\n" + state + "\nAktif sampai: " + through +
+      "\nTanggal exp (UTC): " + exp + "\n" + SITE_ORIGIN + "/beli"
+  };
+}
 export function renderOutboxEmail(message: MailMessage): RenderedEmail {
   switch (message.eventType) {
+    case "PAYMENT_RECEIPT":
+      return renderPaymentReceipt(message.payload);
+    case "LICENSE_REMINDER":
+      return renderLicenseReminder(message.payload);
     case "TRIAL_VERIFICATION":
       return renderTrialVerification(message.payload);
     case "TRIAL_WELCOME":

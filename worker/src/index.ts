@@ -11,8 +11,10 @@ import { loadLicenseConfig, publicLicenseConfig } from "./config.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
 import { persistTrialIssuance } from "./trial-issuance.ts";
 import { purgeExpiredVerificationPayloads } from "./outbox.ts";
-import { createPaidOrder, readOrderStatusByReceipt, processMidtransNotification } from "./payments.ts";
+import { createPaidOrder, readOrderStatusByReceipt } from "./payments.ts";
+import { acceptMidtransWebhook, dispatchPendingMidtransEvents } from "./midtrans-events.ts";
 import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
+import { enqueueDueLicenseReminders } from "./reminders.ts";
 import { dispatchPendingAdminAlerts, handleAdminRoute, redeemClockRecovery } from "./admin.ts";
 import type { MidtransNotification } from "./midtrans.ts";
 
@@ -53,6 +55,7 @@ type Env = {
   MIDTRANS_PRODUCTION_SERVER_KEY?: string;
   MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?: string;
   MIDTRANS_PRODUCTION_CLIENT_KEY?: string;
+  MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS?: string;
   MIDTRANS_MERCHANT_ID?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_ADDRESS?: string;
@@ -150,14 +153,15 @@ function responseForError(errorValue:unknown):Response {
     UNKNOWN_KEY_VERSION:400,HWID_MISMATCH:403,HWID_UNAVAILABLE:403,
     CLOCK_TAMPERED:403,TRIAL_ALREADY_USED:403,TRIAL_DISABLED:403,
     EMAIL_NOT_VERIFIED:403,ORDER_NOT_FOUND:404,INVALID_SIGNATURE_MIDTRANS:403,
-    MIDTRANS_STATUS_UNVERIFIED:503,UNAUTHORIZED:401,RATE_LIMITED:429,
+    MIDTRANS_STATUS_UNVERIFIED:503,MIDTRANS_STATUS_UNAVAILABLE:503,
+    MIDTRANS_NOTIFICATION_INVALID:400,
+    MIDTRANS_MERCHANT_MISMATCH:403,MIDTRANS_AMOUNT_MISMATCH:422,
+    MIDTRANS_ORDER_CURRENCY_INVALID:422,MIDTRANS_ORDER_NOT_FOUND:404,
+    MIDTRANS_TRANSACTION_MISMATCH:409,MIDTRANS_TRANSACTION_REUSED:409,
+    UNAUTHORIZED:401,RATE_LIMITED:429,
     TOKEN_INVALID:401,TOKEN_ALREADY_USED:409,TOKEN_EXPIRED:410,
     IDEMPOTENCY_CONFLICT:409,IDEMPOTENCY_KEY_INVALID:400,
     ENROLLMENT_CLOSED:409,RECOVERY_TOKEN_INVALID:401,
-    MIDTRANS_ORDER_NOT_FOUND:404,MIDTRANS_SIGNATURE_INVALID:403,
-    MIDTRANS_MERCHANT_MISMATCH:403,MIDTRANS_AMOUNT_MISMATCH:422,
-    MIDTRANS_NOTIFICATION_INVALID:422,MIDTRANS_ORDER_CURRENCY_INVALID:422,
-    MIDTRANS_TRANSACTION_REUSED:409,MIDTRANS_TRANSACTION_MISMATCH:409,
     MIDTRANS_SNAP_CREATE_REJECTED:503,MIDTRANS_SNAP_RESPONSE_INVALID:503,
     MIDTRANS_SNAP_RESULT_UNKNOWN:503,MIDTRANS_CREDENTIALS_UNAVAILABLE:503,
     MIDTRANS_ENVIRONMENT_INVALID:503,SIGNING_KEY_UNAVAILABLE:503,
@@ -231,9 +235,16 @@ async function order(request:Request,env:Env):Promise<Response> {
 }
 async function midtransWebhook(request:Request,env:Env):Promise<Response> {
   const notification=await bodyJson(request) as unknown as MidtransNotification;
-  const result=await processMidtransNotification(env,notification);
-  // The webhook contract intentionally uses a compact acknowledgement envelope.
-  return rawJson({ok:true,status:result.status,duplicate:result.duplicate??false},200);
+  const result=await acceptMidtransWebhook(env,notification);
+  // Acknowledge only after the normalized, signature-verified event is durable in D1.
+  // GET Status, state transitions, license issuance and email run in waitUntil/cron.
+  return rawJson({
+    ok:true,
+    status:"ACCEPTED",
+    duplicate:result.duplicate,
+    event_key:result.event_key,
+    processing_status:result.processing_status
+  },200);
 }
 async function orderStatus(request:Request,env:Env):Promise<Response> {
   const url=new URL(request.url);
@@ -245,7 +256,7 @@ async function orderStatus(request:Request,env:Env):Promise<Response> {
     return error("INVALID_FORMAT","Request status pesanan tidak valid.",400);
   }
   const token=request.headers.get("X-Receipt-Token")??"";
-  if(!/^[A-Za-z0-9_-]{43}$/.test(token)) return error("UNAUTHORIZED","Receipt token tidak valid.",401);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(token)) return error("ORDER_NOT_FOUND","Pesanan tidak ditemukan atau receipt token sudah tidak berlaku.",404);
   const result=await readOrderStatusByReceipt(env,body.order_id,token);
   if(!result) return error("ORDER_NOT_FOUND","Pesanan tidak ditemukan atau receipt token sudah tidak berlaku.",404);
   return json(result);
@@ -546,27 +557,55 @@ async function route(request:Request,env:Env):Promise<Response> {
     else if(method==="POST"&&path==="/api/license/resend") response=await resend(request,env);
     else if(method==="POST"&&path==="/api/license/clock-recovery/redeem") response=await redeemClockRecovery(request,env);
     else {
-      const adminResponse=await handleAdminRoute(request,env,path,method);
-      if(adminResponse) response=adminResponse;
-      else if(knownRoute(path)) response=error("INVALID_FORMAT","Method tidak diizinkan untuk route ini.",405);
-      else response=error("INVALID_FORMAT","Endpoint tidak ditemukan.",404);
+      if (knownRoutePath(path) && !knownRoute(path,method)) {
+        response=error("INVALID_FORMAT","Method tidak diizinkan untuk route ini.",405);
+      } else {
+        const adminResponse=await handleAdminRoute(request,env,path,method);
+        if(adminResponse) response=adminResponse;
+        else if(knownRoute(path,method)) response=error("INTERNAL_ERROR","Route Worker belum terhubung.",500);
+        else response=error("INVALID_FORMAT","Endpoint tidak ditemukan.",404);
+      }
     }
   } catch(caught) {
     response=responseForError(caught);
   }
   return cors(request,response);
 }
-function knownRoute(path:string):boolean {
-  return new Set([
-    "/api/version","/version.json","/api/config","/api/health","/api/order",
-    "/api/midtrans-webhook","/api/order/status","/api/license/trial-request",
-    "/api/license/verify","/api/license/verify/confirm","/api/license/verification/resend",
-    "/api/license/check","/api/license/resend","/api/license/clock-recovery/redeem",
-    "/api/admin/enroll/start","/api/admin/enroll/confirm","/api/admin/login",
-    "/api/admin/logout","/api/admin/licenses","/api/admin/resend","/api/admin/hwid-reset",
-    "/api/admin/clock-recovery","/api/admin/audit","/api/admin/monitoring",
-    "/api/admin/config"
-  ]).has(path);
+export const WORKER_ROUTE_MANIFEST = [
+  "GET /api/config",
+  "GET /api/health",
+  "POST /api/order",
+  "POST /api/midtrans-webhook",
+  "POST /api/license/trial-request",
+  "GET /api/license/verify",
+  "POST /api/license/verify/confirm",
+  "POST /api/license/verification/resend",
+  "POST /api/license/check",
+  "POST /api/license/resend",
+  "POST /api/order/status",
+  "GET /api/version",
+  "POST /api/admin/enroll/start",
+  "POST /api/admin/enroll/confirm",
+  "POST /api/admin/login",
+  "POST /api/admin/logout",
+  "GET /api/admin/licenses",
+  "POST /api/admin/resend",
+  "POST /api/admin/hwid-reset",
+  "POST /api/admin/clock-recovery",
+  "POST /api/license/clock-recovery/redeem",
+  "GET /api/admin/audit",
+  "GET /api/admin/monitoring",
+  "GET /api/admin/config",
+  "PUT /api/admin/config"
+] as const;
+const WORKER_ROUTE_KEYS = new Set<string>(WORKER_ROUTE_MANIFEST);
+const WORKER_ROUTE_PATHS = new Set<string>(WORKER_ROUTE_MANIFEST.map(route => route.slice(route.indexOf(" ") + 1)));
+function knownRoute(path:string,method:string):boolean {
+  if (path === "/version.json") return method === "GET";
+  return WORKER_ROUTE_KEYS.has(method + " " + path);
+}
+function knownRoutePath(path:string):boolean {
+  return path === "/version.json" || WORKER_ROUTE_PATHS.has(path);
 }
 export default {
   async fetch(request:Request,env:Env,ctx?:{waitUntil(promise:Promise<unknown>):void}) {
@@ -579,16 +618,46 @@ export default {
         "/api/license/resend","/api/admin/config","/api/admin/hwid-reset",
         "/api/admin/clock-recovery","/api/admin/resend"
       ].includes(pathname)) {
-        ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
-        ctx.waitUntil(dispatchPendingAdminAlerts(env).catch(()=>undefined));
+        if(pathname==="/api/midtrans-webhook") {
+          ctx.waitUntil((async()=>{
+            await dispatchPendingMidtransEvents(env);
+            await dispatchPendingOutbox(env);
+            await dispatchPendingAdminAlerts(env);
+          })().catch(()=>undefined));
+        } else {
+          ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
+          ctx.waitUntil(dispatchPendingAdminAlerts(env).catch(()=>undefined));
+        }
       }
     }
     return response;
   },
   scheduled(_controller:unknown,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}) {
-    ctx.waitUntil(purgeExpiredVerificationPayloads({DB:env.DB}));
-    ctx.waitUntil(dispatchPendingOutbox(env).catch(()=>undefined));
-    ctx.waitUntil(dispatchPendingAdminAlerts(env).catch(()=>undefined));
+    ctx.waitUntil((async()=>{
+      const now = new Date().toISOString();
+      try {
+        await purgeExpiredVerificationPayloads({DB:env.DB}, now);
+        await dispatchPendingMidtransEvents(env);
+        await enqueueDueLicenseReminders(env, Date.parse(now));
+        await dispatchPendingOutbox(env);
+        await env.DB.prepare(
+          "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,created_at) " +
+          "VALUES(?,'SYSTEM','CRON_DAILY_SUCCESS','CRON','DAILY',?,?)"
+        ).bind("CRON-DAILY:" + now.slice(0,10),
+          JSON.stringify({ completed_at_utc: now }), now).run();
+      } catch (caught) {
+        const safeCode = caught instanceof Error && /^[A-Z0-9_]{3,80}$/.test(caught.message)
+          ? caught.message : "CRON_DAILY_FAILED";
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,alert_payload_json,alert_status,created_at) " +
+          "VALUES(?,'SYSTEM','CRON_DAILY_FAILED','CRON','DAILY',?,?,'PENDING',?)"
+        ).bind("CRON-DAILY-FAILED:" + now.slice(0,10),
+          JSON.stringify({ error_code: safeCode }),
+          JSON.stringify({ action: "CRON_DAILY_FAILED", error_code: safeCode, occurred_at_utc: now }), now).run();
+      }
+      await dispatchPendingOutbox(env).catch(()=>undefined);
+      await dispatchPendingAdminAlerts(env).catch(()=>undefined);
+    })().catch(()=>undefined));
   }
 };
 export { route };

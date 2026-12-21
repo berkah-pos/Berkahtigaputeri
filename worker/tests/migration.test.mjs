@@ -39,7 +39,8 @@ test("ordered migrations 0001 to 0004 converge to exactly the frozen 12-table sc
       "0001_initial.sql",
       "0002_email_outbox_delivery_metadata.sql",
       "0003_midtrans_checkout.sql",
-      "0004_child3_config_admin.sql"
+      "0004_child3_config_admin.sql",
+      "0005_child04_payload_hash_refund_timestamp.sql"
     ]) db.exec(read("../migrations/" + migration));
     // Match the guarded remote migration scripts before asserting the final schema.
     finalizeLegacyHwidClaims(db);
@@ -78,7 +79,8 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
   for (const script of [testScript, production]) {
     for (const migration of [
       "0001_initial.sql", "0002_email_outbox_delivery_metadata.sql",
-      "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql"
+      "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql",
+      "0005_child04_payload_hash_refund_timestamp.sql"
     ]) assert.match(script, new RegExp(migration.replace(".", "\\.")));
     assert.match(script, /admin_auth/);
     assert.match(script, /verification_tokens/);

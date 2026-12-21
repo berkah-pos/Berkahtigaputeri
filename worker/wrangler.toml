@@ -16,6 +16,7 @@ migrations_dir = "migrations"
 
 [vars]
 LICENSE_PUBLIC_KEY_SPKI_BASE64 = "MCowBQYDK2VwAyEA8aV1txno6o2lnD2WtkUT7svsMb7dvTl+y5O8NH2pT7M="
+OWNER_ALERT_EMAIL = "admin@berkahtigaputeri.co.id"
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["0 1 * * *"]
