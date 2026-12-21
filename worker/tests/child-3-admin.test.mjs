@@ -4,6 +4,7 @@ import { createHmac, createHash, generateKeyPairSync } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { dispatchPendingAdminAlerts, handleAdminRoute, redeemClockRecovery } from "../src/admin.ts";
+import worker from "../src/index.ts";
 
 class Statement {
   constructor(db,sql){this.db=db;this.sql=sql;this.values=[];}
@@ -417,4 +418,46 @@ test("clock recovery token is tied to email and HWID, hashed at rest, alerted an
     assert.equal(reused.status,409);
     assert.equal((await reused.json()).error.code,"TOKEN_ALREADY_USED");
   }finally{DB.close();}
+});
+
+
+test("daily cron failure is audited, alerts the owner and appears as failed in monitoring",async()=>{
+  const DB=new D1();
+  const oldFetch=globalThis.fetch;
+  try{
+    const {env,secret,password}=await enrollFirstAdmin(DB);
+    env.OWNER_ALERT_EMAIL="owner@example.com";
+    env.RESEND_API_KEY="re_test_key";
+    env.RESEND_FROM_ADDRESS="BERKAH POS <admin@example.com>";
+    // Missing reminder encryption key is an intentional, safe failure injection.
+    delete env.EMAIL_OUTBOX_ENCRYPTION_KEY;
+    const session=await loginAdmin(env,secret,password);
+    let scheduledPromise=null;
+    globalThis.fetch=async(url,init)=>{
+      assert.equal(String(url),"https://api.resend.com/emails");
+      assert.deepEqual(JSON.parse(init.body).to,["owner@example.com"]);
+      return new Response(JSON.stringify({id:"cron-failure-alert"}),{status:200});
+    };
+    worker.scheduled({},env,{waitUntil(promise){scheduledPromise=promise;}});
+    assert.ok(scheduledPromise);
+    await scheduledPromise;
+    const cron=DB.sqlite.prepare(
+      "SELECT id,action,new_value_json,alert_status FROM audit_log WHERE action='CRON_DAILY_FAILED' ORDER BY created_at DESC LIMIT 1"
+    ).get();
+    assert.ok(cron);
+    assert.equal(JSON.parse(cron.new_value_json).error_code,"INVALID_ENCRYPTION_KEY");
+    assert.equal(cron.alert_status,"SENT");
+    const monitoring=await handleAdminRoute(
+      request("/api/admin/monitoring","GET",undefined,"203.0.113.44",{"Cookie":session.cookie}),
+      env,"/api/admin/monitoring","GET"
+    );
+    assert.equal(monitoring.status,200);
+    const data=(await monitoring.json()).data;
+    assert.equal(data.cron.status,"FAILED");
+    assert.equal(data.cron.last_failure_at!==null,true);
+    assert.equal(data.cron.missed_24h,true);
+  }finally{
+    globalThis.fetch=oldFetch;
+    DB.close();
+  }
 });
