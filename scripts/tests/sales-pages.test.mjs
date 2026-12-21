@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DEFAULT_PUBLIC_LICENSE_CONFIG,buildOrderStatusRequest,calculateAnnualSavings,clearCheckoutAttempt,formatRupiah,isApprovedMidtransRedirect,isValidHwid,isValidReceiptToken,normalizeEmailInput,normalizeHwidInput,parsePurchasePrefill,resolvePublicLicenseConfig,validateProductionVersionManifest,validateVersionEndpointParity} from "../../src/scripts/sales-pages.js";
+import {DEFAULT_PUBLIC_LICENSE_CONFIG,buildOrderStatusRequest,calculateAnnualSavings,canSubmitPurchase,clearCheckoutAttempt,formatRupiah,getOrCreateCheckoutIdempotency,isApprovedMidtransRedirect,isValidHwid,isValidReceiptToken,normalizeEmailInput,normalizeHwidInput,parsePurchasePrefill,resolveOrderRestoreId,resolvePublicLicenseConfig,validateProductionVersionManifest,validateVersionEndpointParity} from "../../src/scripts/sales-pages.js";
 const validConfig={ok:true,data:{config_source:"D1",trial_days:7,monthly_days:30,annual_days:365,price_monthly:99900,price_annual:999000}};
 test("pricing uses validated D1 configuration",()=>{const r=resolvePublicLicenseConfig(validConfig);assert.equal(r.source,"SERVER");assert.equal(r.estimated,false);assert.equal(r.config.price_annual,999000);});
 test("pricing labels fallback values as estimates",()=>{const r=resolvePublicLicenseConfig(null);assert.equal(r.source,"FALLBACK");assert.equal(r.estimated,true);assert.deepEqual(r.config,DEFAULT_PUBLIC_LICENSE_CONFIG);});
@@ -50,4 +50,35 @@ test("new checkout clears prior order, receipt, and idempotency state without af
   assert.equal(values.has("berkah-pos:checkout-fingerprint"),false);
   assert.equal(values.has("berkah-pos:receipt:order_12345678"),false);
   assert.equal(values.get("theme"),"dark");
+});
+
+test("checkout stays blocked without a verified 64-hex HWID and enables only a complete valid form",()=>{
+  const base={storageAvailable:true,emailValid:true,email:"owner@example.com",consent:true};
+  assert.equal(canSubmitPurchase({...base,hwid:""}),false);
+  assert.equal(canSubmitPurchase({...base,hwid:"HWID_UNAVAILABLE"}),false);
+  assert.equal(canSubmitPurchase({...base,hwid:"a".repeat(63)}),false);
+  assert.equal(canSubmitPurchase({...base,hwid:"a".repeat(64)}),true);
+  assert.equal(canSubmitPurchase({...base,hwid:"a".repeat(64),storageAvailable:false}),false);
+  assert.equal(canSubmitPurchase({...base,hwid:"a".repeat(64),consent:false}),false);
+});
+test("same checkout identity reuses one idempotency key after a network retry; changed identity gets a new key",async()=>{
+  const values=new Map();
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+  const first=await getOrCreateCheckoutIdempotency("owner@example.com\u0000"+"a".repeat(64)+"\u0000MONTHLY",storage);
+  const retry=await getOrCreateCheckoutIdempotency("owner@example.com\u0000"+"a".repeat(64)+"\u0000MONTHLY",storage);
+  assert.equal(retry,first);
+  const changed=await getOrCreateCheckoutIdempotency("owner@example.com\u0000"+"a".repeat(64)+"\u0000ANNUAL",storage);
+  assert.notEqual(changed,first);
+  assert.match(changed,/^BP-[0-9a-f]{32}$/);
+});
+test("successful order panel restores after refresh from same-tab session state, not from receipt URL",()=>{
+  const values=new Map([
+    ["berkah-pos:last-order-id","order_12345678"],
+    ["berkah-pos:show-order","1"]
+  ]);
+  const storage={getItem:key=>values.get(key)??null};
+  assert.equal(resolveOrderRestoreId("",storage,false),"order_12345678");
+  assert.equal(resolveOrderRestoreId("?order_id=order_87654321",storage,false),"order_87654321");
+  assert.equal(resolveOrderRestoreId("?email=owner%40example.com&term=MONTHLY",storage,true),null);
+  assert.equal(resolveOrderRestoreId("?order_id=bad&email=owner%40example.com",storage,true),null);
 });
