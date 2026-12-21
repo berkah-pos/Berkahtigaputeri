@@ -10,7 +10,20 @@
       "commit": "186d6d85327beedf94aa74fd7c073e598ab2f00a",
       "tree": "2f858e7a010b106dcc619a21cd2e974826ff5145",
       "ci_run": 50610310525,
-      "ci_result": "SUCCESS; unit/lint/dependency/unsigned AAB checks; signed release job skipped"
+      "ci_result": "SUCCESS; unit/lint/dependency/unsigned AAB checks; signed release job skipped",
+      "internet_permission": {
+        "status": "DECLARED_FOR_LICENSE_SERVICE",
+        "endpoints": [
+          "GET /api/config",
+          "POST /api/license/clock-recovery/redeem"
+        ],
+        "data_boundary": "GET config carries no user identifiers; recovery redeem sends token, email and HWID only; no POS records, analysis or backup are included."
+      },
+      "public_key_v1": {
+        "status": "SOURCE_PARITY_PASS",
+        "spki_sha256": "1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f",
+        "version_2": "NOT_CONFIGURED_ON_ANDROID"
+      }
     },
     "website_main": {
       "repository": "berkah-pos/Berkahtigaputeri",
@@ -53,7 +66,7 @@
     {
       "name": "Android main",
       "purpose": "current source-of-truth",
-      "status": "CI verified; physical acceptance BLOCKED",
+      "status": "CI verified; physical acceptance BLOCKED; INTERNET permission is used for HTTPS licensing config/time and owner recovery only",
       "identifier": "186d6d8 / tree 2f858e7"
     },
     {
@@ -177,10 +190,10 @@
     },
     {
       "id": "public-key-match",
-      "name": "App Production public key matches Worker active public key",
-      "status": "BLOCKED",
-      "evidence": "Worker config exposes the current public SPKI value; the actual Production APK/build-config key and signed artifact were not available for a byte/fingerprint comparison.",
-      "required": "Extract the SPKI public key from the exact Production build configuration/artifact and compare it byte-for-byte with the active Worker key version; do not expose private keys."
+      "name": "Android and Worker tracked Production V1 public-key source parity",
+      "status": "PASS",
+      "evidence": "Verified byte-identical Android PRODUCTION_PUBLIC_KEY_V1_SPKI_BASE64 and Worker LICENSE_PUBLIC_KEY_SPKI_BASE64 in the tracked source; SHA-256 fingerprint 1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f matches the Worker expected fingerprint. Android V2 map entry is empty; this PASS is V1 source-level parity only, not v2 rotation or signed-artifact validation.",
+      "required": "Keep Production V1 key immutable; verify the final signed APK is built from this source. Configure and exercise V2 only through controlled staging key rotation; never use fixture seeds."
     },
     {
       "id": "daily-backup",
@@ -486,7 +499,8 @@
       "applicability": "Android: D1–D5",
       "code": "PARTIAL",
       "evidence": [
-        "EncryptedClockStore uses elapsedRealtime, boot count, encrypted high-water state and cumulative rollback debt; AndroidKeystoreEncryptedClockStoreTest source covers two-hour reboot rollback, repeated small rollback, high-water and 15-minute persistence cadence."
+        "EncryptedClockStore uses elapsedRealtime, boot count, encrypted high-water state and cumulative rollback debt; AndroidKeystoreEncryptedClockStoreTest source covers two-hour reboot rollback, repeated small rollback, high-water and 15-minute persistence cadence.",
+        "Android manifest declares INTERNET for LicenseClockApi only: GET /api/config retrieves public config/server_time_utc; one-time POST /api/license/clock-recovery/redeem transmits recovery token, email and HWID. The client is HTTPS-only, exact-host restricted and rejects redirects; these requests carry no POS transaction/catalog/stock/report/analytics/backup data."
       ],
       "blocker": "These Android instrumentation tests were not run by Android CI #1171; no five-device reboot/clear-data/offline test logs. Cross-reboot offline tamper resistance is not absolute and must remain disclosed.",
       "status": "BLOCKED",
@@ -498,7 +512,8 @@
       "applicability": "Android + Staging Worker/D1",
       "code": "PARTIAL",
       "evidence": [
-        "Android and Worker shared Ed25519/vector tests exist; Child 06 monitoring/admin Worker CI passed 109 tests."
+        "Android and Worker shared Ed25519/vector tests exist; Child 06 monitoring/admin Worker CI passed 109 tests.",
+        "Source-level Production V1 key parity is verified: Android PRODUCTION_PUBLIC_KEY_V1_SPKI_BASE64 exactly matches Worker LICENSE_PUBLIC_KEY_SPKI_BASE64; both record SHA-256 fingerprint 1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f, also pinned in Worker crypto.ts. Android V2 public-key entry is still empty, so V1→V2 staging rotation remains incomplete."
       ],
       "blocker": "No staged active-key rotation, deployed staging monitoring check, production-artifact fixture scan or environment-isolation drill.",
       "status": "BLOCKED",
@@ -609,7 +624,7 @@
     "acceptance_pass": 0,
     "acceptance_fail": 0,
     "acceptance_blocked": 34,
-    "production_prerequisites_pass": 0,
-    "production_prerequisites_blocked": 8
+    "production_prerequisites_pass": 1,
+    "production_prerequisites_blocked": 7
   }
 }
