@@ -164,9 +164,10 @@ export async function createPaidOrder(
     ).bind(email, input.hwid).first<{ id: string }>();
     if (!customer) throw new Error("CUSTOMER_WRITE_FAILED");
 
-    // Legacy column amount_rupiah retains its original CHECK-constrained compatibility value.
-    // price_snapshot is the sole authoritative current amount for all commercial operations.
-    const legacyAmountRupiah = input.term === "MONTHLY" ? 99_900 : 999_000;
+    // Compatibility placeholder only: the pre-existing amount_rupiah CHECK accepts only
+    // the original catalog values. This column is not read for checkout, receipts, renewals,
+    // accounting or license issuance; those use the immutable price/term snapshots below.
+    const legacyConstraintAmountRupiah = input.term === "MONTHLY" ? 99_900 : 999_000;
     const snapshot = JSON.stringify({
       price_monthly: config.price_monthly,
       price_annual: config.price_annual,
@@ -185,7 +186,7 @@ export async function createPaidOrder(
       "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json,order_payload_hash" +
       ") VALUES(?,?,?, ?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?,?)"
     ).bind(
-      orderId, customer.id, input.term, legacyAmountRupiah, now, now, keyHash,
+      orderId, customer.id, input.term, legacyConstraintAmountRupiah, now, now, keyHash,
       priceSnapshot, termDaysSnapshot, config.grace_days, 7, keyHash,
       receiptHash, receiptExpires, snapshot, payloadHash
     ).run();
