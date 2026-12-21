@@ -598,7 +598,7 @@ try {
     "/terms/ /syarat-ketentuan/ 301"
   ];
   for (const rule of requiredRedirects) {
-    if (!redirects.split(/\\r?\\n/).some(line => line.trim() === rule)) {
+    if (!redirects.split(/\r?\n/).some(line => line.trim() === rule)) {
       failures.push("_redirects: alias halaman pelanggan wajib tidak ditemukan: " + rule);
     }
   }
