@@ -90,3 +90,39 @@ export function buildOrderStatusRequest(orderId,receiptToken) {
   if(typeof orderId!=="string" || !/^[A-Za-z0-9_-]{8,128}$/.test(orderId) || !isValidReceiptToken(receiptToken)) throw new TypeError("Order ID atau receipt token tidak valid.");
   return {method:"POST",headers:{"Content-Type":"application/json","X-Receipt-Token":receiptToken},body:JSON.stringify({order_id:orderId})};
 }
+
+export function canSubmitPurchase({storageAvailable,emailValid,email,hwid,consent}) {
+  return storageAvailable === true && emailValid === true &&
+    typeof email === "string" && email.length > 0 &&
+    isValidHwid(hwid) && consent === true;
+}
+export async function getOrCreateCheckoutIdempotency(identity, storage, cryptoApi = globalThis.crypto) {
+  if (typeof identity !== "string" || !identity || !storage ||
+      typeof storage.getItem !== "function" || typeof storage.setItem !== "function" ||
+      !cryptoApi?.subtle || typeof cryptoApi.getRandomValues !== "function") {
+    throw new TypeError("Checkout storage or identity is unavailable.");
+  }
+  const bytes = new Uint8Array(await cryptoApi.subtle.digest(
+    "SHA-256", new TextEncoder().encode(identity)
+  ));
+  const fingerprint = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const oldFingerprint = storage.getItem("berkah-pos:checkout-fingerprint");
+  const oldKey = storage.getItem("berkah-pos:checkout-idempotency");
+  if (oldFingerprint === fingerprint && /^[A-Za-z0-9._~-]{16,128}$/.test(oldKey ?? "")) {
+    return oldKey;
+  }
+  const random = cryptoApi.getRandomValues(new Uint8Array(16));
+  const key = "BP-" + Array.from(random, byte => byte.toString(16).padStart(2, "0")).join("");
+  storage.setItem("berkah-pos:checkout-fingerprint", fingerprint);
+  storage.setItem("berkah-pos:checkout-idempotency", key);
+  return key;
+}
+export function resolveOrderRestoreId(search, storage, hasPurchasePrefill = false) {
+  const params = new URLSearchParams(typeof search === "string" ? search : "");
+  const callbackId = params.get("order_id");
+  const validId = value => typeof value === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(value);
+  if (validId(callbackId)) return callbackId;
+  if (hasPurchasePrefill || !storage || typeof storage.getItem !== "function") return null;
+  const lastId = storage.getItem("berkah-pos:last-order-id");
+  return storage.getItem("berkah-pos:show-order") === "1" && validId(lastId) ? lastId : null;
+}
