@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { route } from "../src/index.ts";
+import { route, WORKER_ROUTE_MANIFEST } from "../src/index.ts";
 
 class TestStatement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = []; }
@@ -65,6 +65,14 @@ const request = (path, method = "GET", body, headers = {}) => new Request(
   }
 );
 async function readJson(response) { return response.json(); }
+
+test("Worker route inventory has exactly 25 method-path entries and excludes the version alias", () => {
+  assert.equal(WORKER_ROUTE_MANIFEST.length, 25);
+  assert.equal(new Set(WORKER_ROUTE_MANIFEST).size, 25);
+  assert.equal(WORKER_ROUTE_MANIFEST.includes("GET /api/admin/config"), true);
+  assert.equal(WORKER_ROUTE_MANIFEST.includes("PUT /api/admin/config"), true);
+  assert.equal(WORKER_ROUTE_MANIFEST.some(route => route.includes("/version.json")), false);
+});
 
 test("GET /api/config returns validated licence config and authoritative UTC server time", async () => {
   const db = newDatabase();
@@ -197,6 +205,17 @@ test("POST /api/order/status accepts receipt only in X-Receipt-Token and rejects
     }), env);
     assert.equal(bodyToken.status, 400);
     assert.equal((await readJson(bodyToken)).error.code, "INVALID_FORMAT");
+
+    const missingHeader = await route(request("/api/order/status", "POST", { order_id: "order-1" }), env);
+    assert.equal(missingHeader.status, 404);
+    assert.equal((await readJson(missingHeader)).error.code, "ORDER_NOT_FOUND");
+
+    const malformedHeader = await route(
+      request("/api/order/status", "POST", { order_id: "order-1" }, { "X-Receipt-Token": "bad" }),
+      env
+    );
+    assert.equal(malformedHeader.status, 404);
+    assert.equal((await readJson(malformedHeader)).error.code, "ORDER_NOT_FOUND");
   } finally { db.close(); }
 });
 
