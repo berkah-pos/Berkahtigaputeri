@@ -69,7 +69,7 @@ jobs:
           console.log("PASS: exactly 12 TEST application tables.");
           NODE
 
-          migration_sql="SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;"
+          migration_sql="SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql','0005_child04_payload_hash_refund_timestamp.sql') ORDER BY name;"
           migration_json="$(node worker/scripts/d1-rest-test.mjs --sql "$migration_sql")"
           node - "$migration_json" <<'NODE'
           const payload = JSON.parse(process.argv[2]);
