@@ -59,7 +59,7 @@ test("paid licence email displays a copyable .btplic payload in HTML and text", 
     payload: { license: licenceFile, orderId: "order-copy-123", term: "MONTHLY", termDays: 30 }
   });
   assert.match(rendered.html, /Salin Lisensi/);
-  assert.match(rendered.html, new RegExp(licenceFile.replace(/[.*+?^${}()|[\]\\]/g, "\\test("licence emails reject a recipient that differs from the signed payload", () => {")));
+  assert.ok(rendered.html.includes(licenceFile));
   assert.match(rendered.text, /Salin Lisensi/);
   assert.ok(rendered.text.includes(licenceFile));
   assert.match(rendered.html, /prabayar/i);
