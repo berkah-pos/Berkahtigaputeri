@@ -7,6 +7,7 @@ const read = async path => readFile(new URL(path, import.meta.url), "utf8");
 test("Child 4 migration adds checkout idempotency and provider state before Child 3 convergence", async () => {
   const checkout = await read("../migrations/0003_midtrans_checkout.sql");
   const final = await read("../migrations/0004_child3_config_admin.sql");
+  const p0 = await read("../migrations/0005_child04_payload_hash_refund_timestamp.sql");
   assert.match(checkout, /ALTER TABLE orders ADD COLUMN snap_state TEXT NOT NULL DEFAULT 'NOT_CREATED'/);
   assert.match(checkout, /request_idempotency_key_hash/);
   assert.match(checkout, /CREATE UNIQUE INDEX idx_orders_request_idempotency/);
@@ -17,6 +18,9 @@ test("Child 4 migration adds checkout idempotency and provider state before Chil
   assert.match(final, /receipt_token_expires_at TEXT/);
   assert.match(final, /DROP TABLE receipt_tokens/);
   assert.doesNotMatch(final, /receipt_token TEXT|token_value TEXT|LICENSE_PRIVATE_KEY/);
+  assert.match(p0, /ADD COLUMN order_payload_hash TEXT/);
+  assert.match(p0, /ADD COLUMN refund_at TEXT/);
+  assert.doesNotMatch(p0, /CREATE TABLE/);
 });
 
 test("final schema migrates the transitional receipt table into orders and uses exactly 12 tables", async () => {
