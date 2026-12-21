@@ -45,21 +45,28 @@
     "child05": {
       "pr": 85,
       "branch": "fix/child-05-harga-beli-pages-20261221",
-      "commit": "7ee9624135416f49b7009546d20238d8c480af45",
-      "website_ci": 50722641631,
-      "pr_validation": 50722641768,
-      "result": "SUCCESS; approved pricing copy and site/Worker tests passed; Cloudflare preview check still being confirmed."
+      "commit": "4b08b8c5323c6f06907eaaf5bd58f7c87d3f120a",
+      "website_ci": 50724608616,
+      "pr_validation": 50724608609,
+      "result": "SUCCESS; 12 pages/4 assets, site acceptance 20/20, Worker tests 70/70, Cloudflare Pages preview SUCCESS."
     },
     "child06": {
       "pr": 86,
       "branch": "child-06/admin-reminder-config-p0-20261221",
-      "commit": "bc6cee058b726fe9946b11a220e4aa20867ae818",
-      "validation_run": 50722647019,
-      "result": "SUCCESS; admin/reminder/monitoring build and test workflow passed."
+      "commit": "e47dcc7603d0ec87e4738d8b3df34a95f82d959d",
+      "validation_run": 50724614957,
+      "result": "SUCCESS; 10 pages/3 assets, site acceptance 3/3, Worker tests 109/109, private /admin and local TOTP QR checks passed. Cloudflare Pages preview still in progress at last check."
     },
     "test_vectors": {
       "source": "uploaded MANIFEST.json and test-vectors.json; Android test resource app/src/test/resources/licensing/test-vectors.json; Worker shared fixture tests",
       "warning": "TEST ONLY; never use fixture private seeds or test signing keys in staging with real customers or Production."
+    },
+    "child07": {
+      "pr": 87,
+      "branch": "child-07/acceptance-release-p0-20261221",
+      "commit": "888439b8d8ad2676905a345d1c1eb8ec58d9d05c",
+      "validation_run": 50724623716,
+      "result": "SUCCESS; 10 pages/3 assets, site acceptance 3/3, Worker tests 109/109; matrix validator passed 34 scenarios, five device slots and BLOCKED release decision."
     }
   },
   "environments": [
