@@ -3,7 +3,7 @@ name: Licensing Worker Child 04 TEST acceptance
 on:
   push:
     branches:
-      - fix/child04-mainline-migration0005-20261221
+      - test/child04-mainline-migration0005-20261221
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test-acceptance:
-    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/fix/child04-mainline-migration0005-20261221'
+    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/test/child04-mainline-migration0005-20261221'
     name: Current-main TEST D1 preflight and local Worker runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 15
