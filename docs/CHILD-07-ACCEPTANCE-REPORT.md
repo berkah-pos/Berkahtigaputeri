@@ -85,7 +85,7 @@ No physical-device execution is claimed. Required coverage is Android 10–14, w
 | Midtrans Production merchant approval and credentials | BLOCKED | Code tests cover Sandbox/Production key separation; no provider approval or Production merchant activation evidence is available. | Owner obtains provider approval and provisions Production keys as protected secrets only after Child 04 staging acceptance. |
 | Five real Android 10–14 devices including one 3–4 GB RAM device | BLOCKED | No sanitized D1–D5 device logs or test matrix was uploaded. Android CI is not a substitute for physical testing. | Execute applicable Android scenarios on five distinct physical phones and attach masked model/Android/RAM/test evidence. |
 | Separate staging Worker, D1, Midtrans Sandbox and email sandbox | BLOCKED | TEST D1 migration 0005 passed in run #50712611380, but its Worker runtime was local Linux workerd using a TEST config snapshot and only GET /api/health and GET /api/config. No deployed staging Worker/payment/email environment was demonstrated. | Provision and verify a dedicated staging Worker, staging D1, Midtrans Sandbox, email sandbox and separate secrets; run the 34 backend scenarios there. |
-| App Production public key matches Worker active public key | BLOCKED | Worker config exposes the current public SPKI value; the actual Production APK/build-config key and signed artifact were not available for a byte/fingerprint comparison. | Extract the SPKI public key from the exact Production build configuration/artifact and compare it byte-for-byte with the active Worker key version; do not expose private keys. |
+| Android and Worker tracked Production V1 public-key source parity | PASS | Android PRODUCTION_PUBLIC_KEY_V1_SPKI_BASE64 and Worker LICENSE_PUBLIC_KEY_SPKI_BASE64 are byte-identical; SHA-256 fingerprint 1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f is also pinned in Worker crypto.ts. Android V2 key entry remains empty. | Verify final signed APK is built from this source; complete v1→v2 rotation only in isolated staging. |
 | Daily encrypted Production D1 backup and staging restore drill | BLOCKED | The main-only daily R2 backup workflow is defined, but it is not merged/executed from main; no Production backup or restore-to-staging evidence exists. | After controlled merge and approval, prove daily encrypted backup, object-lock retention and restore into a clean staging D1; confirm all 12 tables/row counts/foreign keys. |
 
 ## 6. Environment isolation
@@ -97,11 +97,23 @@ No physical-device execution is claimed. Required coverage is Android 10–14, w
 
 ## 7. Anti-clock disclosure
 
-The Android source contains an encrypted high-water record, same-boot `elapsedRealtime` comparison, boot-count tracking and cumulative reboot rollback debt. Instrumentation-test source covers a two-hour reboot rollback, repeated small rollback, high-water conflict and 15-minute persistence cadence.
+The Android source contains an encrypted high-water record, same-boot `elapsedRealtime` comparison, boot-count tracking and cumulative reboot rollback debt. Instrumentation-test source covers a two-hour reboot rollback, repeated small rollback, high-water conflict and 15-minute persistence cadence. The merged Android manifest declares `android.permission.INTERNET` for the dedicated HTTPS licensing client: `GET /api/config` reads public configuration/server time; only the explicit one-time owner recovery call `POST /api/license/clock-recovery/redeem` sends the recovery token, email and device HWID. Those calls do not include POS transactions, products, stock, sales reports, analytics or backups.
 
 The latest Android CI #1171 did **not** execute that instrumentation suite on five physical phones. Offline protection across reboots is not absolute: the device has no trusted external time source while offline, and a clear-data/reinstall or loss of the Android Keystore state requires a first trusted online check before writes. A high-water mark ahead of server time is not silently lowered; owner recovery requires an online one-time token. Do not advertise anti-clock protection as perfect.
 
-## 8. Package and public-copy alignment
+## 8. Static code checks and licensing network boundary
+
+| Check | Result | Evidence | Remaining limit |
+|---|---|---|---|
+| `Build.SERIAL` | No match found in Android `main` repository search. | Search run against current main commit `186d6d8`. | Keep the static check in future release CI. |
+| Android Internet permission | Present, limited to the licensing HTTPS client. | `LicenseClockApi.kt` only calls `GET /api/config` and explicit owner `POST /api/license/clock-recovery/redeem`; approved host/HTTPS enforced, redirects rejected. | Production network traces still require staging and device runs. |
+| POS data transmission | No POS payload in the licensing API requests. | Config GET sends no identifiers; recovery POST sends token/email/HWID only. | Physical network capture and staging logs remain required. |
+| Ed25519 Production V1 key | Source parity PASS. | Android and Worker SPKI values match; shared SHA-256 fingerprint `1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f`. | Android V2 public-key slot is empty; no staged rotation evidence. |
+| Debug signing | Debug APK generation is disabled in Android Gradle configuration; only approved QA Preview/Production Signed workflows are intended. | `app/build.gradle.kts` release/signing guards. | Signed Production artifact and keystore custody still BLOCKED. |
+| API route count | 25 method/path route inventory asserted. | Worker `index.test.mjs` route inventory test. | No deployed staging endpoint enumeration. |
+| Version and private assets | `version.json`, manifest, test vectors and internal PDF are forbidden from static output. | Child 05 build validator. | Final Production Pages path remains unverified. |
+
+## 9. Package and public-copy alignment
 
 - Uploaded `MANIFEST.json` byte counts and SHA-256 values match the supplied Child 07 prompt, approved pricing HTML, internal PDF, README and test vectors.
 - `harga-section-pelanggan.html` is the approved customer-only section. Child 05 /harga copy has been aligned to its text; durations remain configuration-driven.
@@ -109,6 +121,6 @@ The latest Android CI #1171 did **not** execute that instrumentation suite on fi
 - `test-vectors.json` is TEST-only. Its private seeds/signatures are fixtures, not Production signing material, and the fixture is excluded from static output.
 - `/version.json` must remain a Worker alias, never a static Pages file.
 
-## 9. Final decision
+## 10. Final decision
 
-**BLOCKED — NO GO LIVE.** Child 07's report/validator are complete, but the release criteria are not. Re-evaluate only after the seven required Production prerequisites, five-phone execution, isolated staging deployment, all 34 applicable scenarios, and final source/key parity checks have recorded evidence. A successful CI build alone does not authorize merging or Production release.
+**BLOCKED — NO GO LIVE.** Child 07's report/validator are complete, but the release criteria are not. Re-evaluate only after the seven remaining blocked Production prerequisites, five-phone execution, isolated staging deployment, all 34 applicable scenarios, and final source/key parity checks have recorded evidence. A successful CI build alone does not authorize merging or Production release.
