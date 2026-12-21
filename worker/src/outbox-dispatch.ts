@@ -25,7 +25,7 @@ export async function dispatchPendingOutbox(
   const rows = await env.DB.prepare(
     "SELECT id,idempotency_key,event_type,trial_verification_id,template_variables_json,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,status,safe_error_code,attempt_count " +
     "FROM email_outbox WHERE status IN ('PENDING','FAILED') " +
-    "AND event_type IN ('TRIAL_VERIFICATION','TRIAL_WELCOME','PAID_LICENSE','LICENSE_RESEND') " +
+    "AND event_type IN ('TRIAL_VERIFICATION','TRIAL_WELCOME','PAID_LICENSE','LICENSE_RESEND','PAYMENT_RECEIPT','LICENSE_REMINDER') " +
     "AND (event_type<>'TRIAL_VERIFICATION' OR EXISTS (" +
     "SELECT 1 FROM verification_tokens v WHERE email_outbox.idempotency_key LIKE 'TRIAL_VERIFICATION:' || v.id || ':%' " +
     "AND v.status='PENDING' AND v.token_expires_at>? AND v.expires_at>?)) " +
@@ -42,6 +42,13 @@ export async function dispatchPendingOutbox(
           "UPDATE verification_tokens SET delivery_state=? WHERE id=?"
         ).bind(result, pendingId).run();
       }
+    }
+    if (row.event_type === "LICENSE_REMINDER" && result !== "BUSY") {
+      const reminderStatus = result === "SENT" ? "SENT" : result;
+      await env.DB.prepare(
+        "UPDATE reminders_log SET status=?,delivered_at=CASE WHEN ?='SENT' THEN ? ELSE delivered_at END " +
+        "WHERE outbox_idempotency_key=?"
+      ).bind(reminderStatus,reminderStatus,new Date().toISOString(),row.idempotency_key).run();
     }
   }
 }
