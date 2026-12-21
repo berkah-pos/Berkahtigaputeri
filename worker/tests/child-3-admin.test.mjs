@@ -156,7 +156,7 @@ function seedLicense(DB,{id,customerId,hwid,planTerm="MONTHLY",exp="2027-01-01",
   DB.sqlite.prepare(
     "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status," +
     "entitlement_type,created_at,hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot,trial_days_snapshot) " +
-    "VALUES(?,?,NULL,'{}','payload.signature','COMPLETE','[\\\"COMPLETE\\\"]',?,?,'ACTIVE',?, ?,?,?,1,'{}',?,?)"
+    "VALUES(?,?,NULL,'{}','payload.signature','COMPLETE','[\"COMPLETE\"]',?,?,'ACTIVE',?, ?,?,?,1,'{}',?,?)"
   ).run(id,customerId,issued,exp,planTerm==="TRIAL"?"TRIAL":"PAID",new Date().toISOString(),
     hwid,planTerm,planTerm==="TRIAL"?7:30,planTerm==="TRIAL"?7:null);
 }
@@ -301,7 +301,7 @@ test("sensitive config changes require TOTP, validate ranges, record old/new aud
     assert.equal(delivered,1);
     assert.equal(DB.sqlite.prepare("SELECT alert_status FROM audit_log WHERE id=?").get(result.audit_id).alert_status,"SENT");
     const active=DB.sqlite.prepare("SELECT price_monthly,trial_days,reminder_paid_days FROM licence_config WHERE id=1").get();
-    assert.deepEqual(active,{price_monthly:123456,trial_days:9,reminder_paid_days:"[5,2,0]"});
+    assert.deepEqual({...active},{price_monthly:123456,trial_days:9,reminder_paid_days:"[5,2,0]"});
   }finally{DB.close();}
 });
 
@@ -451,7 +451,7 @@ test("daily cron failure is audited, alerts the owner and appears as failed in m
       request("/api/admin/monitoring","GET",undefined,"203.0.113.44",{"Cookie":session.cookie}),
       env,"/api/admin/monitoring","GET"
     );
-    assert.equal(monitoring.status,200);
+    assert.equal(monitoring.status,200,await monitoring.clone().text());
     const data=(await monitoring.json()).data;
     assert.equal(data.cron.status,"FAILED");
     assert.equal(data.cron.last_failure_at!==null,true);
