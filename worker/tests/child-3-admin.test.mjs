@@ -162,6 +162,70 @@ function seedLicense(DB,{id,customerId,hwid,planTerm="MONTHLY",exp="2027-01-01",
 }
 
 
+
+test("admin license resend queues one durable email, audits action and dispatches owner alert",async()=>{
+  const DB=new D1();
+  try{
+    const {env,secret,password}=await enrollFirstAdmin(DB);
+    env.EMAIL_OUTBOX_ENCRYPTION_KEY=Buffer.alloc(32,7).toString("base64");
+    env.OWNER_ALERT_EMAIL="owner@example.com";
+    env.RESEND_API_KEY="re_test_key";
+    env.RESEND_FROM_ADDRESS="BERKAH POS <admin@example.com>";
+    const hwid="7".repeat(64);
+    seedCustomer(DB,"resend-customer","resend-target@example.com",hwid);
+    seedLicense(DB,{id:"license-resend",customerId:"resend-customer",hwid});
+    const session=await loginAdmin(env,secret,password);
+    const response=await handleAdminRoute(
+      request("/api/admin/resend","POST",{license_id:"license-resend"},"203.0.113.44",{
+        "Cookie":session.cookie,"X-CSRF-Token":session.csrf
+      }),
+      env,"/api/admin/resend","POST"
+    );
+    assert.equal(response.status,200,await response.clone().text());
+    assert.equal((await response.json()).data.queued,true);
+    const outbox=DB.sqlite.prepare(
+      "SELECT event_type,idempotency_key,recipient_email,status,sensitive_payload_ciphertext FROM email_outbox"
+    ).get();
+    assert.equal(outbox.event_type,"LICENSE_RESEND");
+    assert.match(outbox.idempotency_key,/^ADMIN_LICENSE_RESEND:license-resend:/);
+    assert.equal(outbox.recipient_email,"resend-target@example.com");
+    assert.equal(outbox.status,"PENDING");
+    assert.ok(outbox.sensitive_payload_ciphertext);
+    const audit=DB.sqlite.prepare(
+      "SELECT action,alert_status,old_value_json,new_value_json,alert_payload_json FROM audit_log WHERE action='ADMIN_RESEND'"
+    ).get();
+    assert.ok(audit);
+    assert.equal(audit.alert_status,"PENDING");
+    assert.equal(JSON.parse(audit.new_value_json).queued,true);
+    assert.equal(JSON.parse(audit.alert_payload_json).to,"owner@example.com");
+    assert.equal(JSON.stringify(audit).includes("resend-target@example.com"),false);
+    let sent=0;
+    await dispatchPendingAdminAlerts(env,10,async(url,init)=>{
+      sent++;
+      assert.equal(String(url),"https://api.resend.com/emails");
+      const body=JSON.parse(init.body);
+      assert.deepEqual(body.to,["owner@example.com"]);
+      assert.match(body.subject,/ADMIN_RESEND/);
+      return new Response(JSON.stringify({id:"admin-resend-alert"}),{status:200});
+    });
+    assert.equal(sent,1);
+    assert.equal(DB.sqlite.prepare(
+      "SELECT alert_status FROM audit_log WHERE action='ADMIN_RESEND'"
+    ).get().alert_status,"SENT");
+    // Same-day repeated request cannot create a second resend outbox item.
+    const again=await handleAdminRoute(
+      request("/api/admin/resend","POST",{license_id:"license-resend"},"203.0.113.44",{
+        "Cookie":session.cookie,"X-CSRF-Token":session.csrf
+      }),
+      env,"/api/admin/resend","POST"
+    );
+    assert.equal(again.status,200);
+    assert.equal(DB.sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM email_outbox WHERE event_type='LICENSE_RESEND'"
+    ).get().count,1);
+  }finally{DB.close();}
+});
+
 test("first-admin enrolment is closed after one successful enrolment",async()=>{
   const DB=new D1();
   try{
