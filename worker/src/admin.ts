@@ -698,7 +698,7 @@ async function readMonitoring(env: AdminEnvironment, now: string): Promise<Respo
     env.DB.prepare(
       "SELECT action,created_at FROM audit_log WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10"
     ).all<Record<string, unknown>>(),
-    env.DB.prepare("SELECT status,created_at FROM audit_log WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1")
+    env.DB.prepare("SELECT action,created_at,new_value_json FROM audit_log WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1")
       .first<Record<string, unknown>>(),
     loadLicenseConfig(env, Date.parse(now), true)
   ]);
