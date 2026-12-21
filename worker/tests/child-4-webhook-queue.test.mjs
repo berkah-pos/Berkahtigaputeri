@@ -311,6 +311,31 @@ test("capture followed by settlement updates final settlement metadata without i
   } finally { DB.close(); }
 });
 
+test("paid status without authoritative provider timestamps retries and never issues a license", async () => {
+  const DB = new SqliteD1();
+  try {
+    const env = envFor(DB);
+    seedOrder(DB);
+    const event = notification({
+      transaction_time: undefined,
+      settlement_time: undefined
+    });
+    const queued = await acceptMidtransWebhook(env,event,Date.parse(NOW));
+    await dispatchForTest(env,10,statusFetcher({ ...event }),Date.parse(NOW) + 5000);
+
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses WHERE order_id=?")
+      .get(event.order_id).count,0);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id=?")
+      .get(event.order_id).count,0);
+    assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?")
+      .get(event.order_id).payment_state,"PENDING");
+    assert.equal(DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?")
+      .get(queued.event_key).processing_status,"RETRY");
+  } finally {
+    DB.close();
+  }
+});
+
 test("settlement close to Jakarta midnight uses UTC settlement date for license issuance", async () => {
   const DB = new SqliteD1();
   try {
