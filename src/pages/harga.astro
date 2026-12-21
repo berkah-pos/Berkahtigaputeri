@@ -7,7 +7,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <h1>Pilih masa aktif yang sesuai kebutuhan usaha.</h1>
     <p class="lead">Durasi trial, harga dan masa aktif ditampilkan dari konfigurasi layanan. Pembayaran dilakukan di awal; perpanjangan hanya atas keputusan Anda.</p>
     <div class="actions"><a class="button button--primary" href="/beli/?term=TRIAL">Mulai Trial</a><a class="button button--secondary" href="/beli/?term=MONTHLY">Beli Lisensi</a></div>
-    <p id="price-source-note" class="small muted" role="status" aria-live="polite">Memuat konfigurasi harga…</p>
+    <p id="price-source-note" class="small muted" role="status" aria-live="polite">Konfigurasi server belum diverifikasi; angka default adalah perkiraan.</p>
   </div></section>
   <section class="section" aria-labelledby="plans-title"><div class="container">
     <div class="section-heading"><span class="eyebrow">Pilihan masa aktif</span><h2 id="plans-title">Pilih masa aktif lisensi.</h2><p>Harga final dihitung server dari konfigurasi aktif saat pesanan dibuat. Pesanan yang sudah dibuat menyimpan snapshot harga dan durasinya.</p></div>
@@ -16,7 +16,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <article class="plan-card"><span class="plan-kicker">Pembayaran prepaid</span><h3>Bulanan</h3><p class="plan-price" id="price-monthly">Rp99.900</p><p class="plan-duration"><strong id="monthly-days">30</strong> hari</p><p>Harga dan durasi dikunci saat pesanan dibuat.</p><a class="button button--secondary" href="/beli/?term=MONTHLY">Pilih Bulanan</a></article>
       <article class="plan-card plan-card--featured"><span class="plan-kicker">Pembayaran prepaid</span><h3>Tahunan</h3><p class="plan-price" id="price-annual">Rp999.000</p><p class="plan-duration"><strong id="annual-days">365</strong> hari</p><p id="annual-savings" class="annual-savings" hidden></p><p>Harga dan durasi dikunci saat pesanan dibuat.</p><a class="button button--primary" href="/beli/?term=ANNUAL">Pilih Tahunan</a></article>
     </div>
-    <p id="price-fallback-note" class="config-disclaimer" hidden>Konfigurasi server belum dapat dimuat. Angka yang tampil adalah perkiraan dari nilai default, bukan penawaran final. Harga final tetap dihitung server saat checkout.</p>
+    <p id="price-fallback-note" class="config-disclaimer">Konfigurasi server belum dapat dimuat. Angka yang tampil adalah perkiraan dari nilai default, bukan penawaran final. Harga final tetap dihitung server saat checkout.</p>
   </div></section>
   <section class="section section--white" id="download-aplikasi" aria-labelledby="download-title"><div class="container download-layout">
     <div><span class="eyebrow">Aplikasi Android</span><h2 id="download-title">Unduh BERKAH POS Production Signed APK.</h2><p class="muted">Tautan unduh hanya ditampilkan setelah manifest Production valid. QA Preview tidak ditampilkan sebagai unduhan pelanggan.</p><p id="download-status" class="small" role="status" aria-live="polite">Memeriksa manifest versi…</p><a id="download-apk" class="button button--primary" href="#" hidden rel="noopener">Unduh APK Production Signed</a><div id="download-metadata" class="download-metadata" hidden><span id="download-version"></span><span id="download-sha"></span><p id="download-notes"></p></div></div>
@@ -33,7 +33,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   </section></div></section>
   <section class="section"><div class="container cta-band"><div><h2>Sudah siap melanjutkan?</h2><p>Isi email dan HWID pada halaman pembelian. Anda dapat membuka halaman terlebih dahulu dan menambahkan HWID setelah memasang aplikasi.</p></div><a class="button button--primary" href="/beli/">Buka Halaman Beli</a></div></section>
   <script>
-    import {calculateAnnualSavings,formatRupiah,resolvePublicLicenseConfig,validateProductionVersionManifest} from "../scripts/sales-pages.js";
+    import {calculateAnnualSavings,formatRupiah,resolvePublicLicenseConfig,validateProductionVersionManifest,validateVersionEndpointParity} from "../scripts/sales-pages.js";
     const $ = (s) => document.querySelector(s);
     async function loadPricing(){
       let resolved;
@@ -54,7 +54,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         const [a,b]=await Promise.all([fetch("/version.json",{cache:"no-store"}),fetch("/api/version",{cache:"no-store"})]);
         if(!a.ok||!b.ok)throw new Error("VERSION_UNAVAILABLE");
         const [rawA,rawB]=await Promise.all([a.text(),b.text()]);
-        if(rawA!==rawB)throw new Error("VERSION_MANIFEST_MISMATCH");
+        if(!validateVersionEndpointParity(a,b,rawA,rawB))throw new Error("VERSION_MANIFEST_MISMATCH");
         const manifest=JSON.parse(rawA);
         if(!validateProductionVersionManifest(manifest))throw new Error("VERSION_INVALID");
         const link=$("#download-apk");link.href=manifest.apkUrl;link.textContent="Unduh APK Production Signed · "+manifest.versionName;link.hidden=false;
