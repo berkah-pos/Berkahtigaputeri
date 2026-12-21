@@ -262,6 +262,12 @@ test("same Idempotency-Key reuses one order and changed payload is rejected", as
     }, key, Date.parse(TEST_TIME) + 1000, snapFetcher);
 
     assert.equal(first.body.order_id, retry.body.order_id);
+    const persistedHash = DB.sqlite.prepare("SELECT order_payload_hash FROM orders WHERE id=?")
+      .get(first.body.order_id).order_payload_hash;
+    const expectedPayloadHash = createHash("sha256")
+      .update(JSON.stringify({ email: "buyer+shop@example.com", hwid: HWID, term: "MONTHLY" }))
+      .digest("hex");
+    assert.equal(persistedHash, expectedPayloadHash);
     assert.equal(first.body.price_snapshot, 99900);
     assert.equal(retry.body.price_snapshot, 99900);
     assert.equal(snapCalls, 1);
