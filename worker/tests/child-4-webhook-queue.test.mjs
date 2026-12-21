@@ -23,7 +23,7 @@ class SqliteD1 {
       "0001_initial.sql",
       "0002_email_outbox_delivery_metadata.sql",
       "0003_midtrans_checkout.sql",
-      "0004_child3_config_admin.sql"
+      "0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"
     ]) {
       this.sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
     }
@@ -372,7 +372,7 @@ test("invalid signature is rejected before any webhook row is written", async ()
     event.signature_key = "0".repeat(128);
     await assert.rejects(
       acceptMidtransWebhook(env, event, Date.parse(NOW)),
-      /MIDTRANS_SIGNATURE_INVALID/
+      /INVALID_SIGNATURE_MIDTRANS/
     );
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM webhook_events").get().count, 0);
   } finally { DB.close(); }
