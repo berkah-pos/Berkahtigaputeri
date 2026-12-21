@@ -108,13 +108,13 @@ test("daily reminders use configured dates, encrypt outbox payload and deduplica
       EMAIL_OUTBOX_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64")
     };
     const first = await enqueueDueLicenseReminders(env, Date.parse(NOW));
-    assert.deepEqual(first, { scanned: 5, enqueued: 2 });
+    assert.deepEqual(first, { scanned: 5, enqueued: 3 });
 
     const reminders = DB.sqlite.prepare(
       "SELECT license_id,reminder_type,reminder_date_utc,status,outbox_idempotency_key " +
       "FROM reminders_log ORDER BY license_id"
     ).all();
-    assert.deepEqual(reminders.map(row => row.license_id), ["license-paid", "license-trial"]);
+    assert.deepEqual(reminders.map(row => row.license_id), ["license-converted-paid", "license-paid", "license-trial"]);
     assert.ok(reminders.every(row => row.reminder_date_utc === TODAY && row.status === "PENDING"));
 
     const outbox = DB.sqlite.prepare(
@@ -128,8 +128,8 @@ test("daily reminders use configured dates, encrypt outbox payload and deduplica
 
     const second = await enqueueDueLicenseReminders(env, Date.parse(NOW) + 60_000);
     assert.deepEqual(second, { scanned: 5, enqueued: 0 });
-    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM reminders_log").get().count, 2);
-    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE event_type='LICENSE_REMINDER'").get().count, 2);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM reminders_log").get().count, 3);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE event_type='LICENSE_REMINDER'").get().count, 3);
   } finally {
     DB.close();
   }
