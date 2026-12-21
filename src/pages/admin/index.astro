@@ -323,7 +323,7 @@
           "Antrean: " + (email.pending_count ?? 0) + " · Gagal/unknown: " + (email.failed_count ?? 0) +
           (email.last_failure ? " · Gagal terakhir: " + safeDate(email.last_failure.occurred_at) : ""));
         const bounce = email.last_bounce || {};
-        renderStatusCard("#bounce-state","#bounce-detail",bounce.status || (bounce.occurred_at ? "REPORTED" : "NOT_RECORDED"),
+        renderStatusCard("#bounce-state","#bounce-detail",bounce.status || (bounce.occurred_at ? "FAILED" : "NOT_RECORDED"),
           bounce.occurred_at ? safeDate(bounce.occurred_at) + " · " + (bounce.error_code || "") :
           "Tidak ada event bounce yang tercatat dari provider.");
         const backup = data.backup || {};
