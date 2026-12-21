@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#102d24">
+  <title>Admin BERKAH POS</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#17251e;background:#f4f6f2;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}a{color:#176543}button,input,select,textarea{font:inherit}
+    .top{background:#102d24;color:#fff;padding:18px 20px}.top-inner,.wrap{width:min(1120px,100% - 32px);margin:auto}
+    .top-inner{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-weight:850;letter-spacing:.04em}.top small{color:#d1e3d8}
+    main{padding:28px 0 56px}.wrap>h1{margin:0 0 8px;font-size:clamp(1.6rem,4vw,2.1rem)}.lead{margin:0 0 24px;color:#56675d}
+    .panel{background:#fff;border:1px solid #dce5de;border-radius:16px;padding:22px;margin:0 0 18px;box-shadow:0 8px 24px #173e2810}
+    .panel h2{margin:0 0 12px;font-size:1.2rem}.panel p{color:#596b60;line-height:1.5}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .field{display:grid;gap:6px;margin:12px 0}.field label{font-size:.88rem;font-weight:750}.field input,.field textarea,.field select{width:100%;min-height:44px;border:1px solid #bac9bf;border-radius:9px;padding:10px 12px;background:#fff;color:#17251e}
+    .field textarea{min-height:70px;resize:vertical}.field input:focus-visible,.field textarea:focus-visible,.field select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #d3952e;outline-offset:2px}
+    .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.btn{border:0;border-radius:9px;padding:11px 15px;background:#176543;color:#fff;font-weight:750;cursor:pointer}.btn.secondary{background:#e8efe9;color:#1a4531}.btn.danger{background:#9e3434}.btn:disabled{opacity:.5;cursor:not-allowed}
+    .notice{padding:11px 13px;border-radius:9px;background:#fff6df;border:1px solid #ead49a;color:#644c14;font-size:.88rem}.message{min-height:1.4em;margin:10px 0 0;color:#526358;font-size:.9rem}.message.error{color:#9e3030}.hidden{display:none!important}
+    .qrbox{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.qr{background:#fff;border:1px solid #dce5de;border-radius:10px;padding:10px;min-width:190px;min-height:190px;display:grid;place-items:center}.qr svg{width:180px;height:180px}.secret{font-family:ui-monospace,monospace;overflow-wrap:anywhere;color:#17251e}
+    .recovery{white-space:pre-wrap;background:#f7f8f5;border:1px dashed #9bb0a0;border-radius:10px;padding:14px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+    .status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.status-card{border:1px solid #e0e8e2;border-radius:11px;padding:13px;background:#fbfcfa}.status-card strong{display:block;margin-bottom:6px}.state{font-size:.78rem;font-weight:850}.state.ok{color:#197043}.state.failed,.state.degraded{color:#a12c2c}.state.unknown{color:#8a6418}
+    .table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:640px;font-size:.86rem}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5ebe6;vertical-align:top}th{background:#f5f8f5;color:#42564a}
+    .small{font-size:.82rem;color:#66766c}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tag{display:inline-block;border:1px solid #d4e0d6;border-radius:99px;padding:3px 8px;font-size:.75rem;color:#486354}
+    footer{padding:20px;text-align:center;color:#748278;font-size:.78rem}
+    @media(max-width:720px){.grid,.status-grid{grid-template-columns:1fr}.panel{padding:17px}.top-inner{align-items:flex-start;flex-direction:column}.qrbox{align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="top-inner"><span class="brand">BERKAH POS · OWNER ADMIN</span><small>Panel privat · sesi server 8 jam</small></div></header>
+  <main><div class="wrap">
+    <h1>Administrasi lisensi</h1>
+    <p class="lead">Kelola konfigurasi, lisensi, pengingat, audit, dan pemantauan layanan. Sesi admin memerlukan password, TOTP, dan token CSRF untuk setiap perubahan.</p>
+
+    <section class="panel" id="enroll-panel">
+      <h2>Enrolment admin pertama</h2>
+      <p>Hanya dapat dilakukan sekali, saat belum ada admin aktif. Gunakan setup token dari secret Worker. Simpan recovery codes di tempat aman secara offline.</p>
+      <form id="enroll-start-form">
+        <div class="field"><label for="setup-token">Setup token</label><input id="setup-token" type="password" autocomplete="off" required></div>
+        <button class="btn" type="submit">Mulai enrolment</button>
+      </form>
+      <div id="enroll-details" class="hidden">
+        <div class="notice">Pindai QR ini dengan aplikasi authenticator. QR dibuat lokal di browser; URI TOTP tidak dikirim ke layanan pihak ketiga.</div>
+        <div class="qrbox">
+          <div class="qr" id="totp-qr" role="img" aria-label="QR enrolment TOTP"></div>
+          <div><p class="small">Kunci manual (simpan di tempat aman):</p><p class="secret" id="totp-manual-secret"></p><p class="small" id="enroll-expiry"></p></div>
+        </div>
+        <form id="enroll-confirm-form">
+          <div class="grid">
+            <div class="field"><label for="enroll-password">Password baru (minimal 16 karakter)</label><input id="enroll-password" type="password" minlength="16" autocomplete="new-password" required></div>
+            <div class="field"><label for="enroll-totp">Kode TOTP 6 digit</label><input id="enroll-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+          </div>
+          <button class="btn" type="submit">Konfirmasi dan aktifkan admin</button>
+        </form>
+      </div>
+      <div id="recovery-codes-panel" class="hidden">
+        <div class="notice">Recovery codes hanya ditampilkan pada tahap ini. Simpan offline sekarang; halaman tidak menyimpannya.</div>
+        <pre id="recovery-codes" class="recovery"></pre>
+        <button class="btn secondary" id="copy-recovery-codes" type="button">Salin recovery codes</button>
+      </div>
+      <p class="message" id="enroll-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" id="login-panel">
+      <h2>Login admin</h2>
+      <form id="login-form">
+        <div class="grid">
+          <div class="field"><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" required></div>
+          <div class="field"><label for="login-totp">Kode TOTP 6 digit</label><input id="login-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+        </div>
+        <button class="btn" type="submit">Masuk</button>
+      </form>
+      <p class="message" id="login-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="panel section-head"><div><h2>Ringkasan operasional</h2><p class="small">Waktu server ditampilkan dalam WIB untuk kemudahan pemantauan; penyimpanan tetap UTC.</p></div><div class="actions"><button class="btn secondary" id="refresh-all" type="button">Refresh</button><button class="btn danger" id="logout" type="button">Logout</button></div></div>
+
+      <section class="panel" aria-labelledby="monitor-heading">
+        <div class="section-head"><h2 id="monitor-heading">Monitoring</h2><span class="tag" id="monitor-checked">Belum diperbarui</span></div>
+        <div class="status-grid">
+          <article class="status-card"><strong>Cron harian · 08:00 WIB</strong><span id="cron-state" class="state unknown">UNKNOWN</span><p id="cron-detail" class="small">Belum ada data.</p></article>
+          <article class="status-card"><strong>Webhook Midtrans</strong><span id="webhook-state" class="state unknown">UNKNOWN</span><p id="webhook-detail" class="small">Belum ada data.</p></article>
+          <article class="status-card"><strong>Email outbox</strong><span id="email-state" class="state unknown">UNKNOWN</span><p id="email-detail" class="small">Belum ada data.</p></article>
+          <article class="status-card"><strong>Email bounce</strong><span id="bounce-state" class="state unknown">NOT_RECORDED</span><p id="bounce-detail" class="small">Belum ada laporan bounce.</p></article>
+          <article class="status-card"><strong>Backup harian</strong><span id="backup-state" class="state unknown">NOT_RECORDED</span><p id="backup-detail" class="small">Belum ada catatan backup.</p></article>
+          <article class="status-card"><strong>Worker health</strong><span id="health-state" class="state unknown">UNKNOWN</span><p id="health-detail" class="small">Belum ada data.</p></article>
+        </div>
+        <p class="small" id="monitor-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="config-heading">
+        <h2 id="config-heading">Config lisensi</h2>
+        <p class="notice">Perubahan berlaku untuk permintaan/pesanan berikutnya. Snapshot harga, durasi, dan masa berlaku pada order atau lisensi lama tidak berubah.</p>
+        <form id="config-form">
+          <div class="grid">
+            <div class="field"><label for="cfg-trial_days">trial_days</label><input id="cfg-trial_days" type="number" step="1"></div>
+            <div class="field"><label for="cfg-monthly_days">monthly_days</label><input id="cfg-monthly_days" type="number" step="1"></div>
+            <div class="field"><label for="cfg-annual_days">annual_days</label><input id="cfg-annual_days" type="number" step="1"></div>
+            <div class="field"><label for="cfg-grace_days">grace_days</label><input id="cfg-grace_days" type="number" step="1"></div>
+            <div class="field"><label for="cfg-price_monthly">price_monthly (Rupiah)</label><input id="cfg-price_monthly" type="number" step="1"></div>
+            <div class="field"><label for="cfg-price_annual">price_annual (Rupiah)</label><input id="cfg-price_annual" type="number" step="1"></div>
+            <div class="field"><label for="cfg-hwid_reset_cooldown_days">hwid_reset_cooldown_days</label><input id="cfg-hwid_reset_cooldown_days" type="number" step="1"></div>
+            <div class="field"><label for="cfg-verification_expiry_minutes">verification_expiry_minutes</label><input id="cfg-verification_expiry_minutes" type="number" step="1"></div>
+            <div class="field"><label for="cfg-reminder_paid_days">reminder_paid_days (contoh: 7,3,1,0)</label><input id="cfg-reminder_paid_days" type="text" inputmode="numeric"></div>
+            <div class="field"><label for="cfg-reminder_trial_days">reminder_trial_days (contoh: 3,1,0)</label><input id="cfg-reminder_trial_days" type="text" inputmode="numeric"></div>
+            <div class="field"><label for="cfg-trial_enabled">trial_enabled</label><select id="cfg-trial_enabled"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></div>
+          </div>
+          <div class="field"><label for="config-totp">TOTP ulang (wajib untuk harga/trial)</label><input id="config-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></div>
+          <div class="form-actions"><button class="btn" type="submit">Simpan perubahan</button><span id="config-meta" class="small"></span></div>
+        </form>
+        <p class="message" id="config-message" role="status" aria-live="polite"></p>
+        <div id="config-audit-result" class="small"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="license-heading">
+        <div class="section-head"><h2 id="license-heading">Lisensi pelanggan</h2><button class="btn secondary" id="refresh-licenses" type="button">Muat ulang</button></div>
+        <p class="small">Email dan HWID ditampilkan dalam bentuk mask. Kolom utama tanggal adalah Aktif sampai (exp − 1 hari).</p>
+        <div class="table-wrap"><table><thead><tr><th>Email</th><th>HWID</th><th>Plan</th><th>Aktif sampai</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="license-rows"><tr><td colspan="6">Belum dimuat.</td></tr></tbody></table></div>
+        <p class="message" id="license-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="reset-heading">
+        <h2 id="reset-heading">Reset HWID</h2>
+        <p class="small">Reset memerlukan alasan, TOTP ulang, audit, alert owner, dan mengikuti cooldown live. Reset tidak mengubah tanggal aktif, plan, atau modules. HWID yang pernah memakai trial tidak dapat dijadikan target reset.</p>
+        <form id="hwid-reset-form">
+          <div class="grid">
+            <div class="field"><label for="reset-license-id">License ID</label><input id="reset-license-id" required readonly></div>
+            <div class="field"><label for="reset-new-hwid">HWID baru (64 hex)</label><input id="reset-new-hwid" minlength="64" maxlength="64" pattern="[0-9a-fA-F]{64}" autocomplete="off" required></div>
+            <div class="field"><label for="reset-reason">Alasan reset</label><textarea id="reset-reason" minlength="8" maxlength="500" required></textarea></div>
+            <div class="field"><label for="reset-totp">TOTP ulang</label><input id="reset-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+          </div>
+          <button class="btn" type="submit">Reset HWID</button>
+        </form>
+        <p class="message" id="reset-message" role="status" aria-live="polite"></p>
+        <pre id="reset-license-token" class="recovery hidden"></pre>
+      </section>
+
+      <section class="panel" aria-labelledby="recovery-heading">
+        <h2 id="recovery-heading">Token pemulihan jam perangkat</h2>
+        <p class="small">Token terikat pada email dan HWID, berlaku 24 jam, sekali pakai. Database hanya menyimpan hash token; token mentah hanya ditampilkan pada respons penerbitan ini.</p>
+        <form id="clock-recovery-form">
+          <div class="grid">
+            <div class="field"><label for="recovery-email">Email pelanggan</label><input id="recovery-email" type="email" required></div>
+            <div class="field"><label for="recovery-hwid">HWID (64 hex)</label><input id="recovery-hwid" minlength="64" maxlength="64" pattern="[0-9a-fA-F]{64}" required></div>
+            <div class="field"><label for="recovery-reason">Alasan</label><textarea id="recovery-reason" minlength="8" maxlength="500" required></textarea></div>
+            <div class="field"><label for="recovery-totp">TOTP ulang</label><input id="recovery-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+          </div>
+          <button class="btn" type="submit">Terbitkan token sekali pakai</button>
+        </form>
+        <p class="message" id="recovery-message" role="status" aria-live="polite"></p>
+        <div id="recovery-token-result" class="hidden"><pre id="recovery-token" class="recovery"></pre><button class="btn secondary" id="copy-recovery-token" type="button">Salin token</button></div>
+      </section>
+
+      <section class="panel" aria-labelledby="audit-heading">
+        <div class="section-head"><h2 id="audit-heading">Audit terbaru</h2><button class="btn secondary" id="refresh-audit" type="button">Muat ulang</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Waktu (UTC)</th><th>Aksi</th><th>Target</th><th>Alert</th></tr></thead><tbody id="audit-rows"><tr><td colspan="4">Belum dimuat.</td></tr></tbody></table></div>
+      </section>
+    </section>
+  </div></main>
+  <footer>Panel privat BERKAH POS. Jangan bagikan setup token, secret TOTP, recovery codes, atau token pemulihan.</footer>
+  <script is:inline src="/vendor/qrcode-generator.js"></script>
+  <script is:inline>
+    (() => {
+      const $ = (selector) => document.querySelector(selector);
+      const csrfStorageKey = "berkah-pos-admin-csrf";
+      let csrfToken = "";
+      let pendingSetupToken = "";
+      let pendingEnrollmentId = "";
+      let currentConfig = null;
+      let lastRecoveryToken = "";
+      const setMessage = (selector, message, isError = false) => {
+        const node = $(selector);
+        node.textContent = message || "";
+        node.classList.toggle("error", Boolean(isError));
+      };
+      const setState = (selector, value) => {
+        const node = $(selector);
+        node.textContent = value || "UNKNOWN";
+        node.className = "state " + (["OK","SENT"].includes(value) ? "ok" :
+          ["FAILED","DEGRADED","MISSED"].includes(value) ? "failed" :
+          ["UNKNOWN","NOT_RECORDED","PENDING"].includes(value) ? "unknown" : "unknown");
+      };
+      const safeDate = (value) => {
+        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) return "—";
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return "—";
+        return new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "medium", timeStyle: value.includes("T") ? "short" : undefined,
+          timeZone: value.includes("T") ? "Asia/Jakarta" : "UTC"
+        }).format(date);
+      };
+      async function callApi(path, method = "GET", body = null, auth = true) {
+        const headers = { "Accept": "application/json" };
+        if (body !== null) headers["Content-Type"] = "application/json";
+        if (auth && (method === "POST" || method === "PUT")) {
+          if (!csrfToken) throw new Error("Sesi admin belum memiliki token CSRF. Login kembali.");
+          headers["X-CSRF-Token"] = csrfToken;
+        }
+        const response = await fetch(path, {
+          method, headers, credentials: "same-origin", cache: "no-store",
+          ...(body === null ? {} : { body: JSON.stringify(body) })
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || payload?.ok !== true) {
+          throw new Error(payload?.error?.message || "Permintaan admin gagal.");
+        }
+        return payload.data;
+      }
+      function showDashboard() {
+        $("#login-panel").classList.add("hidden");
+        $("#enroll-panel").classList.add("hidden");
+        $("#dashboard").classList.remove("hidden");
+      }
+      function showLogin() {
+        $("#dashboard").classList.add("hidden");
+        $("#login-panel").classList.remove("hidden");
+        $("#enroll-panel").classList.remove("hidden");
+      }
+      function drawTotpQr(uri) {
+        const mount = $("#totp-qr");
+        mount.replaceChildren();
+        const parsed = new URL(uri);
+        const secret = parsed.searchParams.get("secret") || "";
+        $("#totp-manual-secret").textContent = secret;
+        if (typeof window.qrcode !== "function") {
+          mount.textContent = "QR lokal tidak tersedia. Masukkan kunci manual ke authenticator.";
+          return;
+        }
+        const qr = window.qrcode(0, "M");
+        qr.addData(uri, "Byte");
+        qr.make();
+        mount.innerHTML = qr.createSvgTag(4, 8, "QR TOTP BERKAH POS");
+      }
+      function fieldValue(key, value) {
+        const node = $("#cfg-" + key);
+        if (!node) return;
+        if (key === "trial_enabled") node.value = value ? "true" : "false";
+        else if (Array.isArray(value)) node.value = value.join(",");
+        else node.value = String(value);
+      }
+      function getConfigValue(key) {
+        const node = $("#cfg-" + key);
+        if (key === "trial_enabled") return node.value === "true";
+        if (key === "reminder_paid_days" || key === "reminder_trial_days") {
+          const raw = node.value.trim();
+          if (!raw) return [];
+          if (!/^\d+(?:\s*,\s*\d+)*$/.test(raw)) throw new Error(key + ": gunakan daftar angka dipisahkan koma.");
+          const values = raw.split(",").map(value => Number(value.trim()));
+          if (values.some(value => !Number.isSafeInteger(value) || value < 0 || value > 400) ||
+              new Set(values).size !== values.length) throw new Error(key + ": hari harus unik dan berada pada rentang 0–400.");
+          return values.sort((a,b) => b-a);
+        }
+        const value = Number(node.value);
+        if (!Number.isSafeInteger(value)) throw new Error(key + ": masukkan bilangan bulat.");
+        const range = currentConfig?.ranges?.[key];
+        if (range && (value < range.min || value > range.max)) {
+          throw new Error(key + ": rentang yang diizinkan " + range.min + "–" + range.max + ".");
+        }
+        return value;
+      }
+      async function loadConfig() {
+        const data = await callApi("/api/admin/config");
+        currentConfig = data;
+        const active = data.active || {};
+        for (const key of [
+          "trial_days","monthly_days","annual_days","grace_days","reminder_paid_days",
+          "reminder_trial_days","price_monthly","price_annual","hwid_reset_cooldown_days",
+          "verification_expiry_minutes","trial_enabled"
+        ]) fieldValue(key, active[key]);
+        const defaults = data.defaults || {};
+        const changedAt = active.updated_at ? safeDate(active.updated_at) : "belum tercatat";
+        $("#config-meta").textContent = "Terakhir diperbarui: " + changedAt +
+          " · Default trial " + defaults.trial_days + " hari · Cooldown reset default " +
+          defaults.hwid_reset_cooldown_days + " hari.";
+      }
+      function renderStatusCard(stateSelector, detailSelector, status, detail) {
+        setState(stateSelector, status);
+        $(detailSelector).textContent = detail || "Tidak ada catatan.";
+      }
+      async function loadMonitoring() {
+        const data = await callApi("/api/admin/monitoring");
+        const cron = data.cron || {};
+        renderStatusCard("#cron-state","#cron-detail",cron.status,
+          "Terakhir sukses: " + safeDate(cron.last_success_at) +
+          " · Terakhir gagal: " + safeDate(cron.last_failure_at) +
+          (cron.missed_24h ? " · Tidak ada sukses dalam 24 jam terakhir." : ""));
+        const webhook = data.webhook || {};
+        renderStatusCard("#webhook-state","#webhook-detail",webhook.status,
+          "Sukses terakhir: " + safeDate(webhook.last_success_at) +
+          " · Kegagalan terakhir: " + safeDate(webhook.last_failure_at));
+        const email = data.email || {};
+        renderStatusCard("#email-state","#email-detail",email.status,
+          "Antrean: " + (email.pending_count ?? 0) + " · Gagal/unknown: " + (email.failed_count ?? 0) +
+          (email.last_failure ? " · Gagal terakhir: " + safeDate(email.last_failure.occurred_at) : ""));
+        const bounce = email.last_bounce || {};
+        renderStatusCard("#bounce-state","#bounce-detail",bounce.status || (bounce.occurred_at ? "REPORTED" : "NOT_RECORDED"),
+          bounce.occurred_at ? safeDate(bounce.occurred_at) + " · " + (bounce.error_code || "") :
+          "Tidak ada event bounce yang tercatat dari provider.");
+        const backup = data.backup || {};
+        renderStatusCard("#backup-state","#backup-detail",backup.status,
+          backup.last_event ? backup.last_event.action + " · " + safeDate(backup.last_event.occurred_at) :
+          "Belum ada event backup pada audit log.");
+        const health = data.health || {};
+        renderStatusCard("#health-state","#health-detail",health.status,
+          "Database: " + (health.database || "UNKNOWN") + " · Config: " +
+          (health.configuration || "UNKNOWN") + " · " + safeDate(health.checked_at));
+        $("#monitor-checked").textContent = "Diperiksa " + safeDate(data.worker?.server_time_utc);
+      }
+      function appendCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value === null || value === undefined ? "—" : String(value);
+        row.append(cell);
+        return cell;
+      }
+      async function loadLicenses() {
+        const data = await callApi("/api/admin/licenses?limit=50");
+        const rows = $("#license-rows");
+        rows.replaceChildren();
+        for (const license of data.licenses || []) {
+          const tr = document.createElement("tr");
+          appendCell(tr, license.email_masked);
+          appendCell(tr, license.hwid_masked);
+          appendCell(tr, license.plan);
+          appendCell(tr, license.active_through);
+          appendCell(tr, license.status);
+          const actions = document.createElement("td");
+          const resend = document.createElement("button");
+          resend.className = "btn secondary";
+          resend.type = "button";
+          resend.textContent = "Kirim ulang";
+          resend.addEventListener("click", async () => {
+            try {
+              await callApi("/api/admin/resend","POST",{license_id:license.id});
+              setMessage("#license-message","Email lisensi masuk antrean pengiriman.");
+              await loadAudit();
+            } catch (error) { setMessage("#license-message",error.message,true); }
+          });
+          const reset = document.createElement("button");
+          reset.className = "btn secondary";
+          reset.type = "button";
+          reset.textContent = "Pilih reset";
+          reset.style.marginLeft = "6px";
+          reset.addEventListener("click", () => {
+            $("#reset-license-id").value = license.id;
+            $("#reset-new-hwid").focus();
+            setMessage("#reset-message","Lisensi dipilih. Masukkan HWID baru, alasan, dan TOTP ulang.");
+          });
+          actions.append(resend, reset);
+          tr.append(actions);
+          rows.append(tr);
+        }
+        if (!(data.licenses || []).length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 6; cell.textContent = "Belum ada lisensi.";
+          row.append(cell); rows.append(row);
+        }
+      }
+      async function loadAudit() {
+        const data = await callApi("/api/admin/audit?limit=20");
+        const rows = $("#audit-rows");
+        rows.replaceChildren();
+        for (const entry of data.entries || []) {
+          const tr = document.createElement("tr");
+          appendCell(tr,entry.created_at);
+          appendCell(tr,entry.action);
+          appendCell(tr,(entry.target_type || "") + (entry.target_id ? " · " + entry.target_id : ""));
+          appendCell(tr,entry.alert_status || "NOT_REQUIRED");
+          rows.append(tr);
+        }
+        if (!(data.entries || []).length) {
+          const row=document.createElement("tr"),cell=document.createElement("td");
+          cell.colSpan=4;cell.textContent="Belum ada catatan audit.";row.append(cell);rows.append(row);
+        }
+      }
+      async function refreshDashboard() {
+        setMessage("#monitor-message","Memuat status layanan…");
+        try {
+          await Promise.all([loadConfig(),loadMonitoring(),loadLicenses(),loadAudit()]);
+          setMessage("#monitor-message","Data monitoring, config, lisensi, dan audit berhasil diperbarui.");
+        } catch (error) {
+          setMessage("#monitor-message",error.message,true);
+          if (/Sesi admin|tidak valid|berakhir/i.test(error.message)) expireSession();
+        }
+      }
+      function expireSession() {
+        csrfToken = "";
+        try { sessionStorage.removeItem(csrfStorageKey); } catch {}
+        showLogin();
+      }
+
+      $("#enroll-start-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        pendingSetupToken = $("#setup-token").value;
+        setMessage("#enroll-message","Meminta sesi enrolment…");
+        try {
+          const data = await callApi("/api/admin/enroll/start","POST",{setup_token:pendingSetupToken},false);
+          pendingEnrollmentId = data.enrollment_id;
+          drawTotpQr(data.otpauth_uri);
+          $("#enroll-expiry").textContent = "Berlaku sampai " + safeDate(data.expires_at) + ".";
+          $("#enroll-details").classList.remove("hidden");
+          $("#setup-token").value = "";
+          setMessage("#enroll-message","QR siap. Konfigurasikan authenticator, lalu masukkan password kuat dan TOTP terbaru.");
+        } catch (error) { setMessage("#enroll-message",error.message,true); }
+      });
+      $("#enroll-confirm-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const data = await callApi("/api/admin/enroll/confirm","POST",{
+            setup_token:pendingSetupToken,
+            enrollment_id:pendingEnrollmentId,
+            password:$("#enroll-password").value,
+            totp:$("#enroll-totp").value
+          },false);
+          const codes = Array.isArray(data.recovery_codes) ? data.recovery_codes : [];
+          $("#recovery-codes").textContent = codes.join("\n");
+          $("#recovery-codes-panel").classList.remove("hidden");
+          $("#enroll-details").classList.add("hidden");
+          $("#enroll-start-form").classList.add("hidden");
+          pendingSetupToken = "";
+          pendingEnrollmentId = "";
+          $("#enroll-password").value = "";
+          $("#enroll-totp").value = "";
+          setMessage("#enroll-message","Admin aktif. Simpan recovery codes offline sekarang; codes tidak disimpan oleh halaman.");
+        } catch (error) { setMessage("#enroll-message",error.message,true); }
+      });
+      $("#copy-recovery-codes").addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText($("#recovery-codes").textContent); setMessage("#enroll-message","Recovery codes disalin. Pastikan juga disimpan offline."); }
+        catch { setMessage("#enroll-message","Clipboard tidak tersedia. Salin recovery codes secara manual.",true); }
+      });
+      $("#login-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setMessage("#login-message","Memeriksa kredensial…");
+        try {
+          const data = await callApi("/api/admin/login","POST",{
+            password:$("#login-password").value,totp:$("#login-totp").value
+          },false);
+          csrfToken = data.csrf_token;
+          try { sessionStorage.setItem(csrfStorageKey,csrfToken); } catch {}
+          $("#login-password").value = "";
+          $("#login-totp").value = "";
+          showDashboard();
+          await refreshDashboard();
+        } catch (error) { setMessage("#login-message",error.message,true); }
+      });
+      $("#logout").addEventListener("click", async () => {
+        try {
+          await callApi("/api/admin/logout","POST",{});
+          expireSession();
+          setMessage("#login-message","Logout server-side berhasil.");
+        } catch (error) { setMessage("#monitor-message",error.message,true); }
+      });
+      $("#refresh-all").addEventListener("click",refreshDashboard);
+      $("#refresh-licenses").addEventListener("click",()=>loadLicenses().catch(error=>setMessage("#license-message",error.message,true)));
+      $("#refresh-audit").addEventListener("click",()=>loadAudit().catch(error=>setMessage("#config-audit-result",error.message,true)));
+
+      $("#config-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const changes = {};
+          const keys = [
+            "trial_days","monthly_days","annual_days","grace_days","reminder_paid_days",
+            "reminder_trial_days","price_monthly","price_annual","hwid_reset_cooldown_days",
+            "verification_expiry_minutes","trial_enabled"
+          ];
+          for (const key of keys) {
+            const next = getConfigValue(key);
+            const previous = currentConfig.active[key];
+            if (JSON.stringify(next) !== JSON.stringify(previous)) changes[key] = next;
+          }
+          if (!Object.keys(changes).length) {
+            setMessage("#config-message","Tidak ada perubahan konfigurasi.");
+            return;
+          }
+          const sensitive = ["price_monthly","price_annual","trial_days","trial_enabled"]
+            .filter(key => Object.prototype.hasOwnProperty.call(changes,key));
+          if (sensitive.length) {
+            const summary = sensitive.map(key => key + ": " + currentConfig.active[key] + " → " + changes[key]).join("\n");
+            if (!window.confirm("Konfirmasi perubahan sensitif berikut. Harga/durasi hanya berlaku untuk permintaan baru:\n\n" + summary)) return;
+          }
+          const totp = $("#config-totp").value;
+          if (sensitive.length && !/^\d{6}$/.test(totp)) {
+            setMessage("#config-message","TOTP enam digit wajib untuk perubahan harga atau trial.",true);
+            return;
+          }
+          setMessage("#config-message","Menyimpan konfigurasi dan audit…");
+          const result = await callApi("/api/admin/config","PUT",{changes,totp});
+          await loadConfig();
+          await loadAudit();
+          const audit = result.audit_id ? (await callApi("/api/admin/audit?limit=10")).entries.find(entry => entry.id === result.audit_id) : null;
+          const alertStatus = audit?.alert_status || result.alert_status || "PENDING";
+          $("#config-audit-result").textContent = "Audit: " + (result.audit_id || "tersimpan") +
+            " · Alert owner: " + alertStatus +
+            ". Status SENT berarti provider email telah mengonfirmasi pengiriman; PENDING/UNKNOWN belum boleh dianggap terkirim.";
+          $("#config-totp").value = "";
+          setMessage("#config-message","Config berhasil disimpan. Nilai aktif dan default diperbarui.");
+          await loadMonitoring();
+        } catch (error) { setMessage("#config-message",error.message,true); }
+      });
+
+      $("#hwid-reset-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const result = await callApi("/api/admin/hwid-reset","POST",{
+            license_id:$("#reset-license-id").value,
+            new_hwid:$("#reset-new-hwid").value.trim().toLowerCase(),
+            reason:$("#reset-reason").value,
+            totp:$("#reset-totp").value
+          });
+          $("#reset-license-token").textContent = result.license_token || "";
+          $("#reset-license-token").classList.remove("hidden");
+          setMessage("#reset-message","HWID berhasil direset. Token lisensi baru ditampilkan satu kali; tanggal aktif tidak berubah.");
+          $("#reset-new-hwid").value = "";
+          $("#reset-reason").value = "";
+          $("#reset-totp").value = "";
+          await Promise.all([loadLicenses(),loadAudit(),loadMonitoring()]);
+        } catch (error) { setMessage("#reset-message",error.message,true); }
+      });
+
+      $("#clock-recovery-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        $("#recovery-token-result").classList.add("hidden");
+        lastRecoveryToken = "";
+        try {
+          const result = await callApi("/api/admin/clock-recovery","POST",{
+            email:$("#recovery-email").value,
+            hwid:$("#recovery-hwid").value.trim().toLowerCase(),
+            reason:$("#recovery-reason").value,
+            totp:$("#recovery-totp").value
+          });
+          lastRecoveryToken = result.recovery_token;
+          $("#recovery-token").textContent = lastRecoveryToken;
+          $("#recovery-token-result").classList.remove("hidden");
+          setMessage("#recovery-message","Token sekali pakai diterbitkan. Berlaku sampai " + safeDate(result.expires_at) + "; hanya hash yang disimpan server.");
+          $("#recovery-reason").value = "";
+          $("#recovery-totp").value = "";
+          await loadAudit();
+        } catch (error) { setMessage("#recovery-message",error.message,true); }
+      });
+      $("#copy-recovery-token").addEventListener("click",async()=>{
+        if(!lastRecoveryToken)return;
+        try{await navigator.clipboard.writeText(lastRecoveryToken);setMessage("#recovery-message","Token disalin. Jangan bagikan kepada pihak lain.");}
+        catch{setMessage("#recovery-message","Clipboard tidak tersedia. Salin token secara manual.",true);}
+      });
+
+      try {
+        csrfToken = sessionStorage.getItem(csrfStorageKey) || "";
+      } catch { csrfToken = ""; }
+      if (csrfToken) {
+        showDashboard();
+        callApi("/api/admin/monitoring").then(refreshDashboard).catch(() => expireSession());
+      } else {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>
