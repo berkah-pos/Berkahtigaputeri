@@ -643,13 +643,21 @@ for (const relativePath of htmlFiles) {
 
 // Public website must not expose owner-only financial planning or prohibited business claims.
 const forbiddenPublicPhrases = [
-  /income\\s+pasif/i,
-  /target\\s+pendapatan/i,
-  /jumlah\\s+pelanggan\\s+owner/i,
-  /net\\s+owner/i,
-  /e-?faktur\\s+otomatis/i,
-  /\\bSaaS\\b/i
+  "income pasif",
+  "target pendapatan",
+  "jumlah pelanggan owner",
+  "net owner",
+  "e-faktur otomatis",
+  "saas"
 ];
+for (const [relativePath, html] of htmlByRoute) {
+  const lowerHtml = html.toLowerCase();
+  for (const phrase of forbiddenPublicPhrases) {
+    if (lowerHtml.includes(phrase)) {
+      failures.push(relativePath + ": materi internal/klaim terlarang ditemukan: " + phrase);
+    }
+  }
+}
 for (const [relativePath, html] of htmlByRoute) {
   for (const pattern of forbiddenPublicPhrases) {
     if (pattern.test(html)) failures.push(relativePath + ": materi internal/klaim terlarang ditemukan: " + pattern);
