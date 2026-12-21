@@ -320,7 +320,7 @@ const requiredContent = [
     "seluruh data POS lokal yang aktif",
     "Baca Kebijakan Privasi lengkap di website",
     "Baca Syarat dan Ketentuan",
-    "source tidak menunjukkan alur otomatis untuk mengunggah data POS atau hasil analisis ke server Berkah Tiga Puteri",
+    "tidak ada alur otomatis untuk mengunggah data POS lokal atau backup ke server Berkah Tiga Puteri",
     "konten dapat diteruskan ke aplikasi atau layanan eksternal yang Anda pilih",
     "Fitur POS inti tidak memerlukan akun atau backend POS",
     "Syarat dan Ketentuan",
