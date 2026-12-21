@@ -142,7 +142,7 @@ export async function acceptMidtransWebhook(
   const keySource = await verifyMidtransNotificationSignatureWithKeys(
     notification, credentials.signatureSecretKey, credentials.previousSignatureSecretKey
   );
-  if (!keySource) throw new Error("MIDTRANS_SIGNATURE_INVALID");
+  if (!keySource) throw new Error("INVALID_SIGNATURE_MIDTRANS");
 
   const event = normalizedEvent(notification);
   if (
