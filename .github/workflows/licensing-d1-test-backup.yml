@@ -154,14 +154,14 @@ jobs:
             throw new Error("Could not read TEST D1 orders table definition.");
           }
           const tableSql = tableRows[0].sql;
-          if (!/order_payload_hash\\s+TEXT/i.test(tableSql) ||
-              !/length\\s*\\(\\s*order_payload_hash\\s*\\)\\s*=\\s*64/i.test(tableSql) ||
-              !/order_payload_hash\\s+NOT\\s+GLOB\\s+'\\*\\[\\^0-9a-f\\]\\*'/i.test(tableSql) ||
-              !/refund_at\\s+TEXT/i.test(tableSql)) {
+          if (!/order_payload_hash\s+TEXT/i.test(tableSql) ||
+              !/length\s*\(\s*order_payload_hash\s*\)\s*=\s*64/i.test(tableSql) ||
+              !/order_payload_hash\s+NOT\s+GLOB\s+'\*\[\^0-9a-f\]\*'/i.test(tableSql) ||
+              !/refund_at\s+TEXT/i.test(tableSql)) {
             throw new Error("TEST D1 orders migration 0005 definitions/check constraint do not match.");
           }
           const indexes = rows(process.argv[4], "refund index");
-          if (indexes.length !== 1 || !/WHERE\\s+refund_at\\s+IS\\s+NOT\\s+NULL/i.test(indexes[0].sql ?? "")) {
+          if (indexes.length !== 1 || !/WHERE\s+refund_at\s+IS\s+NOT\s+NULL/i.test(indexes[0].sql ?? "")) {
             throw new Error("TEST D1 migration 0005 partial refund index is missing or incorrect.");
           }
           console.log("TEST D1 migration 0005 schema verified: both orders columns, SHA-256 CHECK, and partial refund index.");
