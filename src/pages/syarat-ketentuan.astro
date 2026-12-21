@@ -4,15 +4,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <BaseLayout title="Syarat dan Ketentuan BERKAH POS" description="Syarat dan Ketentuan penggunaan website Berkah Tiga Puteri dan aplikasi BERKAH POS.">
 <section class="page-hero"><div class="container page-heading"><span class="eyebrow">Ketentuan penggunaan</span><h1>Syarat dan Ketentuan.</h1><p class="lead">Ketentuan penggunaan website resmi dan aplikasi BERKAH POS.</p></div></section>
 <section class="section"><div class="container content-grid"><article class="prose">
-<p><strong>Pengelola:</strong> Berkah Tiga Puteri<br><strong>Versi:</strong> 1.6<br><strong>Tanggal berlaku:</strong> 15 Desember 2026</p>
+<p><strong>Pengelola:</strong> Berkah Tiga Puteri<br><strong>Versi:</strong> 1.7<br><strong>Tanggal berlaku:</strong> 21 Desember 2026</p>
 <p>Harap membaca ketentuan ini sebelum mengakses website atau menggunakan BERKAH POS. Dengan mengakses website atau menggunakan aplikasi, Anda menyatakan telah membaca dan memahami ketentuan yang berlaku untuk layanan yang sedang digunakan. Apabila Anda tidak menyetujui ketentuan ini, hentikan penggunaan layanan terkait.</p>
 
 <h2>1. Pengelola dan ruang lingkup</h2>
-<p>Website <strong>berkahtigaputeri.co.id</strong> dan aplikasi Android <strong>BERKAH POS</strong> dikelola oleh <strong>Berkah Tiga Puteri</strong> (selanjutnya disebut “Pengelola”). Ketentuan ini berlaku untuk website informasi dan versi aplikasi BERKAH POS yang saat ini menyediakan fungsi Point of Sale lokal, termasuk pengelolaan produk dan stok, pencatatan transaksi, pembayaran, struk, serta analisis penjualan yang dihitung pada perangkat.</p>
-<p>Ketentuan ini tidak membentuk perjanjian langganan atau pembelian layanan. Website saat ini tidak menyediakan pendaftaran akun, pembayaran online, atau transaksi pembelian. Versi aplikasi yang dijelaskan di sini tidak menyediakan akun pengguna, sinkronisasi server, backend POS, ataupun layanan SaaS multi-tenant. Apabila layanan online atau komersial diluncurkan kemudian, ketentuan khusus akan disediakan sebelum layanan tersebut digunakan.</p>
+
+<p>Ketentuan ini berlaku untuk penggunaan aplikasi POS lokal, halaman penjualan dan aktivasi, pembelian lisensi prepaid, serta layanan lisensi yang terkait. Aplikasi tidak menyediakan akun POS umum, sinkronisasi transaksi antarperangkat, atau backend yang menyimpan data POS. Layanan lisensi terpisah menggunakan HTTPS untuk konfigurasi dan waktu server tepercaya serta pemulihan jam satu kali; permintaan tersebut tidak mengirim transaksi, katalog, stok, laporan, analitik, atau file backup POS.</p>
 
 <h2>2. Akses website dan informasi produk</h2>
-<p>Konten website disediakan untuk memberikan informasi tentang Pengelola dan BERKAH POS. Pengelola berupaya menjaga agar informasi akurat dan diperbarui, tetapi fitur, kompatibilitas perangkat, ketersediaan, dokumentasi, dan jadwal rilis dapat berubah. Keterangan mengenai fitur pada website harus dibaca bersama versi aplikasi yang benar-benar tersedia bagi pengguna. Informasi website bukan penawaran untuk membeli layanan yang belum tersedia.</p>
+<p>Website memuat informasi produk, kebijakan, serta halaman penjualan dan aktivasi lisensi. Halaman <code>/harga</code> menampilkan harga dan durasi dari konfigurasi layanan yang berlaku. Halaman <code>/beli</code> menerima email, HWID perangkat, dan pilihan masa aktif untuk permintaan trial atau pesanan lisensi prepaid. Harga dan durasi pesanan ditetapkan oleh server dan disimpan sebagai snapshot saat order dibuat. Perubahan konfigurasi setelahnya tidak mengubah pesanan yang sudah tercatat. Pembayaran diproses oleh penyedia pembayaran yang ditampilkan saat checkout; redirect dari penyedia bukan bukti pembayaran telah diterima.</p><p>Trial diberikan satu kali untuk setiap HWID yang memenuhi syarat dan baru aktif setelah email diverifikasi serta konfirmasi eksplisit berhasil. Lisensi berbayar menggunakan sistem prepaid; tidak ada penagihan atau perpanjangan otomatis. Perpanjangan dilakukan atas keputusan pelanggan melalui pesanan baru. Harga dan durasi mengikuti konfigurasi saat order dibuat. Pengajuan refund terbatas dan harus disampaikan melalui kanal resmi; pengembalian dana tidak dijalankan otomatis oleh aplikasi POS.</p>
 
 <h2>3. Tanggung jawab pengguna aplikasi</h2>
 <p>Pengguna bertanggung jawab memastikan kebenaran dan kelengkapan data yang dimasukkan, termasuk nama produk, SKU, harga, stok, pajak, diskon, jumlah barang, nominal pembayaran, profil toko, dan rincian transaksi. Pengguna wajib memeriksa kembali transaksi sebelum menyelesaikan pembayaran dan menyimpan bukti transaksi sesuai kebutuhan usahanya.</p>
@@ -74,5 +74,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <li><strong>Website:</strong> <a class="text-link" href="https://berkahtigaputeri.co.id/">berkahtigaputeri.co.id</a></li>
 </ul>
 <p>Informasi alamat korespondensi tidak dipublikasikan pada halaman kontak resmi. Gunakan email atau nomor telepon di atas untuk korespondensi.</p>
-</article><aside class="side-note"><h3>Dokumen terkait</h3><p>Ketentuan ini perlu dibaca bersama <a class="text-link" href="/kebijakan-privasi/">Kebijakan Privasi</a> yang menjelaskan pengelolaan data pada website dan aplikasi.</p><p>Ketentuan khusus untuk layanan online atau komersial di masa mendatang akan disampaikan sebelum layanan tersebut diaktifkan.</p></aside></div></section>
+</article><aside class="side-note"><h3>Dokumen terkait</h3><p>Ketentuan ini perlu dibaca bersama <a class="text-link" href="/kebijakan-privasi/">Kebijakan Privasi</a> yang menjelaskan pengelolaan data pada website dan aplikasi.</p><p>Layanan lisensi dan pembelian prepaid dijelaskan pada ketentuan ini. Fitur baru yang memproses data POS pada server atau menyinkronkan data antarperangkat akan memerlukan pemberitahuan dan ketentuan terpisah sebelum diaktifkan.</p></aside></div></section>
+
+  <section class="section" aria-labelledby="purchase-terms">
+    <div class="container">
+      <h2 id="purchase-terms">Trial, pembelian, dan perpanjangan</h2>
+      <p>Trial dimulai setelah email diverifikasi dan konfirmasi eksplisit berhasil. Trial dibatasi satu kali untuk setiap HWID yang memenuhi syarat. Permintaan trial atau pembukaan tautan verifikasi saja tidak mengaktifkan lisensi.</p>
+      <p>Lisensi berbayar menggunakan pembayaran prepaid. Harga, durasi, dan nilai pesanan dihitung oleh server dari konfigurasi yang berlaku saat pesanan dibuat dan disimpan sebagai snapshot pesanan. Lisensi diterbitkan setelah pembayaran dikonfirmasi oleh layanan pembayaran. Tidak ada penagihan atau perpanjangan otomatis; pembelian perpanjangan dilakukan atas keputusan pelanggan.</p>
+      <p>Pengguna bertanggung jawab memasukkan email dan HWID perangkat yang benar. Status redirect dari penyedia pembayaran bukan bukti pembayaran; status pesanan yang ditampilkan oleh layanan BERKAH POS menjadi acuan.</p>
+    </div>
+  </section>
+
 </BaseLayout>

@@ -1,0 +1,74 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout title="Harga BERKAH POS — Trial, Bulanan, dan Tahunan" description="Harga resmi BERKAH POS, trial, lisensi bulanan dan tahunan. Prepaid tanpa penagihan otomatis." canonicalPath="/harga/">
+  <section class="page-hero"><div class="container page-heading">
+    <span class="eyebrow">Harga resmi BERKAH POS</span>
+    <h1>Pilih masa aktif yang sesuai kebutuhan usaha.</h1>
+    <p class="lead">Durasi trial, harga dan masa aktif ditampilkan dari konfigurasi layanan. Pembayaran dilakukan di awal; perpanjangan hanya atas keputusan Anda.</p>
+    <div class="actions"><a class="button button--primary" href="/beli/?term=TRIAL">Mulai Trial</a><a class="button button--secondary" href="/beli/?term=MONTHLY">Beli Lisensi</a></div>
+    <p id="price-source-note" class="small muted" role="status" aria-live="polite">Konfigurasi server belum diverifikasi; angka default adalah perkiraan.</p>
+  </div></section>
+  <section class="section" aria-labelledby="plans-title"><div class="container">
+    <div class="section-heading"><span class="eyebrow">Pilihan masa aktif</span><h2 id="plans-title">Pilih masa aktif lisensi.</h2><p>Harga final dihitung server dari konfigurasi aktif saat pesanan dibuat. Pesanan yang sudah dibuat menyimpan snapshot harga dan durasinya.</p></div>
+    <div class="plan-grid">
+      <article class="plan-card"><span class="plan-kicker">Coba terlebih dahulu</span><h3>Trial</h3><p class="plan-price">Gratis</p><p class="plan-duration"><strong id="trial-days">7</strong> hari</p><p>Trial dimulai setelah verifikasi email dan konfirmasi berhasil. Satu kali untuk setiap HWID.</p><a class="button button--secondary" href="/beli/?term=TRIAL">Mulai Trial</a></article>
+      <article class="plan-card"><span class="plan-kicker">Pembayaran prepaid</span><h3>Bulanan</h3><p class="plan-price" id="price-monthly">Rp99.900</p><p class="plan-duration"><strong id="monthly-days">30</strong> hari</p><p>Harga dan durasi dikunci saat pesanan dibuat.</p><a class="button button--secondary" href="/beli/?term=MONTHLY">Pilih Bulanan</a></article>
+      <article class="plan-card plan-card--featured"><span class="plan-kicker">Pembayaran prepaid</span><h3>Tahunan</h3><p class="plan-price" id="price-annual">Rp999.000</p><p class="plan-duration"><strong id="annual-days">365</strong> hari</p><p id="annual-savings" class="annual-savings" hidden></p><p>Harga dan durasi dikunci saat pesanan dibuat.</p><a class="button button--primary" href="/beli/?term=ANNUAL">Pilih Tahunan</a></article>
+    </div>
+    <p id="price-fallback-note" class="config-disclaimer">Konfigurasi server belum dapat dimuat. Angka yang tampil adalah perkiraan dari nilai default, bukan penawaran final. Harga final tetap dihitung server saat checkout.</p>
+  </div></section>
+  <section class="section section--white" id="download-aplikasi" aria-labelledby="download-title"><div class="container download-layout">
+    <div><span class="eyebrow">Aplikasi Android</span><h2 id="download-title">Unduh BERKAH POS Production Signed APK.</h2><p class="muted">Tautan unduh hanya ditampilkan setelah manifest Production valid. QA Preview tidak ditampilkan sebagai unduhan pelanggan.</p><p id="download-status" class="small" role="status" aria-live="polite">Memeriksa manifest versi…</p><a id="download-apk" class="button button--primary" href="#" hidden rel="noopener">Unduh APK Production Signed</a><div id="download-metadata" class="download-metadata" hidden><span id="download-version"></span><span id="download-sha"></span><p id="download-notes"></p></div></div>
+    <div class="qr-panel" id="apk-qr-panel" hidden><img id="apk-qr" width="220" height="220" alt="Kode QR menuju APK Production Signed BERKAH POS" loading="lazy" referrerpolicy="no-referrer" /><strong>Pindai untuk mengunduh APK Production Signed</strong><span class="small muted">QR berisi URL APK yang sama dengan tombol unduh.</span></div>
+  </div></section>
+  <section class="section" aria-labelledby="install-title"><div class="container"><div class="section-heading"><span class="eyebrow">Mulai menggunakan aplikasi</span><h2 id="install-title">Tiga langkah pemasangan.</h2></div>
+    <div class="steps-grid"><article class="step-card"><span>01</span><h3>Unduh aplikasi</h3><p>Unduh Production Signed APK melalui tombol atau kode QR pada halaman ini.</p></article><article class="step-card"><span>02</span><h3>Pasang di Android</h3><p>Buka file APK yang diunduh dan ikuti konfirmasi pemasangan Android.</p></article><article class="step-card"><span>03</span><h3>Salin HWID</h3><p>Buka BERKAH POS → Lisensi &amp; Aktivasi, lalu gunakan tombol salin HWID pada kartu identitas perangkat.</p></article></div>
+  </div></section>
+  <section class="section section--white"><div class="container"><section class="approved-price-section" aria-labelledby="offline-title">
+    <h2 id="offline-title">Kenapa Berkah POS berjalan offline?</h2>
+    <p>Anda membeli masa aktif BERKAH POS. Aplikasi berjalan di HP Anda dan data transaksi tetap tersimpan di perangkat. Server digunakan untuk aktivasi lisensi dan proses pembelian terkait.</p>
+    <div class="approved-grid"><article><strong>Prepaid, tanpa penagihan otomatis</strong><p>Pembayaran dilakukan di awal sebelum lisensi diterbitkan. Tidak ada penagihan atau perpanjangan otomatis. Perpanjangan dilakukan atas keputusan Anda.</p></article><article><strong>Coba dulu setelah verifikasi email</strong><p>Trial dimulai setelah verifikasi email berhasil. Durasi trial mengikuti informasi yang ditampilkan dari konfigurasi layanan. Jika Anda membeli saat trial masih aktif, sisa masa aktif diperhitungkan.</p></article><article><strong>Data POS tetap di HP Anda</strong><p>Transaksi, stok, dan laporan tidak dikirim ke server. Saat masa aktif berakhir, laporan dan backup tetap dapat dibuka; fitur kasir dan fitur tulis terkunci sampai lisensi diperpanjang.</p></article><article><strong>Pengingat sebelum masa aktif berakhir</strong><p>Anda dapat menerima pengingat sebelum masa aktif berakhir. Tombol perpanjangan membantu mengisi email dan identitas perangkat.</p></article></div>
+    <div class="approved-cta"><strong>Mulai dengan trial, lanjutkan bila sesuai kebutuhan.</strong><a class="button button--primary" href="/beli">Mulai Trial</a><span>Trial satu kali per perangkat setelah verifikasi email. Tidak ada penagihan otomatis.</span></div>
+  </section></div></section>
+  <section class="section"><div class="container cta-band"><div><h2>Sudah siap melanjutkan?</h2><p>Isi email dan HWID pada halaman pembelian. Anda dapat membuka halaman terlebih dahulu dan menambahkan HWID setelah memasang aplikasi.</p></div><a class="button button--primary" href="/beli/">Buka Halaman Beli</a></div></section>
+  <script>
+    import {calculateAnnualSavings,formatRupiah,resolvePublicLicenseConfig,validateProductionVersionManifest,validateVersionEndpointParity} from "../scripts/sales-pages.js";
+    const $ = (s) => document.querySelector(s);
+    async function loadPricing(){
+      let resolved;
+      try{const response=await fetch("/api/config",{headers:{Accept:"application/json"},cache:"no-store"});resolved=resolvePublicLicenseConfig(await response.json());}
+      catch{resolved=resolvePublicLicenseConfig(null);}
+      const c=resolved.config;
+      $("#trial-days").textContent=String(c.trial_days);$("#monthly-days").textContent=String(c.monthly_days);$("#annual-days").textContent=String(c.annual_days);
+      $("#price-monthly").textContent=formatRupiah(c.price_monthly);$("#price-annual").textContent=formatRupiah(c.price_annual);
+      const savings=calculateAnnualSavings(c.price_monthly,c.price_annual);
+      $("#annual-savings").hidden=savings<=0;
+      if(savings>0)$("#annual-savings").textContent="Hemat "+formatRupiah(savings)+" dibanding 12 kali pembayaran bulanan.";
+      $("#price-fallback-note").hidden=!resolved.estimated;
+      $("#price-source-note").textContent=resolved.estimated?"Harga dan durasi ditampilkan sebagai perkiraan default.":"Harga dan durasi dimuat dari konfigurasi layanan.";
+    }
+    async function loadManifest(){
+      const status=$("#download-status");
+      try{
+        const [a,b]=await Promise.all([fetch("/version.json",{cache:"no-store"}),fetch("/api/version",{cache:"no-store"})]);
+        if(!a.ok||!b.ok)throw new Error("VERSION_UNAVAILABLE");
+        const [rawA,rawB]=await Promise.all([a.text(),b.text()]);
+        if(!validateVersionEndpointParity(a,b,rawA,rawB))throw new Error("VERSION_MANIFEST_MISMATCH");
+        const manifest=JSON.parse(rawA);
+        if(!validateProductionVersionManifest(manifest))throw new Error("VERSION_INVALID");
+        const link=$("#download-apk");link.href=manifest.apkUrl;link.textContent="Unduh APK Production Signed · "+manifest.versionName;link.hidden=false;
+        $("#download-version").textContent="Versi "+manifest.versionName+" (code "+manifest.versionCode+")";
+        $("#download-sha").textContent="SHA-256: "+manifest.sha256;$("#download-notes").textContent=manifest.releaseNotes;
+        $("#download-metadata").hidden=false;
+        $("#apk-qr").src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&format=svg&data="+encodeURIComponent(manifest.apkUrl);
+        $("#apk-qr-panel").hidden=false;status.textContent="Manifest Production Signed valid. Unduhan tersedia.";
+      }catch{status.textContent="Manifest atau APK Production Signed belum tersedia. Tombol unduh dan QR tidak ditampilkan.";}
+    }
+    void Promise.all([loadPricing(),loadManifest()]);
+  </script>
+  <style>
+    .plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.plan-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:27px;border:1px solid var(--line);border-radius:22px;background:#fff}.plan-card--featured{border-color:#8bb59c;background:linear-gradient(160deg,#f0f7ee,#fff)}.plan-kicker{color:var(--green);font-size:.72rem;font-weight:850;letter-spacing:.1em;text-transform:uppercase}.plan-card h3{margin:0;font-size:1.35rem}.plan-price{margin:0;font-size:clamp(1.55rem,3vw,2rem);font-weight:850;letter-spacing:-.04em}.plan-duration{margin:0;color:var(--muted)}.plan-card>p:not(.plan-price):not(.plan-duration){flex:1;margin:0;color:var(--muted);font-size:.9rem}.annual-savings{margin:0;padding:7px 10px;border-radius:10px;color:#155e3b;background:#e8f4e9;font-size:.76rem;font-weight:800}.config-disclaimer{margin-top:18px;padding:14px 16px;border:1px solid #e8d9b5;border-radius:13px;color:#66542e;background:#fff9e9;font-size:.85rem}.download-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;align-items:center;gap:36px}.download-layout h2{margin:12px 0;font-size:clamp(2rem,4vw,3rem);line-height:1.1;letter-spacing:-.04em}.download-metadata{display:grid;gap:6px;margin-top:16px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:.8rem;overflow-wrap:anywhere}.download-metadata p{margin:3px 0 0;color:var(--muted)}.qr-panel{display:grid;justify-items:center;gap:12px;padding:20px;border:1px solid var(--line);border-radius:20px;background:#fff;text-align:center}.qr-panel img{width:220px;height:220px;padding:7px;border:1px solid var(--line);border-radius:12px;background:#fff}.steps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.step-card{padding:24px;border:1px solid var(--line);border-radius:18px;background:#fff}.step-card>span{display:grid;width:36px;height:36px;place-items:center;border-radius:50%;color:#fff;background:var(--green);font-size:.8rem;font-weight:850}.step-card h3{margin:17px 0 8px;font-size:1.05rem}.step-card p{margin:0;color:var(--muted);font-size:.89rem}.approved-price-section{max-width:820px;margin:32px auto;padding:24px;border:1px solid #d9e2ec;border-radius:12px;background:#f7f9fc;color:#1a1a1a;line-height:1.55}.approved-price-section h2{margin:0 0 6px;color:#0f2a44;font-size:1.4rem}.approved-price-section>p{margin:0 0 16px;color:#5a6b7d;font-size:.9rem}.approved-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.approved-grid article{padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}.approved-grid article strong{display:block}.approved-grid article p{margin:5px 0 0;font-size:.86rem}.approved-cta{display:grid;justify-items:center;gap:10px;margin-top:18px;padding:17px;border-radius:10px;color:#fff;background:#0f2a44;text-align:center}.approved-cta span{font-size:.76rem;opacity:.9}
+    @media(max-width:800px){.plan-grid,.steps-grid,.approved-grid{grid-template-columns:1fr}.download-layout{grid-template-columns:1fr}.qr-panel{width:min(100%,280px);margin-inline:auto}}
+  </style>
+</BaseLayout>

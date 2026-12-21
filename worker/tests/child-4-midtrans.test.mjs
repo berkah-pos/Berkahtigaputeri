@@ -90,6 +90,7 @@ test("Snap request uses only server-derived amount and the sandbox endpoint", as
   assert.equal(body.transaction_details.gross_amount, 123456);
   assert.equal(body.item_details[0].price, 123456);
   assert.equal(body.customer_details.email, "owner@example.com");
+  assert.equal(body.callbacks.finish, "https://berkahtigaputeri.co.id/beli/");
   assert.equal(result.token, "snap_token_123456");
   assert.equal(result.clientKey, credentials.clientKey);
   assert.equal(result.environment, "sandbox");

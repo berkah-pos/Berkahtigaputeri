@@ -28,10 +28,10 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-**Snapshot Android main yang diverifikasi pada 16 Desember 2026:**
-- Commit: [`638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6`](https://github.com/berkah-pos/btp/commit/638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6).
-- Git tree: `11a86a471a7517ed78011198e38a19667420e322`.
-- Android CI #1101 selesai **success** pada commit dan tree yang sama: [workflow run #1101](https://github.com/berkah-pos/btp/actions/runs/49700398424). POS/Room Instrumentation #832 dan Android CI #1059 adalah bukti historis dari source tree terdahulu; keduanya bukan validasi untuk snapshot ini. Source main memakai Room schema v8 dengan migrasi 1→8.
+**Snapshot Android main yang diverifikasi pada 20 Desember 2026:**
+- Commit: [`186d6d85327beedf94aa74fd7c073e598ab2f00a`](https://github.com/berkah-pos/btp/commit/186d6d85327beedf94aa74fd7c073e598ab2f00a).
+- Git tree: `2f858e7a010b106dcc619a21cd2e974826ff5145`.
+- Android CI #1171 selesai **success** pada commit dan tree yang sama: [workflow run #1171](https://github.com/berkah-pos/btp/actions/runs/50610310525). Run ini menjalankan unit tests, lint, strict dependency verification, dan pemeriksaan unsigned release AAB. Job Signed release AAB dilewati; run ini tidak membuktikan Production signing, APK pelanggan, atau pengujian lima HP fisik. Source main memakai Room schema v8 dengan migrasi 1→8.
 
 Source Android pada snapshot tersebut mencakup:
 
@@ -53,7 +53,7 @@ Source Android pada snapshot tersebut mencakup:
 
 ## Metode dan batas klaim analitik
 
-Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android pada snapshot yang dirujuk tidak mendeklarasikan izin Android `INTERNET`; source yang diperiksa tidak menunjukkan upload otomatis POS/analitik ke backend Berkah Tiga Puteri. Tindakan berbagi atau ekspor yang dipilih pengguna dapat menyerahkan konten kepada aplikasi/layanan eksternal.
+Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android pada snapshot yang dirujuk mendeklarasikan izin Android `INTERNET` untuk akses HTTPS terbatas ke layanan lisensi: mengambil konfigurasi/waktu server dan menebus token pemulihan jam satu kali. Permintaan pemulihan tersebut dapat mengirim token, email dan HWID; permintaan ini tidak membawa data transaksi, katalog, stok, laporan, analitik, atau backup. Source yang diperiksa tidak menunjukkan upload otomatis data POS ke backend. Tindakan berbagi atau ekspor yang dipilih pengguna dapat menyerahkan konten kepada aplikasi/layanan eksternal.
 
 - **Omzet Sales Growth Candle** adalah `subtotalRupiah - discountRupiah`: setelah diskon dan sebelum pajak, hanya dari transaksi `PAID`. Metrik ini tidak mengurangi pembalikan penjualan dari retur. Karena itu, omzet Candle bukan penjualan bersih pada laporan laba-rugi dan bukan laba.
 - **Laporan laba-rugi** memperhitungkan pembalikan penjualan retur yang tercatat. HPP direvisi sesuai data HPP dan kuantitas retur yang benar-benar direstok; jangan menganggap semua barang retur otomatis masuk stok.
@@ -64,9 +64,9 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Validasi Android main yang dirujuk
 
-- **Android CI #1101** berhasil pada source tree `11a86a471a7517ed78011198e38a19667420e322`: [workflow Android CI #1101](https://github.com/berkah-pos/btp/actions/runs/49700398424). Workflow selesai sukses pada commit main yang dipin di atas.
+- **Android CI #1171** berhasil pada source tree `2f858e7a010b106dcc619a21cd2e974826ff5145`: [workflow Android CI #1171](https://github.com/berkah-pos/btp/actions/runs/50610310525). Workflow selesai sukses pada commit main yang dipin di atas, tetapi signed release job dilewati.
 - **POS/Room Instrumentation #832** dan **Android CI #1059** adalah bukti historis untuk tree sebelumnya; referensinya dipertahankan dalam riwayat proyek tetapi tidak dianggap sebagai acceptance evidence untuk tree saat ini.
-- Signed release AAB, signing produksi, publikasi aplikasi, dan uji pada perangkat fisik tidak dibuktikan oleh Android CI #1101.
+- Signed release AAB/APK, keamanan keystore Production, publikasi aplikasi, dan uji pada lima perangkat fisik tidak dibuktikan oleh Android CI #1171.
 - **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
 ## Branch dan alur kerja
@@ -98,7 +98,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, penyerahan konten melalui Sharesheet yang dimulai pengguna, retensi PDF sementara, serta backup baru terenkripsi dan kompatibilitas restore JSON legacy yang tetap plaintext.
 - Penerimaan website menggunakan Node built-in tests serta pemeriksaan hasil build statis. Tidak ada browser automation; pengujian ini tidak mengklaim validasi rendering visual atau sertifikasi aksesibilitas manual.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
-- Fitur online, akun, sinkronisasi, backend SaaS, atau layanan AI eksternal membutuhkan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
+- Fitur sinkronisasi POS, akun pelanggan umum, pemrosesan transaksi POS di server, atau layanan AI eksternal belum tersedia; perubahan yang mengirim data POS memerlukan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
 ## Keamanan repository publik
 

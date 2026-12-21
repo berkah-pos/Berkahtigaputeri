@@ -1,3 +1,4 @@
+import { existsSync as salesPageExistsSync } from "node:fs";
 import { access, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
@@ -12,12 +13,14 @@ const pages = [
   ["kontak/index.html", "admin@berkahtigaputeri.co.id"],
   ["kebijakan-privasi/index.html", "Kebijakan Privasi"],
   ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
+  ["harga/index.html", "Harga resmi BERKAH POS"],
+  ["beli/index.html", "Data pemilik dan perangkat"],
   ["404.html", "Halaman ini tidak tersedia"]
 ];
 
 const pageMetadata = new Map([
   ["index.html", {
-    title: "BERKAH POS — Simulasi Biaya dan AI Insight untuk Usaha | Berkah Tiga Puteri",
+    title: "BERKAH POS — POS Android Offline dan AI Insight | Berkah Tiga Puteri",
     canonical: "https://berkahtigaputeri.co.id/"
   }],
   ["panduan/index.html", {
@@ -52,12 +55,20 @@ const pageMetadata = new Map([
     title: "Syarat dan Ketentuan BERKAH POS | Berkah Tiga Puteri",
     canonical: "https://berkahtigaputeri.co.id/syarat-ketentuan/"
   }],
+  ["harga/index.html", {
+    title: "Harga BERKAH POS — Trial, Bulanan, dan Tahunan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/harga/"
+  }],
+  ["beli/index.html", {
+    title: "Beli atau Mulai Trial BERKAH POS | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/beli/"
+  }],
   ["404.html", {
     title: "Halaman Tidak Ditemukan | Berkah Tiga Puteri",
     canonical: "https://berkahtigaputeri.co.id/404/"
   }]
 ]);
-const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
+const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg", "_redirects"];
 const requiredContent = [
   ["index.html", [
     "Sales Growth Candle",
@@ -68,12 +79,41 @@ const requiredContent = [
     "AI Insight",
     "Level 1",
     "Level 2",
-    "Kalkulator biaya",
-    "Lisensi beli putus",
-    "Langganan SaaS per bulan",
+    "Lihat Harga",
+    "Mulai / Beli",
+    'href="/harga/"',
+    'href="/beli/"',
     "https://wa.me/6288298980621",
     "href=\"/panduan/\"",
-    "href=\"/#simulasi-biaya\""
+  ]],
+  ["harga/index.html", [
+    "Harga resmi BERKAH POS",
+    "Pilih masa aktif yang sesuai kebutuhan usaha.",
+    "Trial",
+    "Bulanan",
+    "Tahunan",
+    "Production Signed APK",
+    "Tiga langkah pemasangan",
+    "Prepaid, tanpa penagihan otomatis",
+    "Data POS tetap di HP Anda",
+    "Kenapa Berkah POS berjalan offline?",
+    "Server digunakan untuk aktivasi lisensi dan proses pembelian terkait.",
+    "Trial dimulai setelah verifikasi email berhasil.",
+    "Durasi trial mengikuti informasi yang ditampilkan dari konfigurasi layanan.",
+    "Pengingat sebelum masa aktif berakhir",
+    "Perpanjangan dilakukan atas keputusan Anda."
+  ]],
+  ["beli/index.html", [
+    "Mulai trial atau lanjutkan dengan lisensi prepaid.",
+    "Data pemilik dan perangkat",
+    "Email",
+    "HWID perangkat",
+    "64 karakter hexadecimal",
+    "Trial dimulai setelah email diverifikasi",
+    "Tidak ada penagihan atau perpanjangan otomatis",
+    "Syarat dan Ketentuan",
+    "Kebijakan Privasi",
+    "Periksa Status Lagi"
   ]],
   ["panduan/index.html", [
     "Menghubungkan printer thermal Bluetooth",
@@ -280,7 +320,7 @@ const requiredContent = [
     "seluruh data POS lokal yang aktif",
     "Baca Kebijakan Privasi lengkap di website",
     "Baca Syarat dan Ketentuan",
-    "source tidak menunjukkan alur otomatis untuk mengunggah data POS atau hasil analisis ke server Berkah Tiga Puteri",
+    
     "konten dapat diteruskan ke aplikasi atau layanan eksternal yang Anda pilih",
     "Fitur POS inti tidak memerlukan akun atau backend POS",
     "Syarat dan Ketentuan",
@@ -368,12 +408,12 @@ const requiredContent = [
     "tidak ada model printer yang disertifikasi"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.8",
-    "Terakhir diperbarui:</strong> 16 Desember 2026",
+    
+    
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "tidak menunjukkan alur otomatis untuk mengunggah data POS lokal",
+    
     "cache/reports",
     "sedikitnya 30 hari",
     "File JSON plaintext dari versi lama tetap dapat dipulihkan",
@@ -402,9 +442,9 @@ const requiredContent = [
     "tidak dapat dipulihkan",
     "JSON plaintext legacy v2–v10",
     "tidak termasuk payload JSON",
-    "Kalkulator biaya pada website berjalan di browser pengunjung",
+    
     "URL WhatsApp yang telah diisi sebelumnya",
-    "website tidak mengirim pesan secara otomatis",
+    
     "tidak memiliki implementasi enkripsi app-layer",
     "konten diserahkan kepada aplikasi tersebut",
     "Izin kamera Android digunakan ketika pengguna membuka pemindai barcode/QR",
@@ -412,11 +452,19 @@ const requiredContent = [
     "halaman tes ESC/POS",
     "Pencetakan otomatis struk penjualan belum tersedia",
     "tidak ada model printer yang disertifikasi",
-    "bukan klaim dukungan BLE atau USB"
+    "bukan klaim dukungan BLE atau USB",
+    "Versi:</strong> 1.9",
+    "Terakhir diperbarui:</strong> 21 Desember 2026",
+    "Aplikasi meminta izin Android",
+    "GET /api/config",
+    "POST /api/license/clock-recovery/redeem",
+    "tidak memuat katalog produk, stok, transaksi",
+    "Data untuk pembelian dan lisensi",
+    "tidak ada alur otomatis untuk mengunggah data POS lokal atau backup",
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.6",
-    "Tanggal berlaku:</strong> 15 Desember 2026",
+    "Versi:</strong> 1.7",
+    "Tanggal berlaku:</strong> 21 Desember 2026",
     "AES-256-GCM",
     "PBKDF2-HMAC-SHA256 600.000 iterasi",
     "pemilih dokumen Android",
@@ -448,7 +496,10 @@ const requiredContent = [
     "teks status provider asli",
     "File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi",
     "Kata sandi tidak disimpan",
-    "tidak termasuk file JSON"
+    "tidak termasuk file JSON",
+    "Trial diberikan satu kali untuk setiap HWID yang memenuhi syarat",
+    "tidak ada penagihan atau perpanjangan otomatis",
+    "Harga dan durasi mengikuti konfigurasi saat order dibuat",
   ]]
 ];
 const forbiddenContent = [
@@ -477,8 +528,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6",
-  tree: "11a86a471a7517ed78011198e38a19667420e322"
+  commit: "186d6d85327beedf94aa74fd7c073e598ab2f00a",
+  tree: "2f858e7a010b106dcc619a21cd2e974826ff5145"
 };
 
 const failures = [];
@@ -554,6 +605,38 @@ for (const [relativePath, marker] of forbiddenContent) {
 }
 
 for (const asset of requiredAssets) await assertFile(asset);
+try {
+  await access(path.join(root, "INTERNAL-Ringkasan-Logika-Income-Pasif-Berkah-POS.pdf"));
+  failures.push("PDF perencanaan internal tidak boleh dipublikasikan di dist.");
+} catch {}
+try {
+  await access(path.join(root, "version.json"));
+  failures.push("version.json tidak boleh menjadi file statis Pages; alias harus dilayani Worker.");
+} catch {}
+for (const privateFixture of ["INTERNAL-Ringkasan-Logika-Income-Pasif-Berkah-POS.pdf", "test-vectors.json", "MANIFEST.json"]) {
+  try {
+    await access(path.join(root, privateFixture));
+    failures.push(privateFixture + " tidak boleh dipublikasikan sebagai aset statis.");
+  } catch {}
+}
+
+
+try {
+  const redirects = await readFile(path.join(root, "_redirects"), "utf8");
+  const requiredRedirects = [
+    "/privacy /kebijakan-privasi/ 301",
+    "/privacy/ /kebijakan-privasi/ 301",
+    "/terms /syarat-ketentuan/ 301",
+    "/terms/ /syarat-ketentuan/ 301"
+  ];
+  for (const rule of requiredRedirects) {
+    if (!redirects.split(/\r?\n/).some(line => line.trim() === rule)) {
+      failures.push("_redirects: alias halaman pelanggan wajib tidak ditemukan: " + rule);
+    }
+  }
+} catch {
+  failures.push("_redirects: tidak dapat dibaca untuk validasi alias /privacy dan /terms.");
+}
 
 const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
 const htmlByRoute = new Map();
@@ -580,6 +663,23 @@ for (const relativePath of htmlFiles) {
   }
 }
 
+// Public website must not expose owner-only financial planning or prohibited business claims.
+const forbiddenPublicPhrases = [
+  "income pasif",
+  "target pendapatan",
+  "jumlah pelanggan owner",
+  "net owner",
+  "e-faktur otomatis",
+  "saas"
+];
+for (const [relativePath, html] of htmlByRoute) {
+  const lowerHtml = html.toLowerCase();
+  for (const phrase of forbiddenPublicPhrases) {
+    if (lowerHtml.includes(phrase)) {
+      failures.push(relativePath + ": materi internal/klaim terlarang ditemukan: " + phrase);
+    }
+  }
+}
 // Validate in-page and cross-route fragments, not just destination files.
 for (const [relativePath, html] of htmlByRoute) {
   const routeBase = pageMetadata.get(relativePath)?.canonical ?? "https://berkahtigaputeri.co.id/";
@@ -618,7 +718,9 @@ try {
     "https://berkahtigaputeri.co.id/dukungan/",
     "https://berkahtigaputeri.co.id/kontak/",
     "https://berkahtigaputeri.co.id/kebijakan-privasi/",
-    "https://berkahtigaputeri.co.id/syarat-ketentuan/"
+    "https://berkahtigaputeri.co.id/syarat-ketentuan/",
+    "https://berkahtigaputeri.co.id/harga/",
+    "https://berkahtigaputeri.co.id/beli/"
   ];
   const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   for (const url of expectedUrls) {
@@ -729,7 +831,7 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #1101",
+    "Android CI #1171",
     "POS/Room Instrumentation #832",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
@@ -767,8 +869,8 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49700398424")) {
-    failures.push("README.md: tautan Android CI #1101 pada source tree saat ini tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/50610310525")) {
+    failures.push("README.md: tautan Android CI #1171 pada source tree saat ini tidak ditemukan.");
   }
   if (!readme.includes("POS/Room Instrumentation #832")) {
     failures.push("README.md: bukti POS/Room historis tidak diberi konteks.");
@@ -783,42 +885,14 @@ if (!guideStyle.includes("prefers-reduced-motion:reduce")) failures.push("global
 
 const homepageSource = await readFile(path.resolve("src/pages/index.astro"), "utf8").catch(() => "");
 const homepageHtml = htmlByRoute.get("index.html") ?? "";
-const calculatorContractIds = [
-  "savings-form",
-  "buyout-price",
-  "buyout-maintenance",
-  "saas-monthly",
-  "saas-setup",
-  "savings-months",
-  "result-period",
-  "result-buyout",
-  "result-saas",
-  "result-verdict",
-  "result-break-even",
-  "savings-whatsapp"
-];
-for (const id of calculatorContractIds) {
-  if (!homepageSource.includes(`id="${id}"`) || !homepageHtml.includes(`id="${id}"`)) {
-    failures.push("Kalkulator homepage: kontrak elemen tidak ditemukan: " + id);
+for (const route of ["/harga/", "/beli/"]) {
+  if (!homepageSource.includes(`href="${route}"`) || !homepageHtml.includes(`href="${route}"`)) {
+    failures.push("Homepage: tautan menuju halaman pelanggan wajib tidak ditemukan: " + route);
   }
-}
-for (const marker of [
-  "calculateSavingsTotals",
-  "calculateBreakEvenLabel",
-  "buildWhatsAppPrefillUrl",
-  "savingsForm.addEventListener(\"input\"",
-  "savingsForm.addEventListener(\"change\""
-]) {
-  if (!homepageSource.includes(marker)) failures.push("Kalkulator homepage: perilaku yang diharapkan tidak ditemukan: " + marker);
-}
-if (!homepageSource.includes('id="savings-whatsapp"') ||
-    !homepageSource.includes('target="_blank"') ||
-    !homepageSource.includes('rel="noopener noreferrer"')) {
-  failures.push("Kalkulator homepage: WhatsApp harus tetap berupa tautan yang dipilih pengguna.");
 }
 if (/\b(?:fetch|XMLHttpRequest)\s*\(/.test(homepageSource) ||
     /\.submit\s*\(/.test(homepageSource)) {
-  failures.push("Kalkulator homepage: ditemukan pola pengiriman otomatis yang tidak diharapkan.");
+  failures.push("Homepage: ditemukan pola pengiriman otomatis yang tidak diharapkan.");
 }
 
 // Static CSS checks are a proxy only; no browser rendering or keyboard interaction is executed.
@@ -838,3 +912,12 @@ if (failures.length) {
 } else {
   console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, README Android main ${ANDROID_MAIN_SOURCE.commit.slice(0, 7)}, fitur website, sitemap, dan tautan internal diperiksa.`);
 }
+
+const salesPagesRequired = [
+  new URL("../src/pages/harga.astro", import.meta.url),
+  new URL("../src/pages/beli.astro", import.meta.url)
+];
+for (const page of salesPagesRequired) {
+  if (!salesPageExistsSync(page)) throw new Error("Required public sales page source missing: " + page.pathname);
+}
+console.log("PASS: /harga/ and /beli/ public pages are present.");
