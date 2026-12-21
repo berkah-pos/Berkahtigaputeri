@@ -114,6 +114,7 @@ export async function createSnapTransaction(
     ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
     : "https://app.midtrans.com/snap/v1/transactions";
   const body = {
+    callbacks: { finish: "https://berkahtigaputeri.co.id/beli/" },
     transaction_details: { order_id: order.orderId, gross_amount: amount },
     item_details: [{
       id: "BERKAH-POS-COMPLETE",

@@ -132,3 +132,10 @@ test("Midtrans statuses only become paid after accepted settlement/capture", () 
   assert.equal(classifyMidtransStatus({ transaction_status: "partial_refund" }), "PARTIALLY_REFUNDED");
   assert.equal(classifyMidtransStatus({ transaction_status: "unrecognised" }), "UNKNOWN");
 });
+
+import { readFile as readMidtransSource } from "node:fs/promises";
+
+test("Midtrans Snap finish callback returns to the official purchase page", async () => {
+  const source = await readMidtransSource(new URL("../src/midtrans.ts", import.meta.url), "utf8");
+  assert.match(source, /callbacks:\s*\{\s*finish:\s*"https:\/\/berkahtigaputeri\.co\.id\/beli\/"\s*\}/);
+});

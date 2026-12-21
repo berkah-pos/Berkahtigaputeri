@@ -1,3 +1,4 @@
+import { existsSync as salesPageExistsSync } from "node:fs";
 import { access, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
@@ -838,3 +839,12 @@ if (failures.length) {
 } else {
   console.log(`Validasi website lulus: ${pages.length} halaman, ${requiredAssets.length} aset, metadata, README Android main ${ANDROID_MAIN_SOURCE.commit.slice(0, 7)}, fitur website, sitemap, dan tautan internal diperiksa.`);
 }
+
+const salesPagesRequired = [
+  new URL("../dist/harga/index.html", import.meta.url),
+  new URL("../dist/beli/index.html", import.meta.url)
+];
+for (const page of salesPagesRequired) {
+  if (!salesPageExistsSync(page)) throw new Error("Required public sales page missing: " + page.pathname);
+}
+console.log("PASS: /harga/ and /beli/ public pages are present.");
