@@ -79,6 +79,8 @@ test("daily reminders use configured dates, encrypt outbox payload and deduplica
     const trialHwid = "b".repeat(64);
     const convertedHwid = "c".repeat(64);
     const refundedHwid = "d".repeat(64);
+    const chargebackHwid = "f".repeat(64);
+    const manualReviewHwid = "1".repeat(64);
 
     seedCustomer(DB, "cust-paid", "paid@example.com", paidHwid);
     seedPaidOrder(DB, "order-paid", "cust-paid", "PAID");
@@ -103,18 +105,33 @@ test("daily reminders use configured dates, encrypt outbox payload and deduplica
       orderId: "order-refunded", hwid: refundedHwid, planTerm: "MONTHLY"
     });
 
+    seedCustomer(DB, "cust-chargeback", "chargeback@example.com", chargebackHwid);
+    seedPaidOrder(DB, "order-chargeback", "cust-chargeback", "CHARGEBACK");
+    seedLicense(DB, {
+      id: "license-chargeback", customerId: "cust-chargeback",
+      orderId: "order-chargeback", hwid: chargebackHwid, planTerm: "MONTHLY"
+    });
+
+    seedCustomer(DB, "cust-manual-review", "manual-review@example.com", manualReviewHwid);
+    seedPaidOrder(DB, "order-manual-review", "cust-manual-review", "NEEDS_MANUAL_REVIEW");
+    seedLicense(DB, {
+      id: "license-manual-review", customerId: "cust-manual-review",
+      orderId: "order-manual-review", hwid: manualReviewHwid, planTerm: "MONTHLY"
+    });
+
     const env = {
       DB,
       EMAIL_OUTBOX_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64")
     };
     const first = await enqueueDueLicenseReminders(env, Date.parse(NOW));
-    assert.deepEqual(first, { scanned: 5, enqueued: 3 });
+    assert.deepEqual(first, { scanned: 7, enqueued: 3 });
 
     const reminders = DB.sqlite.prepare(
       "SELECT license_id,reminder_type,reminder_date_utc,status,outbox_idempotency_key " +
       "FROM reminders_log ORDER BY license_id"
     ).all();
     assert.deepEqual(reminders.map(row => row.license_id), ["license-converted-paid", "license-paid", "license-trial"]);
+    assert.equal(reminders.some(row => ["license-refunded","license-chargeback","license-manual-review"].includes(row.license_id)), false);
     assert.ok(reminders.every(row => row.reminder_date_utc === TODAY && row.status === "PENDING"));
 
     const outbox = DB.sqlite.prepare(
@@ -127,7 +144,7 @@ test("daily reminders use configured dates, encrypt outbox payload and deduplica
     assert.ok(outbox.every(row => row.idempotency_key.endsWith(TODAY)));
 
     const second = await enqueueDueLicenseReminders(env, Date.parse(NOW) + 60_000);
-    assert.deepEqual(second, { scanned: 5, enqueued: 0 });
+    assert.deepEqual(second, { scanned: 7, enqueued: 0 });
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM reminders_log").get().count, 3);
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE event_type='LICENSE_REMINDER'").get().count, 3);
   } finally {
