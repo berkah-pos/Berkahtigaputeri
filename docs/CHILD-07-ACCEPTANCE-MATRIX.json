@@ -200,7 +200,9 @@
         "Android main HwidProviderTest covers all three shared HWID v2 vectors.",
         "Android CI #1171 passed on main commit 186d6d8."
       ],
-      "blocker": "No sanitized per-device records for five physical Android 10–14 phones."
+      "blocker": "No sanitized per-device records for five physical Android 10–14 phones.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 2,
@@ -210,7 +212,9 @@
       "evidence": [
         "Android CI #1171 uploaded an unsigned release AAB candidate; Signed release AAB job was skipped."
       ],
-      "blocker": "No Production Signed APK artifact, signer fingerprint verification, live manifest fetch, or five-device installation evidence."
+      "blocker": "No Production Signed APK artifact, signer fingerprint verification, live manifest fetch, or five-device installation evidence.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 3,
@@ -220,7 +224,9 @@
       "evidence": [
         "Worker index.test.mjs includes byte-identical version alias test, including body and cache/content-type parity."
       ],
-      "blocker": "No deployed Staging Worker endpoint comparison or Production endpoint verification."
+      "blocker": "No deployed Staging Worker endpoint comparison or Production endpoint verification.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 4,
@@ -230,7 +236,9 @@
       "evidence": [
         "Worker verification GET is read-only; trial confirmation and issuance logic are implemented and unit-tested."
       ],
-      "blocker": "No staged email delivery, link-prefetch test, confirmation request, or resulting Android activation evidence."
+      "blocker": "No staged email delivery, link-prefetch test, confirmation request, or resulting Android activation evidence.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 5,
@@ -240,7 +248,9 @@
       "evidence": [
         "Worker index.test.mjs tests POST check as read-only and rejects the GET method."
       ],
-      "blocker": "No Staging Worker request/response capture or integrated Android network trace."
+      "blocker": "No Staging Worker request/response capture or integrated Android network trace.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 6,
@@ -250,7 +260,9 @@
       "evidence": [
         "Worker payment tests cover immutable price/duration snapshots; Android date and entitlement tests cover expiry boundaries."
       ],
-      "blocker": "No three staged conversion orders at the before/at/after expiry boundaries."
+      "blocker": "No three staged conversion orders at the before/at/after expiry boundaries.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 7,
@@ -260,7 +272,9 @@
       "evidence": [
         "LicenseManagerTest covers exclusive expiry/grace and denied writes; LicenseFeatureGateTest covers write restrictions."
       ],
-      "blocker": "No five-device UI/functional test for all read-only routes, backup and export."
+      "blocker": "No five-device UI/functional test for all read-only routes, backup and export.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 8,
@@ -270,7 +284,9 @@
       "evidence": [
         "LicenseFeatureGateTest covers only ACTIVE/TRIAL_ACTIVE as write-enabled and rejects other license states."
       ],
-      "blocker": "No five-device acceptance evidence for all named statuses and cashier/product/stock entry points."
+      "blocker": "No five-device acceptance evidence for all named statuses and cashier/product/stock entry points.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 9,
@@ -280,7 +296,9 @@
       "evidence": [
         "LicenseManagerTest, LicenseFileParserTest, HwidProviderTest and WorkerEd25519VectorTest cover parser, signature, HWID and shared vectors."
       ],
-      "blocker": "No five-device import/replace UX test using staging-issued licenses."
+      "blocker": "No five-device import/replace UX test using staging-issued licenses.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 10,
@@ -290,7 +308,9 @@
       "evidence": [
         "LicenseManagerTest.validExpiredLicenseWithoutCurrentIsArchivedAndNeverBecomesCurrent."
       ],
-      "blocker": "No five-device archive visibility and persistence verification."
+      "blocker": "No five-device archive visibility and persistence verification.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 11,
@@ -300,7 +320,9 @@
       "evidence": [
         "LicenseManagerTest.validExpiredImportDoesNotReplaceCurrentActiveLicense."
       ],
-      "blocker": "No five-device current-license and archive inspection."
+      "blocker": "No five-device current-license and archive inspection.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 12,
@@ -310,7 +332,9 @@
       "evidence": [
         "LicenseManagerTest covers valid renewal replacement, archived prior license, and unchanged persistence after invalid signature."
       ],
-      "blocker": "No physical-device confirmation dialog, process-death, and persistence acceptance test."
+      "blocker": "No physical-device confirmation dialog, process-death, and persistence acceptance test.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 13,
@@ -320,7 +344,9 @@
       "evidence": [
         "Child 04 child-4-payments.test.mjs verifies server-derived price and term snapshots and rejects missing snapshots."
       ],
-      "blocker": "No sandbox checkout/session with resulting D1 order snapshot was executed in staging."
+      "blocker": "No sandbox checkout/session with resulting D1 order snapshot was executed in staging.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 14,
@@ -330,7 +356,9 @@
       "evidence": [
         "Child 04 webhook-queue tests cover duplicates, event retry, authoritative settlement, late order appearance and no double issuance."
       ],
-      "blocker": "No real Midtrans Sandbox delivery/retry/race run against a deployed Staging Worker."
+      "blocker": "No real Midtrans Sandbox delivery/retry/race run against a deployed Staging Worker.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 15,
@@ -340,7 +368,9 @@
       "evidence": [
         "Child 04 child-4-midtrans.test.mjs checks Server/Signature/Client key separation, SHA-512 signature and previous-key overlap."
       ],
-      "blocker": "No staged secret provisioning or rotation-overlap exercise with Midtrans Sandbox."
+      "blocker": "No staged secret provisioning or rotation-overlap exercise with Midtrans Sandbox.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 16,
@@ -350,7 +380,9 @@
       "evidence": [
         "Child 04 Midtrans and webhook-queue tests cover signature, GET Status authority, amount/status/fraud checks and provider timestamps."
       ],
-      "blocker": "No end-to-end staged notification and GET Status capture from Midtrans Sandbox."
+      "blocker": "No end-to-end staged notification and GET Status capture from Midtrans Sandbox.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 17,
@@ -360,7 +392,9 @@
       "evidence": [
         "Child 04 webhook-queue tests include pending, authorize, expire, cancel, deny and non-accepted fraud cases."
       ],
-      "blocker": "No staged payment lifecycle execution."
+      "blocker": "No staged payment lifecycle execution.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 18,
@@ -370,7 +404,9 @@
       "evidence": [
         "Child 04 webhook-queue tests cover terminal full refund/chargeback, partial refund, late settlement and owner alert queue."
       ],
-      "blocker": "No sandbox or staged accounting reconciliation for these payment transitions."
+      "blocker": "No sandbox or staged accounting reconciliation for these payment transitions.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 19,
@@ -380,7 +416,9 @@
       "evidence": [
         "Child 06 reminders.test.mjs and resend tests cover configured schedules, UTC dedupe, trial conversion and H+0 copy."
       ],
-      "blocker": "No deployed staging cron run or real sandbox email receipt/headers."
+      "blocker": "No deployed staging cron run or real sandbox email receipt/headers.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 20,
@@ -390,7 +428,9 @@
       "evidence": [
         "Backup and TEST restore helpers, 12-table allowlist, migration checks and encryption workflow are present; Child 04 TEST migration #50712611380 passed."
       ],
-      "blocker": "No executed daily Production backup and no restore drill of a complete encrypted backup into a clean staging D1."
+      "blocker": "No executed daily Production backup and no restore drill of a complete encrypted backup into a clean staging D1.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 21,
@@ -400,7 +440,9 @@
       "evidence": [
         "Child 04 accounting CSV unit test covers order snapshots, fees, net, settlement and refund timestamps."
       ],
-      "blocker": "No sandbox transactions, bank/merchant statement sample, or three-way reconciliation sign-off."
+      "blocker": "No sandbox transactions, bank/merchant statement sample, or three-way reconciliation sign-off.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 22,
@@ -410,7 +452,9 @@
       "evidence": [
         "Child 05 latest CI #50722641631 and PR validation #50722641768 pass; tests cover D1 pricing config, fallback estimate, HWID blocking and checkout retry."
       ],
-      "blocker": "PR #85 is not merged; no combined staging Worker checkout or Production URL/manifest check."
+      "blocker": "PR #85 is not merged; no combined staging Worker checkout or Production URL/manifest check.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 23,
@@ -420,7 +464,9 @@
       "evidence": [
         "Child 06 config/admin tests cover validation ranges, sensitive TOTP, old/new audit snapshots and live-vs-snapshot classifications."
       ],
-      "blocker": "No owner-operated staging change followed by verification of old and new order/license records."
+      "blocker": "No owner-operated staging change followed by verification of old and new order/license records.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 24,
@@ -430,7 +476,9 @@
       "evidence": [
         "Child 06 tests cover first-enrolment closure, password+TOTP, 5/15-minute lockout, CSRF logout, sensitive config TOTP, audit and alert."
       ],
-      "blocker": "No actual owner TOTP enrolment or complete staging admin-session acceptance run."
+      "blocker": "No actual owner TOTP enrolment or complete staging admin-session acceptance run.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 25,
@@ -440,7 +488,9 @@
       "evidence": [
         "EncryptedClockStore uses elapsedRealtime, boot count, encrypted high-water state and cumulative rollback debt; AndroidKeystoreEncryptedClockStoreTest source covers two-hour reboot rollback, repeated small rollback, high-water and 15-minute persistence cadence."
       ],
-      "blocker": "These Android instrumentation tests were not run by Android CI #1171; no five-device reboot/clear-data/offline test logs. Cross-reboot offline tamper resistance is not absolute and must remain disclosed."
+      "blocker": "These Android instrumentation tests were not run by Android CI #1171; no five-device reboot/clear-data/offline test logs. Cross-reboot offline tamper resistance is not absolute and must remain disclosed.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 26,
@@ -450,7 +500,9 @@
       "evidence": [
         "Android and Worker shared Ed25519/vector tests exist; Child 06 monitoring/admin Worker CI passed 109 tests."
       ],
-      "blocker": "No staged active-key rotation, deployed staging monitoring check, production-artifact fixture scan or environment-isolation drill."
+      "blocker": "No staged active-key rotation, deployed staging monitoring check, production-artifact fixture scan or environment-isolation drill.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 27,
@@ -460,7 +512,9 @@
       "evidence": [
         "Worker index.test.mjs tests GET /api/license/verify as read-only and non-consuming."
       ],
-      "blocker": "No staged email prefetch/click and explicit confirm sequence with exactly-one trial row."
+      "blocker": "No staged email prefetch/click and explicit confirm sequence with exactly-one trial row.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 28,
@@ -470,7 +524,9 @@
       "evidence": [
         "Worker contract and token-handling implementation define the required error mapping."
       ],
-      "blocker": "No dedicated complete staging evidence for all three token states and no production-like email token lifecycle test."
+      "blocker": "No dedicated complete staging evidence for all three token states and no production-like email token lifecycle test.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 29,
@@ -480,7 +536,9 @@
       "evidence": [
         "Child 06 dedicated admin license-resend test checks encrypted outbox, deduplication, masked audit and mock owner alert; Worker resend templates are unit-tested."
       ],
-      "blocker": "No paired endpoint-level enumeration/rate-limit test and no staging email-provider delivery evidence for both resend paths."
+      "blocker": "No paired endpoint-level enumeration/rate-limit test and no staging email-provider delivery evidence for both resend paths.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 30,
@@ -490,7 +548,9 @@
       "evidence": [
         "Child 06 admin tests cover first-enrolment closure, server-side logout, CSRF, revoked session and protected monitoring."
       ],
-      "blocker": "No actual staging admin session run with the owner account."
+      "blocker": "No actual staging admin session run with the owner account.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 31,
@@ -500,7 +560,9 @@
       "evidence": [
         "AndroidKeystoreEncryptedClockStoreTest source includes fresh-install, two-hour reboot rollback, cumulative small rollback and 15-minute persistence tests."
       ],
-      "blocker": "Instrumentation suite is not recorded as executed; no device evidence after clear-data, restore and reboot sequence."
+      "blocker": "Instrumentation suite is not recorded as executed; no device evidence after clear-data, restore and reboot sequence.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 32,
@@ -510,7 +572,9 @@
       "evidence": [
         "Child 06 Worker test covers email/HWID-bound hashed single-use recovery token; Android clock-store instrumentation test covers owner-authorized recovery."
       ],
-      "blocker": "No integrated staging token issuance→redeem→Android sync proof."
+      "blocker": "No integrated staging token issuance→redeem→Android sync proof.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 33,
@@ -520,7 +584,9 @@
       "evidence": [
         "Child 06 admin tests cover active-through preservation, reset cooldown, trial-used target rejection, audit and alert."
       ],
-      "blocker": "No staging owner-operated reset and post-reset license/trial verification."
+      "blocker": "No staging owner-operated reset and post-reset license/trial verification.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     },
     {
       "id": 34,
@@ -530,7 +596,20 @@
       "evidence": [
         "Child 04 Worker tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and dedupe; route inventory test asserts exactly 25 method/path routes."
       ],
-      "blocker": "No end-to-end staged paid order/renewal/retry and no final deployed Worker route inventory check."
+      "blocker": "No end-to-end staged paid order/renewal/retry and no final deployed Worker route inventory check.",
+      "status": "BLOCKED",
+      "acceptance_evidence": []
     }
-  ]
+  ],
+  "acceptance_summary": {
+    "total_scenarios": 34,
+    "code_evidence_pass": 24,
+    "code_evidence_partial": 9,
+    "code_evidence_not_run": 1,
+    "acceptance_pass": 0,
+    "acceptance_fail": 0,
+    "acceptance_blocked": 34,
+    "production_prerequisites_pass": 0,
+    "production_prerequisites_blocked": 8
+  }
 }
