@@ -68,7 +68,7 @@ const pageMetadata = new Map([
     canonical: "https://berkahtigaputeri.co.id/404/"
   }]
 ]);
-const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg"];
+const requiredAssets = ["robots.txt", "sitemap.xml", "favicon.svg", "_redirects"];
 const requiredContent = [
   ["index.html", [
     "Sales Growth Candle",
@@ -588,6 +588,23 @@ for (const [relativePath, marker] of forbiddenContent) {
 }
 
 for (const asset of requiredAssets) await assertFile(asset);
+
+try {
+  const redirects = await readFile(path.join(root, "_redirects"), "utf8");
+  const requiredRedirects = [
+    "/privacy /kebijakan-privasi/ 301",
+    "/privacy/ /kebijakan-privasi/ 301",
+    "/terms /syarat-ketentuan/ 301",
+    "/terms/ /syarat-ketentuan/ 301"
+  ];
+  for (const rule of requiredRedirects) {
+    if (!redirects.split(/\\r?\\n/).some(line => line.trim() === rule)) {
+      failures.push("_redirects: alias halaman pelanggan wajib tidak ditemukan: " + rule);
+    }
+  }
+} catch {
+  failures.push("_redirects: tidak dapat dibaca untuk validasi alias /privacy dan /terms.");
+}
 
 const allowedExternalSchemes = /^(https?:|mailto:|tel:|data:|#)/i;
 const htmlByRoute = new Map();
