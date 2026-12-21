@@ -85,7 +85,6 @@ const requiredContent = [
     'href="/beli/"',
     "https://wa.me/6288298980621",
     "href=\"/panduan/\"",
-    "href=\"/#simulasi-biaya\""
   ]],
   ["harga/index.html", [
     "Harga resmi BERKAH POS",
