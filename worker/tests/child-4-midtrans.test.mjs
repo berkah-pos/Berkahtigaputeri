@@ -45,6 +45,24 @@ test("sandbox and production use separate Server, Signature Secret and Client ke
   }), /MIDTRANS_CREDENTIALS_UNAVAILABLE/);
 });
 
+test("Snap creation rejects missing price or duration snapshots instead of applying a fallback", async () => {
+  let calls = 0;
+  await assert.rejects(
+    createSnapTransaction(credentials, {
+      orderId: "order-no-price-snapshot-123456",
+      term: "MONTHLY",
+      storeName: "Warung Test",
+      email: "owner@example.com",
+      whatsapp: "+6281234567890"
+    }, async () => {
+      calls++;
+      return new Response("unexpected", { status: 500 });
+    }),
+    /INVALID_CONFIG/
+  );
+  assert.equal(calls, 0);
+});
+
 test("Snap request uses only server-derived amount and the sandbox endpoint", async () => {
   let requestUrl = "";
   let requestOptions;
