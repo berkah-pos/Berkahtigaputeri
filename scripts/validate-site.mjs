@@ -597,6 +597,10 @@ try {
   await access(path.join(root, "INTERNAL-Ringkasan-Logika-Income-Pasif-Berkah-POS.pdf"));
   failures.push("PDF perencanaan internal tidak boleh dipublikasikan di dist.");
 } catch {}
+try {
+  await access(path.join(root, "version.json"));
+  failures.push("version.json tidak boleh menjadi file statis Pages; alias harus dilayani Worker.");
+} catch {}
 
 
 try {
