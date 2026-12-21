@@ -76,6 +76,7 @@ interface OrderRow {
   grace_days_snapshot: number;
   refund_window_days_snapshot: number;
   config_snapshot_json: string;
+  order_payload_hash: string | null;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -125,19 +126,26 @@ export async function createPaidOrder(
   const priceSnapshot = input.term === "MONTHLY" ? config.price_monthly : config.price_annual;
   const termDaysSnapshot = input.term === "MONTHLY" ? config.monthly_days : config.annual_days;
   const keyHash = await sha256(idempotencyKey);
+  const payloadHash = await sha256(JSON.stringify({ email, hwid: input.hwid, term: input.term }));
   const existing = await env.DB.prepare(
     "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state,o.provider_status," +
     "o.snap_state,o.snap_token,o.snap_redirect_url,o.updated_at,o.price_snapshot,o.term_days_snapshot," +
-    "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json," +
+    "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json,o.order_payload_hash," +
     "c.store_name,c.email,c.hwid,c.whatsapp FROM orders o JOIN customers c ON c.id=o.customer_id " +
     "WHERE o.idempotency_key=?"
   ).bind(keyHash).first<OrderRow>();
 
   if (existing && (
-    existing.term !== input.term ||
-    existing.email !== email ||
-    existing.hwid !== input.hwid
+    (existing.order_payload_hash !== null && existing.order_payload_hash !== payloadHash) ||
+    (existing.order_payload_hash === null && (
+      existing.term !== input.term || existing.email !== email || existing.hwid !== input.hwid
+    ))
   )) throw new Error("IDEMPOTENCY_CONFLICT");
+  if (existing && existing.order_payload_hash === null) {
+    await env.DB.prepare(
+      "UPDATE orders SET order_payload_hash=? WHERE id=? AND order_payload_hash IS NULL"
+    ).bind(payloadHash, existing.id).run();
+  }
 
   const now = new Date(nowEpochMillis).toISOString();
   const receiptToken = base64Url(randomBytes(32));
@@ -175,18 +183,18 @@ export async function createPaidOrder(
       "INSERT OR IGNORE INTO orders(" +
       "id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at," +
       "request_idempotency_key_hash,snap_state,price_snapshot,term_days_snapshot,grace_days_snapshot," +
-      "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json" +
-      ") VALUES(?,?,?,?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?)"
+      "refund_window_days_snapshot,idempotency_key,payment_state,receipt_token_hash,receipt_token_expires_at,config_snapshot_json,order_payload_hash" +
+      ") VALUES(?,?,?, ?,'IDR','PENDING',?,? ,?,'NOT_CREATED',?,?,?,?,?,'PENDING',?,?,?,?)"
     ).bind(
       orderId, customer.id, input.term, legacyAmountRupiah, now, now, keyHash,
       priceSnapshot, termDaysSnapshot, config.grace_days, 7, keyHash,
-      receiptHash, receiptExpires, snapshot
+      receiptHash, receiptExpires, snapshot, payloadHash
     ).run();
 
     order = await env.DB.prepare(
       "SELECT o.id,o.customer_id,o.term,o.amount_rupiah,o.currency,o.payment_status,o.payment_state,o.provider_status," +
       "o.snap_state,o.snap_token,o.snap_redirect_url,o.updated_at,o.price_snapshot,o.term_days_snapshot," +
-      "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json," +
+      "o.grace_days_snapshot,o.refund_window_days_snapshot,o.config_snapshot_json,o.order_payload_hash," +
       "c.store_name,c.email,c.hwid,c.whatsapp FROM orders o JOIN customers c ON c.id=o.customer_id " +
       "WHERE o.idempotency_key=?"
     ).bind(keyHash).first<OrderRow>();
@@ -462,14 +470,19 @@ async function processVerifiedMidtransStatus(
     .filter((value): value is string => value !== null)
     .sort()
     .at(-1) ?? null;
-  const providerTransactionTime = midtransTimestampToUtc(provider.transaction_time) ??
-    midtransTimestampToUtc(event.transaction_time);
+  const providerTransactionTime = midtransTimestampToUtc(provider.transaction_time);
   const settlementAt = midtransTimestampToUtc(provider.settlement_time);
-  const settlementCandidate = settlementAt ?? providerTransactionTime;
-  const settlementDate = settlementCandidate?.slice(0, 10) ??
-    new Date(nowEpochMillis).toISOString().slice(0, 10);
-  const fee = parseIdrAmount(provider.fee_amount) ?? parseIdrAmount(event.fee_amount);
-  const net = parseIdrAmount(provider.net_amount) ?? parseIdrAmount(event.net_amount);
+  const settlementCandidate = providerStatus === "settlement"
+    ? settlementAt
+    : providerStatus === "capture" && paymentMethod === "credit_card"
+      ? providerTransactionTime
+      : null;
+  const settlementDate = settlementCandidate?.slice(0, 10) ?? null;
+  const fee = parseIdrAmount(provider.fee_amount);
+  const net = parseIdrAmount(provider.net_amount);
+  if (state === "PAID" && (!settlementCandidate || !settlementDate)) {
+    throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+  }
   const eventKey = persistedEventKey ?? await paymentEventKey(webhook);
 
   const terminal = order.payment_state === "REFUNDED" || order.payment_state === "CHARGEBACK";
@@ -500,6 +513,9 @@ async function processVerifiedMidtransStatus(
       now,
       { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount }
     );
+    await env.DB.prepare(
+      "UPDATE orders SET refund_amount=COALESCE(?,refund_amount),refund_at=COALESCE(?,refund_at) WHERE id=?"
+    ).bind(refundAmount, refundTime ?? providerTransactionTime, order.id).run();
     return { status: next };
   }
 
@@ -518,10 +534,10 @@ async function processVerifiedMidtransStatus(
     const changed = await env.DB.batch([
       env.DB.prepare(
         "UPDATE orders SET payment_state=?,provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?),payment_method=COALESCE(?,payment_method)," +
-        "provider_transaction_time=COALESCE(?,provider_transaction_time),refund_amount=?,updated_at=? " +
+        "provider_transaction_time=COALESCE(?,provider_transaction_time),refund_amount=?,refund_at=COALESCE(?,refund_at),updated_at=? " +
         "WHERE id=? AND payment_state NOT IN ('REFUNDED','CHARGEBACK')"
       ).bind(nextState, providerStatus, transactionId, paymentMethod,
-        refundTime ?? providerTransactionTime, refundAmount, now, order.id),
+        refundTime ?? providerTransactionTime, refundAmount, refundTime ?? providerTransactionTime, now, order.id),
       env.DB.prepare(
         "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
         "alert_payload_json,alert_status,alert_attempts,created_at) " +
@@ -636,8 +652,27 @@ async function processVerifiedMidtransStatus(
     }),
     outboxKey
   );
+  const receiptKey = "PAYMENT_RECEIPT:" + order.id;
+  const receiptEnvelope = await encryptEnvelope(
+    env.EMAIL_OUTBOX_ENCRYPTION_KEY,
+    JSON.stringify({
+      orderId: order.id,
+      term: order.term,
+      termDays: order.term_days_snapshot,
+      currency: "IDR",
+      grossAmountRupiah: order.price_snapshot,
+      feeAmountRupiah: fee,
+      netAmountRupiah: net,
+      paymentMethod,
+      transactionId,
+      settlementAt,
+      paymentConfirmedAt: settlementCandidate
+    }),
+    receiptKey
+  );
   const licenseId = base64Url(randomBytes(18));
   const outboxId = base64Url(randomBytes(18));
+  const receiptOutboxId = base64Url(randomBytes(18));
   const configSnapshot = JSON.stringify({
     order_config_snapshot: JSON.parse(order.config_snapshot_json),
     term_days: order.term_days_snapshot,
@@ -669,6 +704,14 @@ async function processVerifiedMidtransStatus(
       "ON CONFLICT(idempotency_key) DO NOTHING"
     ).bind(outboxId, outboxKey, JSON.stringify({ template: "PAID_LICENSE", licenseId }),
       licenseId, order.id, order.email, envelope.ciphertext, envelope.nonce, now, now, order.id),
+    env.DB.prepare(
+      "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json," +
+      "license_id,order_id,recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) " +
+      "SELECT ?,?,'PAYMENT_RECEIPT',o.customer_id,NULL,?,NULL,o.id,c.email,?,?,1,'PENDING',0,?,? " +
+      "FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.payment_state='PAID' " +
+      "ON CONFLICT(idempotency_key) DO NOTHING"
+    ).bind(receiptOutboxId, receiptKey, JSON.stringify({ template: "PAYMENT_RECEIPT" }),
+      receiptEnvelope.ciphertext, receiptEnvelope.nonce, now, now, order.id),
     env.DB.prepare(
       "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,created_at) " +
       "SELECT ?,'SYSTEM','MIDTRANS_PAYMENT_PAID','ORDER',?,?,? FROM orders WHERE id=? AND payment_state='PAID'"
@@ -705,7 +748,7 @@ export async function processMidtransNotification(
   const keySource = await verifyMidtransNotificationSignatureWithKeys(
     rawNotification, credentials.signatureSecretKey, credentials.previousSignatureSecretKey
   );
-  if (!keySource) throw new Error("MIDTRANS_SIGNATURE_INVALID");
+  if (!keySource) throw new Error("INVALID_SIGNATURE_MIDTRANS");
   const orderId = safeProviderString((rawNotification as Record<string, unknown>).order_id, 128);
   if (!orderId) throw new Error("MIDTRANS_NOTIFICATION_INVALID");
   const status = await getMidtransTransactionStatus(credentials, orderId, fetcher);
