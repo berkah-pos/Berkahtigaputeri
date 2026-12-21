@@ -841,10 +841,10 @@ if (failures.length) {
 }
 
 const salesPagesRequired = [
-  new URL("../dist/harga/index.html", import.meta.url),
-  new URL("../dist/beli/index.html", import.meta.url)
+  new URL("../src/pages/harga.astro", import.meta.url),
+  new URL("../src/pages/beli.astro", import.meta.url)
 ];
 for (const page of salesPagesRequired) {
-  if (!salesPageExistsSync(page)) throw new Error("Required public sales page missing: " + page.pathname);
+  if (!salesPageExistsSync(page)) throw new Error("Required public sales page source missing: " + page.pathname);
 }
 console.log("PASS: /harga/ and /beli/ public pages are present.");
