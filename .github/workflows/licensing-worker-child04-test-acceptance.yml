@@ -3,7 +3,7 @@ name: Licensing Worker Child 04 TEST acceptance
 on:
   push:
     branches:
-      - test/worker-runtime-smoke-20261221
+      - fix/child04-mainline-migration0005-20261221
   workflow_dispatch:
 
 permissions:
@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   test-acceptance:
-    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/test/worker-runtime-smoke-20261221'
-    name: Read-only TEST D1 preflight and local Worker runtime
+    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/fix/child04-mainline-migration0005-20261221'
+    name: Current-main TEST D1 preflight and local Worker runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -36,6 +36,18 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Verify branch descends from current main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          counts="$(git rev-list --left-right --count origin/main...HEAD)"
+          read -r behind ahead <<< "$counts"
+          test "$behind" -eq 0 || {
+            echo "Acceptance source is behind main; rebase/recreate this branch before trusting the result." >&2
+            exit 1
+          }
+          echo "PASS: current main is an ancestor of this source ($ahead commit(s) ahead, 0 behind)."
 
       - name: Validate TEST-only credentials and pinned configuration
         run: |
@@ -75,10 +87,43 @@ jobs:
           const payload = JSON.parse(process.argv[2]);
           if (payload.success !== true || !Array.isArray(payload.result)) throw new Error("Migration history SELECT failed.");
           const names = new Set(payload.result.flatMap(x => x.results ?? []).map(x => x.name));
-          for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql"]) {
+          for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"]) {
             if (!names.has(name)) throw new Error("Missing TEST D1 migration: " + name);
           }
-          console.log("PASS: TEST D1 migrations 0001 through 0004.");
+          console.log("PASS: TEST D1 migrations 0001 through 0005.");
+          NODE
+
+          columns_json="$(node worker/scripts/d1-rest-test.mjs --sql "PRAGMA table_info(orders);")"
+          orders_sql_json="$(node worker/scripts/d1-rest-test.mjs --sql "SELECT sql FROM sqlite_schema WHERE type='table' AND name='orders';")"
+          refund_index_json="$(node worker/scripts/d1-rest-test.mjs --sql "SELECT sql FROM sqlite_schema WHERE type='index' AND name='idx_orders_refund_at';")"
+          node - "$columns_json" "$orders_sql_json" "$refund_index_json" <<'NODE'
+          function rows(raw, label) {
+            const payload = JSON.parse(raw ?? "");
+            if (payload.success !== true || !Array.isArray(payload.result)) {
+              throw new Error("Could not inspect TEST D1 " + label + ".");
+            }
+            return payload.result.flatMap(item => item.results ?? []);
+          }
+          const columns = new Set(rows(process.argv[2], "orders columns").map(row => row.name));
+          for (const name of ["order_payload_hash", "refund_at"]) {
+            if (!columns.has(name)) throw new Error("Missing TEST D1 orders." + name + " from migration 0005.");
+          }
+          const tableRows = rows(process.argv[3], "orders table definition");
+          if (tableRows.length !== 1 || typeof tableRows[0].sql !== "string") {
+            throw new Error("Could not inspect TEST D1 orders table definition.");
+          }
+          const tableSql = tableRows[0].sql;
+          if (!/order_payload_hash\s+TEXT/i.test(tableSql) ||
+              !/length\s*\(\s*order_payload_hash\s*\)\s*=\s*64/i.test(tableSql) ||
+              !/order_payload_hash\s+NOT\s+GLOB\s+'\*\[\^0-9a-f\]\*'/i.test(tableSql) ||
+              !/refund_at\s+TEXT/i.test(tableSql)) {
+            throw new Error("TEST D1 migration 0005 columns or SHA-256 CHECK constraint mismatch.");
+          }
+          const indexes = rows(process.argv[4], "refund index");
+          if (indexes.length !== 1 || !/WHERE\s+refund_at\s+IS\s+NOT\s+NULL/i.test(indexes[0].sql ?? "")) {
+            throw new Error("TEST D1 migration 0005 partial refund index is missing or incorrect.");
+          }
+          console.log("PASS: TEST D1 migration 0005 columns, SHA-256 CHECK and partial refund index.");
           NODE
 
           fk_json="$(node worker/scripts/d1-rest-test.mjs --sql "PRAGMA foreign_key_check;")"
@@ -239,7 +284,7 @@ jobs:
           {
             echo "## Child 04 isolated TEST acceptance"
             echo "- Remote TEST D1: read-only schema, migration, foreign-key, legacy-table and config queries."
-            echo "- Worker source: Child 04 PR branch."
+            echo "- Worker source: current-main follow-up branch, checked for zero commits behind main."
             echo "- Runtime: local Linux workerd using a sanitized TEST config snapshot in a temporary local D1."
             echo "- Runtime routes: GET /api/health and GET /api/config only."
             echo "- Worker deployment/public routes: none."
