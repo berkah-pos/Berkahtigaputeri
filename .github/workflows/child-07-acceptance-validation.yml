@@ -1,0 +1,64 @@
+name: Child 07 acceptance report and release gate validation
+
+on:
+  push:
+    branches:
+      - child-07/acceptance-release-p0-20261221
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: child-07-acceptance-validation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Child 07 report, website and Worker code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Child 07 candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify Node.js version
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          node -e '
+            const required = require("node:fs").readFileSync(".nvmrc","utf8").trim().replace(/^v/,"").split(".").map(Number);
+            const actual = process.versions.node.split(".").map(Number);
+            const valid = actual[0] > required[0] ||
+              (actual[0] === required[0] && actual[1] > required[1]) ||
+              (actual[0] === required[0] && actual[1] === required[1] && actual[2] >= required[2]);
+            if (!valid) throw new Error("Runner Node.js is below .nvmrc.");
+          '
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Build website
+        run: npm run build
+
+      - name: Run existing site and Worker tests
+        run: npm run check:site
+
+      - name: Validate Child 07 34-scenario matrix and fail-closed decision
+        run: node scripts/validate-child07-acceptance.mjs
+
+      - name: Record validation boundary
+        if: always()
+        run: |
+          {
+            echo "## Child 07 validation boundary"
+            echo "- Validates the report structure, exact 34-scenario inventory, site build and existing Worker tests."
+            echo "- Does not run physical Android tests, deploy a Staging/Production Worker, migrate D1, call Midtrans or send email."
+            echo "- Release decision remains BLOCKED until recorded evidence closes all required scenarios and prerequisites."
+          } >> "$GITHUB_STEP_SUMMARY"
