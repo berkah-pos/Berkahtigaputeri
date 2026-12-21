@@ -98,7 +98,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, penyerahan konten melalui Sharesheet yang dimulai pengguna, retensi PDF sementara, serta backup baru terenkripsi dan kompatibilitas restore JSON legacy yang tetap plaintext.
 - Penerimaan website menggunakan Node built-in tests serta pemeriksaan hasil build statis. Tidak ada browser automation; pengujian ini tidak mengklaim validasi rendering visual atau sertifikasi aksesibilitas manual.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
-- Fitur online, akun, sinkronisasi, backend SaaS, atau layanan AI eksternal membutuhkan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
+- Fitur sinkronisasi POS, akun pelanggan umum, pemrosesan transaksi POS di server, atau layanan AI eksternal belum tersedia; perubahan yang mengirim data POS memerlukan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
 ## Keamanan repository publik
 
