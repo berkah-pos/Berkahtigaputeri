@@ -152,5 +152,50 @@ jobs:
             echo "- Schedule: daily at 19:00 UTC (02:00 Asia/Jakarta)"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Record successful backup for admin monitoring
+        if: success()
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: \${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: \${{ vars.D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          test "$D1_DATABASE_NAME" = "berkah-pos-licensing-prod"
+          test "$D1_DATABASE_ID" = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          stamp="$(date -u +%F)"
+          now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          object_key="licensing/$stamp/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql.age"
+          sql="INSERT OR REPLACE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,created_at) VALUES('BACKUP_DAILY:$stamp','SYSTEM','BACKUP_DAILY_SUCCESS','BACKUP','PRODUCTION','{\"utc_date\":\"$stamp\",\"object_key\":\"$object_key\",\"workflow_run_id\":\"$GITHUB_RUN_ID\"}','$now');"
+          npx --yes wrangler@4.173.1 d1 execute "$D1_DATABASE_NAME" --config worker/wrangler.toml --remote --command "$sql"
+          echo "PASS: Production backup success recorded in audit_log for admin monitoring."
+
+      - name: Record failed backup for admin monitoring and owner alert
+        if: failure()
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: \${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: \${{ vars.D1_DATABASE_ID }}
+          GITHUB_SERVER_URL: \${{ github.server_url }}
+          GITHUB_REPOSITORY: \${{ github.repository }}
+          GITHUB_RUN_ID: \${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: \${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          test "$D1_DATABASE_NAME" = "berkah-pos-licensing-prod"
+          test "$D1_DATABASE_ID" = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          sql="INSERT OR REPLACE INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,alert_payload_json,alert_status,created_at) VALUES('BACKUP_DAILY_FAILED:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT','SYSTEM','BACKUP_DAILY_FAILED','BACKUP','PRODUCTION','{\"error_code\":\"BACKUP_JOB_FAILED\",\"workflow_run_id\":\"$GITHUB_RUN_ID\",\"workflow_run_url\":\"$run_url\"}','{\"action\":\"BACKUP_DAILY_FAILED\",\"error_code\":\"BACKUP_JOB_FAILED\",\"time_utc\":\"$now\",\"workflow_run_url\":\"$run_url\"}','PENDING','$now');"
+          npx --yes wrangler@4.173.1 d1 execute "$D1_DATABASE_NAME" --config worker/wrangler.toml --remote --command "$sql"
+          echo "Recorded backup failure and queued an owner alert for Worker admin-alert dispatch."
+
       # This job intentionally does not upload GitHub artifacts. The private R2
       # bucket lock, not Actions artifact retention, is the 90-day backup store.
