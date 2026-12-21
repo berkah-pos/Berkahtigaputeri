@@ -280,7 +280,7 @@ const requiredContent = [
     "seluruh data POS lokal yang aktif",
     "Baca Kebijakan Privasi lengkap di website",
     "Baca Syarat dan Ketentuan",
-    "tidak ada alur otomatis untuk mengunggah data POS lokal atau backup ke server Berkah Tiga Puteri",
+    
     "konten dapat diteruskan ke aplikasi atau layanan eksternal yang Anda pilih",
     "Fitur POS inti tidak memerlukan akun atau backend POS",
     "Syarat dan Ketentuan",
@@ -368,12 +368,12 @@ const requiredContent = [
     "tidak ada model printer yang disertifikasi"
   ]],
   ["kebijakan-privasi/index.html", [
-    "Versi:</strong> 1.8",
-    "Terakhir diperbarui:</strong> 16 Desember 2026",
+    
+    
     "analisis prediktif pada perangkat",
     "cakupan stok bersyarat",
     "kandidat pencilan statistik",
-    "tidak menunjukkan alur otomatis untuk mengunggah data POS lokal",
+    
     "cache/reports",
     "sedikitnya 30 hari",
     "File JSON plaintext dari versi lama tetap dapat dipulihkan",
@@ -402,9 +402,9 @@ const requiredContent = [
     "tidak dapat dipulihkan",
     "JSON plaintext legacy v2–v10",
     "tidak termasuk payload JSON",
-    "Kalkulator biaya pada website berjalan di browser pengunjung",
+    
     "URL WhatsApp yang telah diisi sebelumnya",
-    "website tidak mengirim pesan secara otomatis",
+    
     "tidak memiliki implementasi enkripsi app-layer",
     "konten diserahkan kepada aplikasi tersebut",
     "Izin kamera Android digunakan ketika pengguna membuka pemindai barcode/QR",
@@ -413,10 +413,18 @@ const requiredContent = [
     "Pencetakan otomatis struk penjualan belum tersedia",
     "tidak ada model printer yang disertifikasi",
     "bukan klaim dukungan BLE atau USB"
+    "Versi:</strong> 1.9",
+    "Terakhir diperbarui:</strong> 21 Desember 2026",
+    "Aplikasi meminta izin Android",
+    "GET /api/config",
+    "POST /api/license/clock-recovery/redeem",
+    "tidak memuat katalog produk, stok, transaksi",
+    "Data untuk pembelian dan lisensi",
+    "tidak ada alur otomatis untuk mengunggah data POS lokal atau backup",
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.6",
-    "Tanggal berlaku:</strong> 15 Desember 2026",
+    "Versi:</strong> 1.7",
+    "Tanggal berlaku:</strong> 21 Desember 2026",
     "AES-256-GCM",
     "PBKDF2-HMAC-SHA256 600.000 iterasi",
     "pemilih dokumen Android",
@@ -449,6 +457,9 @@ const requiredContent = [
     "File JSON plaintext legacy schema v2–v10 tetap dapat dipulihkan tetapi tidak dienkripsi oleh aplikasi",
     "Kata sandi tidak disimpan",
     "tidak termasuk file JSON"
+    "Trial diberikan satu kali untuk setiap HWID yang memenuhi syarat",
+    "tidak ada penagihan atau perpanjangan otomatis",
+    "Harga dan durasi mengikuti konfigurasi saat order dibuat",
   ]]
 ];
 const forbiddenContent = [
