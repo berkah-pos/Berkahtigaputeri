@@ -1,0 +1,61 @@
+name: Child 06 admin and reminder validation
+
+on:
+  push:
+    branches:
+      - child-06/admin-reminder-config-p0-20261221
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: child-06-validation
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build website and run Worker acceptance tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Child 06 candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify Node.js version
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          node -e '
+            const required = require("node:fs").readFileSync(".nvmrc","utf8").trim().replace(/^v/,"").split(".").map(Number);
+            const actual = process.versions.node.split(".").map(Number);
+            const valid = actual[0] > required[0] ||
+              (actual[0] === required[0] && actual[1] > required[1]) ||
+              (actual[0] === required[0] && actual[1] === required[1] && actual[2] >= required[2]);
+            if (!valid) throw new Error("Runner Node.js is below .nvmrc.");
+          '
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Build static website and private admin page
+        run: npm run build
+
+      - name: Run site, acceptance and Worker tests
+        run: npm run check:site
+
+      - name: Verify admin output is private and QR generation is local
+        run: |
+          set -euo pipefail
+          test -f dist/admin/index.html
+          grep -qi 'noindex,nofollow' dist/admin/index.html
+          grep -q '/vendor/qrcode-generator.js' dist/admin/index.html
+          ! grep -Eqi 'api.qrserver.com|chart.googleapis.com' dist/admin/index.html
+          echo "PASS: /admin is non-indexed and local QR code generation is used."
+          echo "PASS: no external QR provider receives the TOTP enrollment URI."
