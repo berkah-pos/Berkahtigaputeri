@@ -32,7 +32,7 @@ const expectedTables = [
   "reminders_log", "verification_tokens", "webhook_events"
 ].sort();
 
-test("ordered migrations 0001 to 0004 converge to exactly the frozen 12-table schema", () => {
+test("ordered migrations 0001 through 0005 converge to exactly the frozen 12-table schema", () => {
   const db = new DatabaseSync(":memory:");
   try {
     for (const migration of [
@@ -53,6 +53,26 @@ test("ordered migrations 0001 to 0004 converge to exactly the frozen 12-table sc
       "AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name"
     ).all().map(row => row.name).sort();
     assert.deepEqual(tables, expectedTables);
+
+    const orderColumns = new Set(
+      db.prepare("PRAGMA table_info(orders)").all().map(row => row.name)
+    );
+    assert.ok(orderColumns.has("order_payload_hash"));
+    assert.ok(orderColumns.has("refund_at"));
+
+    const ordersSql = db.prepare(
+      "SELECT sql FROM sqlite_master WHERE type='table' AND name='orders'"
+    ).get()?.sql ?? "";
+    assert.match(ordersSql, /order_payload_hash\s+TEXT/i);
+    assert.match(ordersSql, /length\s*\(\s*order_payload_hash\s*\)\s*=\s*64/i);
+    assert.match(ordersSql, /order_payload_hash\s+NOT\s+GLOB\s+'\*\[\^0-9a-f\]\*'/i);
+    assert.match(ordersSql, /refund_at\s+TEXT/i);
+
+    const refundIndex = db.prepare(
+      "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_orders_refund_at'"
+    ).get()?.sql ?? "";
+    assert.match(refundIndex, /WHERE\s+refund_at\s+IS\s+NOT\s+NULL/i);
+
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 
     const fk = db.prepare("PRAGMA foreign_key_list(email_outbox)").all();
@@ -189,6 +209,10 @@ test("manual TEST backup workflow is isolated, age-encrypted, and never exports 
   assert.ok(workflow.includes('migrations_dir = "$worker_dir/migrations"'));
   assert.match(workflow, /retention-days: 7/);
   assert.match(workflow, /encrypted_sha256/);
+  assert.match(workflow, /0005_child04_payload_hash_refund_timestamp\.sql/);
+  assert.match(workflow, /order_payload_hash/);
+  assert.match(workflow, /refund_at/);
+  assert.match(workflow, /idx_orders_refund_at/);
   assert.match(workflow, /database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.doesNotMatch(workflow, /D1_DATABASE_NAME: berkah-pos-licensing-prod/);
   assert.match(workflow, /d1 export "\$TEST_D1_DATABASE_NAME"/);
@@ -209,6 +233,10 @@ test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row 
   assert.doesNotMatch(restore, /RESTORE_TEST_PORT|wrangler dev/);
   assert.match(restore, /manifest\.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.match(restore, /manifest\.encrypted_sha256/);
+  assert.match(restore, /0005_child04_payload_hash_refund_timestamp\.sql/);
+  assert.match(restore, /order_payload_hash/);
+  assert.match(restore, /refund_at/);
+  assert.match(restore, /idx_orders_refund_at/);
   assert.match(restore, /Restored row count mismatch/);
   assert.match(restore, /All 12 restored TEST table counts match/);
   assert.ok(restore.includes("AS customers, (SELECT COUNT(*) FROM orders) AS orders"));
