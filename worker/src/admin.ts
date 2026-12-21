@@ -736,8 +736,12 @@ async function readMonitoring(env: AdminEnvironment, now: string): Promise<Respo
 
   const latestBackup = backupRuns.results[0] ?? null;
   const backupAction = typeof latestBackup?.action === "string" ? latestBackup.action : "";
+  const backupAt = typeof latestBackup?.created_at === "string" ? latestBackup.created_at : null;
+  const backupTime = backupAt ? Date.parse(backupAt) : Number.NaN;
+  const backupMissed24h = !Number.isFinite(backupTime) ||
+    !Number.isFinite(nowTime) || nowTime - backupTime > 24 * 60 * 60 * 1000;
   const backupStatus = !latestBackup ? "NOT_RECORDED" :
-    /FAIL|ERROR/i.test(backupAction) ? "FAILED" :
+    backupMissed24h || /FAIL|ERROR/i.test(backupAction) ? "FAILED" :
     /SUCCESS|COMPLETED/i.test(backupAction) ? "OK" : "UNKNOWN";
 
   let databaseStatus = "OK";
@@ -779,6 +783,7 @@ async function readMonitoring(env: AdminEnvironment, now: string): Promise<Respo
     },
     backup: {
       status: backupStatus,
+      missed_24h: backupMissed24h,
       last_event: latestBackup ? {
         action: latestBackup.action,
         occurred_at: latestBackup.created_at
