@@ -820,7 +820,7 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #1101",
+    "Android CI #1171",
     "POS/Room Instrumentation #832",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
@@ -858,8 +858,8 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/49700398424")) {
-    failures.push("README.md: tautan Android CI #1101 pada source tree saat ini tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/50610310525")) {
+    failures.push("README.md: tautan Android CI #1171 pada source tree saat ini tidak ditemukan.");
   }
   if (!readme.includes("POS/Room Instrumentation #832")) {
     failures.push("README.md: bukti POS/Room historis tidak diberi konteks.");
