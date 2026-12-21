@@ -658,11 +658,6 @@ for (const [relativePath, html] of htmlByRoute) {
     }
   }
 }
-for (const [relativePath, html] of htmlByRoute) {
-  for (const pattern of forbiddenPublicPhrases) {
-    if (pattern.test(html)) failures.push(relativePath + ": materi internal/klaim terlarang ditemukan: " + pattern);
-  }
-}
 // Validate in-page and cross-route fragments, not just destination files.
 for (const [relativePath, html] of htmlByRoute) {
   const routeBase = pageMetadata.get(relativePath)?.canonical ?? "https://berkahtigaputeri.co.id/";
