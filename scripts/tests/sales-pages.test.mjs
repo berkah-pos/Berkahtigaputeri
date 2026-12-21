@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DEFAULT_PUBLIC_LICENSE_CONFIG,buildOrderStatusRequest,calculateAnnualSavings,formatRupiah,isApprovedMidtransRedirect,isValidHwid,isValidReceiptToken,normalizeEmailInput,normalizeHwidInput,parsePurchasePrefill,resolvePublicLicenseConfig,validateProductionVersionManifest} from "../../src/scripts/sales-pages.js";
+import {DEFAULT_PUBLIC_LICENSE_CONFIG,buildOrderStatusRequest,calculateAnnualSavings,clearCheckoutAttempt,formatRupiah,isApprovedMidtransRedirect,isValidHwid,isValidReceiptToken,normalizeEmailInput,normalizeHwidInput,parsePurchasePrefill,resolvePublicLicenseConfig,validateProductionVersionManifest,validateVersionEndpointParity} from "../../src/scripts/sales-pages.js";
 const validConfig={ok:true,data:{config_source:"D1",trial_days:7,monthly_days:30,annual_days:365,price_monthly:99900,price_annual:999000}};
 test("pricing uses validated D1 configuration",()=>{const r=resolvePublicLicenseConfig(validConfig);assert.equal(r.source,"SERVER");assert.equal(r.estimated,false);assert.equal(r.config.price_annual,999000);});
 test("pricing labels fallback values as estimates",()=>{const r=resolvePublicLicenseConfig(null);assert.equal(r.source,"FALLBACK");assert.equal(r.estimated,true);assert.deepEqual(r.config,DEFAULT_PUBLIC_LICENSE_CONFIG);});
@@ -13,3 +13,41 @@ test("purchase prefill only accepts TRIAL MONTHLY and ANNUAL",()=>{assert.deepEq
 test("Production manifest only permits a trusted APK URL and required metadata",()=>{const m={versionCode:2,versionName:"1.2.0",apkUrl:"https://berkahtigaputeri.co.id/download/berkah-pos.apk",sha256:"a".repeat(64),releaseNotes:"Perbaikan."};assert.equal(validateProductionVersionManifest(m),true);assert.equal(validateProductionVersionManifest({...m,versionName:"1.2.0-qa"}),false);assert.equal(validateProductionVersionManifest({...m,apkUrl:"http://berkahtigaputeri.co.id/a.apk"}),false);assert.equal(validateProductionVersionManifest({...m,apkUrl:"https://elsewhere.example/a.apk"}),false);});
 test("Midtrans redirects only accept approved HTTPS Snap domains",()=>{assert.equal(isApprovedMidtransRedirect("https://app.sandbox.midtrans.com/snap/v2/vtweb/id"),true);assert.equal(isApprovedMidtransRedirect("https://app.midtrans.com/snap/v2/vtweb/id"),true);assert.equal(isApprovedMidtransRedirect("https://evil.example/snap/v2/vtweb/id"),false);assert.equal(isApprovedMidtransRedirect("http://app.midtrans.com/snap/v2/vtweb/id"),false);});
 test("receipt secret is only sent as X-Receipt-Token header",()=>{const token="A".repeat(43),r=buildOrderStatusRequest("order_12345678",token);assert.equal(isValidReceiptToken(token),true);assert.equal(r.headers["X-Receipt-Token"],token);assert.equal(r.body,JSON.stringify({order_id:"order_12345678"}));assert.equal(r.body.includes(token),false);assert.throws(()=>buildOrderStatusRequest("order_12345678","bad"),TypeError);});
+
+test("email normalization matches Worker ASCII trim, NFC and lowercase while preserving plus tags",()=>{
+  assert.equal(normalizeEmailInput(" \tOWNER+tag@EXAMPLE.COM\r\n"),"owner+tag@example.com");
+  assert.equal(normalizeEmailInput("e\u0301@example.com"),"é@example.com");
+  assert.equal(normalizeEmailInput("\u00a0owner@example.com\u00a0"),"\u00a0owner@example.com\u00a0");
+});
+test("version endpoints require identical body, content-type, cache-control, versionCode and sha256",()=>{
+  const body=JSON.stringify({versionCode:4,versionName:"1.4.0",apkUrl:"https://berkahtigaputeri.co.id/download/berkah-pos.apk",sha256:"b".repeat(64),releaseNotes:"Perbaikan."});
+  const sameA=new Response(body,{status:200,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300"}});
+  const sameB=new Response(body,{status:200,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300"}});
+  assert.equal(validateVersionEndpointParity(sameA,sameB,body,body),true);
+  const wrongCache=new Response(body,{status:200,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+  assert.equal(validateVersionEndpointParity(sameA,wrongCache,body,body),false);
+  assert.equal(validateVersionEndpointParity(sameA,sameB,body,body+" "),false);
+  assert.equal(validateVersionEndpointParity(new Response(body,{status:503}),sameB,body,body),false);
+});
+test("new checkout clears prior order, receipt, and idempotency state without affecting unrelated session data",()=>{
+  const values=new Map([
+    ["berkah-pos:last-order-id","order_12345678"],
+    ["berkah-pos:show-order","1"],
+    ["berkah-pos:checkout-idempotency","BP-old-key"],
+    ["berkah-pos:checkout-fingerprint","old-fingerprint"],
+    ["berkah-pos:receipt:order_12345678","A".repeat(43)],
+    ["theme","dark"]
+  ]);
+  const storage={
+    get length(){return values.size;},
+    key(index){return [...values.keys()][index]??null;},
+    removeItem(key){values.delete(key);}
+  };
+  assert.equal(clearCheckoutAttempt(storage),true);
+  assert.equal(values.has("berkah-pos:last-order-id"),false);
+  assert.equal(values.has("berkah-pos:show-order"),false);
+  assert.equal(values.has("berkah-pos:checkout-idempotency"),false);
+  assert.equal(values.has("berkah-pos:checkout-fingerprint"),false);
+  assert.equal(values.has("berkah-pos:receipt:order_12345678"),false);
+  assert.equal(values.get("theme"),"dark");
+});
