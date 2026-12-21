@@ -8,6 +8,7 @@ export interface MidtransEnvironmentVariables {
   MIDTRANS_PRODUCTION_SERVER_KEY?: string;
   MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY?: string;
   MIDTRANS_PRODUCTION_CLIENT_KEY?: string;
+  MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS?: string;
 }
 
 export interface MidtransCredentials {
@@ -15,6 +16,7 @@ export interface MidtransCredentials {
   serverKey: string;
   signatureSecretKey: string;
   clientKey: string;
+  previousSignatureSecretKey?: string;
 }
 
 export interface MidtransOrderInput {
@@ -23,8 +25,8 @@ export interface MidtransOrderInput {
   storeName: string;
   email: string;
   whatsapp: string;
-  amountRupiah?: number;
-  termDays?: number;
+  amountRupiah: number;
+  termDays: number;
 }
 
 export interface MidtransSnapSession {
@@ -49,6 +51,9 @@ export interface MidtransNotification {
   merchant_id?: unknown;
   fee_amount?: unknown;
   net_amount?: unknown;
+  refund_amount?: unknown;
+  refund_chargeback_id?: unknown;
+  refunds?: unknown;
 }
 
 const encoder = new TextEncoder();
@@ -65,11 +70,15 @@ export function readMidtransCredentials(env: MidtransEnvironmentVariables): Midt
   if (!serverKey || !signatureSecretKey || !clientKey) {
     throw new Error("MIDTRANS_CREDENTIALS_UNAVAILABLE");
   }
-  return { environment, serverKey, signatureSecretKey, clientKey };
-}
-
-export function amountForTerm(term: "MONTHLY" | "ANNUAL"): number {
-  return term === "MONTHLY" ? 99_900 : 999_000;
+  return {
+    environment,
+    serverKey,
+    signatureSecretKey,
+    clientKey,
+    ...(env.MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS
+      ? { previousSignatureSecretKey: env.MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS }
+      : {})
+  };
 }
 
 export function parseIdrAmount(value: unknown): number | null {
@@ -106,9 +115,10 @@ export async function createSnapTransaction(
   fetcher: typeof fetch = fetch
 ): Promise<MidtransSnapSession> {
   if (!/^[A-Za-z0-9._~-]{1,50}$/.test(order.orderId)) throw new Error("MIDTRANS_ORDER_ID_INVALID");
-  const amount = order.amountRupiah ?? amountForTerm(order.term);
+  const amount = order.amountRupiah;
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("INVALID_CONFIG");
-  const termDays = order.termDays ?? (order.term === "MONTHLY" ? 30 : 365);
+  const termDays = order.termDays;
+  if (!Number.isSafeInteger(termDays) || termDays <= 0) throw new Error("INVALID_CONFIG");
   if (!Number.isSafeInteger(termDays) || termDays <= 0) throw new Error("INVALID_CONFIG");
   const endpoint = credentials.environment === "sandbox"
     ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
@@ -169,6 +179,71 @@ export async function verifyMidtransNotificationSignature(
   let difference = 0;
   for (let index = 0; index < expected.length; index++) difference |= expected.charCodeAt(index) ^ received.charCodeAt(index);
   return difference === 0;
+}
+
+
+/** Verify a notification using the current key, then the owner-configured overlap key. */
+export async function verifyMidtransNotificationSignatureWithKeys(
+  notification: MidtransNotification,
+  currentSecret: string,
+  previousSecret?: string
+): Promise<"CURRENT" | "PREVIOUS" | null> {
+  if (await verifyMidtransNotificationSignature(notification, currentSecret)) return "CURRENT";
+  if (previousSecret && await verifyMidtransNotificationSignature(notification, previousSecret)) return "PREVIOUS";
+  return null;
+}
+
+export async function getMidtransTransactionStatus(
+  credentials: MidtransCredentials,
+  orderId: string,
+  fetcher: typeof fetch = fetch
+): Promise<MidtransNotification> {
+  if (!/^[A-Za-z0-9._~-]{1,50}$/.test(orderId)) throw new Error("MIDTRANS_ORDER_ID_INVALID");
+  const host = credentials.environment === "sandbox"
+    ? "api.sandbox.midtrans.com"
+    : "api.midtrans.com";
+  const endpoint = "https://" + host + "/v2/" + encodeURIComponent(orderId) + "/status";
+  let response: Response;
+  try {
+    response = await fetcher(endpoint, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: toBasicAuthorization(credentials.serverKey)
+      },
+      signal: AbortSignal.timeout(8_000)
+    });
+  } catch {
+    throw new Error("MIDTRANS_STATUS_UNAVAILABLE");
+  }
+  if (!response.ok) throw new Error("MIDTRANS_STATUS_UNAVAILABLE");
+  let payload: unknown;
+  try { payload = await response.json(); } catch {
+    throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("MIDTRANS_STATUS_UNVERIFIED");
+  }
+  return payload as MidtransNotification;
+}
+
+/** Midtrans timestamps without an offset are GMT+7; persist their UTC instant/date. */
+export function midtransTimestampToUtc(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const text = value.trim();
+  let date: Date;
+  const local = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/);
+  if (local) {
+    const [, year, month, day, hour, minute, second, fraction = "0"] = local;
+    date = new Date(Date.UTC(
+      Number(year), Number(month) - 1, Number(day),
+      Number(hour) - 7, Number(minute), Number(second), Number(fraction.padEnd(3, "0"))
+    ));
+  } else {
+    date = new Date(text);
+  }
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 export function classifyMidtransStatus(notification: MidtransNotification):
