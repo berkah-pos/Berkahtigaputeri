@@ -29,6 +29,7 @@ test("final schema migrates the transitional receipt table into orders and uses 
   for (const script of [testMigration, productionMigration]) {
     assert.match(script, /0003_midtrans_checkout\.sql/);
     assert.match(script, /0004_child3_config_admin\.sql/);
+    assert.match(script, /0005_child04_payload_hash_refund_timestamp\.sql/);
     assert.match(script, /exactly 12 application tables/);
     assert.match(script, /CONFIRM_/);
     assert.doesNotMatch(script, /CREATE TABLE receipt_tokens/);
@@ -57,6 +58,10 @@ test("encrypted daily backup and TEST restore use the exact final 12-table allow
     "licence_config","admin_auth","webhook_events","admin_sessions","email_outbox","clock_recovery_tokens"
   ]) assert.match(workflow, new RegExp("--table " + table));
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
+  assert.match(restore, /0005_child04_payload_hash_refund_timestamp\.sql/);
+  assert.match(restore, /order_payload_hash/);
+  assert.match(restore, /refund_at/);
+  assert.match(restore, /idx_orders_refund_at/);
   assert.match(restore, /exactly 12 application tables/);
   assert.match(restore, /foreign_key_check/);
   assert.doesNotMatch(restore, /DELETE FROM receipt_tokens/);

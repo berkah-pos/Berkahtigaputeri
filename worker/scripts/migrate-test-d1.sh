@@ -102,7 +102,41 @@ const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name)
 for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"]) {
   if (!actual.has(name)) throw new Error("TEST D1 migration history is missing " + name);
 }
-console.log("TEST D1 migration history verified: 0001 through 0004.");
+console.log("TEST D1 migration history verified: 0001 through 0005.");
+NODE
+
+columns_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "PRAGMA table_info(orders);")"
+orders_sql_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT sql FROM sqlite_schema WHERE type='table' AND name='orders';")"
+refund_index_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT sql FROM sqlite_schema WHERE type='index' AND name='idx_orders_refund_at';")"
+node - "$columns_json" "$orders_sql_json" "$refund_index_json" <<'NODE'
+const parseRows = (raw, label) => {
+  const parsed = JSON.parse(raw ?? "");
+  const sets = Array.isArray(parsed) ? parsed : [parsed];
+  if (!sets.length || sets.some(set => set?.success === false || !Array.isArray(set?.results))) {
+    throw new Error("Could not inspect TEST D1 " + label + ".");
+  }
+  return sets.flatMap(set => set.results);
+};
+const columns = new Set(parseRows(process.argv[2], "orders columns").map(row => row.name));
+for (const name of ["order_payload_hash", "refund_at"]) {
+  if (!columns.has(name)) throw new Error("TEST D1 is missing orders." + name + " from migration 0005.");
+}
+const tableRows = parseRows(process.argv[3], "orders table definition");
+if (tableRows.length !== 1 || typeof tableRows[0].sql !== "string") {
+  throw new Error("Could not read TEST D1 orders table definition.");
+}
+const tableSql = tableRows[0].sql;
+if (!/order_payload_hash\s+TEXT/i.test(tableSql) ||
+    !/length\s*\(\s*order_payload_hash\s*\)\s*=\s*64/i.test(tableSql) ||
+    !/order_payload_hash\s+NOT\s+GLOB\s+'\*\[\^0-9a-f\]\*'/i.test(tableSql) ||
+    !/refund_at\s+TEXT/i.test(tableSql)) {
+  throw new Error("TEST D1 orders migration 0005 definitions/check constraint do not match.");
+}
+const indexes = parseRows(process.argv[4], "refund index");
+if (indexes.length !== 1 || !/WHERE\s+refund_at\s+IS\s+NOT\s+NULL/i.test(indexes[0].sql ?? "")) {
+  throw new Error("TEST D1 migration 0005 partial refund index is missing or incorrect.");
+}
+console.log("TEST D1 migration 0005 schema verified: both orders columns, SHA-256 CHECK, and partial refund index.");
 NODE
 
 config_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_TEST_D1_NAME" --config "$config" --remote --json --command "SELECT trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days,price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled FROM licence_config WHERE id=1;")"
