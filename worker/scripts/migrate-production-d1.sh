@@ -73,7 +73,7 @@ if (JSON.stringify(actual) !== JSON.stringify(expected)) {
 console.log("Production D1 final schema verified: exactly 12 application tables.");
 NODE
 
-migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql') ORDER BY name;")"
+migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql','0005_child04_payload_hash_refund_timestamp.sql') ORDER BY name;")"
 node - "$migration_json" <<'NODE'
 const parsed = JSON.parse(process.argv[2] ?? "");
 const sets = Array.isArray(parsed) ? parsed : [parsed];
@@ -81,7 +81,7 @@ if (!sets.length || sets.some((set) => set?.success === false || !Array.isArray(
   throw new Error("Could not verify Production D1 migration history.");
 }
 const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name));
-for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql"]) {
+for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"]) {
   if (!actual.has(name)) throw new Error("Production D1 migration history is missing " + name);
 }
 console.log("Production D1 migration history verified: 0001 through 0004.");
