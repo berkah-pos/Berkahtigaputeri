@@ -659,21 +659,144 @@ async function readAdminAudit(request: Request, env: AdminEnvironment): Promise<
   ).bind(...args).all<Record<string, unknown>>();
   return json({ entries: rows.results, limit, offset });
 }
-async function readMonitoring(env: AdminEnvironment): Promise<Response> {
-  const [outbox, webhook, cron, backup, health] = await Promise.all([
-    env.DB.prepare("SELECT status,COUNT(*) AS count FROM email_outbox GROUP BY status").all(),
-    env.DB.prepare("SELECT processing_status,COUNT(*) AS count FROM webhook_events GROUP BY processing_status").all(),
-    env.DB.prepare("SELECT action,created_at FROM audit_log WHERE action LIKE 'CRON_%' ORDER BY created_at DESC LIMIT 10").all(),
-    env.DB.prepare("SELECT action,created_at FROM audit_log WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10").all(),
-    env.DB.prepare("SELECT status,created_at FROM audit_log WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1").first()
+async function readMonitoring(env: AdminEnvironment, now: string): Promise<Response> {
+  const [
+    outbox,
+    outboxFailure,
+    bounce,
+    webhook,
+    webhookSuccess,
+    webhookFailure,
+    cronRuns,
+    backupRuns,
+    healthRow,
+    config
+  ] = await Promise.all([
+    env.DB.prepare("SELECT status,COUNT(*) AS count FROM email_outbox GROUP BY status").all<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT safe_error_code,updated_at FROM email_outbox WHERE status IN ('FAILED','UNKNOWN') " +
+      "ORDER BY updated_at DESC LIMIT 1"
+    ).first<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT safe_error_code,updated_at FROM email_outbox WHERE safe_error_code LIKE '%BOUNCE%' " +
+      "ORDER BY updated_at DESC LIMIT 1"
+    ).first<Record<string, unknown>>(),
+    env.DB.prepare("SELECT processing_status,COUNT(*) AS count FROM webhook_events GROUP BY processing_status")
+      .all<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT processed_at,received_at FROM webhook_events WHERE processing_status='PROCESSED' " +
+      "ORDER BY processed_at DESC LIMIT 1"
+    ).first<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT processing_status,received_at FROM webhook_events " +
+      "WHERE processing_status IN ('RETRY','NEEDS_MANUAL_REVIEW') ORDER BY received_at DESC LIMIT 1"
+    ).first<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT action,created_at,new_value_json FROM audit_log " +
+      "WHERE action IN ('CRON_DAILY_SUCCESS','CRON_DAILY_FAILED') ORDER BY created_at DESC LIMIT 20"
+    ).all<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT action,created_at FROM audit_log WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10"
+    ).all<Record<string, unknown>>(),
+    env.DB.prepare("SELECT status,created_at FROM audit_log WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1")
+      .first<Record<string, unknown>>(),
+    loadLicenseConfig(env, Date.parse(now), true)
   ]);
+
+  const lastCronSuccess = cronRuns.results.find(row => row.action === "CRON_DAILY_SUCCESS") ?? null;
+  const lastCronFailure = cronRuns.results.find(row => row.action === "CRON_DAILY_FAILED") ?? null;
+  const successAt = typeof lastCronSuccess?.created_at === "string" ? lastCronSuccess.created_at : null;
+  const failureAt = typeof lastCronFailure?.created_at === "string" ? lastCronFailure.created_at : null;
+  const successTime = successAt ? Date.parse(successAt) : Number.NaN;
+  const failureTime = failureAt ? Date.parse(failureAt) : Number.NaN;
+  const nowTime = Date.parse(now);
+  const cronFailedAfterSuccess = Number.isFinite(failureTime) &&
+    (!Number.isFinite(successTime) || failureTime > successTime);
+  const cronMissed = !Number.isFinite(successTime) ||
+    !Number.isFinite(nowTime) || nowTime - successTime > 24 * 60 * 60 * 1000;
+  const cronStatus = cronFailedAfterSuccess || cronMissed ? "FAILED" : "OK";
+
+  const lastWebhookSuccessAt = typeof webhookSuccess?.processed_at === "string"
+    ? webhookSuccess.processed_at : null;
+  const lastWebhookFailureAt = typeof webhookFailure?.received_at === "string"
+    ? webhookFailure.received_at : null;
+  const webhookFailedAfterSuccess = !!lastWebhookFailureAt &&
+    (!lastWebhookSuccessAt || Date.parse(lastWebhookFailureAt) > Date.parse(lastWebhookSuccessAt));
+  const webhookStatus = webhookFailedAfterSuccess
+    ? "FAILED"
+    : lastWebhookSuccessAt ? "OK" : "UNKNOWN";
+
+  const outboxCounts = Object.fromEntries(outbox.results.map(row => [
+    String(row.status ?? "UNKNOWN"), Number(row.count ?? 0)
+  ]));
+  const pendingEmails = Number(outboxCounts.PENDING ?? 0) + Number(outboxCounts.SENDING ?? 0);
+  const failedEmails = Number(outboxCounts.FAILED ?? 0) + Number(outboxCounts.UNKNOWN ?? 0);
+  const emailStatus = failedEmails > 0 ? "FAILED" :
+    (Object.values(outboxCounts).some(value => value > 0) ? "OK" : "UNKNOWN");
+
+  const latestBackup = backupRuns.results[0] ?? null;
+  const backupAction = typeof latestBackup?.action === "string" ? latestBackup.action : "";
+  const backupStatus = !latestBackup ? "NOT_RECORDED" :
+    /FAIL|ERROR/i.test(backupAction) ? "FAILED" :
+    /SUCCESS|COMPLETED/i.test(backupAction) ? "OK" : "UNKNOWN";
+
+  let databaseStatus = "OK";
+  try {
+    await env.DB.prepare("SELECT 1 AS ok").first();
+  } catch {
+    databaseStatus = "FAILED";
+  }
+  const healthStatus = databaseStatus === "OK" && config.valid ? "OK" : "DEGRADED";
+
   return json({
-    worker: { status: "OK", server_time_utc: new Date().toISOString() },
+    worker: { status: healthStatus, server_time_utc: now },
+    cron: {
+      status: cronStatus,
+      last_success_at: successAt,
+      last_failure_at: failureAt,
+      last_failure_after_success: cronFailedAfterSuccess,
+      missed_24h: cronMissed
+    },
+    webhook: {
+      status: webhookStatus,
+      last_success_at: lastWebhookSuccessAt,
+      last_failure_at: lastWebhookFailureAt,
+      counts: webhook.results
+    },
+    email: {
+      status: emailStatus,
+      pending_count: pendingEmails,
+      failed_count: failedEmails,
+      counts: outboxCounts,
+      last_failure: outboxFailure ? {
+        occurred_at: outboxFailure.updated_at ?? null,
+        error_code: outboxFailure.safe_error_code ?? "DELIVERY_FAILED"
+      } : null,
+      last_bounce: bounce ? {
+        occurred_at: bounce.updated_at ?? null,
+        error_code: bounce.safe_error_code ?? "BOUNCE_REPORTED"
+      } : { status: "NOT_RECORDED", occurred_at: null }
+    },
+    backup: {
+      status: backupStatus,
+      last_event: latestBackup ? {
+        action: latestBackup.action,
+        occurred_at: latestBackup.created_at
+      } : null,
+      recent_events: backupRuns.results
+    },
+    health: {
+      status: healthStatus,
+      database: databaseStatus,
+      configuration: config.valid ? "OK" : "INVALID",
+      checked_at: now
+    },
+    // Keep the original aggregate keys for existing admin clients.
     email_outbox: outbox.results,
     webhook_events: webhook.results,
-    cron_runs: cron.results,
-    backup_runs: backup.results,
-    latest_health_record: health
+    cron_runs: cronRuns.results,
+    backup_runs: backupRuns.results,
+    latest_health_record: healthRow
   });
 }
 async function adminConfigPut(
