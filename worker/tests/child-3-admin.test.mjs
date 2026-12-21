@@ -525,3 +525,34 @@ test("daily cron failure is audited, alerts the owner and appears as failed in m
     DB.close();
   }
 });
+
+
+test("daily backup monitoring reports recent success and fails after 24 hours without a new event",async()=>{
+  const DB=new D1();
+  try{
+    const {env,secret,password}=await enrollFirstAdmin(DB);
+    const session=await loginAdmin(env,secret,password);
+    const recent=new Date(Date.now()-2*60*60*1000).toISOString();
+    DB.sqlite.prepare(
+      "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,created_at) " +
+      "VALUES('backup-recent','SYSTEM','BACKUP_DAILY_SUCCESS','BACKUP','PRODUCTION',?)"
+    ).run(recent);
+    const requestMonitoring=()=>handleAdminRoute(
+      request("/api/admin/monitoring","GET",undefined,"203.0.113.44",{"Cookie":session.cookie}),
+      env,"/api/admin/monitoring","GET"
+    );
+    const healthy=await requestMonitoring();
+    assert.equal(healthy.status,200,await healthy.clone().text());
+    const healthyData=(await healthy.json()).data;
+    assert.equal(healthyData.backup.status,"OK");
+    assert.equal(healthyData.backup.missed_24h,false);
+
+    const stale=new Date(Date.now()-25*60*60*1000).toISOString();
+    DB.sqlite.prepare("UPDATE audit_log SET created_at=? WHERE id='backup-recent'").run(stale);
+    const missed=await requestMonitoring();
+    assert.equal(missed.status,200);
+    const missedData=(await missed.json()).data;
+    assert.equal(missedData.backup.status,"FAILED");
+    assert.equal(missedData.backup.missed_24h,true);
+  }finally{DB.close();}
+});
