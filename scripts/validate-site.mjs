@@ -95,7 +95,12 @@ const requiredContent = [
     "Production Signed APK",
     "Tiga langkah pemasangan",
     "Prepaid, tanpa penagihan otomatis",
-    "Data POS tetap di HP Anda"
+    "Data POS tetap di HP Anda",
+    "Kenapa Berkah POS berjalan offline?",
+    "Server digunakan untuk aktivasi lisensi dan proses pembelian terkait.",
+    "Trial dimulai setelah verifikasi email berhasil.",
+    "Pengingat sebelum masa aktif berakhir",
+    "Perpanjangan dilakukan atas keputusan Anda."
   ]],
   ["beli/index.html", [
     "Mulai trial atau lanjutkan dengan lisensi prepaid.",
@@ -588,6 +593,11 @@ for (const [relativePath, marker] of forbiddenContent) {
 }
 
 for (const asset of requiredAssets) await assertFile(asset);
+try {
+  await access(path.join(root, "INTERNAL-Ringkasan-Logika-Income-Pasif-Berkah-POS.pdf"));
+  failures.push("PDF perencanaan internal tidak boleh dipublikasikan di dist.");
+} catch {}
+
 
 try {
   const redirects = await readFile(path.join(root, "_redirects"), "utf8");
@@ -631,6 +641,20 @@ for (const relativePath of htmlFiles) {
   }
 }
 
+// Public website must not expose owner-only financial planning or prohibited business claims.
+const forbiddenPublicPhrases = [
+  /income\\s+pasif/i,
+  /target\\s+pendapatan/i,
+  /jumlah\\s+pelanggan\\s+owner/i,
+  /net\\s+owner/i,
+  /e-?faktur\\s+otomatis/i,
+  /\\bSaaS\\b/i
+];
+for (const [relativePath, html] of htmlByRoute) {
+  for (const pattern of forbiddenPublicPhrases) {
+    if (pattern.test(html)) failures.push(relativePath + ": materi internal/klaim terlarang ditemukan: " + pattern);
+  }
+}
 // Validate in-page and cross-route fragments, not just destination files.
 for (const [relativePath, html] of htmlByRoute) {
   const routeBase = pageMetadata.get(relativePath)?.canonical ?? "https://berkahtigaputeri.co.id/";
