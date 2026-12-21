@@ -48,7 +48,8 @@ function applyFinalSchema(db) {
     "0001_initial.sql",
     "0002_email_outbox_delivery_metadata.sql",
     "0003_midtrans_checkout.sql",
-    "0004_child3_config_admin.sql"
+    "0004_child3_config_admin.sql",
+    "0005_child04_payload_hash_refund_timestamp.sql"
   ]) db.exec(migration(name));
   return finalizeLegacyHwidClaims(db);
 }
@@ -71,6 +72,7 @@ test("Child 3 migration finalizes to exactly 12 tables and preserves permanent h
     db.exec(migration("0002_email_outbox_delivery_metadata.sql"));
     db.exec(migration("0003_midtrans_checkout.sql"));
     db.exec(migration("0004_child3_config_admin.sql"));
+    db.exec(migration("0005_child04_payload_hash_refund_timestamp.sql"));
     assert.equal(finalizeLegacyHwidClaims(db),2);
 
     const tables = db.prepare(
@@ -137,6 +139,7 @@ test("Child 3 migration retains verification, order and outbox rows across legac
       .run("e1","TRIAL_VERIFICATION:v1:1","TRIAL_VERIFICATION","c3","v1",'{"template":"TRIAL_VERIFICATION"}',"buyer3@example.com","PENDING",now,now);
     db.exec(migration("0003_midtrans_checkout.sql"));
     db.exec(migration("0004_child3_config_admin.sql"));
+    db.exec(migration("0005_child04_payload_hash_refund_timestamp.sql"));
     finalizeLegacyHwidClaims(db);
     assert.equal(db.prepare("SELECT status FROM verification_tokens WHERE id='v1'").get().status,"PENDING");
     const row = db.prepare("SELECT trial_verification_id,template_variables_json FROM email_outbox WHERE id='e1'").get();
