@@ -13,12 +13,14 @@ const pages = [
   ["kontak/index.html", "admin@berkahtigaputeri.co.id"],
   ["kebijakan-privasi/index.html", "Kebijakan Privasi"],
   ["syarat-ketentuan/index.html", "Syarat dan Ketentuan"],
+  ["harga/index.html", "Harga resmi BERKAH POS"],
+  ["beli/index.html", "Data pemilik dan perangkat"],
   ["404.html", "Halaman ini tidak tersedia"]
 ];
 
 const pageMetadata = new Map([
   ["index.html", {
-    title: "BERKAH POS — Simulasi Biaya dan AI Insight untuk Usaha | Berkah Tiga Puteri",
+    title: "BERKAH POS — POS Android Offline dan AI Insight | Berkah Tiga Puteri",
     canonical: "https://berkahtigaputeri.co.id/"
   }],
   ["panduan/index.html", {
@@ -53,6 +55,14 @@ const pageMetadata = new Map([
     title: "Syarat dan Ketentuan BERKAH POS | Berkah Tiga Puteri",
     canonical: "https://berkahtigaputeri.co.id/syarat-ketentuan/"
   }],
+  ["harga/index.html", {
+    title: "Harga BERKAH POS — Trial, Bulanan, dan Tahunan | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/harga/"
+  }],
+  ["beli/index.html", {
+    title: "Beli atau Mulai Trial BERKAH POS | Berkah Tiga Puteri",
+    canonical: "https://berkahtigaputeri.co.id/beli/"
+  }],
   ["404.html", {
     title: "Halaman Tidak Ditemukan | Berkah Tiga Puteri",
     canonical: "https://berkahtigaputeri.co.id/404/"
@@ -69,12 +79,36 @@ const requiredContent = [
     "AI Insight",
     "Level 1",
     "Level 2",
-    "Kalkulator biaya",
-    "Lisensi beli putus",
-    "Langganan SaaS per bulan",
+    "Lihat Harga",
+    "Mulai / Beli",
+    'href="/harga/"',
+    'href="/beli/"',
     "https://wa.me/6288298980621",
     "href=\"/panduan/\"",
     "href=\"/#simulasi-biaya\""
+  ]],
+  ["harga/index.html", [
+    "Harga resmi BERKAH POS",
+    "Pilih masa aktif yang sesuai kebutuhan usaha.",
+    "Trial",
+    "Bulanan",
+    "Tahunan",
+    "Production Signed APK",
+    "Tiga langkah pemasangan",
+    "Prepaid, tanpa penagihan otomatis",
+    "Data POS tetap di HP Anda"
+  ]],
+  ["beli/index.html", [
+    "Mulai trial atau lanjutkan dengan lisensi prepaid.",
+    "Data pemilik dan perangkat",
+    "Email",
+    "HWID perangkat",
+    "64 karakter hexadecimal",
+    "Trial dimulai setelah email diverifikasi",
+    "Tidak ada penagihan atau perpanjangan otomatis",
+    "Syarat dan Ketentuan",
+    "Kebijakan Privasi",
+    "Periksa Status Lagi"
   ]],
   ["panduan/index.html", [
     "Menghubungkan printer thermal Bluetooth",
@@ -619,7 +653,9 @@ try {
     "https://berkahtigaputeri.co.id/dukungan/",
     "https://berkahtigaputeri.co.id/kontak/",
     "https://berkahtigaputeri.co.id/kebijakan-privasi/",
-    "https://berkahtigaputeri.co.id/syarat-ketentuan/"
+    "https://berkahtigaputeri.co.id/syarat-ketentuan/",
+    "https://berkahtigaputeri.co.id/harga/",
+    "https://berkahtigaputeri.co.id/beli/"
   ];
   const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   for (const url of expectedUrls) {
@@ -784,42 +820,14 @@ if (!guideStyle.includes("prefers-reduced-motion:reduce")) failures.push("global
 
 const homepageSource = await readFile(path.resolve("src/pages/index.astro"), "utf8").catch(() => "");
 const homepageHtml = htmlByRoute.get("index.html") ?? "";
-const calculatorContractIds = [
-  "savings-form",
-  "buyout-price",
-  "buyout-maintenance",
-  "saas-monthly",
-  "saas-setup",
-  "savings-months",
-  "result-period",
-  "result-buyout",
-  "result-saas",
-  "result-verdict",
-  "result-break-even",
-  "savings-whatsapp"
-];
-for (const id of calculatorContractIds) {
-  if (!homepageSource.includes(`id="${id}"`) || !homepageHtml.includes(`id="${id}"`)) {
-    failures.push("Kalkulator homepage: kontrak elemen tidak ditemukan: " + id);
+for (const route of ["/harga/", "/beli/"]) {
+  if (!homepageSource.includes(`href="${route}"`) || !homepageHtml.includes(`href="${route}"`)) {
+    failures.push("Homepage: tautan menuju halaman pelanggan wajib tidak ditemukan: " + route);
   }
-}
-for (const marker of [
-  "calculateSavingsTotals",
-  "calculateBreakEvenLabel",
-  "buildWhatsAppPrefillUrl",
-  "savingsForm.addEventListener(\"input\"",
-  "savingsForm.addEventListener(\"change\""
-]) {
-  if (!homepageSource.includes(marker)) failures.push("Kalkulator homepage: perilaku yang diharapkan tidak ditemukan: " + marker);
-}
-if (!homepageSource.includes('id="savings-whatsapp"') ||
-    !homepageSource.includes('target="_blank"') ||
-    !homepageSource.includes('rel="noopener noreferrer"')) {
-  failures.push("Kalkulator homepage: WhatsApp harus tetap berupa tautan yang dipilih pengguna.");
 }
 if (/\b(?:fetch|XMLHttpRequest)\s*\(/.test(homepageSource) ||
     /\.submit\s*\(/.test(homepageSource)) {
-  failures.push("Kalkulator homepage: ditemukan pola pengiriman otomatis yang tidak diharapkan.");
+  failures.push("Homepage: ditemukan pola pengiriman otomatis yang tidak diharapkan.");
 }
 
 // Static CSS checks are a proxy only; no browser rendering or keyboard interaction is executed.

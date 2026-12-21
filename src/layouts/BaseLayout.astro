@@ -8,7 +8,8 @@ const navItems = [
   { href: "/", label: "Beranda" },
   { href: "/berkah-pos/", label: "BERKAH POS" },
   { href: "/panduan/", label: "Panduan Pengguna" },
-  { href: "/#simulasi-biaya", label: "Simulasi Biaya" },
+  { href: "/harga/", label: "Harga" },
+  { href: "/beli/", label: "Beli" },
   { href: "/tentang-kami/", label: "Tentang Kami" },
   { href: "/dukungan/", label: "Dukungan" },
   { href: "/kontak/", label: "Kontak" }
@@ -76,7 +77,7 @@ const navItems = [
             <a href={item.href} aria-current={Astro.url.pathname === item.href ? "page" : undefined}>{item.label}</a>
           ))}
           <a class="nav-cta" href="https://wa.me/6288298980621?text=Halo%20BERKAH%20TIGA%20PUTERI%2C%20saya%20ingin%20bertanya%20tentang%20BERKAH%20POS." target="_blank" rel="noopener noreferrer">WhatsApp <span aria-hidden="true">↗</span></a>
-        <a href="/harga/">Harga</a><a href="/beli/">Beli</a></nav>
+        </nav>
       </div>
     </header>
     <main id="konten-utama"><slot /></main>
