@@ -25,8 +25,8 @@ export interface MidtransOrderInput {
   storeName: string;
   email: string;
   whatsapp: string;
-  amountRupiah?: number;
-  termDays?: number;
+  amountRupiah: number;
+  termDays: number;
 }
 
 export interface MidtransSnapSession {
@@ -81,10 +81,6 @@ export function readMidtransCredentials(env: MidtransEnvironmentVariables): Midt
   };
 }
 
-export function amountForTerm(term: "MONTHLY" | "ANNUAL"): number {
-  return term === "MONTHLY" ? 99_900 : 999_000;
-}
-
 export function parseIdrAmount(value: unknown): number | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const text = String(value);
@@ -119,9 +115,10 @@ export async function createSnapTransaction(
   fetcher: typeof fetch = fetch
 ): Promise<MidtransSnapSession> {
   if (!/^[A-Za-z0-9._~-]{1,50}$/.test(order.orderId)) throw new Error("MIDTRANS_ORDER_ID_INVALID");
-  const amount = order.amountRupiah ?? amountForTerm(order.term);
+  const amount = order.amountRupiah;
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("INVALID_CONFIG");
-  const termDays = order.termDays ?? (order.term === "MONTHLY" ? 30 : 365);
+  const termDays = order.termDays;
+  if (!Number.isSafeInteger(termDays) || termDays <= 0) throw new Error("INVALID_CONFIG");
   if (!Number.isSafeInteger(termDays) || termDays <= 0) throw new Error("INVALID_CONFIG");
   const endpoint = credentials.environment === "sandbox"
     ? "https://app.sandbox.midtrans.com/snap/v1/transactions"
