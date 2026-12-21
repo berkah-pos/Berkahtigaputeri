@@ -111,6 +111,8 @@
           </div>
           <div class="field"><label for="config-totp">TOTP ulang (wajib untuk harga/trial)</label><input id="config-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></div>
           <div class="form-actions"><button class="btn" type="submit">Simpan perubahan</button><span id="config-meta" class="small"></span></div>
+        <h3 class="small">Nilai aktif, default, dan rentang</h3>
+        <div class="table-wrap"><table><thead><tr><th>Key</th><th>Aktif</th><th>Default</th><th>Rentang</th></tr></thead><tbody id="config-reference-rows"><tr><td colspan="4">Memuat referensi config…</td></tr></tbody></table></div>
         </form>
         <p class="message" id="config-message" role="status" aria-live="polite"></p>
         <div id="config-audit-result" class="small"></div>
@@ -262,9 +264,33 @@
         }
         return value;
       }
+      function renderConfigReference(data) {
+        const rows = $("#config-reference-rows");
+        rows.replaceChildren();
+        const keys = [
+          "trial_days","monthly_days","annual_days","grace_days","reminder_paid_days",
+          "reminder_trial_days","price_monthly","price_annual","hwid_reset_cooldown_days",
+          "verification_expiry_minutes","trial_enabled"
+        ];
+        for (const key of keys) {
+          const row = document.createElement("tr");
+          const active = data.active?.[key];
+          const fallback = data.defaults?.[key];
+          const range = data.ranges?.[key];
+          let rangeText = range?.type === "boolean" ? "true / false" :
+            range ? String(range.min) + "–" + String(range.max) :
+            "0–400; unik; maksimal 32 nilai";
+          appendCell(row,key);
+          appendCell(row,Array.isArray(active) ? JSON.stringify(active) : String(active));
+          appendCell(row,Array.isArray(fallback) ? JSON.stringify(fallback) : String(fallback));
+          appendCell(row,rangeText);
+          rows.append(row);
+        }
+      }
       async function loadConfig() {
         const data = await callApi("/api/admin/config");
         currentConfig = data;
+        renderConfigReference(data);
         const active = data.active || {};
         for (const key of [
           "trial_days","monthly_days","annual_days","grace_days","reminder_paid_days",
