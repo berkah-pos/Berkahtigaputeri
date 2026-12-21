@@ -53,7 +53,7 @@ Source Android pada snapshot tersebut mencakup:
 
 ## Metode dan batas klaim analitik
 
-Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android pada snapshot yang dirujuk tidak mendeklarasikan izin Android `INTERNET`; source yang diperiksa tidak menunjukkan upload otomatis POS/analitik ke backend Berkah Tiga Puteri. Tindakan berbagi atau ekspor yang dipilih pengguna dapat menyerahkan konten kepada aplikasi/layanan eksternal.
+Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini **bukan model machine learning terlatih, bukan LLM, dan bukan layanan AI cloud**. Source Android pada snapshot yang dirujuk mendeklarasikan izin Android `INTERNET` untuk akses HTTPS terbatas ke layanan lisensi: mengambil konfigurasi/waktu server dan menebus token pemulihan jam satu kali. Permintaan pemulihan tersebut dapat mengirim token, email dan HWID; permintaan ini tidak membawa data transaksi, katalog, stok, laporan, analitik, atau backup. Source yang diperiksa tidak menunjukkan upload otomatis data POS ke backend. Tindakan berbagi atau ekspor yang dipilih pengguna dapat menyerahkan konten kepada aplikasi/layanan eksternal.
 
 - **Omzet Sales Growth Candle** adalah `subtotalRupiah - discountRupiah`: setelah diskon dan sebelum pajak, hanya dari transaksi `PAID`. Metrik ini tidak mengurangi pembalikan penjualan dari retur. Karena itu, omzet Candle bukan penjualan bersih pada laporan laba-rugi dan bukan laba.
 - **Laporan laba-rugi** memperhitungkan pembalikan penjualan retur yang tercatat. HPP direvisi sesuai data HPP dan kuantitas retur yang benar-benar direstok; jangan menganggap semua barang retur otomatis masuk stok.
