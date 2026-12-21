@@ -1073,7 +1073,7 @@ export async function handleAdminRoute(
     }
     if (method === "GET" && path === "/api/admin/licenses") return await readAdminLicenses(request,env);
     if (method === "GET" && path === "/api/admin/audit") return await readAdminAudit(request,env);
-    if (method === "GET" && path === "/api/admin/monitoring") return await readMonitoring(env);
+    if (method === "GET" && path === "/api/admin/monitoring") return await readMonitoring(env, now);
     if (method === "GET" && path === "/api/admin/config") {
       const loaded = await loadLicenseConfig(env);
       if (!loaded.valid) return error("INVALID_CONFIG","Konfigurasi D1 tidak valid.",400);
