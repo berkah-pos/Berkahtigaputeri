@@ -1,0 +1,536 @@
+{
+  "schema": "berkah-pos-child07-acceptance/v1",
+  "reviewed_at_utc": "2026-12-21",
+  "release_decision": "BLOCKED",
+  "acceptance_rule": "A scenario remains BLOCKED until the required physical-device or staging evidence exists. Automated unit tests are recorded separately and do not silently convert staging/phone acceptance to PASS.",
+  "evidence_snapshot": {
+    "android": {
+      "repository": "berkah-pos/btp",
+      "branch": "main",
+      "commit": "186d6d85327beedf94aa74fd7c073e598ab2f00a",
+      "tree": "2f858e7a010b106dcc619a21cd2e974826ff5145",
+      "ci_run": 50610310525,
+      "ci_result": "SUCCESS; unit/lint/dependency/unsigned AAB checks; signed release job skipped"
+    },
+    "website_main": {
+      "repository": "berkah-pos/Berkahtigaputeri",
+      "branch": "main",
+      "commit": "24c43ae2f58e0e2db717447b25b229b7480d7735"
+    },
+    "child04": {
+      "pr": 84,
+      "branch": "child-04/midtrans-authoritative-webhook-p0-20261221",
+      "commit": "caedb8c360954aa92c51af8fc2d572d290585ab9",
+      "ci_run": 50710680041,
+      "ci_result": "SUCCESS; 99/99 Worker tests"
+    },
+    "child04_test_d1": {
+      "run": 50712611380,
+      "result": "SUCCESS",
+      "summary": "Migration 0005 applied to isolated TEST D1; schema/constraints/12-table inventory/FK checks passed; local Worker only GET health/config from TEST snapshot; no deploy/payment/email calls."
+    },
+    "child05": {
+      "pr": 85,
+      "branch": "fix/child-05-harga-beli-pages-20261221",
+      "commit": "7ee9624135416f49b7009546d20238d8c480af45",
+      "website_ci": 50722641631,
+      "pr_validation": 50722641768,
+      "result": "SUCCESS; approved pricing copy and site/Worker tests passed; Cloudflare preview check still being confirmed."
+    },
+    "child06": {
+      "pr": 86,
+      "branch": "child-06/admin-reminder-config-p0-20261221",
+      "commit": "bc6cee058b726fe9946b11a220e4aa20867ae818",
+      "validation_run": 50722647019,
+      "result": "SUCCESS; admin/reminder/monitoring build and test workflow passed."
+    },
+    "test_vectors": {
+      "source": "uploaded MANIFEST.json and test-vectors.json; Android test resource app/src/test/resources/licensing/test-vectors.json; Worker shared fixture tests",
+      "warning": "TEST ONLY; never use fixture private seeds or test signing keys in staging with real customers or Production."
+    }
+  },
+  "environments": [
+    {
+      "name": "Android main",
+      "purpose": "current source-of-truth",
+      "status": "CI verified; physical acceptance BLOCKED",
+      "identifier": "186d6d8 / tree 2f858e7"
+    },
+    {
+      "name": "Website main",
+      "purpose": "current public source baseline",
+      "status": "Child 04/05/06 PRs remain unmerged"
+    },
+    {
+      "name": "Worker TEST D1",
+      "purpose": "isolated migration target",
+      "status": "migration 0005 verified; not a deployed staging Worker",
+      "identifier": "c482…7b"
+    },
+    {
+      "name": "Worker Production D1",
+      "purpose": "Production licensing data",
+      "status": "not accessed or modified by this audit",
+      "identifier": "bb2…029c"
+    },
+    {
+      "name": "QRIS D1",
+      "purpose": "separate QRIS data",
+      "status": "not accessed or modified by this audit",
+      "identifier": "3ec9…b81"
+    },
+    {
+      "name": "Midtrans",
+      "purpose": "payment provider",
+      "status": "unit-level Sandbox/Production key-separation tests only; no live Sandbox or Production request"
+    },
+    {
+      "name": "Email",
+      "purpose": "transactional delivery",
+      "status": "mock provider tests only; no real customer or Production test email"
+    }
+  ],
+  "physical_devices": [
+    {
+      "id": "D1",
+      "status": "BLOCKED",
+      "android_version": "NOT_RECORDED",
+      "model_masked": "NOT_RECORDED",
+      "ram_gb": "NOT_RECORDED",
+      "evidence": "No device run evidence supplied."
+    },
+    {
+      "id": "D2",
+      "status": "BLOCKED",
+      "android_version": "NOT_RECORDED",
+      "model_masked": "NOT_RECORDED",
+      "ram_gb": "NOT_RECORDED",
+      "evidence": "No device run evidence supplied."
+    },
+    {
+      "id": "D3",
+      "status": "BLOCKED",
+      "android_version": "NOT_RECORDED",
+      "model_masked": "NOT_RECORDED",
+      "ram_gb": "NOT_RECORDED",
+      "evidence": "No device run evidence supplied."
+    },
+    {
+      "id": "D4",
+      "status": "BLOCKED",
+      "android_version": "NOT_RECORDED",
+      "model_masked": "NOT_RECORDED",
+      "ram_gb": "NOT_RECORDED",
+      "evidence": "No device run evidence supplied."
+    },
+    {
+      "id": "D5",
+      "status": "BLOCKED",
+      "android_version": "NOT_RECORDED",
+      "model_masked": "NOT_RECORDED",
+      "ram_gb": "NOT_RECORDED",
+      "evidence": "No device run evidence supplied."
+    }
+  ],
+  "prerequisites": [
+    {
+      "id": "production-keystore",
+      "name": "Production APK signing identity is secure and verifiable",
+      "status": "BLOCKED",
+      "evidence": "Android Gradle/QA workflow expects ANDROID_UPLOAD_* secrets and ANDROID_UPLOAD_CERT_SHA256 in android-release; values cannot be inspected here. Android CI #1171 skipped the signed release job.",
+      "required": "Owner verifies keystore custody/backup, confirms certificate fingerprint, and produces Production Signed APK plus QA Preview using the same approved signing identity."
+    },
+    {
+      "id": "owner-totp",
+      "name": "Owner TOTP enrolment and recovery codes stored offline",
+      "status": "BLOCKED",
+      "evidence": "Automated tests cover enrolment/login; no owner enrolment evidence or Production admin_auth state was provided.",
+      "required": "Complete first-admin enrolment in the intended protected environment and retain recovery codes offline."
+    },
+    {
+      "id": "email-auth",
+      "name": "Production SPF, DKIM and DMARC verified",
+      "status": "BLOCKED",
+      "evidence": "Public DNS/website lookup route was not accessible during this audit; no authenticated production test-message headers were provided.",
+      "required": "Verify SPF, the exact Resend DKIM selector, DMARC policy/alignment, and one delivered production test message Authentication-Results."
+    },
+    {
+      "id": "midtrans-production",
+      "name": "Midtrans Production merchant approval and credentials",
+      "status": "BLOCKED",
+      "evidence": "Code tests cover Sandbox/Production key separation; no provider approval or Production merchant activation evidence is available.",
+      "required": "Owner obtains provider approval and provisions Production keys as protected secrets only after Child 04 staging acceptance."
+    },
+    {
+      "id": "five-devices",
+      "name": "Five real Android 10–14 devices including one 3–4 GB RAM device",
+      "status": "BLOCKED",
+      "evidence": "No sanitized D1–D5 device logs or test matrix was uploaded. Android CI is not a substitute for physical testing.",
+      "required": "Execute applicable Android scenarios on five distinct physical phones and attach masked model/Android/RAM/test evidence."
+    },
+    {
+      "id": "staging",
+      "name": "Separate staging Worker, D1, Midtrans Sandbox and email sandbox",
+      "status": "BLOCKED",
+      "evidence": "TEST D1 migration 0005 passed in run #50712611380, but its Worker runtime was local Linux workerd using a TEST config snapshot and only GET /api/health and GET /api/config. No deployed staging Worker/payment/email environment was demonstrated.",
+      "required": "Provision and verify a dedicated staging Worker, staging D1, Midtrans Sandbox, email sandbox and separate secrets; run the 34 backend scenarios there."
+    },
+    {
+      "id": "public-key-match",
+      "name": "App Production public key matches Worker active public key",
+      "status": "BLOCKED",
+      "evidence": "Worker config exposes the current public SPKI value; the actual Production APK/build-config key and signed artifact were not available for a byte/fingerprint comparison.",
+      "required": "Extract the SPKI public key from the exact Production build configuration/artifact and compare it byte-for-byte with the active Worker key version; do not expose private keys."
+    },
+    {
+      "id": "daily-backup",
+      "name": "Daily encrypted Production D1 backup and staging restore drill",
+      "status": "BLOCKED",
+      "evidence": "The main-only daily R2 backup workflow is defined, but it is not merged/executed from main; no Production backup or restore-to-staging evidence exists.",
+      "required": "After controlled merge and approval, prove daily encrypted backup, object-lock retention and restore into a clean staging D1; confirm all 12 tables/row counts/foreign keys."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": 1,
+      "title": "HWID v2 matches shared vectors on five real phones without Build.SERIAL",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "Android main HwidProviderTest covers all three shared HWID v2 vectors.",
+        "Android CI #1171 passed on main commit 186d6d8."
+      ],
+      "blocker": "No sanitized per-device records for five physical Android 10–14 phones."
+    },
+    {
+      "id": 2,
+      "title": "Install Production Signed APK from /version.json and verify SHA-256",
+      "applicability": "Android D1–D5 + Production website",
+      "code": "NOT_RUN",
+      "evidence": [
+        "Android CI #1171 uploaded an unsigned release AAB candidate; Signed release AAB job was skipped."
+      ],
+      "blocker": "No Production Signed APK artifact, signer fingerprint verification, live manifest fetch, or five-device installation evidence."
+    },
+    {
+      "id": 3,
+      "title": "/api/version and /version.json have byte-identical response and headers",
+      "applicability": "Staging Worker + website",
+      "code": "PASS",
+      "evidence": [
+        "Worker index.test.mjs includes byte-identical version alias test, including body and cache/content-type parity."
+      ],
+      "blocker": "No deployed Staging Worker endpoint comparison or Production endpoint verification."
+    },
+    {
+      "id": 4,
+      "title": "Trial remains inactive before confirmation; confirmed trial uses trial_days snapshot",
+      "applicability": "Staging Worker/email + Android",
+      "code": "PARTIAL",
+      "evidence": [
+        "Worker verification GET is read-only; trial confirmation and issuance logic are implemented and unit-tested."
+      ],
+      "blocker": "No staged email delivery, link-prefetch test, confirmation request, or resulting Android activation evidence."
+    },
+    {
+      "id": 5,
+      "title": "POST /api/license/check is read-only and does not expose email/HWID in URL",
+      "applicability": "Staging Worker",
+      "code": "PASS",
+      "evidence": [
+        "Worker index.test.mjs tests POST check as read-only and rejects the GET method."
+      ],
+      "blocker": "No Staging Worker request/response capture or integrated Android network trace."
+    },
+    {
+      "id": 6,
+      "title": "Trial-to-paid conversion uses term_days_snapshot before/on/after exp",
+      "applicability": "Staging Worker + Android",
+      "code": "PARTIAL",
+      "evidence": [
+        "Worker payment tests cover immutable price/duration snapshots; Android date and entitlement tests cover expiry boundaries."
+      ],
+      "blocker": "No three staged conversion orders at the before/at/after expiry boundaries."
+    },
+    {
+      "id": 7,
+      "title": "EXPIRED_GRACE and EXPIRED lock all write operations from exp while read-only data remains accessible",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "LicenseManagerTest covers exclusive expiry/grace and denied writes; LicenseFeatureGateTest covers write restrictions."
+      ],
+      "blocker": "No five-device UI/functional test for all read-only routes, backup and export."
+    },
+    {
+      "id": 8,
+      "title": "Default-deny write gate permits only TRIAL_ACTIVE and ACTIVE",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "LicenseFeatureGateTest covers only ACTIVE/TRIAL_ACTIVE as write-enabled and rejects other license states."
+      ],
+      "blocker": "No five-device acceptance evidence for all named statuses and cashier/product/stock entry points."
+    },
+    {
+      "id": 9,
+      "title": "License import accepts valid signed license and rejects tampering, wrong HWID, invalid format, unknown key version",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "LicenseManagerTest, LicenseFileParserTest, HwidProviderTest and WorkerEd25519VectorTest cover parser, signature, HWID and shared vectors."
+      ],
+      "blocker": "No five-device import/replace UX test using staging-issued licenses."
+    },
+    {
+      "id": 10,
+      "title": "Valid expired license without current license is archived as EXPIRED",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "LicenseManagerTest.validExpiredLicenseWithoutCurrentIsArchivedAndNeverBecomesCurrent."
+      ],
+      "blocker": "No five-device archive visibility and persistence verification."
+    },
+    {
+      "id": 11,
+      "title": "Expired import while a current license is active does not downgrade the current license",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "LicenseManagerTest.validExpiredImportDoesNotReplaceCurrentActiveLicense."
+      ],
+      "blocker": "No five-device current-license and archive inspection."
+    },
+    {
+      "id": 12,
+      "title": "Valid active import replaces current license atomically; invalid import changes neither current nor archive",
+      "applicability": "Android: D1–D5",
+      "code": "PASS",
+      "evidence": [
+        "LicenseManagerTest covers valid renewal replacement, archived prior license, and unchanged persistence after invalid signature."
+      ],
+      "blocker": "No physical-device confirmation dialog, process-death, and persistence acceptance test."
+    },
+    {
+      "id": 13,
+      "title": "MONTHLY and ANNUAL checkout use configured price and duration snapshots",
+      "applicability": "Staging Worker/Midtrans",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 child-4-payments.test.mjs verifies server-derived price and term snapshots and rejects missing snapshots."
+      ],
+      "blocker": "No sandbox checkout/session with resulting D1 order snapshot was executed in staging."
+    },
+    {
+      "id": 14,
+      "title": "Duplicate, capture→settlement, retry and webhook-before-order races never issue duplicate orders/licenses",
+      "applicability": "Staging Worker/Midtrans",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 webhook-queue tests cover duplicates, event retry, authoritative settlement, late order appearance and no double issuance."
+      ],
+      "blocker": "No real Midtrans Sandbox delivery/retry/race run against a deployed Staging Worker."
+    },
+    {
+      "id": 15,
+      "title": "Midtrans signature uses separate Signature Secret; previous key only during overlap; Server Key authenticates API calls",
+      "applicability": "Staging Worker/Midtrans",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 child-4-midtrans.test.mjs checks Server/Signature/Client key separation, SHA-512 signature and previous-key overlap."
+      ],
+      "blocker": "No staged secret provisioning or rotation-overlap exercise with Midtrans Sandbox."
+    },
+    {
+      "id": 16,
+      "title": "Successful webhook validates status, fraud, amount, merchant, currency, payment type, transaction ID and GET Status",
+      "applicability": "Staging Worker/Midtrans",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 Midtrans and webhook-queue tests cover signature, GET Status authority, amount/status/fraud checks and provider timestamps."
+      ],
+      "blocker": "No end-to-end staged notification and GET Status capture from Midtrans Sandbox."
+    },
+    {
+      "id": 17,
+      "title": "Pending/expire/cancel/deny/authorize and non-accepted fraud statuses never issue a license",
+      "applicability": "Staging Worker/Midtrans",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 webhook-queue tests include pending, authorize, expire, cancel, deny and non-accepted fraud cases."
+      ],
+      "blocker": "No staged payment lifecycle execution."
+    },
+    {
+      "id": 18,
+      "title": "Refund/chargeback are terminal; partial refund/chargeback or reversal moves to manual review with alert",
+      "applicability": "Staging Worker/Midtrans",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 webhook-queue tests cover terminal full refund/chargeback, partial refund, late settlement and owner alert queue."
+      ],
+      "blocker": "No sandbox or staged accounting reconciliation for these payment transitions."
+    },
+    {
+      "id": 19,
+      "title": "Trial/paid reminders follow live config, exactly-once; trial reminders stop on conversion; H+0 locks writes",
+      "applicability": "Staging Worker/cron/email",
+      "code": "PASS",
+      "evidence": [
+        "Child 06 reminders.test.mjs and resend tests cover configured schedules, UTC dedupe, trial conversion and H+0 copy."
+      ],
+      "blocker": "No deployed staging cron run or real sandbox email receipt/headers."
+    },
+    {
+      "id": 20,
+      "title": "Daily encrypted D1 backup including config/audit/admin/webhook data restores to staging",
+      "applicability": "Staging D1/R2",
+      "code": "PARTIAL",
+      "evidence": [
+        "Backup and TEST restore helpers, 12-table allowlist, migration checks and encryption workflow are present; Child 04 TEST migration #50712611380 passed."
+      ],
+      "blocker": "No executed daily Production backup and no restore drill of a complete encrypted backup into a clean staging D1."
+    },
+    {
+      "id": 21,
+      "title": "Midtrans vs D1 vs bank reconciliation and accounting CSV match gross/fee/net/refund/payment metadata",
+      "applicability": "Staging Worker/Midtrans + bank statement",
+      "code": "PARTIAL",
+      "evidence": [
+        "Child 04 accounting CSV unit test covers order snapshots, fees, net, settlement and refund timestamps."
+      ],
+      "blocker": "No sandbox transactions, bank/merchant statement sample, or three-way reconciliation sign-off."
+    },
+    {
+      "id": 22,
+      "title": "/harga follows GET /api/config; /beli without HWID shows install instructions and cannot order",
+      "applicability": "Website preview + Staging Worker + Android",
+      "code": "PASS",
+      "evidence": [
+        "Child 05 latest CI #50722641631 and PR validation #50722641768 pass; tests cover D1 pricing config, fallback estimate, HWID blocking and checkout retry."
+      ],
+      "blocker": "PR #85 is not merged; no combined staging Worker checkout or Production URL/manifest check."
+    },
+    {
+      "id": 23,
+      "title": "Admin config changes trial/price/reminder/grace; prior order/license snapshots remain unchanged",
+      "applicability": "Staging Worker/admin",
+      "code": "PASS",
+      "evidence": [
+        "Child 06 config/admin tests cover validation ranges, sensitive TOTP, old/new audit snapshots and live-vs-snapshot classifications."
+      ],
+      "blocker": "No owner-operated staging change followed by verification of old and new order/license records."
+    },
+    {
+      "id": 24,
+      "title": "Invalid config is rejected; admin TOTP, lockout, CSRF, audit and owner alert are enforced",
+      "applicability": "Staging Worker/admin",
+      "code": "PASS",
+      "evidence": [
+        "Child 06 tests cover first-enrolment closure, password+TOTP, 5/15-minute lockout, CSRF logout, sensitive config TOTP, audit and alert."
+      ],
+      "blocker": "No actual owner TOTP enrolment or complete staging admin-session acceptance run."
+    },
+    {
+      "id": 25,
+      "title": "Anti-clock rollback, elapsedRealtime, five-day server skew, recovery and offline reboot limits behave as specified",
+      "applicability": "Android: D1–D5",
+      "code": "PARTIAL",
+      "evidence": [
+        "EncryptedClockStore uses elapsedRealtime, boot count, encrypted high-water state and cumulative rollback debt; AndroidKeystoreEncryptedClockStoreTest source covers two-hour reboot rollback, repeated small rollback, high-water and 15-minute persistence cadence."
+      ],
+      "blocker": "These Android instrumentation tests were not run by Android CI #1171; no five-device reboot/clear-data/offline test logs. Cross-reboot offline tamper resistance is not absolute and must remain disclosed."
+    },
+    {
+      "id": 26,
+      "title": "Ed25519 v1/v2 rotation in staging, shared vectors pass, test keys excluded from Production, monitoring/isolation proven",
+      "applicability": "Android + Staging Worker/D1",
+      "code": "PARTIAL",
+      "evidence": [
+        "Android and Worker shared Ed25519/vector tests exist; Child 06 monitoring/admin Worker CI passed 109 tests."
+      ],
+      "blocker": "No staged active-key rotation, deployed staging monitoring check, production-artifact fixture scan or environment-isolation drill."
+    },
+    {
+      "id": 27,
+      "title": "Prefetch/scanning verification link never issues trial; only explicit POST confirmation issues one",
+      "applicability": "Staging Worker/email + Android",
+      "code": "PASS",
+      "evidence": [
+        "Worker index.test.mjs tests GET /api/license/verify as read-only and non-consuming."
+      ],
+      "blocker": "No staged email prefetch/click and explicit confirm sequence with exactly-one trial row."
+    },
+    {
+      "id": 28,
+      "title": "Invalid, expired and already-used verification tokens map to TOKEN_INVALID 401, TOKEN_EXPIRED 410, TOKEN_ALREADY_USED 409",
+      "applicability": "Staging Worker",
+      "code": "PARTIAL",
+      "evidence": [
+        "Worker contract and token-handling implementation define the required error mapping."
+      ],
+      "blocker": "No dedicated complete staging evidence for all three token states and no production-like email token lifecycle test."
+    },
+    {
+      "id": 29,
+      "title": "Verification resend and license resend are separate, non-enumerating and rate-limited",
+      "applicability": "Staging Worker/email",
+      "code": "PARTIAL",
+      "evidence": [
+        "Child 06 dedicated admin license-resend test checks encrypted outbox, deduplication, masked audit and mock owner alert; Worker resend templates are unit-tested."
+      ],
+      "blocker": "No paired endpoint-level enumeration/rate-limit test and no staging email-provider delivery evidence for both resend paths."
+    },
+    {
+      "id": 30,
+      "title": "Second admin enrolment is closed; logout revokes server session; monitoring rejects no-session access",
+      "applicability": "Staging Worker/admin",
+      "code": "PASS",
+      "evidence": [
+        "Child 06 admin tests cover first-enrolment closure, server-side logout, CSRF, revoked session and protected monitoring."
+      ],
+      "blocker": "No actual staging admin session run with the owner account."
+    },
+    {
+      "id": 31,
+      "title": "Clear data/restore and reboot clock rollback retain anchor/HWM; repeat small rollback latches; offline checks respect 15-minute write limit",
+      "applicability": "Android: D1–D5",
+      "code": "PARTIAL",
+      "evidence": [
+        "AndroidKeystoreEncryptedClockStoreTest source includes fresh-install, two-hour reboot rollback, cumulative small rollback and 15-minute persistence tests."
+      ],
+      "blocker": "Instrumentation suite is not recorded as executed; no device evidence after clear-data, restore and reboot sequence."
+    },
+    {
+      "id": 32,
+      "title": "High-water mark ahead of server is recoverable only by owner one-time online token",
+      "applicability": "Android + Staging Worker/admin",
+      "code": "PASS",
+      "evidence": [
+        "Child 06 Worker test covers email/HWID-bound hashed single-use recovery token; Android clock-store instrumentation test covers owner-authorized recovery."
+      ],
+      "blocker": "No integrated staging token issuance→redeem→Android sync proof."
+    },
+    {
+      "id": 33,
+      "title": "HWID reset does not extend exp and cannot grant a second trial",
+      "applicability": "Staging Worker/admin + Android",
+      "code": "PASS",
+      "evidence": [
+        "Child 06 admin tests cover active-through preservation, reset cooldown, trial-used target rejection, audit and alert."
+      ],
+      "blocker": "No staging owner-operated reset and post-reset license/trial verification."
+    },
+    {
+      "id": 34,
+      "title": "Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 25 routes",
+      "applicability": "Staging Worker/Midtrans/email",
+      "code": "PASS",
+      "evidence": [
+        "Child 04 Worker tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and dedupe; route inventory test asserts exactly 25 method/path routes."
+      ],
+      "blocker": "No end-to-end staged paid order/renewal/retry and no final deployed Worker route inventory check."
+    }
+  ]
+}
