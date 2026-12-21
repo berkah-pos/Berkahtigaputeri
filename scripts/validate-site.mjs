@@ -477,8 +477,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "638ab9b9ef777fe69d12e18b110fd5c5c7ecf3f6",
-  tree: "11a86a471a7517ed78011198e38a19667420e322"
+  commit: "186d6d85327beedf94aa74fd7c073e598ab2f00a",
+  tree: "2f858e7a010b106dcc619a21cd2e974826ff5145"
 };
 
 const failures = [];
