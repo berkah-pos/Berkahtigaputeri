@@ -124,6 +124,7 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
   assert.match(testScript, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(testScript, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
   assert.match(production, /CONFIRM_PRODUCTION_D1_MIGRATION/);
+  assert.match(production, /Production D1 migration history verified: 0001 through 0005/);
   assert.match(production, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
   assert.match(production, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
 });
