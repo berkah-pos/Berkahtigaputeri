@@ -3,7 +3,7 @@ name: Licensing Worker Child 04 TEST acceptance
 on:
   push:
     branches:
-      - child-04/midtrans-authoritative-webhook-p0-20261221
+      - test/worker-runtime-smoke-20261221
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test-acceptance:
-    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/child-04/midtrans-authoritative-webhook-p0-20261221'
+    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/test/worker-runtime-smoke-20261221'
     name: Read-only TEST D1 preflight and local Worker runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -31,10 +31,10 @@ jobs:
       QRIS_D1_DATABASE_ID: 3ec94ad0-ed54-413c-82a8-3bc274e68b81
       WRANGLER_SEND_METRICS: "false"
     steps:
-      - name: Checkout isolated Child 04 branch
+      - name: Checkout authorized TEST branch snapshot of Child 04 candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: child-04/midtrans-authoritative-webhook-p0-20261221
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Validate TEST-only credentials and pinned configuration
