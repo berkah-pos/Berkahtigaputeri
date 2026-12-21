@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  amountForTerm,
   classifyMidtransStatus,
   createSnapTransaction,
   parseIdrAmount,
@@ -20,9 +19,7 @@ const credentials = {
   clientKey: "SB-Mid-client-public"
 };
 
-test("fixed server-side prices are the only supported terms", () => {
-  assert.equal(amountForTerm("MONTHLY"), 99900);
-  assert.equal(amountForTerm("ANNUAL"), 999000);
+test("IDR parser accepts whole-rupiah values without defining commercial prices", () => {
   assert.equal(parseIdrAmount("99900.00"), 99900);
   assert.equal(parseIdrAmount("99900.01"), null);
   assert.equal(parseIdrAmount("99900.1"), null);
@@ -56,7 +53,9 @@ test("Snap request uses only server-derived amount and the sandbox endpoint", as
     term: "MONTHLY",
     storeName: "Warung Test",
     email: "owner@example.com",
-    whatsapp: "+6281234567890"
+    whatsapp: "+6281234567890",
+    amountRupiah: 123456,
+    termDays: 45
   }, async (url, options) => {
     requestUrl = String(url);
     requestOptions = options;
@@ -70,8 +69,8 @@ test("Snap request uses only server-derived amount and the sandbox endpoint", as
   assert.equal(requestOptions.method, "POST");
   assert.equal(requestOptions.headers.Authorization, "Basic " + btoa(credentials.serverKey + ":"));
   const body = JSON.parse(requestOptions.body);
-  assert.equal(body.transaction_details.gross_amount, 99900);
-  assert.equal(body.item_details[0].price, 99900);
+  assert.equal(body.transaction_details.gross_amount, 123456);
+  assert.equal(body.item_details[0].price, 123456);
   assert.equal(body.customer_details.email, "owner@example.com");
   assert.equal(result.token, "snap_token_123456");
   assert.equal(result.clientKey, credentials.clientKey);
@@ -85,7 +84,9 @@ test("Snap response rejects redirects to an unapproved host", async () => {
       term: "ANNUAL",
       storeName: "Warung Test",
       email: "owner@example.com",
-      whatsapp: "+6281234567890"
+      whatsapp: "+6281234567890",
+      amountRupiah: 999000,
+      termDays: 365
     }, async () => new Response(JSON.stringify({
       token: "snap_token_123456",
       redirect_url: "https://evil.example/snap/v2/vtweb/fake"
@@ -101,7 +102,9 @@ test("Snap transport ambiguity is not treated as a safe failure", async () => {
       term: "MONTHLY",
       storeName: "Warung Test",
       email: "owner@example.com",
-      whatsapp: "+6281234567890"
+      whatsapp: "+6281234567890",
+      amountRupiah: 99900,
+      termDays: 30
     }, async () => { throw new Error("socket closed"); }),
     /MIDTRANS_SNAP_RESULT_UNKNOWN/
   );
