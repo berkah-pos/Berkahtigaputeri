@@ -185,12 +185,14 @@ test("valid paid notification atomically settles order, issues one snapshotted l
       term_days_snapshot:40,key_version:1,status:"ACTIVE"
     });
     const outbox = DB.sqlite.prepare(
-      "SELECT idempotency_key,status,sensitive_payload_ciphertext,sensitive_payload_nonce FROM email_outbox WHERE order_id='order-123'"
-    ).get();
-    assert.equal(outbox.idempotency_key,"PAID_LICENSE:order-123");
-    assert.equal(outbox.status,"PENDING");
-    assert.ok(outbox.sensitive_payload_ciphertext);
-    assert.ok(outbox.sensitive_payload_nonce);
+      "SELECT event_type,idempotency_key,status,sensitive_payload_ciphertext,sensitive_payload_nonce " +
+      "FROM email_outbox WHERE order_id='order-123' ORDER BY event_type"
+    ).all();
+    assert.deepEqual(outbox.map(row => row.event_type), ["PAID_LICENSE","PAYMENT_RECEIPT"]);
+    assert.deepEqual(outbox.map(row => row.idempotency_key), ["PAID_LICENSE:order-123","PAYMENT_RECEIPT:order-123"]);
+    assert.ok(outbox.every(row => row.status === "PENDING"));
+    assert.ok(outbox.every(row => row.sensitive_payload_ciphertext));
+    assert.ok(outbox.every(row => row.sensitive_payload_nonce));
 
     const status = await readOrderStatusByReceipt(env,"order-123",receipt,TEST_TIME);
     assert.equal(status.payment_state,"PAID");
@@ -204,7 +206,7 @@ test("valid paid notification atomically settles order, issues one snapshotted l
     );
     assert.deepEqual(duplicate,{status:"PAID",duplicate:true});
     assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM licenses WHERE order_id='order-123'").get().count,1);
-    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id='order-123'").get().count,1);
+    assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS count FROM email_outbox WHERE order_id='order-123'").get().count,2);
   } finally {
     DB.close();
   }
