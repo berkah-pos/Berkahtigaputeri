@@ -22,7 +22,9 @@ export function calculateAnnualSavings(monthlyPrice,annualPrice) {
   const value = monthlyPrice * 12 - annualPrice;
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
-export const normalizeEmailInput = value => typeof value === "string" ? value.trim() : "";
+export const normalizeEmailInput = value => typeof value === "string"
+  ? value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "").normalize("NFC").toLowerCase()
+  : "";
 export const normalizeHwidInput = value => typeof value === "string" ? value.trim().toLowerCase() : "";
 export const isValidHwid = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 export function parsePurchasePrefill(search) {
@@ -38,6 +40,43 @@ export function validateProductionVersionManifest(value) {
   try { const url=new URL(value.apkUrl); return url.protocol==="https:" && url.hostname==="berkahtigaputeri.co.id" &&
     (url.port==="" || url.port==="443") && !url.username && !url.password && url.pathname.toLowerCase().endsWith(".apk"); }
   catch { return false; }
+}
+export function validateVersionEndpointParity(primary, alias, primaryBody, aliasBody) {
+  if (!primary?.ok || !alias?.ok || typeof primaryBody !== "string" ||
+      typeof aliasBody !== "string" || primaryBody !== aliasBody) return false;
+  for (const header of ["content-type", "cache-control"]) {
+    const left = primary.headers?.get?.(header);
+    const right = alias.headers?.get?.(header);
+    if (typeof left !== "string" || !left || left !== right) return false;
+  }
+  try {
+    const canonical = JSON.parse(primaryBody);
+    const aliased = JSON.parse(aliasBody);
+    return validateProductionVersionManifest(canonical) &&
+      validateProductionVersionManifest(aliased) &&
+      canonical.versionCode === aliased.versionCode &&
+      canonical.sha256 === aliased.sha256;
+  } catch {
+    return false;
+  }
+}
+export function clearCheckoutAttempt(storage) {
+  if (!storage || typeof storage.removeItem !== "function") return false;
+  for (const key of [
+    "berkah-pos:last-order-id",
+    "berkah-pos:show-order",
+    "berkah-pos:checkout-idempotency",
+    "berkah-pos:checkout-fingerprint"
+  ]) storage.removeItem(key);
+  if (typeof storage.length === "number" && typeof storage.key === "function") {
+    const receiptKeys = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (typeof key === "string" && key.startsWith("berkah-pos:receipt:")) receiptKeys.push(key);
+    }
+    for (const key of receiptKeys) storage.removeItem(key);
+  }
+  return true;
 }
 export function isApprovedMidtransRedirect(value) {
   if (typeof value !== "string") return false;
