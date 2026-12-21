@@ -199,6 +199,17 @@ export async function createPaidOrder(
       "WHERE o.idempotency_key=?"
     ).bind(keyHash).first<OrderRow>();
     if (!order) throw new Error("ORDER_WRITE_FAILED");
+    if (order.order_payload_hash !== payloadHash) {
+      if (order.order_payload_hash !== null) throw new Error("IDEMPOTENCY_CONFLICT");
+      const backfilled = await env.DB.prepare(
+        "UPDATE orders SET order_payload_hash=? WHERE id=? AND order_payload_hash IS NULL"
+      ).bind(payloadHash, order.id).run();
+      if ((backfilled.meta?.changes ?? 0) !== 1) {
+        const refreshed = await env.DB.prepare("SELECT order_payload_hash FROM orders WHERE id=?")
+          .bind(order.id).first<{ order_payload_hash: string | null }>();
+        if (refreshed?.order_payload_hash !== payloadHash) throw new Error("IDEMPOTENCY_CONFLICT");
+      }
+    }
   } else {
     await env.DB.prepare(
       "UPDATE orders SET receipt_token_hash=?,receipt_token_expires_at=? WHERE id=?"
@@ -515,7 +526,7 @@ async function processVerifiedMidtransStatus(
     );
     await env.DB.prepare(
       "UPDATE orders SET refund_amount=COALESCE(?,refund_amount),refund_at=COALESCE(?,refund_at) WHERE id=?"
-    ).bind(refundAmount, refundTime ?? providerTransactionTime, order.id).run();
+    ).bind(refundAmount, refundTime, order.id).run();
     return { status: next };
   }
 
@@ -537,7 +548,7 @@ async function processVerifiedMidtransStatus(
         "provider_transaction_time=COALESCE(?,provider_transaction_time),refund_amount=?,refund_at=COALESCE(?,refund_at),updated_at=? " +
         "WHERE id=? AND payment_state NOT IN ('REFUNDED','CHARGEBACK')"
       ).bind(nextState, providerStatus, transactionId, paymentMethod,
-        refundTime ?? providerTransactionTime, refundAmount, refundTime ?? providerTransactionTime, now, order.id),
+        providerTransactionTime, refundAmount, fullRefund ? refundTime : null, now, order.id),
       env.DB.prepare(
         "INSERT OR IGNORE INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
         "alert_payload_json,alert_status,alert_attempts,created_at) " +
