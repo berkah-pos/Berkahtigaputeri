@@ -9,7 +9,6 @@ import { loadLicenseConfig } from "./config.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
 import { addUtcDays, calculateNewExpiry } from "./dates.ts";
 import {
-  amountForTerm,
   classifyMidtransStatus,
   createSnapTransaction,
   parseIdrAmount,
