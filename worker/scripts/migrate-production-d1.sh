@@ -84,7 +84,7 @@ const actual = new Set(sets.flatMap((set) => set.results).map((row) => row.name)
 for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"]) {
   if (!actual.has(name)) throw new Error("Production D1 migration history is missing " + name);
 }
-console.log("Production D1 migration history verified: 0001 through 0004.");
+console.log("Production D1 migration history verified: 0001 through 0005.");
 NODE
 
 config_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days,price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled FROM licence_config WHERE id=1;")"
