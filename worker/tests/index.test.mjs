@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { route, WORKER_ROUTE_MANIFEST } from "../src/index.ts";
@@ -109,7 +110,7 @@ test("GET /api/health reports database and config status without sensitive field
   } finally { db.close(); }
 });
 
-test("GET /version.json is a byte-identical alias of GET /api/version", async () => {
+test("GET /version.json is a byte-identical alias of GET /api/version including SHA-256 and cache/security headers", async () => {
   const db = newDatabase();
   try {
     const env = envFor(db);
@@ -117,9 +118,22 @@ test("GET /version.json is a byte-identical alias of GET /api/version", async ()
     const alias = await route(request("/version.json"), env);
     assert.equal(canonical.status, 200);
     assert.equal(alias.status, 200);
-    assert.equal(await canonical.text(), await alias.text());
-    assert.equal(canonical.headers.get("Content-Type"), alias.headers.get("Content-Type"));
-    assert.equal(canonical.headers.get("Cache-Control"), alias.headers.get("Cache-Control"));
+
+    const canonicalBody = Buffer.from(await canonical.arrayBuffer());
+    const aliasBody = Buffer.from(await alias.arrayBuffer());
+    assert.deepEqual(aliasBody, canonicalBody);
+    const canonicalSha256 = createHash("sha256").update(canonicalBody).digest("hex");
+    const aliasSha256 = createHash("sha256").update(aliasBody).digest("hex");
+    assert.match(canonicalSha256, /^[0-9a-f]{64}$/);
+    assert.equal(aliasSha256, canonicalSha256);
+
+    for (const header of ["Content-Type", "Cache-Control", "X-Content-Type-Options", "Referrer-Policy"]) {
+      assert.equal(alias.headers.get(header), canonical.headers.get(header), header + " differs between version endpoints");
+    }
+    assert.equal(canonical.headers.get("Content-Type"), "application/json; charset=utf-8");
+    assert.equal(canonical.headers.get("Cache-Control"), "public, max-age=300");
+    assert.equal(canonical.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(canonical.headers.get("Referrer-Policy"), "no-referrer");
   } finally { db.close(); }
 });
 
