@@ -80,8 +80,11 @@ function blocked(id, reason) {
 export function isReadOnlyTestSql(sql) {
   if (typeof sql !== "string" || !sql.trim() || sql.length > 2000) return false;
   const normalized = sql.trim();
-  if (normalized.includes(";") || normalized.includes("--") || normalized.includes("/*")) return false;
-  if (!/^(SELECT|PRAGMA)\b/i.test(normalized)) return false;
+  if (normalized.includes(";") || normalized.includes("--") || normalized.includes("/*") || normalized.includes("\\0")) return false;
+  if (/^PRAGMA\b/i.test(normalized)) {
+    return /^PRAGMA\s+(?:foreign_key_check|table_info\([A-Za-z_][A-Za-z0-9_]*\))$/i.test(normalized);
+  }
+  if (!/^SELECT\b/i.test(normalized)) return false;
   if (/\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|ATTACH|DETACH|VACUUM|REINDEX|ANALYZE)\b/i.test(normalized)) {
     return false;
   }
