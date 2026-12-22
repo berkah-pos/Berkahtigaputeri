@@ -43,39 +43,7 @@ trap cleanup EXIT INT TERM
 
 started_at="$(date +%s)"
 
-node - "$BACKUP_MANIFEST" "$ENCRYPTED_BACKUP" <<'NODE'
-const fs = require("node:fs");
-const crypto = require("node:crypto");
-const manifest = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-const expected = [
-  "admin_auth","admin_sessions","audit_log","clock_recovery_tokens",
-  "customers","email_outbox","licence_config","licenses","orders",
-  "reminders_log","verification_tokens","webhook_events"
-].sort();
-if (manifest.version !== 1 ||
-    manifest.database_name !== "berkah-pos-licensing-test" ||
-    manifest.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b") {
-  throw new Error("Backup manifest is not for the pinned TEST D1 database.");
-}
-const actualTables = Object.keys(manifest.tables ?? {}).sort();
-if (JSON.stringify(actualTables) !== JSON.stringify(expected)) {
-  throw new Error("Backup manifest does not contain exactly the 12 expected TEST tables.");
-}
-for (const name of expected) {
-  const value = manifest.tables[name];
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new Error("Invalid backup row count for " + name);
-  }
-}
-const digest = crypto.createHash("sha256")
-  .update(fs.readFileSync(process.argv[3]))
-  .digest("hex");
-if (digest !== manifest.encrypted_sha256) {
-  throw new Error("Encrypted backup SHA-256 does not match its manifest.");
-}
-console.log("TEST backup manifest and encrypted-file SHA-256 verified.");
-NODE
-
+node "$script_dir/backup-manifest.mjs" "$BACKUP_MANIFEST" "$ENCRYPTED_BACKUP"
 echo "Decrypting TEST backup locally..."
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"
 test -s "$sql_file"
