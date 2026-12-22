@@ -100,6 +100,12 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
 - Fitur sinkronisasi POS, akun pelanggan umum, pemrosesan transaksi POS di server, atau layanan AI eksternal belum tersedia; perubahan yang mengirim data POS memerlukan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
+
+## Child 07 — Acceptance 34 skenario
+
+- [Acceptance report dan keputusan GO/NO-GO](docs/CHILD-07-ACCEPTANCE-REPORT.md)
+- [Matriks detail 34 skenario](docs/CHILD-07-ACCEPTANCE-MATRIX.json)
+
 ## Keamanan repository publik
 
 Jangan commit API key, access token, private key, credential, data pelanggan, konfigurasi produksi, dump database, atau dokumen internal. Jangan menyimpan data usaha nyata di issue, log, atau commit publik.
