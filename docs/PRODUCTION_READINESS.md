@@ -38,7 +38,7 @@ Names of variables or secrets in source code, README files or GitHub workflows a
 - [x] SOURCE-VERIFIED — The Production finalizer now uses a private temporary directory with cleanup; regression tests check that the previous undefined path is absent.
 - [x] SOURCE-VERIFIED — Migration and restore helpers distinguish the pinned TEST, Production and QRIS D1 identifiers.
 - [ ] OWNER-BLOCKED — Production D1 must be inspected with owner-authorised read-only queries and prove exactly 12 application tables, migration history 0001–0005, no remaining legacy hwid_claims, zero foreign-key violations and a valid singleton licence_config row.
-- [ ] OWNER-BLOCKED — Production migration state remains unaccepted. The latest Production migration evidence found during this task was an older run that applied 0002; it does not prove migrations 0003–0005 or finalizer completion.
+- [ ] OWNER-BLOCKED — Production migration state remains unaccepted. The latest Production migration evidence found during this task was Actions run #50491701569, whose log showed 0002 applied; it does not prove migrations 0003–0005 or finalizer completion.
 
 ### Licence config
 
@@ -72,6 +72,7 @@ Names of variables or secrets in source code, README files or GitHub workflows a
 - EMAIL_VERIFICATION_PEPPER
 - EMAIL_OUTBOX_ENCRYPTION_KEY
 - LICENSE_PRIVATE_KEY_PKCS8_BASE64_V1 (or the documented legacy v1 name)
+- LICENSE_PRIVATE_KEY_PKCS8_BASE64_V2 (owner-controlled only after offline key generation and explicit v2 approval; do not create it for this task)
 - ADMIN_ENROLLMENT_SETUP_TOKEN
 - ADMIN_TOTP_ENCRYPTION_KEY
 - ADMIN_RECOVERY_PEPPER
@@ -81,6 +82,8 @@ Names of variables or secrets in source code, README files or GitHub workflows a
 
 **Worker variables (names only):**
 - LICENSE_PUBLIC_KEY_SPKI_BASE64_V1 (or documented legacy v1 name)
+- LICENSE_PUBLIC_KEY_SPKI_BASE64_V2 (only after the owner-approved v2 public key is committed to Android and Worker)
+- LICENSE_PUBLIC_KEY_SHA256_V2 (non-secret SHA-256 fingerprint of the exact v2 SPKI bytes; required for Worker v2 signing)
 - LICENSE_ACTIVE_KEY_VERSION — if absent, source defaults to v1; do not set it to 2 yet
 - OWNER_ALERT_EMAIL
 - RESEND_FROM_ADDRESS
