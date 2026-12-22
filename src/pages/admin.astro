@@ -1,0 +1,314 @@
+---
+import "../styles/global.css";
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102b21" />
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Owner-only administration console." />
+    <title>Admin Console | BERKAH POS</title>
+  </head>
+  <body class="admin-page-body">
+    <div class="admin-frame">
+      <header class="admin-header">
+        <a class="admin-brand" href="/" aria-label="BERKAH POS">
+          <span class="admin-brand-mark">B</span>
+          <span><strong>BERKAH POS</strong><small>OWNER CONSOLE</small></span>
+        </a>
+        <div class="admin-header-right">
+          <span class="admin-private-label"><span></span> PRIVATE</span>
+          <button class="admin-button admin-button--quiet" id="logout-button" type="button" hidden>Keluar</button>
+        </div>
+      </header>
+
+      <main class="admin-main">
+        <div class="admin-heading">
+          <p class="admin-eyebrow">OPERATIONS · LICENSING</p>
+          <h1>Admin Console</h1>
+          <p>Panel operasional owner. Semua perubahan dicatat melalui API dan audit server.</p>
+        </div>
+
+        <div class="admin-notice" id="global-message" role="status" aria-live="polite" hidden></div>
+
+        <section class="admin-auth-grid" id="auth-screen" aria-label="Autentikasi owner">
+          <article class="admin-panel">
+            <div class="admin-section-heading">
+              <div><span class="admin-step">01</span><h2>Login owner</h2></div>
+              <span class="admin-status admin-status--neutral">SESSION 8 JAM</span>
+            </div>
+            <p class="admin-muted">Masuk menggunakan password owner dan kode authenticator enam digit. Respons login tidak membedakan akun yang belum tersedia atau kredensial salah.</p>
+            <form id="login-form" class="admin-form">
+              <label>Password owner
+                <input name="password" type="password" autocomplete="current-password" minlength="16" maxlength="256" required />
+              </label>
+              <label>Kode TOTP
+                <input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+              </label>
+              <button class="admin-button admin-button--primary" type="submit">Masuk ke console</button>
+            </form>
+            <p class="admin-footnote">Session menggunakan cookie Secure, HttpOnly, SameSite=Lax. CSRF token hanya disimpan sementara di memori halaman.</p>
+          </article>
+
+          <article class="admin-panel">
+            <div class="admin-section-heading">
+              <div><span class="admin-step">02</span><h2>Enrolment pertama</h2></div>
+              <span class="admin-status admin-status--warning">OWNER SETUP</span>
+            </div>
+            <p class="admin-muted">Hanya untuk enrolment owner pertama. Diperlukan setup token dan secret Worker yang telah dipasang oleh owner.</p>
+            <form id="enroll-start-form" class="admin-form">
+              <label>One-time setup token
+                <input name="setup_token" type="password" autocomplete="off" minlength="16" maxlength="256" required />
+              </label>
+              <button class="admin-button admin-button--secondary" type="submit">Mulai enrolment</button>
+            </form>
+            <div id="enroll-confirm-panel" hidden>
+              <div class="admin-callout admin-callout--warning">
+                <strong>Authenticator provisioning dibuat.</strong>
+                <p>Salin URI provisioning langsung ke authenticator tepercaya. URI berisi secret TOTP dan tidak akan ditampilkan sebagai teks di halaman.</p>
+                <button class="admin-button admin-button--secondary" id="copy-otpauth-button" type="button">Salin URI provisioning</button>
+                <span id="otpauth-copy-status" class="admin-footnote" aria-live="polite"></span>
+              </div>
+              <form id="enroll-confirm-form" class="admin-form">
+                <label>Password owner baru
+                  <input name="password" type="password" autocomplete="new-password" minlength="16" maxlength="256" required />
+                  <small>Minimal 16 karakter; gunakan huruf kecil, huruf besar, angka, dan simbol.</small>
+                </label>
+                <label>Kode TOTP dari authenticator
+                  <input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                </label>
+                <button class="admin-button admin-button--primary" type="submit">Konfirmasi enrolment</button>
+              </form>
+            </div>
+            <div id="recovery-codes-panel" class="admin-callout admin-callout--success" hidden>
+              <strong>Enrolment berhasil.</strong>
+              <p>Sepuluh recovery code hanya tersedia satu kali. Salin ke password manager atau media offline yang dikendalikan owner, lalu simpan dengan aman.</p>
+              <button class="admin-button admin-button--secondary" id="copy-recovery-codes-button" type="button">Salin recovery codes</button>
+              <span id="recovery-copy-status" class="admin-footnote" aria-live="polite"></span>
+              <button class="admin-text-button" id="finish-enrollment-button" type="button">Selesai dan kembali ke login</button>
+            </div>
+          </article>
+        </section>
+
+        <section id="owner-screen" hidden>
+          <div class="admin-session-strip">
+            <div><strong>Owner session aktif</strong><span>Data diambil langsung dari Worker · waktu server UTC</span></div>
+            <button class="admin-button admin-button--quiet" id="refresh-button" type="button">Muat ulang data</button>
+          </div>
+          <nav class="admin-tabs" aria-label="Bagian console">
+            <button type="button" class="is-active" data-view="overview">Monitoring</button>
+            <button type="button" data-view="licenses">Lisensi &amp; tindakan</button>
+            <button type="button" data-view="config">Konfigurasi</button>
+            <button type="button" data-view="audit">Audit</button>
+          </nav>
+
+          <section class="admin-view" id="view-overview" aria-labelledby="overview-title">
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">SERVICE STATUS</p><h2 id="overview-title">Monitoring layanan</h2></div><span class="admin-muted" id="monitoring-time">Belum diperiksa</span></div>
+            <div class="admin-metric-grid" id="monitoring-metrics">
+              <div class="admin-metric"><span>Worker API</span><strong>UNKNOWN</strong><small>Menunggu pemeriksaan</small></div>
+              <div class="admin-metric"><span>Email outbox</span><strong>UNKNOWN</strong><small>Menunggu pemeriksaan</small></div>
+              <div class="admin-metric"><span>Webhook</span><strong>UNKNOWN</strong><small>Menunggu pemeriksaan</small></div>
+              <div class="admin-metric"><span>Backup</span><strong>UNKNOWN</strong><small>Menunggu pemeriksaan</small></div>
+            </div>
+            <div class="admin-two-column">
+              <article class="admin-panel">
+                <div class="admin-section-heading"><h3>Job cron</h3><span class="admin-status admin-status--neutral" id="cron-status">UNKNOWN</span></div>
+                <div id="cron-events" class="admin-event-list"><p class="admin-empty">Belum ada data cron.</p></div>
+              </article>
+              <article class="admin-panel">
+                <div class="admin-section-heading"><h3>Backup</h3><span class="admin-status admin-status--neutral" id="backup-status">UNKNOWN</span></div>
+                <div id="backup-events" class="admin-event-list"><p class="admin-empty">Belum ada data backup.</p></div>
+              </article>
+              <article class="admin-panel">
+                <div class="admin-section-heading"><h3>Worker health</h3><span class="admin-status admin-status--neutral" id="health-status">UNKNOWN</span></div>
+                <div id="health-detail" class="admin-event-list"><p class="admin-empty">Belum ada health record.</p></div>
+              </article>
+              <article class="admin-panel">
+                <div class="admin-section-heading"><h3>Email &amp; alert</h3><span class="admin-status admin-status--neutral" id="email-status">UNKNOWN</span></div>
+                <div id="email-events" class="admin-event-list"><p class="admin-empty">Belum ada data outbox.</p></div>
+              </article>
+            </div>
+            <p class="admin-footnote">Status yang tidak memiliki bukti tersimpan ditampilkan sebagai UNKNOWN. Worker API reachable bukan bukti bahwa seluruh integrasi eksternal sehat.</p>
+          </section>
+
+          <section class="admin-view" id="view-licenses" aria-labelledby="licenses-title" hidden>
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">ENTITLEMENTS</p><h2 id="licenses-title">Daftar lisensi</h2></div><span id="license-count" class="admin-muted">—</span></div>
+            <div class="admin-toolbar">
+              <label class="admin-inline-label">Filter status
+                <select id="license-status-filter">
+                  <option value="">Semua status</option><option>ACTIVE</option><option>EXPIRED</option><option>REFUNDED</option><option>CHARGEBACK</option><option>PARTIALLY_REFUNDED</option>
+                </select>
+              </label>
+              <button class="admin-button admin-button--quiet" id="license-refresh-button" type="button">Muat ulang</button>
+            </div>
+            <div class="admin-table-wrap">
+              <table class="admin-table"><thead><tr><th>Lisensi</th><th>Email (masked)</th><th>HWID (masked)</th><th>Plan</th><th>Aktif sampai</th><th>Status</th><th>Key</th><th>Aksi</th></tr></thead><tbody id="license-rows"><tr><td colspan="8" class="admin-empty">Login dan muat data untuk melihat lisensi.</td></tr></tbody></table>
+            </div>
+            <div class="admin-pagination"><button class="admin-button admin-button--quiet" id="license-prev-button" type="button" disabled>Sebelumnya</button><span id="license-page-label">Halaman 1</span><button class="admin-button admin-button--quiet" id="license-next-button" type="button" disabled>Berikutnya</button></div>
+
+            <div class="admin-two-column admin-action-grid">
+              <article class="admin-panel">
+                <h3>Resend lisensi</h3>
+                <p class="admin-muted">Menjadwalkan pengiriman ulang melalui email outbox terenkripsi dan idempotent. Alamat email lengkap tidak ditampilkan.</p>
+                <form id="resend-form" class="admin-form">
+                  <label>Pilih lisensi<select name="license_id" id="resend-license-select" required><option value="">Pilih lisensi</option></select></label>
+                  <button class="admin-button admin-button--secondary" type="submit">Jadwalkan resend</button>
+                </form>
+              </article>
+              <article class="admin-panel">
+                <h3>Reset HWID</h3>
+                <p class="admin-muted">Tindakan ini menerbitkan ulang signed license. Wajib TOTP ulang dan alasan audit. Token lisensi tidak ditampilkan; tersedia aksi salin satu kali.</p>
+                <form id="hwid-reset-form" class="admin-form">
+                  <label>Lisensi<select name="license_id" id="reset-license-select" required><option value="">Pilih lisensi</option></select></label>
+                  <label>HWID baru (64 karakter hexadecimal)<input name="new_hwid" type="text" inputmode="text" autocomplete="off" minlength="64" maxlength="64" pattern="[A-Fa-f0-9]{64}" required /></label>
+                  <label>Alasan reset<textarea name="reason" minlength="8" maxlength="500" rows="2" required></textarea></label>
+                  <label>TOTP ulang<input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
+                  <button class="admin-button admin-button--danger" type="submit">Reset HWID</button>
+                </form>
+                <div id="license-token-copy" class="admin-copy-result" hidden><span>Signed license berhasil dibuat. Salin hanya ke kanal aman milik pelanggan.</span><button class="admin-button admin-button--secondary" id="copy-license-token-button" type="button">Salin signed license</button></div>
+              </article>
+              <article class="admin-panel">
+                <h3>Clock recovery</h3>
+                <p class="admin-muted">Menerbitkan recovery token 24 jam untuk email dan HWID yang dimasukkan. Token tidak ditampilkan; salin sekali untuk disampaikan melalui kanal aman.</p>
+                <form id="clock-recovery-form" class="admin-form">
+                  <label>Email pelanggan<input name="email" type="email" autocomplete="off" maxlength="254" required /></label>
+                  <label>HWID perangkat (64 karakter hexadecimal)<input name="hwid" type="text" autocomplete="off" minlength="64" maxlength="64" pattern="[A-Fa-f0-9]{64}" required /></label>
+                  <label>Alasan recovery<textarea name="reason" minlength="8" maxlength="500" rows="2" required></textarea></label>
+                  <label>TOTP ulang<input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
+                  <button class="admin-button admin-button--danger" type="submit">Terbitkan recovery token</button>
+                </form>
+                <div id="recovery-token-copy" class="admin-copy-result" hidden><span>Recovery token berhasil dibuat dan berlaku 24 jam.</span><button class="admin-button admin-button--secondary" id="copy-recovery-token-button" type="button">Salin recovery token</button></div>
+              </article>
+            </div>
+            <div id="license-action-message" class="admin-inline-message" role="status" aria-live="polite"></div>
+          </section>
+
+          <section class="admin-view" id="view-config" aria-labelledby="config-title" hidden>
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">LIVE CONFIGURATION</p><h2 id="config-title">Konfigurasi lisensi</h2></div><span id="config-state" class="admin-status admin-status--neutral">UNKNOWN</span></div>
+            <div class="admin-callout admin-callout--warning"><strong>Perhatian</strong><p>Worker memvalidasi seluruh range di server. Harga, trial days, dan trial enabled memerlukan TOTP ulang. Perubahan tidak diterapkan bila konfigurasi, alert owner, atau validasi backend gagal.</p></div>
+            <form id="config-form" class="admin-panel admin-form">
+              <div id="config-fields" class="admin-config-grid"><p class="admin-empty">Konfigurasi belum dimuat.</p></div>
+              <label id="config-totp-field" hidden>TOTP ulang untuk perubahan sensitif<input id="config-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" /></label>
+              <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Simpan perubahan</button></div>
+            </form>
+            <p class="admin-footnote">Konfigurasi invalid tidak diganti otomatis dengan default. Dalam kondisi tersebut, perubahan dinonaktifkan sampai owner memperbaiki sumber konfigurasi D1 melalui prosedur terotorisasi.</p>
+            <div id="config-message" class="admin-inline-message" role="status" aria-live="polite"></div>
+          </section>
+
+          <section class="admin-view" id="view-audit" aria-labelledby="audit-title" hidden>
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">IMMUTABLE TRAIL</p><h2 id="audit-title">Audit log</h2></div><span class="admin-muted" id="audit-count">—</span></div>
+            <div class="admin-table-wrap">
+              <table class="admin-table"><thead><tr><th>Waktu (UTC)</th><th>Aktor</th><th>Aksi</th><th>Target</th><th>Alert</th></tr></thead><tbody id="audit-rows"><tr><td colspan="5" class="admin-empty">Audit belum dimuat.</td></tr></tbody></table>
+            </div>
+            <div class="admin-pagination"><button class="admin-button admin-button--quiet" id="audit-prev-button" type="button" disabled>Sebelumnya</button><span id="audit-page-label">Halaman 1</span><button class="admin-button admin-button--quiet" id="audit-next-button" type="button" disabled>Berikutnya</button></div>
+            <p class="admin-footnote">Detail nilai lama/baru, payload alert, email lengkap, HWID, hash, session ID, dan data rahasia tidak dirender pada console.</p>
+          </section>
+        </section>
+      </main>
+      <footer class="admin-footer"><span>BERKAH POS · Owner Console</span><span>Private interface · Do not share access</span></footer>
+    </div>
+    <script src="../scripts/admin-console.js"></script>
+  </body>
+</html>
+
+<style>
+  :global(body.admin-page-body){background:#f2f5ef;color:#17231f;min-height:100vh}
+  .admin-frame{max-width:1440px;margin:0 auto;padding:0 34px}
+  .admin-header{min-height:86px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce4da}
+  .admin-brand{display:flex;align-items:center;gap:12px;color:#173629}
+  .admin-brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;color:#fff;background:#176b4b;font-size:1.1rem;font-weight:900}
+  .admin-brand strong,.admin-brand small{display:block;line-height:1.2}
+  .admin-brand strong{font-size:.92rem;letter-spacing:.03em}
+  .admin-brand small{margin-top:4px;color:#6b786e;font-size:.65rem;letter-spacing:.16em}
+  .admin-header-right{display:flex;align-items:center;gap:16px}
+  .admin-private-label{display:flex;align-items:center;gap:7px;color:#66736d;font-size:.68rem;font-weight:800;letter-spacing:.12em}
+  .admin-private-label span{width:7px;height:7px;border-radius:50%;background:#d89b36}
+  .admin-main{padding:42px 0 76px}
+  .admin-heading{margin-bottom:26px}
+  .admin-eyebrow{margin:0 0 8px;color:#176b4b;font-size:.69rem;font-weight:850;letter-spacing:.17em}
+  .admin-heading h1{margin:0;font-size:clamp(2rem,4vw,3rem);line-height:1.05;letter-spacing:-.05em}
+  .admin-heading>p:last-child{max-width:680px;margin:12px 0 0;color:#66736d}
+  .admin-auth-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .admin-panel{min-width:0;padding:24px;border:1px solid #e0e7dd;border-radius:19px;background:#fff;box-shadow:0 10px 34px rgba(25,55,40,.045)}
+  .admin-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .admin-section-heading>div{display:flex;align-items:center;gap:10px}
+  .admin-section-heading h2,.admin-panel h3{margin:0;font-size:1.05rem;letter-spacing:-.025em}
+  .admin-panel h3{margin-bottom:10px}
+  .admin-step{display:grid;width:25px;height:25px;place-items:center;border-radius:8px;color:#176b4b;background:#e8f2e9;font-size:.68rem;font-weight:850}
+  .admin-muted{color:#6a776e;font-size:.86rem}
+  .admin-status{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;border-radius:30px;font-size:.64rem;font-weight:850;letter-spacing:.07em;white-space:nowrap}
+  .admin-status--neutral{color:#627068;background:#edf0ec}
+  .admin-status--warning{color:#785920;background:#fff4d8}
+  .admin-status--success{color:#176b4b;background:#e5f3e7}
+  .admin-status--danger{color:#9f3d34;background:#fae9e7}
+  .admin-form{display:grid;gap:14px;margin-top:18px}
+  .admin-form label,.admin-inline-label{display:grid;gap:6px;color:#34473b;font-size:.8rem;font-weight:750}
+  .admin-form input,.admin-form textarea,.admin-form select,.admin-inline-label select{width:100%;min-height:43px;padding:10px 12px;border:1px solid #dce4da;border-radius:10px;color:#17231f;background:#fff;font:inherit;font-size:.9rem}
+  .admin-form textarea{resize:vertical}
+  .admin-form input:focus,.admin-form textarea:focus,.admin-form select:focus{border-color:#176b4b;outline:3px solid rgba(23,107,75,.12)}
+  .admin-form input[type=checkbox]{width:20px;min-height:20px;accent-color:#176b4b}
+  .admin-form label small{color:#778279;font-size:.72rem;font-weight:450}
+  .admin-button{display:inline-flex;min-height:40px;align-items:center;justify-content:center;padding:0 15px;border:1px solid transparent;border-radius:10px;font:inherit;font-size:.8rem;font-weight:800;cursor:pointer}
+  .admin-button:disabled{opacity:.48;cursor:not-allowed}
+  .admin-button--primary{color:#fff;background:#176b4b}
+  .admin-button--secondary{color:#18573e;border-color:#d3e2d4;background:#f3f8f1}
+  .admin-button--quiet{color:#3e5146;border-color:#dce4da;background:#fff}
+  .admin-button--danger{color:#fff;background:#a33c32}
+  .admin-text-button{display:block;margin-top:14px;padding:0;border:0;color:#176b4b;background:none;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
+  .admin-footnote{display:block;margin:14px 0 0;color:#7a857d;font-size:.72rem;line-height:1.55}
+  .admin-callout{margin:16px 0;padding:15px 16px;border:1px solid #e4e8dc;border-radius:12px;background:#f8faf5}
+  .admin-callout strong{font-size:.82rem}
+  .admin-callout p{margin:5px 0 0;color:#66736d;font-size:.78rem}
+  .admin-callout--warning{border-color:#eadcb8;background:#fff9e9}
+  .admin-callout--success{border-color:#cfe5d1;background:#edf7ed}
+  .admin-notice{margin:0 0 18px;padding:13px 16px;border:1px solid #d8e5d9;border-radius:12px;color:#315540;background:#f0f7ef;font-size:.85rem}
+  .admin-notice[data-kind=error]{border-color:#f0d1cd;color:#8d332d;background:#fff1ef}
+  .admin-session-strip{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:18px 0 20px;padding:16px 18px;border:1px solid #dce7d9;border-radius:14px;background:#f9fbf7}
+  .admin-session-strip strong,.admin-session-strip span{display:block}
+  .admin-session-strip strong{font-size:.86rem}
+  .admin-session-strip span{margin-top:3px;color:#6b786e;font-size:.74rem}
+  .admin-tabs{display:flex;gap:7px;margin:0 0 26px;padding:6px;border:1px solid #e0e7dd;border-radius:13px;background:#eaf0e7;overflow-x:auto}
+  .admin-tabs button{min-height:39px;padding:0 15px;border:0;border-radius:9px;color:#68756b;background:transparent;font:inherit;font-size:.78rem;font-weight:800;white-space:nowrap;cursor:pointer}
+  .admin-tabs button.is-active{color:#fff;background:#176b4b}
+  .admin-view-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:18px}
+  .admin-view-heading h2{margin:0;font-size:1.65rem;letter-spacing:-.04em}
+  .admin-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:16px}
+  .admin-metric{padding:18px;border:1px solid #e0e7dd;border-radius:15px;background:#fff}
+  .admin-metric span,.admin-metric small{display:block;color:#738076;font-size:.72rem}
+  .admin-metric strong{display:block;margin:9px 0 3px;font-size:1.2rem;letter-spacing:-.03em}
+  .admin-two-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .admin-event-list{display:grid;gap:10px;margin-top:14px}
+  .admin-event{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid #edf0eb}
+  .admin-event:first-child{padding-top:0;border-top:0}
+  .admin-event strong{display:block;font-size:.76rem;overflow-wrap:anywhere}
+  .admin-event small{display:block;margin-top:3px;color:#778279;font-size:.69rem}
+  .admin-empty{color:#879188;font-size:.78rem}
+  .admin-toolbar{display:flex;align-items:end;gap:12px;margin:0 0 14px}
+  .admin-inline-label{min-width:190px}
+  .admin-inline-label select{min-height:40px}
+  .admin-table-wrap{overflow-x:auto;border:1px solid #e0e7dd;border-radius:14px;background:#fff}
+  .admin-table{width:100%;border-collapse:collapse;font-size:.75rem;text-align:left}
+  .admin-table th{padding:12px 13px;color:#68756b;background:#f6f8f4;font-size:.66rem;letter-spacing:.05em;white-space:nowrap}
+  .admin-table td{padding:12px 13px;border-top:1px solid #edf0eb;color:#34473b;white-space:nowrap}
+  .admin-table td:last-child{white-space:normal}
+  .admin-table .admin-button{min-height:31px;padding:0 10px;font-size:.69rem}
+  .admin-pagination{display:flex;align-items:center;justify-content:center;gap:16px;margin:15px 0 20px;color:#69766d;font-size:.74rem}
+  .admin-action-grid{margin-top:22px}
+  .admin-inline-message{margin-top:14px;color:#176b4b;font-size:.8rem}
+  .admin-inline-message[data-kind=error]{color:#a33c32}
+  .admin-copy-result{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:12px;border:1px solid #d4e7d5;border-radius:12px;background:#f1f8ef;color:#3e6047;font-size:.76rem}
+  .admin-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .admin-config-field{display:grid;gap:5px;padding:14px;border:1px solid #e8ede5;border-radius:12px}
+  .admin-config-field label{margin:0;font-size:.78rem}
+  .admin-config-field small{color:#778279;font-size:.68rem}
+  .admin-config-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;border-top:1px solid #edf0eb}
+  .admin-footer{display:flex;justify-content:space-between;gap:16px;padding:17px 0 27px;border-top:1px solid #dce4da;color:#7b867e;font-size:.68rem}
+  [hidden]{display:none!important}
+  :where(a,button,input,select,textarea):focus-visible{outline:3px solid #176b4b;outline-offset:3px}
+  @media(max-width:950px){.admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-auth-grid{grid-template-columns:1fr}}
+  @media(max-width:700px){.admin-frame{padding:0 17px}.admin-main{padding:31px 0 56px}.admin-panel{padding:18px}.admin-two-column{grid-template-columns:1fr}.admin-view-heading{align-items:flex-start;flex-direction:column}.admin-config-grid{grid-template-columns:1fr}.admin-copy-result{align-items:flex-start;flex-direction:column}.admin-session-strip{align-items:flex-start;flex-direction:column}.admin-toolbar{align-items:stretch;flex-direction:column}.admin-inline-label{min-width:0}.admin-footer{flex-direction:column}.admin-private-label{display:none}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style>
