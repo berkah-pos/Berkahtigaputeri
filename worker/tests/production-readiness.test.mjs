@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  APPLICATION_TABLES,
-  REQUIRED_MIGRATIONS,
   runSourcePreflight,
   isReadOnlyTestSql,
   validateTestSnapshot
 } from "../scripts/production-readiness-preflight.mjs";
+import {
+  APPLICATION_TABLES,
+  REQUIRED_MIGRATIONS
+} from "../scripts/production-d1-backup.mjs";
 
 const validConfig = () => ({
   trial_days:7,
