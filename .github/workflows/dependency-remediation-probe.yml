@@ -85,7 +85,7 @@ jobs:
           const svg = '<svg xmlns="http://www.w3.org/2000/svg"><style>.marked { fill: #123456; }</style><rect class="marked" width="10" height="10"/></svg>';
           const result = optimize(svg, { plugins: [{ name: 'inlineStyles' }] });
           console.log(result.data);
-          if (!result.data.includes('fill="#123456"')) {
+          if (!result.data.includes('style="fill:#123456"')) {
             throw new Error('SVGO inlineStyles/css-select adapter smoke test failed');
           }
           console.log('PASS: SVGO inlineStyles selector adapter smoke test');
