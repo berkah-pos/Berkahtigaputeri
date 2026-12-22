@@ -70,6 +70,10 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 - Signed release AAB/APK, keamanan keystore Production, publikasi aplikasi, dan uji pada lima perangkat fisik tidak dibuktikan oleh Android CI #1171.
 - **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
 
+## Peta dependensi dan traceability end-to-end
+
+Dokumentasi source yang memetakan 25 route Worker, 12 tabel D1 final, call-site website/Android/admin/provider/cron, state domains, sequence flows, boundary Room-versus-D1, dan requirement-to-test traceability tersedia di [docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md](docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md). Dokumen dipin ke commit website dan Android yang terverifikasi serta memisahkan source/test evidence dari acceptance dan Production runtime evidence yang belum tersedia.
+
 ## Branch dan alur kerja
 
 - `main`: source code website Astro dan branch produksi yang terhubung dengan Cloudflare Pages.
