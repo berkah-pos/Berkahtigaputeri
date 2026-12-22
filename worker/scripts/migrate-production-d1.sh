@@ -22,6 +22,9 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 config="$worker_dir/wrangler.toml"
+finalizer_dir="$(mktemp -d "$worker_dir/.finalize-production.XXXXXX")"
+cleanup() { rm -rf "$finalizer_dir"; }
+trap cleanup EXIT INT TERM
 [[ -f "$config" ]] || { echo "Production Wrangler config not found." >&2; exit 2; }
 
 [[ "$(grep -c '^\[\[d1_databases\]\]$' "$config")" -eq 1 ]] || { echo "Expected exactly one Production D1 binding." >&2; exit 2; }
@@ -46,7 +49,7 @@ process.exit(sets.flatMap((set) => set.results).some((row) => row.name === "hwid
 NODE
 then
   legacy_claims_json="$(npx --yes wrangler@4.173.1 d1 execute "$EXPECTED_PRODUCTION_D1_NAME" --config "$config" --remote --json --command "SELECT hwid,customer_id,claim_type,created_at FROM hwid_claims ORDER BY created_at,hwid;")"
-  legacy_claim_sql="$config_dir/finalize-legacy-hwid-claims.sql"
+  legacy_claim_sql="$finalizer_dir/finalize-legacy-hwid-claims.sql"
   node "$script_dir/finalize-child3-legacy-hwid-claims.mjs" "$legacy_claims_json" > "$legacy_claim_sql"
   if [[ -s "$legacy_claim_sql" ]]; then
     npx --yes wrangler@4.173.1 d1 execute $EXPECTED_PRODUCTION_D1_NAME --config "$config" --remote --yes --file "$legacy_claim_sql"

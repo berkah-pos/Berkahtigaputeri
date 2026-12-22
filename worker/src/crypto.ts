@@ -130,6 +130,7 @@ export interface LicenseSigningEnvironment {
   LICENSE_PUBLIC_KEY_SPKI_BASE64_V1?: string;
   LICENSE_PRIVATE_KEY_PKCS8_BASE64_V2?: string;
   LICENSE_PUBLIC_KEY_SPKI_BASE64_V2?: string;
+  LICENSE_PUBLIC_KEY_SHA256_V2?: string;
 }
 
 function keyForVersion(env: LicenseSigningEnvironment, version: number) {
@@ -154,6 +155,9 @@ export function activeLicenseKeyVersion(env: LicenseSigningEnvironment): 1 | 2 {
   const selected = keyForVersion(env, Number(configured));
   if (!selected.privateKey) throw new Error("SIGNING_KEY_UNAVAILABLE");
   if (!selected.publicKey) throw new Error("PUBLIC_KEY_UNAVAILABLE");
+  if (configured === "2" && !/^[0-9a-f]{64}$/.test(env.LICENSE_PUBLIC_KEY_SHA256_V2 ?? "")) {
+    throw new Error("PUBLIC_KEY_FINGERPRINT_UNAVAILABLE");
+  }
   return Number(configured) as 1 | 2;
 }
 
@@ -174,9 +178,14 @@ export async function signLicense(
 
   const publicSpki = base64ToBytes(selected.publicKey);
   const fingerprint = await sha256(publicSpki);
-  const expected = expectedPublicKeySha256 ??
-    (payload.v === 1 ? EXPECTED_ANDROID_PUBLIC_KEY_SHA256_V1 : "");
-  if (expected && fingerprint !== expected) throw new Error("PUBLIC_KEY_FINGERPRINT_MISMATCH");
+  const expected = payload.v === 1
+    ? (expectedPublicKeySha256 ?? EXPECTED_ANDROID_PUBLIC_KEY_SHA256_V1)
+    : (env.LICENSE_PUBLIC_KEY_SHA256_V2 ?? "");
+  if (!/^[0-9a-f]{64}$/.test(expected)) throw new Error("PUBLIC_KEY_FINGERPRINT_UNAVAILABLE");
+  if (payload.v === 2 && expectedPublicKeySha256 && expectedPublicKeySha256 !== expected) {
+    throw new Error("PUBLIC_KEY_FINGERPRINT_MISMATCH");
+  }
+  if (fingerprint !== expected) throw new Error("PUBLIC_KEY_FINGERPRINT_MISMATCH");
   const publicKey = await crypto.subtle.importKey("spki", publicSpki, { name: "Ed25519" }, false, ["verify"]);
   if (!await crypto.subtle.verify("Ed25519", publicKey, signature, bytes)) {
     throw new Error("SIGNING_KEY_MISMATCH");

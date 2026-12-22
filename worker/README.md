@@ -183,6 +183,7 @@ Backup-only settings belong to the GitHub Environment licensing-d1-backup, not t
 - `LICENSE_ACTIVE_KEY_VERSION` (defaults to v1)
 - `LICENSE_PUBLIC_KEY_SPKI_BASE64` (legacy v1 name) or `LICENSE_PUBLIC_KEY_SPKI_BASE64_V1`
 - `LICENSE_PUBLIC_KEY_SPKI_BASE64_V2` (only owner-authorized real Production key)
+- `LICENSE_PUBLIC_KEY_SHA256_V2` (non-secret SHA-256 of the exact Production v2 SPKI bytes; mandatory for v2 signing)
 - `MIDTRANS_ENVIRONMENT`
 - `MIDTRANS_SANDBOX_CLIENT_KEY`
 - `MIDTRANS_PRODUCTION_CLIENT_KEY`
@@ -215,6 +216,10 @@ npm run build
 The PR workflow runs the same website/Worker checks. Shared `test-vectors.json` is TEST-only. One failed vector means NO-GO.
 
 The guarded D1 scripts require explicit environment confirmation and fixed database IDs. They are operational tools, not part of PR CI. Never pass Production confirmation for test or local validation.
+
+## Production readiness and key gates
+
+See [docs/PRODUCTION_READINESS.md](../docs/PRODUCTION_READINESS.md) for the source-vs-owner evidence matrix, the pinned TEST-only readiness preflight and the manual Production acceptance checklist. Production remains BLOCKED until all OWNER-BLOCKED evidence is approved.
 
 ## Production NO-GO conditions
 

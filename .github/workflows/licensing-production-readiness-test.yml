@@ -1,0 +1,72 @@
+name: Licensing Production readiness — pinned TEST preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_test_readiness:
+        description: "Type CHECK_TEST_READINESS to run read-only checks against the pinned TEST D1 only."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licensing-production-readiness-test
+  cancel-in-progress: false
+
+jobs:
+  readiness-test:
+    if: github.repository == 'berkah-pos/Berkahtigaputeri' && github.ref == 'refs/heads/main' && inputs.confirm_test_readiness == 'CHECK_TEST_READINESS'
+    name: Source and pinned TEST D1 readiness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: licensing-d1-readiness-test
+      deployment: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READONLY_TEST_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate read-only TEST token configuration
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "OWNER-BLOCKED: configure CLOUDFLARE_D1_READONLY_TEST_API_TOKEN in licensing-d1-readiness-test."
+            exit 2
+          }
+          [[ "$CLOUDFLARE_ACCOUNT_ID" == "151c6548f787c6ccb240876d2a747140" ]] || {
+            echo "Refusing an unexpected Cloudflare account for TEST readiness."
+            exit 2
+          }
+          echo "Cloudflare account and token presence verified; no values were printed."
+
+      - name: Verify Node.js version
+        run: |
+          set -euo pipefail
+          node --version
+          node -e '
+            const fs = require("node:fs");
+            const required = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "").split(".").map(Number);
+            const actual = process.versions.node.split(".").map(Number);
+            const ok = actual[0] > required[0]
+              || (actual[0] === required[0] && actual[1] > required[1])
+              || (actual[0] === required[0] && actual[1] === required[1] && actual[2] >= required[2]);
+            if (!ok) process.exit(1);
+          '
+
+      - name: Run source and read-only pinned TEST D1 readiness preflight
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/production-readiness-test.txt"
+          node --experimental-strip-types worker/scripts/production-readiness-preflight.mjs --test-d1 | tee "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          echo "Production remains BLOCKED. This workflow never queries or changes Production D1."
+
