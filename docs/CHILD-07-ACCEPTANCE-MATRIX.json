@@ -301,7 +301,10 @@
       "expected_result": "HTTP status is 200; bodies are byte-identical and SHA-256/header values match.",
       "code_status": "PASS",
       "evidence": [
-        "Worker index.test.mjs includes byte-identical version alias test, including body and cache/content-type parity."
+        "Current main worker/tests/index.test.mjs compares raw response bytes and SHA-256 for /api/version and /version.json.",
+        "The same test asserts equal Content-Type, Cache-Control, X-Content-Type-Options and Referrer-Policy values, including the expected JSON/cache/security contract.",
+        "Merged Worker PR #93 CI #431 passed the 124-test Worker suite on the exact source SHA fced5e34e76bfe8f8cb37634a430514861b11917, now merged as main commit ced5067ff4910d4667efd9c72ef1bbbe139372a2.",
+        "Post-merge main CI #432 failed earlier at npm audit before tests ran; this is recorded as a separate active global quality gate."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
