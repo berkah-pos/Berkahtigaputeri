@@ -1,9 +1,10 @@
 # Peta Dependensi End-to-End BERKAH POS
 
 **Snapshot source:** 23 Desember 2026  
-**Website:** berkah-pos/Berkahtigaputeri @ 0138d50f21a379738efbb9de2ca7c2223f56cd35  
-**Android:** berkah-pos/btp @ 490e017b91de4236fe3ea8466a1f60a98e8b8b56  
-**Status:** source-traced; bukti test dan runtime dipisahkan.
+**Website code snapshot:** berkah-pos/Berkahtigaputeri @ 0138d50f21a379738efbb9de2ca7c2223f56cd35  
+**Website current main:** fc9220fc8ce166364ef863caa2592e513dbca335 (1 docs-only commit beyond the code snapshot; no source files changed)  
+**Android main:** berkah-pos/btp @ 490e017b91de4236fe3ea8466a1f60a98e8b8b56  
+**Status:** source map complete; relevant external acceptance and Production backup evidence remain BLOCKED/UNVERIFIED.
 
 > Dokumen ini memetakan source dan test pada commit di atas. Ini bukan query live Production D1, bukti transaksi Midtrans sungguhan, bukti inbox email, bukti restore Production, signed release/Play Store, atau uji lima perangkat fisik. Alur yang membutuhkan bukti operasional ditandai BELUM DIVERIFIKASI.
 
@@ -78,6 +79,39 @@ Aturan umum source:
 | 23 | GET /api/admin/monitoring | Admin UI → admin.ts:662–677 | Session; read-only. | R grouped email_outbox/webhook_events/CRON/BACKUP/WORKER_HEALTH audit. | Aggregate only; does not prove external delivery or live backup. Tests: admin-console-contract, index.test. |
 | 24 | GET /api/admin/config | Admin UI → admin.ts:948–952 | Session; read-only. | R licence_config. | Active/default/ranges/snapshot-live. Tests: child-3-config, admin-console-contract. |
 | 25 | PUT /api/admin/config | Admin UI → admin.ts:679–733,953 | Session+CSRF; exact changes/totp; ranges; reauth TOTP for sensitive price/trial; alert dependency. | R/W licence_config + audit_log; invalidate config cache. | Updated config/audit ID; 400 validation, 401 TOTP, 503 alert dependency. Tests: child-3-config, admin-console-contract. |
+
+
+### 3.1 Status awal → akhir per route
+
+Tabel berikut membuat transisi state eksplisit. Untuk route read-only, "tidak berubah" berarti handler tidak menulis state domain terkait. Untuk route yang membuat resource async, status queue bukan bukti email/provider sudah berhasil.
+
+| # | Route | Status sebelum | Status sesudah / efek |
+|---:|---|---|---|
+| 1 | GET /api/config | Cache/config belum dibaca atau cache masih valid | D1 config tidak berubah; cache disegarkan saat perlu. Jika D1 config invalid/missing, response dapat menyatakan DEFAULT_FALLBACK. |
+| 2 | GET /api/health | Kondisi health belum diperiksa | Tidak ada state D1 yang berubah; response mengklasifikasikan D1/config sebagai OK atau DEGRADED. |
+| 3 | POST /api/order | Belum ada order untuk idempotency key baru | Membuat order PENDING dengan snapshot immutable. Snap creation/status adalah lifecycle provider terpisah; conflicting key/payload tidak mengubah order yang ada. |
+| 4 | POST /api/midtrans-webhook | Event belum tersimpan | Membuat webhook_events PENDING jika order ditemukan atau WAITING_FOR_ORDER jika belum ada; duplicate event mempertahankan row/event state existing. Order belum menjadi PAID pada ingress. |
+| 5 | POST /api/license/trial-request | Belum ada verification attempt aktif untuk request baru; license trial belum ada | Menyimpan verification_tokens PENDING dan encrypted email_outbox; belum membuat license. Response 202 bukan trial aktif. |
+| 6 | GET /api/license/verify | Token tetap PENDING (atau sudah expired/consumed sebelum request) | Tidak ada perubahan token/D1; halaman konfirmasi ditampilkan hanya untuk token dengan format yang benar. |
+| 7 | POST /api/license/verify/confirm | verification_tokens PENDING; belum ada trial license untuk HWID | Token dikonsumsi menjadi CONSUMED; customer trial marker diisi; license entitlement TRIAL dibuat ACTIVE; welcome outbox/reminder/audit ditambahkan dalam batch. Replay/expiry/reuse ditolak tanpa penerbitan kedua. |
+| 8 | POST /api/license/verification/resend | Bisa ada atau tidak ada pending verification | Membuat verification attempt baru PENDING jika request dapat diterima; tidak menerbitkan license. Response non-enumerating tetap ACCEPTED ketika tidak ada pending atau rate limit tercapai. |
+| 9 | POST /api/license/check | State customer/license/verification sudah ada atau tidak ada | Tidak ada perubahan D1; hanya mengembalikan status service yang dihitung dari row/config yang terbaca. |
+| 10 | POST /api/license/resend | License eligible ACTIVE atau tidak ditemukan; outbox event mungkin belum ada | License tidak berubah; untuk license eligible dibuat event LICENSE_RESEND PENDING dengan idempotency key; delivery dilakukan async. |
+| 11 | POST /api/order/status | Order berada pada state pembayaran saat ini; receipt token valid/invalid | Tidak ada perubahan order/payment/license state; hanya read response. Receipt/license detail diberikan sesuai state pembayaran dan policy terminal. |
+| 12 | GET /api/version | Tidak ada state transaksi | Tidak ada perubahan D1/Android state; response manifest berasal dari Worker environment. |
+| 13 | POST /api/admin/enroll/start | admin_auth belum active dan enrollment memenuhi bootstrap policy | admin_auth menjadi PENDING dengan TOTP enrollment terenkripsi dan expiry; belum ada admin session aktif. |
+| 14 | POST /api/admin/enroll/confirm | admin_auth PENDING dan enrollment belum expired | admin_auth menjadi ACTIVE; audit enrollment ditulis; recovery codes dikembalikan sekali. |
+| 15 | POST /api/admin/login | Belum ada session aktif untuk login attempt | Login valid membuat hashed admin_sessions aktif + cookie/CSRF; login gagal menaikkan counter/audit dan dapat mengunci IP tanpa membuat session. |
+| 16 | POST /api/admin/logout | admin_sessions masih aktif | Session ditandai revoked_at; cookie dibersihkan; request berikutnya dengan session yang sama ditolak. |
+| 17 | GET /api/admin/licenses | Data license/customer berada pada state saat ini | Tidak ada perubahan state; data dibaca, dipaginasi, email/HWID dimask. |
+| 18 | POST /api/admin/resend | License eligible ada; belum ada outbox event harian yang sama | License tidak berubah; event LICENSE_RESEND PENDING dan alert audit di-queue. Pengiriman bukan side effect sinkron request ini. |
+| 19 | POST /api/admin/hwid-reset | License/customer aktif terikat pada HWID lama; cooldown/reuse/TOTP checks belum gagal | License/customer diperbarui dengan HWID baru dan payload license ditandatangani ulang; audit/alert dicatat. Jika validation/TOTP/cooldown gagal, tidak ada reset. |
+| 20 | POST /api/admin/clock-recovery | Belum ada token recovery yang cocok | Token baru disimpan dalam bentuk hash sebagai unused/unredeemed dengan expiry 24 jam; raw token hanya dikembalikan sekali; audit pending alert ditulis. |
+| 21 | POST /api/license/clock-recovery/redeem | Token hash cocok, belum digunakan dan belum expired | used_at diisi atomik; audit redemption ditulis; hanya setelah response valid Android menerima server time ke encrypted trusted clock. |
+| 22 | GET /api/admin/audit | Audit log berada pada state historis | Tidak ada perubahan; log dibaca dengan filter/pagination. |
+| 23 | GET /api/admin/monitoring | Queue/cron/backup/audit berada pada state yang tersimpan | Tidak ada perubahan; agregat dibaca. Tampilan monitoring bukan bukti bahwa job external berhasil di luar row yang terekam. |
+| 24 | GET /api/admin/config | licence_config pada state saat ini | Tidak ada perubahan; config dan metadata source dibaca. |
+| 25 | PUT /api/admin/config | licence_config pada nilai sebelumnya; request admin tervalidasi | Field yang diizinkan berubah dalam batch; audit old/new ditulis; cache invalidated; alert masuk queue bila diperlukan. Request gagal validasi/TOTP tidak mengubah config. |
 
 ## 4. D1 application tables — tepat 12 pada schema final
 
@@ -500,10 +534,10 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 | G-02 | Refund/chargeback memperbarui D1 order dan audit; tidak terlihat update ke license file yang sudah diimpor pada Android DataStore. | NOT DEMONSTRATED; automatic offline entitlement revocation belum dibuktikan. |
 | G-03 | LicenseManager.requireAccess memakai local-only refresh; POST license/check adalah lookup eksplisit, bukan server gate tiap mutasi. | SOURCE-VERIFIED. Payment state D1 tidak otomatis menjadi Android LicenseState. |
 | G-04 | /api/version berasal dari Worker environment, bukan D1. | Source-verified; live Production manifest availability belum diverifikasi di dokumen ini. |
-| G-05 | Website/Worker/Android CI tests sukses. | TEST-VERIFIED; bukan bukti transaksi sandbox/Production, mail inbox receipt, restore Production, signed release, atau uji fisik. |
-| G-06 | PR #94 acceptance refresh masih terbuka; 34 E2E scenarios diberi BLOCKED. | ACCEPTANCE BLOCKED. |
+| G-05 | Website current main CI #437 passed: audit 0 vulnerabilities, Astro 13 pages, site validation, 29/29 site acceptance tests and 124/124 Worker tests; Android main CI #1177 passed. | TEST-VERIFIED on source; not proof of sandbox/Production transaction, inbox delivery, D1 backup read-back/restore, signed release, or physical-device acceptance. |
+| G-06 | PR #94 remains open on stale base ced5067ff4910d4667efd9c72ef1bbbe139372a2; its matrix says 24 PASS/9 PARTIAL/1 NOT_RUN for code evidence but 34/34 acceptance outcomes BLOCKED. Validator #24 passes the matrix structure only; PR website CI #433 and validation #404 stop at npm audit and skip build/tests. | ACCEPTANCE BLOCKED and evidence snapshot requires refresh onto remediated main. |
 | G-07 | 12-table schema dibuktikan oleh migrations/source/preflight tests, bukan live Production D1 query saat dokumen dibuat. | SOURCE/TEST EVIDENCE ONLY. |
-| G-08 | D1 restore helper dipin ke TEST D1. | Production restore belum diverifikasi. |
+| G-08 | D1 restore helper is TEST-only. Production encrypted-backup workflow #4 failed owner-configuration preflight because required Environment values were absent; R2 lock, Production D1 schema/migration/count/FK checks, export, encryption, upload and read-back were all skipped. | NO Production backup proof from run #4; Production restore not verified. |
 | G-09 | Backup Android dan backup D1 adalah pipeline terpisah. | Source-verified; restore salah satunya tidak memulihkan yang lain. |
 | G-10 | LicenseServiceStatus, LicenseClockStatus, ActivationFlowState, DeviceCondition, LicenseState dan orders.payment_state punya domain berbeda. | SOURCE-VERIFIED; jangan disatukan dalam satu lifecycle enum. |
 
@@ -516,7 +550,45 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 - D1 schema/backup/readiness: [production-d1-backup.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/production-d1-backup.test.mjs), [production-readiness.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/production-readiness.test.mjs).
 - Android state/gate/update/local backup tests: LicenseManagerTest, LicenseFeatureGateTest, VersionManifestValidatorTest, UpdateIntegrityTest, PosBackupServiceRoundTripTest, PosBackupRestorePreflightTest dan PosBackupAllCollectionsRoundTripTest.
 
-## 11. Kesimpulan dan langkah lanjutan
+## 11. Status urutan Prompt 06 dan bukti terbaru
+
+**Waktu pemeriksaan:** 23 Desember 2026, sekitar 06:48 WIB. Bagian ini sengaja membedakan source/code verification dari prasyarat acceptance serta operasi Production.
+
+### 11.1 Remediation dependency — selesai pada source saat ini
+
+- Website remediation PR #95 telah merged pada 22 Desember 2026. Current website main adalah `fc9220fc8ce166364ef863caa2592e513dbca335`.
+- GitHub compare antara code snapshot `0138d50f21a379738efbb9de2ca7c2223f56cd35` dan current main menunjukkan satu commit tambahan yang hanya mengubah `README.md` dan menambahkan dokumen peta ini; tidak ada file source Worker/website berubah. Karena itu, pin code snapshot pada header tetap representatif untuk source.
+- Website CI #437 pada current main sukses: npm audit 0 vulnerabilities, 13 page dibangun, validasi situs lulus, 29/29 acceptance tests dan 124/124 Worker tests. [Website CI #437](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51201058103)
+- Android main tetap `490e017b91de4236fe3ea8466a1f60a98e8b8b56`; Android CI #1177 sukses. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419)
+
+### 11.2 Acceptance 34 skenario — belum selesai
+
+- PR #94 masih OPEN, head `0ecb8079801cc68946cd2995602198144c5a0da3`, base masih `ced5067ff4910d4667efd9c72ef1bbbe139372a2`, yaitu sebelum dependency remediation merge.
+- Matriks PR #94 membedakan source/test coverage dari outcome acceptance: code evidence 24 PASS, 9 PARTIAL, 1 NOT_RUN; acceptance 0 PASS, 0 FAIL, **34 BLOCKED**.
+- Child 07 acceptance matrix validator #24 sukses pada commit PR tersebut, tetapi workflow itu hanya memvalidasi struktur matrix/report; bukan menjalankan 34 skenario. [Validator run #24](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062928)
+- Website CI #433 dan Pull Request website validation #404 pada branch PR #94 gagal di langkah `npm audit`; build dan validasi output dilewati. Kegagalan ini menggunakan branch lockfile sebelum PR #95. [Website CI #433](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062950) · [PR validation #404](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062924)
+- Tidak ada bukti staging Worker/D1, Midtrans Sandbox + email sandbox, Production owner TOTP, atau uji pada lima perangkat fisik yang mengubah status 34 skenario menjadi PASS. PR #94 perlu direfresh/rebase dan acceptance baru dijalankan setelah prasyarat tersebut tersedia.
+
+### 11.3 Backup D1 Production — belum terverifikasi
+
+- Licensing D1 encrypted backup workflow #4 gagal pada langkah **Validate owner-provisioned configuration**. Log menyatakan sejumlah required GitHub Environment values belum dikonfigurasi; nilai secret kosong dan tidak dibaca/ditampilkan oleh pemeriksaan ini.
+- Karena gagal pada preflight awal, langkah instalasi age/AWS CLI, verifikasi 90-day R2 object-lock, Production D1 schema/migration/row-count/foreign-key check, export, encryption, upload, serta remote read-back semuanya **SKIPPED**.
+- Artinya run #4 tidak menghasilkan bukti backup Production, tidak membuktikan object-lock, tidak memverifikasi schema live, dan tidak melakukan read-back. [Licensing D1 encrypted backup #4](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950)
+- D1 restore helper tetap dipin ke TEST. Tidak ada restore Production yang dilakukan.
+
+### 11.4 Keputusan urutan eksekusi
+
+Prompt 06 sudah dikerjakan sebagai **source dependency map** dan dipin ke source yang aktual. Namun, kondisi "acceptance relevan selesai" dari README urutan eksekusi belum terpenuhi. Karena prompt mengizinkan bagian yang belum selesai diberi label, hasilnya adalah:
+
+- **Source map:** COMPLETE.
+- **Dependency remediation:** MERGED dan current main CI green.
+- **34-scenario end-to-end acceptance:** BLOCKED / NOT VERIFIED.
+- **Production D1 encrypted backup + restore evidence:** BLOCKED / NOT VERIFIED.
+- **GO LIVE:** NO-GO sampai acceptance dan seluruh bukti operasional yang wajib tersedia.
+
+Tidak ada tindakan Production, transaksi provider, perubahan secret, deploy, atau restore yang dijalankan selama pembaruan status ini.
+
+## 12. Kesimpulan dan langkah lanjutan
 
 1. Gunakan WORKER_ROUTE_MANIFEST sebagai inventaris 25 method/path. Catat /version.json sebagai alias saja.
 2. Gunakan migration 0001–0005 sebagai dasar schema final; jangan menghitung tabel legacy sebagai tabel tambahan.
