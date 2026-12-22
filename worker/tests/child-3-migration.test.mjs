@@ -148,3 +148,13 @@ test("Child 3 migration retains verification, order and outbox rows across legac
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(),[]);
   } finally { db.close(); }
 });
+
+
+test("Production guarded migration uses a private temporary directory for legacy HWID finalizer SQL", () => {
+  const productionScript = readFileSync(new URL("../scripts/migrate-production-d1.sh", import.meta.url), "utf8");
+  assert.match(productionScript, /finalizer_dir="\$\(mktemp -d "\$worker_dir\/\.finalize-production\.XXXXXX"\)"/);
+  assert.match(productionScript, /trap cleanup EXIT INT TERM/);
+  assert.match(productionScript, /\$finalizer_dir\/finalize-legacy-hwid-claims\.sql/);
+  assert.doesNotMatch(productionScript, /\$config_dir/);
+  assert.match(productionScript, /finalize-child3-legacy-hwid-claims\.mjs/);
+});
