@@ -52,7 +52,7 @@ test("Production v2 activation and signing require the Android public-key SHA-25
  await assert.rejects(()=>signLicense(baseEnv,{
   v:2,email:"buyer@example.com",hwid:"c".repeat(64),
   plan:"MONTHLY",modules:["COMPLETE"],issued:"2026-12-17",exp:"2027-01-16"
- }),/PUBLIC_KEY_FINGERPRINT_UNAVAILABLE/);
+ },fingerprint),/PUBLIC_KEY_FINGERPRINT_UNAVAILABLE/);
 
  const env={...baseEnv,LICENSE_PUBLIC_KEY_SHA256_V2:fingerprint};
  assert.equal(activeLicenseKeyVersion(env),2);
