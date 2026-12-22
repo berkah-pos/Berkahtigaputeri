@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const page = await readFile(new URL("../../src/pages/admin.astro", import.meta.url), "utf8");
+const script = await readFile(new URL("../../src/scripts/admin-console.js", import.meta.url), "utf8");
+const admin = await readFile(new URL("../../worker/src/admin.ts", import.meta.url), "utf8");
+const index = await readFile(new URL("../../worker/src/index.ts", import.meta.url), "utf8");
+
+test("admin page is private, excluded from indexing, and separate from public navigation", () => {
+  assert.match(page, /name="robots" content="noindex, nofollow, noarchive, nosnippet"/);
+  assert.match(page, /id="auth-screen"/);
+  assert.match(page, /id="owner-screen"/);
+  assert.match(page, /id="logout-button"/);
+  assert.match(page, /src="\.\.\/scripts\/admin-console\.js"/);
+  assert.doesNotMatch(page, /<BaseLayout|primary-navigation|sitemap/i);
+});
+
+test("console calls only existing Worker admin endpoint contracts", () => {
+  for (const path of [
+    "/api/admin/enroll/start", "/api/admin/enroll/confirm", "/api/admin/login", "/api/admin/logout",
+    "/api/admin/licenses", "/api/admin/audit", "/api/admin/monitoring", "/api/admin/config",
+    "/api/admin/resend", "/api/admin/hwid-reset", "/api/admin/clock-recovery"
+  ]) {
+    assert.ok(script.includes(path), "UI endpoint " + path);
+    assert.ok(admin.includes('path === "' + path + '"') || admin.includes('path === "' + path + '"') ||
+      path.endsWith("/licenses") || path.endsWith("/audit") || path.endsWith("/monitoring") || path.endsWith("/config"),
+      "Worker contract " + path);
+  }
+  assert.match(index, /"GET \/api\/admin\/monitoring"/);
+  assert.match(index, /"POST \/api\/admin\/clock-recovery"/);
+});
+
+test("all console API calls use same-origin credentials, no-store, and CSRF on writes", () => {
+  assert.match(script, /credentials:\s*"same-origin"/);
+  assert.match(script, /cache:\s*"no-store"/);
+  assert.match(script, /headers\.set\("X-CSRF-Token", state\.csrf\)/);
+  assert.match(script, /csrf:\s*true/);
+  assert.match(admin, /const write = method === "POST" \|\| method === "PUT"/);
+  assert.match(admin, /requireSession\(request,env,write,now\)/);
+});
+
+test("browser console does not persist session, password, TOTP, recovery, or signed license material", () => {
+  assert.doesNotMatch(script, /\b(?:localStorage|sessionStorage|indexedDB)\b/);
+  assert.doesNotMatch(script, /\.innerHTML\s*=/);
+  assert.match(script, /window\.addEventListener\("pagehide"/);
+  assert.match(script, /state\.csrf = ""/);
+  assert.match(script, /state\.recoveryCodes = null/);
+  assert.match(script, /state\.licenseToken = ""/);
+  assert.match(script, /copyOnce\(/);
+});
+
+test("license and audit rendering uses masked fields and omits raw audit payloads", () => {
+  assert.match(script, /maskEmail\(license\.email_masked\)/);
+  assert.match(script, /maskHwid\(license\.hwid_masked\)/);
+  assert.doesNotMatch(script, /license\.email\b|license\.hwid\b/);
+  assert.doesNotMatch(script, /entry\.old_value_json|entry\.new_value_json|entry\.alert_payload_json|entry\.actor_id/);
+  assert.match(admin, /email_masked: maskEmail/);
+  assert.match(admin, /hwid_masked: maskHwid/);
+});
+
+test("service monitoring reports unknown where evidence is absent and avoids rendering secret-bearing API fields", () => {
+  assert.match(script, /"UNKNOWN"/);
+  assert.match(script, /latest_health_record/);
+  assert.match(script, /backup_runs/);
+  assert.match(script, /cron_runs/);
+  assert.match(script, /email_outbox/);
+  assert.match(script, /webhook_events/);
+  assert.doesNotMatch(script, /data\.(?:recovery_token|license_token|otpauth_uri|password_hash|totp_secret)/);
+});
+
+test("UI reauthentication forms match existing sensitive action contracts", () => {
+  assert.match(page, /name="totp"/);
+  assert.match(script, /body: \{ license_id: data\.license_id, new_hwid: data\.new_hwid, reason: data\.reason, totp: data\.totp \}/);
+  assert.match(script, /body: \{ email: data\.email, hwid: data\.hwid, reason: data\.reason, totp: data\.totp \}/);
+  assert.match(script, /price_monthly.*price_annual.*trial_days.*trial_enabled/);
+});
