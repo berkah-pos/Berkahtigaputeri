@@ -178,9 +178,13 @@ export async function signLicense(
 
   const publicSpki = base64ToBytes(selected.publicKey);
   const fingerprint = await sha256(publicSpki);
-  const expected = expectedPublicKeySha256 ??
-    (payload.v === 1 ? EXPECTED_ANDROID_PUBLIC_KEY_SHA256_V1 : env.LICENSE_PUBLIC_KEY_SHA256_V2 ?? "");
+  const expected = payload.v === 1
+    ? (expectedPublicKeySha256 ?? EXPECTED_ANDROID_PUBLIC_KEY_SHA256_V1)
+    : (env.LICENSE_PUBLIC_KEY_SHA256_V2 ?? "");
   if (!/^[0-9a-f]{64}$/.test(expected)) throw new Error("PUBLIC_KEY_FINGERPRINT_UNAVAILABLE");
+  if (payload.v === 2 && expectedPublicKeySha256 && expectedPublicKeySha256 !== expected) {
+    throw new Error("PUBLIC_KEY_FINGERPRINT_MISMATCH");
+  }
   if (fingerprint !== expected) throw new Error("PUBLIC_KEY_FINGERPRINT_MISMATCH");
   const publicKey = await crypto.subtle.importKey("spki", publicSpki, { name: "Ed25519" }, false, ["verify"]);
   if (!await crypto.subtle.verify("Ed25519", publicKey, signature, bytes)) {
