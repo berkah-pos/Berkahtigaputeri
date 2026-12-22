@@ -168,6 +168,7 @@ test("backup workflow keeps Production isolated and stores a manifest with the 9
   assert.match(workflow, /validate-production-backup-config\.mjs/);
   assert.match(workflow, /production-d1-backup\.mjs/);
   assert.match(workflow, /maxAgeSeconds === 7776000/);
+  assert.match(workflow, /--config worker\\/wrangler\\.toml --remote --skip-confirmation/);
   assert.match(workflow, /age --encrypt/);
   assert.match(workflow, /backup-manifest\.mjs/);
   assert.match(workflow, /manifest_key=/);
