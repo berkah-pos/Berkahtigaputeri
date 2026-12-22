@@ -28,29 +28,19 @@ jobs:
 
       - name: Validate owner-provisioned configuration
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
-          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
-          R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AGE_BACKUP_RECIPIENT: ${{ vars.AGE_BACKUP_RECIPIENT }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: \${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: \${{ vars.D1_DATABASE_ID }}
+          R2_BACKUP_BUCKET: \${{ vars.R2_BACKUP_BUCKET }}
+          R2_ACCESS_KEY_ID: \${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: \${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AGE_BACKUP_RECIPIENT: \${{ vars.AGE_BACKUP_RECIPIENT }}
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN"
-          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
-          test "$D1_DATABASE_NAME" = "berkah-pos-licensing-prod"
-          test -n "$D1_DATABASE_ID"
-          test "$D1_DATABASE_ID" = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
-          grep -Fq "database_id = \"$D1_DATABASE_ID\"" worker/wrangler.toml
-          grep -Fq "database_name = \"$D1_DATABASE_NAME\"" worker/wrangler.toml
-          [[ "$R2_BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "Invalid R2 bucket name." >&2; exit 1; }
-          test -n "$R2_ACCESS_KEY_ID"
-          test -n "$R2_SECRET_ACCESS_KEY"
-          case "$AGE_BACKUP_RECIPIENT" in age1*) ;; *) echo "Invalid age recipient." >&2; exit 1 ;; esac
           node --version
           npm --version
+          node worker/scripts/validate-production-backup-config.mjs
 
       - name: Install age and AWS CLI
         run: |
@@ -62,12 +52,13 @@ jobs:
 
       - name: Verify 90-day R2 object lock rule
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BACKUP_BUCKET: \${{ vars.R2_BACKUP_BUCKET }}
         run: |
           set -euo pipefail
           response="$RUNNER_TEMP/r2-lock.json"
+          trap 'rm -f "$response"' EXIT
           curl --fail --silent --show-error \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             --header "Content-Type: application/json" \
@@ -89,15 +80,23 @@ jobs:
           console.log("R2 bucket-lock verified: licensing/ retained for 90 days.");
           NODE
 
+      - name: Verify Production D1 schema, migrations, row counts, and foreign keys
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node worker/scripts/production-d1-backup.mjs "$RUNNER_TEMP/production-d1-preflight.json"
+
       - name: Export, encrypt, upload, and verify Production D1 application data
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
-          AGE_BACKUP_RECIPIENT: ${{ vars.AGE_BACKUP_RECIPIENT }}
-          R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: \${{ vars.D1_DATABASE_NAME }}
+          AGE_BACKUP_RECIPIENT: \${{ vars.AGE_BACKUP_RECIPIENT }}
+          R2_BACKUP_BUCKET: \${{ vars.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: \${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: \${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
         run: |
           set -euo pipefail
@@ -105,13 +104,20 @@ jobs:
           raw="$RUNNER_TEMP/licensing-$stamp.sql"
           encrypted="$RUNNER_TEMP/licensing-$stamp-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql.age"
           retrieved="$RUNNER_TEMP/licensing-$stamp-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.readback.sql.age"
+          manifest="$RUNNER_TEMP/licensing-$stamp-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.manifest.json"
+          manifest_retrieved="$RUNNER_TEMP/licensing-$stamp-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.manifest.readback.json"
+          preflight="$RUNNER_TEMP/production-d1-preflight.json"
           object_key="licensing/$stamp/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql.age"
+          manifest_key="$object_key.manifest.json"
           endpoint="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
-          cleanup() { rm -f "$raw" "$encrypted" "$retrieved"; }
+          cleanup() {
+            rm -f "$raw" "$encrypted" "$retrieved" "$manifest" "$manifest_retrieved" "$preflight"
+          }
           trap cleanup EXIT
-          # Export all 12 Child 3 application tables, parent tables first.
-          # Schema and d1_migrations remain managed by versioned Wrangler migrations.
-          # The bucket must have an enabled age-based lock on licensing/ for 90 days.
+
+          test -s "$preflight"
+          # Export only the approved 12 application tables; DDL and d1_migrations
+          # remain managed exclusively by the versioned Wrangler migrations.
           npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --remote --no-schema --output "$raw" \
             --table customers \
             --table orders \
@@ -130,27 +136,69 @@ jobs:
             echo "Refusing backup export containing schema-changing SQL." >&2
             exit 1
           fi
+
           age --encrypt --recipient "$AGE_BACKUP_RECIPIENT" --output "$encrypted" "$raw"
           test -s "$encrypted"
+          digest="$(sha256sum "$encrypted" | awk '{print $1}')"
+          node - "$preflight" "$digest" "$manifest" <<'NODE'
+          const fs = require("node:fs");
+          const snapshot = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const digest = process.argv[3];
+          if (snapshot.version !== 1 ||
+              snapshot.database_name !== "berkah-pos-licensing-prod" ||
+              snapshot.database_id !== "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c" ||
+              snapshot.table_counts_verified !== true ||
+              snapshot.foreign_key_violations !== 0 ||
+              !Array.isArray(snapshot.schema_tables) ||
+              !Array.isArray(snapshot.migrations) ||
+              !snapshot.tables ||
+              !/^[0-9a-f]{64}$/.test(digest)) {
+            throw new Error("Production D1 preflight manifest is incomplete or invalid.");
+          }
+          const manifest = {
+            version: snapshot.version,
+            database_name: snapshot.database_name,
+            database_id: snapshot.database_id,
+            created_at_utc: snapshot.created_at_utc,
+            schema_tables: snapshot.schema_tables,
+            migrations: snapshot.migrations,
+            foreign_key_violations: snapshot.foreign_key_violations,
+            tables: snapshot.tables,
+            encrypted_sha256: digest
+          };
+          fs.writeFileSync(process.argv[4], JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+          NODE
+
+          # Remove the unencrypted export before any object is uploaded.
           rm -f "$raw"
           test ! -e "$raw"
+          node worker/scripts/backup-manifest.mjs "$manifest" "$encrypted"
+
           aws s3 cp "$encrypted" "s3://$R2_BACKUP_BUCKET/$object_key" --endpoint-url "$endpoint" --only-show-errors
+          aws s3 cp "$manifest" "s3://$R2_BACKUP_BUCKET/$manifest_key" --endpoint-url "$endpoint" --only-show-errors
           aws s3 cp "s3://$R2_BACKUP_BUCKET/$object_key" "$retrieved" --endpoint-url "$endpoint" --only-show-errors
+          aws s3 cp "s3://$R2_BACKUP_BUCKET/$manifest_key" "$manifest_retrieved" --endpoint-url "$endpoint" --only-show-errors
           test -s "$retrieved"
+          test -s "$manifest_retrieved"
           cmp --silent "$encrypted" "$retrieved"
-          digest="$(sha256sum "$encrypted" | awk '{print $1}')"
+          cmp --silent "$manifest" "$manifest_retrieved"
+          node worker/scripts/backup-manifest.mjs "$manifest_retrieved" "$retrieved"
+
           {
             echo "## Licensing D1 encrypted backup"
             echo "- UTC date: $stamp"
             echo "- Private R2 object: $R2_BACKUP_BUCKET/$object_key"
+            echo "- Private R2 manifest: $R2_BACKUP_BUCKET/$manifest_key"
             echo "- SHA-256: $digest"
             echo "- Backup scope: exactly 12 final licensing application tables; data only"
+            echo "- Schema: exact 12-table allowlist"
+            echo "- Migration history: 0001 through 0005; Child 04 orders hash/refund schema verified"
+            echo "- Foreign keys: zero violations"
             echo "- Retention: 90 days enforced by the R2 licensing/ bucket-lock rule"
-            echo "- Schema and d1_migrations: managed by Wrangler migrations, not copied"
-            echo "- Remote read-back: byte-for-byte match"
+            echo "- Remote read-back: encrypted archive and manifest both byte-for-byte verified"
             echo "- Plaintext SQL: removed before upload; temporary files removed at job exit"
             echo "- Schedule: daily at 19:00 UTC (02:00 Asia/Jakarta)"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # This job intentionally does not upload GitHub artifacts. The private R2
-      # bucket lock, not Actions artifact retention, is the 90-day backup store.
+      # No GitHub artifact is uploaded. R2 holds the encrypted archive and its
+      # non-secret integrity manifest under the enforced 90-day licensing/ lock.
