@@ -31,7 +31,8 @@ const signingEnv = {
   LICENSE_PRIVATE_KEY_PKCS8_BASE64_V1: key1.privateKey,
   LICENSE_PUBLIC_KEY_SPKI_BASE64_V1: key1.publicKey,
   LICENSE_PRIVATE_KEY_PKCS8_BASE64_V2: key2.privateKey,
-  LICENSE_PUBLIC_KEY_SPKI_BASE64_V2: key2.publicKey
+  LICENSE_PUBLIC_KEY_SPKI_BASE64_V2: key2.publicKey,
+  LICENSE_PUBLIC_KEY_SHA256_V2: requireFingerprint(key2.publicKey)
 };
 
 test("all shared HWID v2 vectors match Android canonical input and SHA-256", async () => {
