@@ -1,9 +1,10 @@
 # Peta Dependensi End-to-End BERKAH POS
 
 **Snapshot source:** 23 Desember 2026  
-**Website:** berkah-pos/Berkahtigaputeri @ 0138d50f21a379738efbb9de2ca7c2223f56cd35  
-**Android:** berkah-pos/btp @ 490e017b91de4236fe3ea8466a1f60a98e8b8b56  
-**Status:** source-traced; bukti test dan runtime dipisahkan.
+**Website code snapshot:** berkah-pos/Berkahtigaputeri @ 0138d50f21a379738efbb9de2ca7c2223f56cd35  
+**Website current main:** fc9220fc8ce166364ef863caa2592e513dbca335 (1 docs-only commit beyond the code snapshot; no source files changed)  
+**Android main:** berkah-pos/btp @ 490e017b91de4236fe3ea8466a1f60a98e8b8b56  
+**Status:** source map complete; relevant external acceptance and Production backup evidence remain BLOCKED/UNVERIFIED.
 
 > Dokumen ini memetakan source dan test pada commit di atas. Ini bukan query live Production D1, bukti transaksi Midtrans sungguhan, bukti inbox email, bukti restore Production, signed release/Play Store, atau uji lima perangkat fisik. Alur yang membutuhkan bukti operasional ditandai BELUM DIVERIFIKASI.
 
@@ -500,10 +501,10 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 | G-02 | Refund/chargeback memperbarui D1 order dan audit; tidak terlihat update ke license file yang sudah diimpor pada Android DataStore. | NOT DEMONSTRATED; automatic offline entitlement revocation belum dibuktikan. |
 | G-03 | LicenseManager.requireAccess memakai local-only refresh; POST license/check adalah lookup eksplisit, bukan server gate tiap mutasi. | SOURCE-VERIFIED. Payment state D1 tidak otomatis menjadi Android LicenseState. |
 | G-04 | /api/version berasal dari Worker environment, bukan D1. | Source-verified; live Production manifest availability belum diverifikasi di dokumen ini. |
-| G-05 | Website/Worker/Android CI tests sukses. | TEST-VERIFIED; bukan bukti transaksi sandbox/Production, mail inbox receipt, restore Production, signed release, atau uji fisik. |
-| G-06 | PR #94 acceptance refresh masih terbuka; 34 E2E scenarios diberi BLOCKED. | ACCEPTANCE BLOCKED. |
+| G-05 | Website current main CI #437 passed: audit 0 vulnerabilities, Astro 13 pages, site validation, 29/29 site acceptance tests and 124/124 Worker tests; Android main CI #1177 passed. | TEST-VERIFIED on source; not proof of sandbox/Production transaction, inbox delivery, D1 backup read-back/restore, signed release, or physical-device acceptance. |
+| G-06 | PR #94 remains open on stale base ced5067ff4910d4667efd9c72ef1bbbe139372a2; its matrix says 24 PASS/9 PARTIAL/1 NOT_RUN for code evidence but 34/34 acceptance outcomes BLOCKED. Validator #24 passes the matrix structure only; PR website CI #433 and validation #404 stop at npm audit and skip build/tests. | ACCEPTANCE BLOCKED and evidence snapshot requires refresh onto remediated main. |
 | G-07 | 12-table schema dibuktikan oleh migrations/source/preflight tests, bukan live Production D1 query saat dokumen dibuat. | SOURCE/TEST EVIDENCE ONLY. |
-| G-08 | D1 restore helper dipin ke TEST D1. | Production restore belum diverifikasi. |
+| G-08 | D1 restore helper is TEST-only. Production encrypted-backup workflow #4 failed owner-configuration preflight because required Environment values were absent; R2 lock, Production D1 schema/migration/count/FK checks, export, encryption, upload and read-back were all skipped. | NO Production backup proof from run #4; Production restore not verified. |
 | G-09 | Backup Android dan backup D1 adalah pipeline terpisah. | Source-verified; restore salah satunya tidak memulihkan yang lain. |
 | G-10 | LicenseServiceStatus, LicenseClockStatus, ActivationFlowState, DeviceCondition, LicenseState dan orders.payment_state punya domain berbeda. | SOURCE-VERIFIED; jangan disatukan dalam satu lifecycle enum. |
 
@@ -516,7 +517,45 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 - D1 schema/backup/readiness: [production-d1-backup.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/production-d1-backup.test.mjs), [production-readiness.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/production-readiness.test.mjs).
 - Android state/gate/update/local backup tests: LicenseManagerTest, LicenseFeatureGateTest, VersionManifestValidatorTest, UpdateIntegrityTest, PosBackupServiceRoundTripTest, PosBackupRestorePreflightTest dan PosBackupAllCollectionsRoundTripTest.
 
-## 11. Kesimpulan dan langkah lanjutan
+## 11. Status urutan Prompt 06 dan bukti terbaru
+
+**Waktu pemeriksaan:** 23 Desember 2026, sekitar 06:48 WIB. Bagian ini sengaja membedakan source/code verification dari prasyarat acceptance serta operasi Production.
+
+### 11.1 Remediation dependency — selesai pada source saat ini
+
+- Website remediation PR #95 telah merged pada 22 Desember 2026. Current website main adalah `fc9220fc8ce166364ef863caa2592e513dbca335`.
+- GitHub compare antara code snapshot `0138d50f21a379738efbb9de2ca7c2223f56cd35` dan current main menunjukkan satu commit tambahan yang hanya mengubah `README.md` dan menambahkan dokumen peta ini; tidak ada file source Worker/website berubah. Karena itu, pin code snapshot pada header tetap representatif untuk source.
+- Website CI #437 pada current main sukses: npm audit 0 vulnerabilities, 13 page dibangun, validasi situs lulus, 29/29 acceptance tests dan 124/124 Worker tests. [Website CI #437](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51201058103)
+- Android main tetap `490e017b91de4236fe3ea8466a1f60a98e8b8b56`; Android CI #1177 sukses. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419)
+
+### 11.2 Acceptance 34 skenario — belum selesai
+
+- PR #94 masih OPEN, head `0ecb8079801cc68946cd2995602198144c5a0da3`, base masih `ced5067ff4910d4667efd9c72ef1bbbe139372a2`, yaitu sebelum dependency remediation merge.
+- Matriks PR #94 membedakan source/test coverage dari outcome acceptance: code evidence 24 PASS, 9 PARTIAL, 1 NOT_RUN; acceptance 0 PASS, 0 FAIL, **34 BLOCKED**.
+- Child 07 acceptance matrix validator #24 sukses pada commit PR tersebut, tetapi workflow itu hanya memvalidasi struktur matrix/report; bukan menjalankan 34 skenario. [Validator run #24](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062928)
+- Website CI #433 dan Pull Request website validation #404 pada branch PR #94 gagal di langkah `npm audit`; build dan validasi output dilewati. Kegagalan ini menggunakan branch lockfile sebelum PR #95. [Website CI #433](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062950) · [PR validation #404](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062924)
+- Tidak ada bukti staging Worker/D1, Midtrans Sandbox + email sandbox, Production owner TOTP, atau uji pada lima perangkat fisik yang mengubah status 34 skenario menjadi PASS. PR #94 perlu direfresh/rebase dan acceptance baru dijalankan setelah prasyarat tersebut tersedia.
+
+### 11.3 Backup D1 Production — belum terverifikasi
+
+- Licensing D1 encrypted backup workflow #4 gagal pada langkah **Validate owner-provisioned configuration**. Log menyatakan sejumlah required GitHub Environment values belum dikonfigurasi; nilai secret kosong dan tidak dibaca/ditampilkan oleh pemeriksaan ini.
+- Karena gagal pada preflight awal, langkah instalasi age/AWS CLI, verifikasi 90-day R2 object-lock, Production D1 schema/migration/row-count/foreign-key check, export, encryption, upload, serta remote read-back semuanya **SKIPPED**.
+- Artinya run #4 tidak menghasilkan bukti backup Production, tidak membuktikan object-lock, tidak memverifikasi schema live, dan tidak melakukan read-back. [Licensing D1 encrypted backup #4](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950)
+- D1 restore helper tetap dipin ke TEST. Tidak ada restore Production yang dilakukan.
+
+### 11.4 Keputusan urutan eksekusi
+
+Prompt 06 sudah dikerjakan sebagai **source dependency map** dan dipin ke source yang aktual. Namun, kondisi "acceptance relevan selesai" dari README urutan eksekusi belum terpenuhi. Karena prompt mengizinkan bagian yang belum selesai diberi label, hasilnya adalah:
+
+- **Source map:** COMPLETE.
+- **Dependency remediation:** MERGED dan current main CI green.
+- **34-scenario end-to-end acceptance:** BLOCKED / NOT VERIFIED.
+- **Production D1 encrypted backup + restore evidence:** BLOCKED / NOT VERIFIED.
+- **GO LIVE:** NO-GO sampai acceptance dan seluruh bukti operasional yang wajib tersedia.
+
+Tidak ada tindakan Production, transaksi provider, perubahan secret, deploy, atau restore yang dijalankan selama pembaruan status ini.
+
+## 12. Kesimpulan dan langkah lanjutan
 
 1. Gunakan WORKER_ROUTE_MANIFEST sebagai inventaris 25 method/path. Catat /version.json sebagai alias saja.
 2. Gunakan migration 0001–0005 sebagai dasar schema final; jangan menghitung tabel legacy sebagai tabel tambahan.
