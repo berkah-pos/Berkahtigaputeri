@@ -232,8 +232,11 @@ test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row 
   assert.match(restore, /CLOUDFLARE_API_TOKEN/);
   assert.match(restore, /D1 REST verification completed/);
   assert.doesNotMatch(restore, /RESTORE_TEST_PORT|wrangler dev/);
-  assert.match(restore, /manifest\.database_id !== "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
-  assert.match(restore, /manifest\.encrypted_sha256/);
+  const manifestValidator = read("../scripts/backup-manifest.mjs");
+  assert.match(restore, /backup-manifest\.mjs/);
+  assert.match(manifestValidator, /manifest\.database_id === PRODUCTION_D1\.id/);
+  assert.match(manifestValidator, /manifest\.database_id === TEST_D1\.id/);
+  assert.match(manifestValidator, /manifest\.encrypted_sha256/);
   assert.match(restore, /0005_child04_payload_hash_refund_timestamp\.sql/);
   assert.match(restore, /order_payload_hash/);
   assert.match(restore, /refund_at/);
