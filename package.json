@@ -15,9 +15,13 @@
     "test:acceptance": "node --test scripts/tests/*.test.mjs"
   },
   "dependencies": {
-    "astro": "7.5.2"
+    "astro": "7.5.3"
   },
   "overrides": {
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "svgo": {
+      "css-select": "7.0.0",
+      "domutils": "4.1.2"
+    }
   }
 }

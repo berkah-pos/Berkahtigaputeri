@@ -5,7 +5,8 @@ Website resmi Berkah Tiga Puteri dan informasi produk BERKAH POS.
 **Tagline resmi BERKAH POS: Kelola Lebih Cerdas. Berkembang Lebih Luas.**
 
 ## Arsitektur website
-- Astro 7.4.14 menghasilkan website statis. Metadata halaman memakai canonical, Open Graph, Twitter card, dan structured data JSON-LD untuk organisasi serta website.
+- Astro 7.5.3 menghasilkan website statis. Metadata halaman memakai canonical, Open Graph, Twitter card, dan structured data JSON-LD untuk organisasi serta website.
+- Jalur SVG memakai SVGO 4.1.0 dengan override teruji `css-select` 7.0.0 dan `domutils` 4.1.2 untuk menghindari rantai dependency rentan; regression test selector dijalankan bersama test situs.
 - Node.js 22.23.5 ditetapkan melalui .nvmrc.
 - Konten website menggunakan Bahasa Indonesia.
 - Domain kanonis: https://berkahtigaputeri.co.id
