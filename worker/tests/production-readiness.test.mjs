@@ -52,6 +52,8 @@ test("TEST D1 readiness SQL accepts only one SELECT or PRAGMA statement",()=>{
     "SELECT 1; DELETE FROM orders",
     "SELECT 1 -- comment",
     "SELECT 1 /* comment */",
+    "PRAGMA writable_schema=ON",
+    "PRAGMA foreign_keys=OFF",
     "",
     "CREATE TABLE x(id INTEGER)"
   ]) assert.equal(isReadOnlyTestSql(sql),false,sql);
