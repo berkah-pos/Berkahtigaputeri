@@ -116,3 +116,18 @@ test("source readiness proves Android v1 fingerprint and keeps Production v2 OWN
   assert.equal(results.find(result=>result.id==="production-owner-admin-totp").status,"OWNER-BLOCKED");
   assert.equal(results.find(result=>result.id==="production-d1-runtime-state").status,"OWNER-BLOCKED");
 });
+
+
+test("manual readiness workflow is isolated to pinned TEST D1 and uses a dedicated read-only Environment token",async()=>{
+  const fs = await import("node:fs/promises");
+  const workflow = await fs.readFile(new URL("../../.github/workflows/licensing-production-readiness-test.yml",import.meta.url),"utf8");
+  assert.match(workflow,/workflow_dispatch/);
+  assert.match(workflow,/refs\/heads\/main/);
+  assert.match(workflow,/CHECK_TEST_READINESS/);
+  assert.match(workflow,/licensing-d1-readiness-test/);
+  assert.match(workflow,/CLOUDFLARE_D1_READONLY_TEST_API_TOKEN/);
+  assert.match(workflow,/CLOUDFLARE_ACCOUNT_ID/);
+  assert.doesNotMatch(workflow,/bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.doesNotMatch(workflow,/PRODUCTION_D1_DATABASE_ID/);
+  assert.doesNotMatch(workflow,/wrangler.*migrations apply|wrangler.*deploy|age --decrypt|api\.resend\.com|api\.midtrans\.com/i);
+});
