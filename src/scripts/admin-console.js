@@ -1,0 +1,807 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const state = {
+  csrf: "",
+  setupToken: "",
+  enrollmentId: "",
+  otpauthUri: "",
+  recoveryCodes: null,
+  licenseToken: "",
+  recoveryToken: "",
+  licenseOffset: 0,
+  auditOffset: 0,
+  licenseLimit: 25,
+  auditLimit: 50,
+  licenses: [],
+  config: null,
+  configInvalid: false
+};
+
+class AdminApiError extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function showMessage(target, message, kind = "success") {
+  const element = typeof target === "string" ? $(target) : target;
+  if (!element) return;
+  element.textContent = message || "";
+  if (message) element.dataset.kind = kind;
+  else delete element.dataset.kind;
+  element.hidden = !message;
+}
+
+function setStatus(element, status, kind = "neutral") {
+  if (!element) return;
+  element.textContent = status || "UNKNOWN";
+  element.className = "admin-status admin-status--" + kind;
+}
+
+function makeElement(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined && text !== null) element.textContent = String(text);
+  if (className) element.className = className;
+  return element;
+}
+
+function formatTime(value) {
+  if (!value || typeof value !== "string") return "Waktu tidak tersedia";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Waktu tidak valid";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium", timeStyle: "medium", timeZone: "UTC"
+  }).format(date) + " UTC";
+}
+
+function maskEmail(value) {
+  if (typeof value !== "string" || !value.includes("@")) return "•••";
+  const [local, domain] = value.split("@", 2);
+  return (local.slice(0, 1) || "•") + "***@" + (domain.slice(0, 1) || "•") + "***";
+}
+
+function maskHwid(value) {
+  if (typeof value !== "string" || !value) return "•••";
+  const suffix = value.replace(/[^\da-f]/gi, "").slice(-4);
+  return suffix ? "••• …" + suffix : "•••";
+}
+
+function shortIdentifier(value) {
+  if (typeof value !== "string" || !value) return "—";
+  return value.length > 10 ? value.slice(0, 7) + "…" : value;
+}
+
+async function apiRequest(path, options = {}) {
+  const method = options.method || "GET";
+  const headers = new Headers({ Accept: "application/json" });
+  const request = { method, headers, credentials: "same-origin", cache: "no-store" };
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+    request.body = JSON.stringify(options.body);
+  }
+  if (options.csrf) {
+    if (!state.csrf) throw new AdminApiError("Token CSRF tidak tersedia. Silakan login ulang.", 401, "CSRF_MISSING");
+    headers.set("X-CSRF-Token", state.csrf);
+  }
+  let response;
+  try {
+    response = await fetch(path, request);
+  } catch {
+    throw new AdminApiError("Layanan tidak dapat dijangkau. Periksa koneksi dan coba kembali.", 0, "NETWORK_ERROR");
+  }
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new AdminApiError("Respons layanan tidak dapat dibaca.", response.status, "INVALID_RESPONSE");
+  }
+  if (!response.ok || payload?.ok !== true) {
+    const code = payload?.error?.code || "REQUEST_FAILED";
+    const message = payload?.error?.message || "Permintaan tidak dapat diproses.";
+    throw new AdminApiError(message, response.status, code);
+  }
+  return payload.data;
+}
+
+function isUnauthorized(error) {
+  return error instanceof AdminApiError && error.status === 401;
+}
+
+function showAuthScreen(message = "") {
+  state.csrf = "";
+  $("#owner-screen").hidden = true;
+  $("#auth-screen").hidden = false;
+  $("#logout-button").hidden = true;
+  showMessage("#global-message", message, message ? "error" : "success");
+}
+
+function expireSession() {
+  showAuthScreen("Sesi berakhir atau tidak valid. Login kembali untuk melanjutkan.");
+}
+
+function handleProtectedError(error, target = "#global-message") {
+  if (isUnauthorized(error)) {
+    expireSession();
+    return;
+  }
+  showMessage(target, error.message || "Layanan admin gagal diproses.", "error");
+}
+
+async function copyOnce(value, statusTarget, successMessage) {
+  if (typeof value !== "string" || !value) {
+    showMessage(statusTarget, "Data sekali-pakai sudah tidak tersedia. Ulangi proses melalui prosedur owner.", "error");
+    return false;
+  }
+  try {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+      throw new Error("CLIPBOARD_UNAVAILABLE");
+    }
+    await navigator.clipboard.writeText(value);
+    showMessage(statusTarget, successMessage);
+    return true;
+  } catch {
+    showMessage(statusTarget, "Browser menolak akses clipboard. Izinkan clipboard pada halaman HTTPS lalu ulangi proses; token tidak akan ditampilkan di layar.", "error");
+    return false;
+  }
+}
+
+function renderEventList(container, entries, emptyMessage, labelForEntry) {
+  container.replaceChildren();
+  if (!Array.isArray(entries) || entries.length === 0) {
+    container.append(makeElement("p", emptyMessage, "admin-empty"));
+    return;
+  }
+  for (const entry of entries) {
+    const row = makeElement("div", undefined, "admin-event");
+    const copy = makeElement("div");
+    const title = labelForEntry(entry);
+    copy.append(makeElement("strong", title));
+    copy.append(makeElement("small", formatTime(entry.created_at)));
+    row.append(copy);
+    container.append(row);
+  }
+}
+
+function renderCountList(container, entries, statusKey) {
+  container.replaceChildren();
+  if (!Array.isArray(entries) || entries.length === 0) {
+    container.append(makeElement("p", "Tidak ada catatan pada saat pemeriksaan.", "admin-empty"));
+    return { total: 0, failed: 0 };
+  }
+  let total = 0;
+  let failed = 0;
+  for (const item of entries) {
+    const status = typeof item?.[statusKey] === "string" ? item[statusKey] : "UNKNOWN";
+    const count = Number.isSafeInteger(item?.count) && item.count >= 0 ? item.count : 0;
+    total += count;
+    if (/FAILED|ERROR|REJECTED|DEAD|UNKNOWN/i.test(status)) failed += count;
+    const row = makeElement("div", undefined, "admin-event");
+    const copy = makeElement("div");
+    copy.append(makeElement("strong", status));
+    copy.append(makeElement("small", count + " item"));
+    row.append(copy);
+    container.append(row);
+  }
+  return { total, failed };
+}
+
+function summaryStatus(summary, label) {
+  if (!summary || summary.total === 0) return { value: "UNKNOWN", kind: "neutral", detail: "Belum ada catatan" };
+  if (summary.failed > 0) return { value: "CHECK", kind: "danger", detail: summary.failed + " item gagal/unknown" };
+  return { value: "RECORDED", kind: "success", detail: summary.total + " item tercatat" };
+}
+
+async function loadMonitoring() {
+  const metrics = $("#monitoring-metrics");
+  const metricRows = [];
+  try {
+    const data = await apiRequest("/api/admin/monitoring");
+    const worker = data?.worker || {};
+    metricRows.push({
+      label: "Worker API",
+      value: worker.status === "OK" ? "REACHABLE" : "UNKNOWN",
+      detail: worker.server_time_utc ? formatTime(worker.server_time_utc) : "Waktu server tidak tersedia",
+      kind: worker.status === "OK" ? "success" : "neutral"
+    });
+    $("#monitoring-time").textContent = worker.server_time_utc ? formatTime(worker.server_time_utc) : "Waktu server UNKNOWN";
+
+    const outbox = renderCountList($("#email-events"), data?.email_outbox, "status");
+    const email = summaryStatus(outbox, "Email outbox");
+    setStatus($("#email-status"), email.value, email.kind);
+    metricRows.push({ label: "Email outbox", value: email.value, detail: email.detail, kind: email.kind });
+
+    const webhook = renderCountList(document.createElement("div"), data?.webhook_events, "processing_status");
+    const webhookEvents = document.createElement("div");
+    renderCountList(webhookEvents, data?.webhook_events, "processing_status");
+    const webhookStatus = summaryStatus(webhook, "Webhook");
+    metricRows.push({ label: "Webhook", value: webhookStatus.value, detail: webhookStatus.detail, kind: webhookStatus.kind });
+
+    const cron = Array.isArray(data?.cron_runs) ? data.cron_runs : [];
+    renderEventList($("#cron-events"), cron, "Belum ada run cron yang tercatat.", entry => {
+      if (entry.action === "CRON_DAILY_FAILED") return "FAILED · " + entry.action;
+      if (entry.action === "CRON_DAILY_SUCCESS") return "SUCCESS · " + entry.action;
+      return String(entry.action || "CRON EVENT");
+    });
+    const latestCron = cron[0];
+    const cronFailed = latestCron && /FAILED/i.test(String(latestCron.action));
+    setStatus($("#cron-status"), latestCron ? (cronFailed ? "FAILED" : "RECORDED") : "UNKNOWN", latestCron ? (cronFailed ? "danger" : "success") : "neutral");
+
+    const backups = Array.isArray(data?.backup_runs) ? data.backup_runs : [];
+    renderEventList($("#backup-events"), backups, "Belum ada event backup di audit log.", entry => {
+      const action = String(entry.action || "BACKUP EVENT");
+      return (/FAILED/i.test(action) ? "FAILED · " : "RECORDED · ") + action;
+    });
+    const latestBackup = backups[0];
+    const backupFailed = latestBackup && /FAILED/i.test(String(latestBackup.action));
+    const backupState = latestBackup ? (backupFailed ? "FAILED" : "RECORDED") : "UNKNOWN";
+    setStatus($("#backup-status"), backupState, latestBackup ? (backupFailed ? "danger" : "success") : "neutral");
+    metricRows.push({
+      label: "Backup",
+      value: backupState,
+      detail: latestBackup ? formatTime(latestBackup.created_at) : "Belum ada bukti backup",
+      kind: latestBackup ? (backupFailed ? "danger" : "success") : "neutral"
+    });
+
+    const health = data?.latest_health_record;
+    $("#health-detail").replaceChildren();
+    if (health && typeof health === "object") {
+      $("#health-detail").append(makeElement("strong", String(health.status || "HEALTH EVENT RECORDED")));
+      $("#health-detail").append(makeElement("small", formatTime(health.created_at)));
+      setStatus($("#health-status"), String(health.status || "RECORDED"), "success");
+    } else {
+      $("#health-detail").append(makeElement("p", "Tidak ada health record khusus pada audit log.", "admin-empty"));
+      setStatus($("#health-status"), "UNKNOWN", "neutral");
+    }
+
+    metrics.replaceChildren();
+    for (const metric of metricRows) {
+      const card = makeElement("div", undefined, "admin-metric");
+      card.append(makeElement("span", metric.label));
+      card.append(makeElement("strong", metric.value));
+      card.append(makeElement("small", metric.detail));
+      metrics.append(card);
+    }
+    setStatus($("#cron-status"), latestCron ? (cronFailed ? "FAILED" : "RECORDED") : "UNKNOWN", latestCron ? (cronFailed ? "danger" : "success") : "neutral");
+  } catch (error) {
+    metrics.replaceChildren(makeElement("p", "Monitoring gagal dimuat. Status layanan ditandai UNKNOWN.", "admin-empty"));
+    for (const selector of ["#email-events", "#cron-events", "#backup-events", "#health-detail"]) {
+      $(selector).replaceChildren(makeElement("p", "Data tidak tersedia karena pemeriksaan gagal.", "admin-empty"));
+    }
+    for (const selector of ["#email-status", "#cron-status", "#backup-status", "#health-status"]) setStatus($(selector), "UNKNOWN", "neutral");
+    handleProtectedError(error);
+  }
+}
+
+function setSelectOptions(select, licenses) {
+  const selected = select.value;
+  select.replaceChildren(new Option("Pilih lisensi", ""));
+  for (const license of licenses) {
+    const label = shortIdentifier(license.id) + " · " + maskEmail(license.email_masked) + " · " + String(license.plan || "—");
+    select.add(new Option(label, String(license.id)));
+  }
+  if (selected && licenses.some(item => String(item.id) === selected)) select.value = selected;
+}
+
+function renderLicenses(rows, meta = {}) {
+  const body = $("#license-rows");
+  body.replaceChildren();
+  state.licenses = Array.isArray(rows) ? rows : [];
+  if (!state.licenses.length) {
+    body.append(makeElement("tr", undefined));
+    const cell = makeElement("td", "Tidak ada lisensi pada filter ini.", "admin-empty");
+    cell.colSpan = 8;
+    body.firstChild.append(cell);
+  } else {
+    for (const license of state.licenses) {
+      const row = makeElement("tr");
+      row.append(makeElement("td", shortIdentifier(license.id)));
+      row.append(makeElement("td", maskEmail(license.email_masked)));
+      row.append(makeElement("td", maskHwid(license.hwid_masked)));
+      row.append(makeElement("td", license.plan || "—"));
+      row.append(makeElement("td", license.active_through || "—"));
+      row.append(makeElement("td", license.status || "UNKNOWN"));
+      row.append(makeElement("td", license.key_version === undefined ? "—" : "v" + license.key_version));
+      const actionCell = makeElement("td");
+      const resend = makeElement("button", "Resend");
+      resend.type = "button";
+      resend.className = "admin-button admin-button--secondary";
+      resend.dataset.action = "resend";
+      resend.dataset.licenseId = String(license.id || "");
+      actionCell.append(resend);
+      row.append(actionCell);
+      body.append(row);
+    }
+  }
+  const limit = Number(meta.limit) || state.licenseLimit;
+  const offset = Number(meta.offset) || 0;
+  $("#license-count").textContent = (state.licenses.length ? state.licenses.length + " ditampilkan" : "0 lisensi") + " · offset " + offset;
+  $("#license-page-label").textContent = "Halaman " + (Math.floor(offset / limit) + 1);
+  $("#license-prev-button").disabled = offset <= 0;
+  $("#license-next-button").disabled = state.licenses.length < limit;
+  setSelectOptions($("#resend-license-select"), state.licenses);
+  setSelectOptions($("#reset-license-select"), state.licenses);
+}
+
+async function loadLicenses() {
+  const status = $("#license-status-filter").value;
+  const params = new URLSearchParams({ limit: String(state.licenseLimit), offset: String(state.licenseOffset) });
+  if (status) params.set("status", status);
+  try {
+    const data = await apiRequest("/api/admin/licenses?" + params.toString());
+    renderLicenses(data?.licenses, data);
+  } catch (error) {
+    $("#license-rows").replaceChildren(makeElement("tr"));
+    const cell = makeElement("td", "Daftar lisensi gagal dimuat.", "admin-empty");
+    cell.colSpan = 8;
+    $("#license-rows").firstChild.append(cell);
+    handleProtectedError(error);
+  }
+}
+
+function maskAuditTarget(value) {
+  if (typeof value !== "string" || !value) return "—";
+  return shortIdentifier(value);
+}
+
+function renderAudit(entries, meta = {}) {
+  const body = $("#audit-rows");
+  body.replaceChildren();
+  const rows = Array.isArray(entries) ? entries : [];
+  if (!rows.length) {
+    const row = makeElement("tr");
+    const cell = makeElement("td", "Belum ada audit entry.", "admin-empty");
+    cell.colSpan = 5;
+    row.append(cell);
+    body.append(row);
+  } else {
+    for (const entry of rows) {
+      const row = makeElement("tr");
+      row.append(makeElement("td", formatTime(entry.created_at)));
+      row.append(makeElement("td", entry.actor_type === "ADMIN" || entry.actor_type === "OWNER" ? "Owner" : String(entry.actor_type || "SYSTEM")));
+      row.append(makeElement("td", String(entry.action || "UNKNOWN")));
+      row.append(makeElement("td", (entry.target_type || "—") + " · " + maskAuditTarget(entry.target_id)));
+      row.append(makeElement("td", String(entry.alert_status || "UNKNOWN")));
+      body.append(row);
+    }
+  }
+  const limit = Number(meta.limit) || state.auditLimit;
+  const offset = Number(meta.offset) || 0;
+  $("#audit-count").textContent = rows.length + " entry";
+  $("#audit-page-label").textContent = "Halaman " + (Math.floor(offset / limit) + 1);
+  $("#audit-prev-button").disabled = offset <= 0;
+  $("#audit-next-button").disabled = rows.length < limit;
+}
+
+async function loadAudit() {
+  const params = new URLSearchParams({ limit: String(state.auditLimit), offset: String(state.auditOffset) });
+  try {
+    const data = await apiRequest("/api/admin/audit?" + params.toString());
+    renderAudit(data?.entries, data);
+  } catch (error) {
+    $("#audit-rows").replaceChildren(makeElement("tr"));
+    const cell = makeElement("td", "Audit gagal dimuat.", "admin-empty");
+    cell.colSpan = 5;
+    $("#audit-rows").firstChild.append(cell);
+    handleProtectedError(error);
+  }
+}
+
+const configLabels = {
+  trial_days: "Durasi trial (hari)",
+  monthly_days: "Durasi bulanan (hari)",
+  annual_days: "Durasi tahunan (hari)",
+  grace_days: "Grace period (hari)",
+  reminder_paid_days: "Pengingat lisensi berbayar (hari sebelum expiry)",
+  reminder_trial_days: "Pengingat trial (hari sebelum expiry)",
+  price_monthly: "Harga bulanan (IDR)",
+  price_annual: "Harga tahunan (IDR)",
+  hwid_reset_cooldown_days: "Cooldown reset HWID (hari)",
+  verification_expiry_minutes: "Masa berlaku verifikasi email (menit)",
+  trial_enabled: "Aktifkan trial"
+};
+
+function configValueText(value) {
+  if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "boolean") return value ? "Aktif" : "Nonaktif";
+  return String(value ?? "");
+}
+
+function configField(key, value, defaultValue, range) {
+  const wrapper = makeElement("div", undefined, "admin-config-field");
+  const label = makeElement("label", configLabels[key] || key);
+  label.htmlFor = "config-" + key;
+  const input = document.createElement("input");
+  input.id = "config-" + key;
+  input.name = key;
+  input.dataset.key = key;
+  if (typeof value === "boolean") {
+    input.type = "checkbox";
+    input.checked = value;
+    input.value = "true";
+  } else if (Array.isArray(value)) {
+    input.type = "text";
+    input.value = value.join(", ");
+    input.autocomplete = "off";
+    input.dataset.kind = "integer-list";
+  } else {
+    input.type = "number";
+    input.step = "1";
+    input.value = String(value);
+    input.dataset.kind = "integer";
+    if (Number.isFinite(range?.min)) input.min = String(range.min);
+    if (Number.isFinite(range?.max)) input.max = String(range.max);
+  }
+  const rangeText = range?.min !== undefined
+    ? "Range: " + range.min + "–" + range.max + " · Default: " + configValueText(defaultValue)
+    : (Array.isArray(value) ? "Integer 0–400, tanpa duplikasi · Default: " : "Default: ") + configValueText(defaultValue);
+  wrapper.append(label, input, makeElement("small", rangeText));
+  return wrapper;
+}
+
+function renderConfig(data) {
+  state.config = data;
+  state.configInvalid = false;
+  const fields = $("#config-fields");
+  fields.replaceChildren();
+  const active = data?.active || {};
+  const defaults = data?.defaults || {};
+  const ranges = data?.ranges || {};
+  const keys = Object.keys(configLabels);
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(active, key)) continue;
+    fields.append(configField(key, active[key], defaults[key], ranges[key]));
+  }
+  $("#config-state").textContent = "SOURCE: D1";
+  setStatus($("#config-state"), "VALID", "success");
+  $("#config-updated-at").textContent = active.updated_at ? "Updated " + formatTime(active.updated_at) : "Waktu update tidak tersedia";
+  $("#config-form button[type=submit]").disabled = false;
+  $("#config-totp-field").hidden = true;
+  $("#config-totp").required = false;
+  $("#config-totp").value = "";
+}
+
+function invalidateConfig(message) {
+  state.config = null;
+  state.configInvalid = true;
+  $("#config-fields").replaceChildren(makeElement("p", "Konfigurasi belum dapat divalidasi. Nilai default tidak digunakan sebagai pengganti konfigurasi D1.", "admin-empty"));
+  setStatus($("#config-state"), "BLOCKED", "danger");
+  $("#config-updated-at").textContent = "Pemeriksaan konfigurasi gagal.";
+  $("#config-form button[type=submit]").disabled = true;
+  $("#config-totp-field").hidden = true;
+  $("#config-totp").required = false;
+  showMessage("#config-message", message || "Konfigurasi tidak valid atau tidak tersedia.", "error");
+}
+
+async function loadConfig() {
+  try {
+    const data = await apiRequest("/api/admin/config");
+    renderConfig(data);
+    showMessage("#config-message", "");
+  } catch (error) {
+    invalidateConfig(error.message || "Konfigurasi gagal dimuat.");
+    handleProtectedError(error);
+  }
+}
+
+function readConfigChanges() {
+  if (!state.config?.active) throw new Error("Konfigurasi belum valid.");
+  const active = state.config.active;
+  const changes = {};
+  for (const input of $$("#config-fields input")) {
+    const key = input.dataset.key;
+    let value;
+    if (input.type === "checkbox") value = input.checked;
+    else if (input.dataset.kind === "integer-list") {
+      const raw = input.value.trim();
+      value = raw ? raw.split(",").map(item => Number(item.trim())) : [];
+      if (!value.every(Number.isSafeInteger) || value.some(item => item < 0 || item > 400) || new Set(value).size !== value.length) {
+        throw new Error("Daftar pengingat harus berupa integer unik antara 0 dan 400.");
+      }
+      value.sort((a, b) => b - a);
+    } else {
+      value = Number(input.value);
+      const range = state.config.ranges?.[key];
+      if (!Number.isSafeInteger(value) || (range?.min !== undefined && value < range.min) || (range?.max !== undefined && value > range.max)) {
+        throw new Error("Nilai " + (configLabels[key] || key) + " di luar range yang diizinkan.");
+      }
+    }
+    const old = active[key];
+    const same = Array.isArray(value) && Array.isArray(old)
+      ? value.length === old.length && value.every((item, index) => item === old[index])
+      : value === old;
+    if (!same) changes[key] = value;
+  }
+  return changes;
+}
+
+function updateConfigTotpVisibility() {
+  if (!state.config) return;
+  try {
+    const changes = readConfigChanges();
+    const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"].some(key => Object.hasOwn(changes, key));
+    $("#config-totp-field").hidden = !sensitive;
+    $("#config-totp").required = sensitive;
+  } catch {
+    $("#config-totp-field").hidden = true;
+    $("#config-totp").required = false;
+  }
+}
+
+async function loadAll() {
+  await Promise.all([loadMonitoring(), loadLicenses(), loadAudit(), loadConfig()]);
+}
+
+function showOwnerScreen() {
+  $("#auth-screen").hidden = true;
+  $("#owner-screen").hidden = false;
+  $("#logout-button").hidden = false;
+  showMessage("#global-message", "Autentikasi berhasil. Data console dimuat dari Worker.", "success");
+  loadAll();
+}
+
+function formData(form) {
+  return Object.fromEntries(new FormData(form).entries());
+}
+
+$("#login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = formData(form);
+  try {
+    const result = await apiRequest("/api/admin/login", { method: "POST", body: { password: data.password, totp: data.totp } });
+    if (typeof result?.csrf_token !== "string" || !result.csrf_token) throw new Error("Login tidak mengembalikan token CSRF.");
+    state.csrf = result.csrf_token;
+    form.reset();
+    showOwnerScreen();
+  } catch (error) {
+    form.elements.password.value = "";
+    form.elements.totp.value = "";
+    showMessage("#global-message", error.message || "Login gagal. Periksa kredensial dan status layanan.", "error");
+  }
+});
+
+$("#enroll-start-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = formData(form);
+  try {
+    const result = await apiRequest("/api/admin/enroll/start", { method: "POST", body: { setup_token: data.setup_token } });
+    if (!result?.enrollment_id || !result?.otpauth_uri) throw new Error("Respons enrolment tidak lengkap.");
+    state.setupToken = String(data.setup_token);
+    state.enrollmentId = String(result.enrollment_id);
+    state.otpauthUri = String(result.otpauth_uri);
+    form.reset();
+    form.hidden = true;
+    $("#enroll-confirm-panel").hidden = false;
+    showMessage("#global-message", "Provisioning siap. Salin URI ke authenticator owner, lalu masukkan kode TOTP.", "success");
+  } catch (error) {
+    form.elements.setup_token.value = "";
+    showMessage("#global-message", error.message || "Enrolment belum dapat dimulai.", "error");
+  }
+});
+
+$("#copy-otpauth-button").addEventListener("click", async () => {
+  const copied = await copyOnce(state.otpauthUri, "#otpauth-copy-status", "URI provisioning tersalin. Jangan bagikan; URI berisi secret TOTP.");
+  if (copied) state.otpauthUri = "";
+});
+
+$("#enroll-confirm-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = formData(form);
+  try {
+    const result = await apiRequest("/api/admin/enroll/confirm", {
+      method: "POST",
+      body: { setup_token: state.setupToken, enrollment_id: state.enrollmentId, password: data.password, totp: data.totp }
+    });
+    if (!Array.isArray(result?.recovery_codes) || result.recovery_codes.length !== 10) throw new Error("Recovery codes tidak tersedia dalam respons enrolment.");
+    state.recoveryCodes = result.recovery_codes.join("\n");
+    state.setupToken = "";
+    state.enrollmentId = "";
+    state.otpauthUri = "";
+    form.reset();
+    form.hidden = true;
+    $("#recovery-codes-panel").hidden = false;
+    showMessage("#global-message", "Enrolment berhasil. Simpan recovery codes sekali sebelum kembali ke login.", "success");
+  } catch (error) {
+    form.elements.password.value = "";
+    form.elements.totp.value = "";
+    showMessage("#global-message", error.message || "Konfirmasi enrolment gagal.", "error");
+  }
+});
+
+$("#copy-recovery-codes-button").addEventListener("click", async () => {
+  const copied = await copyOnce(state.recoveryCodes, "#recovery-copy-status", "Recovery codes tersalin. Simpan secara offline dan jangan bagikan.");
+  if (copied) {
+    state.recoveryCodes = null;
+    $("#copy-recovery-codes-button").disabled = true;
+  }
+});
+
+$("#finish-enrollment-button").addEventListener("click", () => {
+  state.recoveryCodes = null;
+  $("#recovery-codes-panel").hidden = true;
+  $("#enroll-confirm-panel").hidden = true;
+  $("#enroll-start-form").hidden = false;
+  $("#copy-recovery-codes-button").disabled = false;
+  showMessage("#global-message", "Enrolment selesai. Login menggunakan password dan authenticator owner.", "success");
+});
+
+$("#logout-button").addEventListener("click", async () => {
+  try {
+    await apiRequest("/api/admin/logout", { method: "POST", body: {}, csrf: true });
+    showAuthScreen("Logout berhasil. Session server-side telah dicabut.");
+  } catch (error) {
+    if (isUnauthorized(error)) expireSession();
+    else handleProtectedError(error);
+  }
+});
+
+$("#refresh-button").addEventListener("click", loadAll);
+$("#license-refresh-button").addEventListener("click", loadLicenses);
+$("#license-status-filter").addEventListener("change", () => {
+  state.licenseOffset = 0;
+  loadLicenses();
+});
+$("#license-prev-button").addEventListener("click", () => {
+  state.licenseOffset = Math.max(0, state.licenseOffset - state.licenseLimit);
+  loadLicenses();
+});
+$("#license-next-button").addEventListener("click", () => {
+  state.licenseOffset += state.licenseLimit;
+  loadLicenses();
+});
+$("#audit-prev-button").addEventListener("click", () => {
+  state.auditOffset = Math.max(0, state.auditOffset - state.auditLimit);
+  loadAudit();
+});
+$("#audit-next-button").addEventListener("click", () => {
+  state.auditOffset += state.auditLimit;
+  loadAudit();
+});
+
+$$(".admin-tabs button").forEach(button => button.addEventListener("click", () => {
+  const view = button.dataset.view;
+  $$(".admin-tabs button").forEach(item => item.classList.toggle("is-active", item === button));
+  $$(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
+}));
+
+$("#license-rows").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-action=resend]");
+  if (!button) return;
+  const licenseId = button.dataset.licenseId;
+  if (!licenseId || !window.confirm("Jadwalkan resend untuk lisensi yang emailnya tersamarkan?")) return;
+  button.disabled = true;
+  try {
+    await apiRequest("/api/admin/resend", { method: "POST", body: { license_id: licenseId }, csrf: true });
+    showMessage("#license-action-message", "Resend masuk antrean email outbox.");
+    await Promise.all([loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    showMessage("#license-action-message", error.message || "Resend gagal dijadwalkan.", "error");
+    if (isUnauthorized(error)) expireSession();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#resend-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const data = formData(event.currentTarget);
+  if (!data.license_id) return;
+  try {
+    await apiRequest("/api/admin/resend", { method: "POST", body: { license_id: data.license_id }, csrf: true });
+    event.currentTarget.reset();
+    showMessage("#license-action-message", "Resend masuk antrean email outbox.");
+    await Promise.all([loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    showMessage("#license-action-message", error.message || "Resend gagal dijadwalkan.", "error");
+    if (isUnauthorized(error)) expireSession();
+  }
+});
+
+$("#hwid-reset-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = formData(form);
+  if (!window.confirm("Reset HWID akan menerbitkan ulang signed license dan menulis audit. Lanjutkan?")) return;
+  try {
+    const result = await apiRequest("/api/admin/hwid-reset", {
+      method: "POST",
+      csrf: true,
+      body: { license_id: data.license_id, new_hwid: data.new_hwid, reason: data.reason, totp: data.totp }
+    });
+    if (typeof result?.license_token !== "string" || !result.license_token) throw new Error("Signed license tidak tersedia dalam respons.");
+    state.licenseToken = result.license_token;
+    $("#license-token-copy").hidden = false;
+    form.reset();
+    showMessage("#license-action-message", "HWID berhasil diperbarui. Signed license hanya dapat disalin sekali; data HWID tidak ditampilkan.");
+    await Promise.all([loadLicenses(), loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    form.elements.totp.value = "";
+    showMessage("#license-action-message", error.message || "Reset HWID gagal.", "error");
+    if (isUnauthorized(error)) expireSession();
+  }
+});
+
+$("#copy-license-token-button").addEventListener("click", async () => {
+  const copied = await copyOnce(state.licenseToken, "#license-action-message", "Signed license tersalin. Kirim hanya melalui kanal aman yang telah diverifikasi.");
+  if (copied) {
+    state.licenseToken = "";
+    $("#license-token-copy").hidden = true;
+  }
+});
+
+$("#clock-recovery-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = formData(form);
+  if (!window.confirm("Terbitkan token clock recovery 24 jam untuk email dan HWID yang dimasukkan?")) return;
+  try {
+    const result = await apiRequest("/api/admin/clock-recovery", {
+      method: "POST",
+      csrf: true,
+      body: { email: data.email, hwid: data.hwid, reason: data.reason, totp: data.totp }
+    });
+    if (typeof result?.recovery_token !== "string" || !result.recovery_token) throw new Error("Recovery token tidak tersedia dalam respons.");
+    state.recoveryToken = result.recovery_token;
+    $("#recovery-token-copy").hidden = false;
+    form.reset();
+    showMessage("#license-action-message", "Recovery token diterbitkan dan berlaku sampai " + formatTime(result.expires_at) + ". Token tidak ditampilkan.");
+    await Promise.all([loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    form.elements.totp.value = "";
+    showMessage("#license-action-message", error.message || "Clock recovery gagal.", "error");
+    if (isUnauthorized(error)) expireSession();
+  }
+});
+
+$("#copy-recovery-token-button").addEventListener("click", async () => {
+  const copied = await copyOnce(state.recoveryToken, "#license-action-message", "Recovery token tersalin. Sampaikan hanya kepada pemilik email melalui kanal terverifikasi.");
+  if (copied) {
+    state.recoveryToken = "";
+    $("#recovery-token-copy").hidden = true;
+  }
+});
+
+$("#config-fields").addEventListener("input", updateConfigTotpVisibility);
+$("#config-fields").addEventListener("change", updateConfigTotpVisibility);
+$("#config-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (state.configInvalid || !state.config) return;
+  const form = event.currentTarget;
+  try {
+    const changes = readConfigChanges();
+    if (!Object.keys(changes).length) {
+      showMessage("#config-message", "Tidak ada perubahan untuk disimpan.");
+      return;
+    }
+    const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"].some(key => Object.hasOwn(changes, key));
+    const totp = $("#config-totp").value;
+    if (sensitive && !/^\d{6}$/.test(totp)) throw new Error("Masukkan TOTP ulang enam digit untuk perubahan sensitif.");
+    const result = await apiRequest("/api/admin/config", {
+      method: "PUT",
+      csrf: true,
+      body: { changes, totp: sensitive ? totp : "" }
+    });
+    if (!result?.config?.active || !result?.config?.ranges) throw new Error("Konfigurasi tersimpan tetapi respons validasi tidak lengkap.");
+    renderConfig(result.config);
+    showMessage("#config-message", "Konfigurasi diperbarui. Audit ID: " + shortIdentifier(result.audit_id) + " · Alert: " + String(result.alert_status || "UNKNOWN"));
+    await Promise.all([loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    $("#config-totp").value = "";
+    showMessage("#config-message", error.message || "Perubahan konfigurasi gagal.", "error");
+    if (isUnauthorized(error)) expireSession();
+    if (error.code === "INVALID_CONFIG") invalidateConfig("Worker menolak konfigurasi. Tidak ada nilai default yang diterapkan.");
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  state.csrf = "";
+  state.setupToken = "";
+  state.otpauthUri = "";
+  state.recoveryCodes = null;
+  state.licenseToken = "";
+  state.recoveryToken = "";
+});
