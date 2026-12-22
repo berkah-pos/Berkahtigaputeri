@@ -118,7 +118,7 @@ jobs:
           test -s "$preflight"
           # Export only the approved 12 application tables; DDL and d1_migrations
           # remain managed exclusively by the versioned Wrangler migrations.
-          npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --remote --no-schema --output "$raw" \
+          npx --yes wrangler@4.173.1 d1 export "$D1_DATABASE_NAME" --config worker/wrangler.toml --remote --skip-confirmation --no-schema --output "$raw" \
             --table customers \
             --table orders \
             --table licenses \
