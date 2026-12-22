@@ -80,6 +80,39 @@ Aturan umum source:
 | 24 | GET /api/admin/config | Admin UI → admin.ts:948–952 | Session; read-only. | R licence_config. | Active/default/ranges/snapshot-live. Tests: child-3-config, admin-console-contract. |
 | 25 | PUT /api/admin/config | Admin UI → admin.ts:679–733,953 | Session+CSRF; exact changes/totp; ranges; reauth TOTP for sensitive price/trial; alert dependency. | R/W licence_config + audit_log; invalidate config cache. | Updated config/audit ID; 400 validation, 401 TOTP, 503 alert dependency. Tests: child-3-config, admin-console-contract. |
 
+
+### 3.1 Status awal → akhir per route
+
+Tabel berikut membuat transisi state eksplisit. Untuk route read-only, "tidak berubah" berarti handler tidak menulis state domain terkait. Untuk route yang membuat resource async, status queue bukan bukti email/provider sudah berhasil.
+
+| # | Route | Status sebelum | Status sesudah / efek |
+|---:|---|---|---|
+| 1 | GET /api/config | Cache/config belum dibaca atau cache masih valid | D1 config tidak berubah; cache disegarkan saat perlu. Jika D1 config invalid/missing, response dapat menyatakan DEFAULT_FALLBACK. |
+| 2 | GET /api/health | Kondisi health belum diperiksa | Tidak ada state D1 yang berubah; response mengklasifikasikan D1/config sebagai OK atau DEGRADED. |
+| 3 | POST /api/order | Belum ada order untuk idempotency key baru | Membuat order PENDING dengan snapshot immutable. Snap creation/status adalah lifecycle provider terpisah; conflicting key/payload tidak mengubah order yang ada. |
+| 4 | POST /api/midtrans-webhook | Event belum tersimpan | Membuat webhook_events PENDING jika order ditemukan atau WAITING_FOR_ORDER jika belum ada; duplicate event mempertahankan row/event state existing. Order belum menjadi PAID pada ingress. |
+| 5 | POST /api/license/trial-request | Belum ada verification attempt aktif untuk request baru; license trial belum ada | Menyimpan verification_tokens PENDING dan encrypted email_outbox; belum membuat license. Response 202 bukan trial aktif. |
+| 6 | GET /api/license/verify | Token tetap PENDING (atau sudah expired/consumed sebelum request) | Tidak ada perubahan token/D1; halaman konfirmasi ditampilkan hanya untuk token dengan format yang benar. |
+| 7 | POST /api/license/verify/confirm | verification_tokens PENDING; belum ada trial license untuk HWID | Token dikonsumsi menjadi CONSUMED; customer trial marker diisi; license entitlement TRIAL dibuat ACTIVE; welcome outbox/reminder/audit ditambahkan dalam batch. Replay/expiry/reuse ditolak tanpa penerbitan kedua. |
+| 8 | POST /api/license/verification/resend | Bisa ada atau tidak ada pending verification | Membuat verification attempt baru PENDING jika request dapat diterima; tidak menerbitkan license. Response non-enumerating tetap ACCEPTED ketika tidak ada pending atau rate limit tercapai. |
+| 9 | POST /api/license/check | State customer/license/verification sudah ada atau tidak ada | Tidak ada perubahan D1; hanya mengembalikan status service yang dihitung dari row/config yang terbaca. |
+| 10 | POST /api/license/resend | License eligible ACTIVE atau tidak ditemukan; outbox event mungkin belum ada | License tidak berubah; untuk license eligible dibuat event LICENSE_RESEND PENDING dengan idempotency key; delivery dilakukan async. |
+| 11 | POST /api/order/status | Order berada pada state pembayaran saat ini; receipt token valid/invalid | Tidak ada perubahan order/payment/license state; hanya read response. Receipt/license detail diberikan sesuai state pembayaran dan policy terminal. |
+| 12 | GET /api/version | Tidak ada state transaksi | Tidak ada perubahan D1/Android state; response manifest berasal dari Worker environment. |
+| 13 | POST /api/admin/enroll/start | admin_auth belum active dan enrollment memenuhi bootstrap policy | admin_auth menjadi PENDING dengan TOTP enrollment terenkripsi dan expiry; belum ada admin session aktif. |
+| 14 | POST /api/admin/enroll/confirm | admin_auth PENDING dan enrollment belum expired | admin_auth menjadi ACTIVE; audit enrollment ditulis; recovery codes dikembalikan sekali. |
+| 15 | POST /api/admin/login | Belum ada session aktif untuk login attempt | Login valid membuat hashed admin_sessions aktif + cookie/CSRF; login gagal menaikkan counter/audit dan dapat mengunci IP tanpa membuat session. |
+| 16 | POST /api/admin/logout | admin_sessions masih aktif | Session ditandai revoked_at; cookie dibersihkan; request berikutnya dengan session yang sama ditolak. |
+| 17 | GET /api/admin/licenses | Data license/customer berada pada state saat ini | Tidak ada perubahan state; data dibaca, dipaginasi, email/HWID dimask. |
+| 18 | POST /api/admin/resend | License eligible ada; belum ada outbox event harian yang sama | License tidak berubah; event LICENSE_RESEND PENDING dan alert audit di-queue. Pengiriman bukan side effect sinkron request ini. |
+| 19 | POST /api/admin/hwid-reset | License/customer aktif terikat pada HWID lama; cooldown/reuse/TOTP checks belum gagal | License/customer diperbarui dengan HWID baru dan payload license ditandatangani ulang; audit/alert dicatat. Jika validation/TOTP/cooldown gagal, tidak ada reset. |
+| 20 | POST /api/admin/clock-recovery | Belum ada token recovery yang cocok | Token baru disimpan dalam bentuk hash sebagai unused/unredeemed dengan expiry 24 jam; raw token hanya dikembalikan sekali; audit pending alert ditulis. |
+| 21 | POST /api/license/clock-recovery/redeem | Token hash cocok, belum digunakan dan belum expired | used_at diisi atomik; audit redemption ditulis; hanya setelah response valid Android menerima server time ke encrypted trusted clock. |
+| 22 | GET /api/admin/audit | Audit log berada pada state historis | Tidak ada perubahan; log dibaca dengan filter/pagination. |
+| 23 | GET /api/admin/monitoring | Queue/cron/backup/audit berada pada state yang tersimpan | Tidak ada perubahan; agregat dibaca. Tampilan monitoring bukan bukti bahwa job external berhasil di luar row yang terekam. |
+| 24 | GET /api/admin/config | licence_config pada state saat ini | Tidak ada perubahan; config dan metadata source dibaca. |
+| 25 | PUT /api/admin/config | licence_config pada nilai sebelumnya; request admin tervalidasi | Field yang diizinkan berubah dalam batch; audit old/new ditulis; cache invalidated; alert masuk queue bila diperlukan. Request gagal validasi/TOTP tidak mengubah config. |
+
 ## 4. D1 application tables — tepat 12 pada schema final
 
 Migration 0004 renames legacy trial_verifications → verification_tokens and reminders → reminders_log. Migration 0005 adds order payload hash/refund timestamp columns, not another table. Legacy hwid_claims is removed by finalizer; receipt_tokens and request_rate_limit_events are not final tables.
