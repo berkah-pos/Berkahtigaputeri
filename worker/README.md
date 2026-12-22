@@ -151,15 +151,18 @@ The existing `.github/workflows/licensing-d1-backup.yml` is a separate Productio
 
 ## Backup, restore and monitoring
 
-- `.github/workflows/licensing-d1-backup.yml` is scheduled at 19:00 UTC daily (02:00 WIB).
-- It exports data-only from the exact 12-table allowlist; never exports DDL or `d1_migrations`.
-- The archive is encrypted with age before upload to R2. The workflow verifies upload readback byte-for-byte.
-- The workflow reads the R2 bucket-lock policy and requires an enabled 90-day age rule on the `licensing/` prefix. This repository does not create or alter the bucket lock.
-- `worker/scripts/restore-test-d1.sh` is TEST-only, guarded by fixed TEST/Production/QRIS IDs and `CONFIRM_TEST_D1_OVERWRITE=YES`. It restores encrypted data, verifies exact schema, migration history, foreign keys and row counts, and checks TEST `/api/health` and `/api/config`.
-- No backup or restore helper deploys a Worker.
-- Monitoring is based on audit/cron events, webhook processing states and email outbox states. Configure alerts for missed daily cron, repeated webhook failure, elevated email failure and backup failure.
+- The Production backup workflow runs daily at 19:00 UTC (02:00 WIB) and supports owner-triggered workflow_dispatch on main. It fails closed unless the protected GitHub Environment licensing-d1-backup is complete and its values match the pinned Production D1 binding.
+- Before exporting Production data, a read-only preflight verifies exactly 12 application tables, migrations 0001–0005, the Child 04 orders payload-hash/refund columns and partial index, row counts for all 12 tables, and zero foreign-key violations.
+- The export is data-only and restricted to the exact 12-table allowlist. It never exports schema DDL or d1_migrations. The SQL is age-encrypted before upload and the plaintext file is removed first.
+- The private R2 licensing/ prefix must have an enabled Age-based Object Lock rule with maxAgeSeconds 7776000 (90 days). The workflow uploads the encrypted archive and a non-secret manifest containing source identity, schema/migration/FK evidence, table counts and encrypted SHA-256. It downloads both objects and verifies byte-for-byte read-back. It does not upload GitHub Actions artifacts.
+- worker/scripts/restore-test-d1.sh can validate either a TEST-source archive or an evidence-complete Production-source archive. Its only remote write target remains the pinned TEST D1; worker/scripts/d1-rest-test.mjs enforces the TEST account/database UUID and the 12-table INSERT/DELETE allowlist. The script requires CONFIRM_TEST_D1_OVERWRITE=YES and verifies the source checksum, TEST schema, migration history, foreign keys, and all 12 restored row counts.
+- A Production-to-TEST restore copies licensing customer data into TEST and therefore requires explicit owner approval. Do not run it as part of ordinary CI.
+- No backup or restore helper deploys a Worker. Monitoring should alert on a missed daily cron, repeated webhook failure, elevated email failure and backup failure.
+- Owner configuration and acceptance checklist: docs/licensing-d1-backup-restore.md. Production remains BLOCKED until an authorised Production backup has succeeded and a separately approved TEST-only restore from that Production archive has passed.
 
 ## Environment bindings (names only; never commit values)
+
+Backup-only settings belong to the GitHub Environment licensing-d1-backup, not the Cloudflare Worker Environment. See docs/licensing-d1-backup-restore.md for the exact Secret/Variable split.
 
 ### Worker secrets
 - `EMAIL_VERIFICATION_PEPPER`
@@ -175,8 +178,6 @@ The existing `.github/workflows/licensing-d1-backup.yml` is a separate Productio
 - `MIDTRANS_PRODUCTION_SIGNATURE_SECRET_KEY`
 - `MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS` (optional overlap only)
 - `RESEND_API_KEY`
-- `CLOUDFLARE_API_TOKEN` (backup workflow only)
-- `AGE_BACKUP_RECIPIENT` (backup workflow only)
 
 ### Worker vars (non-secret)
 - `LICENSE_ACTIVE_KEY_VERSION` (defaults to v1)
