@@ -254,7 +254,7 @@ export function collectProductionD1Snapshot(workerDir) {
 async function main() {
   const outputPath = process.argv[2];
   if (!outputPath) {
-    console.error("Usage: verify-production-d1-backup-preflight.mjs <output-json>");
+    console.error("Usage: production-d1-backup.mjs <output-json>");
     process.exitCode = 2;
     return;
   }
