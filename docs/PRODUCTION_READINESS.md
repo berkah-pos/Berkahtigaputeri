@@ -272,7 +272,7 @@ This checkpoint re-verifies the merged release workflow and the official Cloudfl
 
 ### Repository and CI evidence
 
-- Current repository `main` at this check: `a68b436f92ac26ad6561dc6b8427f4ad646c02b6`.
+- The repository `main` snapshot used when this verification section was opened, before PR #116 merged, was `a68b436f92ac26ad6561dc6b8427f4ad646c02b6`. PR #116's resulting main head is recorded in Section 8 below.
 - PR #113 [pinned non-deploying Worker release workflow](https://github.com/berkah-pos/Berkahtigaputeri/pull/113) merged on 2026-12-23 at 21:04:12 UTC as `afed01fae5d71be19021fc8234646f8572cf7f86`.
 - PR #114 [readiness milestone record](https://github.com/berkah-pos/Berkahtigaputeri/pull/114) merged at 21:12:14 UTC as `cbd55b35d530f03f1454fa66b4224c2a993a83e3`.
 - PR #115 [documentation validation and Workers Builds evidence](https://github.com/berkah-pos/Berkahtigaputeri/pull/115) merged at 21:14:30 UTC as `a68b436f92ac26ad6561dc6b8427f4ad646c02b6`.
@@ -309,3 +309,16 @@ These official contracts match the workflow's use of structured Wrangler output 
 - Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
 
 Production remains **PRODUCTION BLOCKED / NO-GO** until the candidate is generated, its source and ETag are reviewed, and the separate production acceptance gates pass.
+
+
+## 8. PR #116 merge and post-merge validation — 24 December 2026
+
+- PR #116 [docs(readiness): verify pinned Worker release workflow contracts](https://github.com/berkah-pos/Berkahtigaputeri/pull/116) merged on 2026-12-23 at 21:22:56 UTC as `0b1ae7578250df44e547a18222da4611c6dfe067`.
+- PR Website CI #491 ([run 51441053657](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51441053657)) and PR validation #441 ([run 51441053700](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51441053700)) completed **SUCCESS**.
+- Post-merge Website CI #492 ([run 51441267875](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51441267875)) completed **SUCCESS** on merge commit `0b1ae7578250df44e547a18222da4611c6dfe067`.
+- Cloudflare Pages ([check 158959252642](https://github.com/berkah-pos/Berkahtigaputeri/runs/158959252642)) completed **SUCCESS**.
+- The documentation-only merge also triggered the automatic **Workers Builds: berkah-pos-licensing** check ([check 158959033071](https://github.com/berkah-pos/Berkahtigaputeri/runs/158959033071)), which completed **SUCCESS**. This is the repository's automatic Workers Builds side effect, not execution of the manual pinned-source candidate workflow. No resulting Worker Version ID, script ETag, source-SHA provenance record, active deployment revision, promotion, or traffic percentage is inferred from this check.
+- The manual workflow [Licensing Worker pinned version release record](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/worker-version-release.yml) remains active but has not yet produced a candidate release record in the latest Actions-run inspection. The owner Environment setup and first manual run remain pending.
+- Post-merge repository `main` head at this checkpoint: `0b1ae7578250df44e547a18222da4611c6dfe067`.
+
+**Gate status remains unchanged:** implementation and repository CI are PASS; owner Environment setup and first pinned-source candidate upload remain PENDING; no Production promotion was performed or authorized.
