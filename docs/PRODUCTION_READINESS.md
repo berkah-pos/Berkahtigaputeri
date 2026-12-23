@@ -854,3 +854,48 @@ A single 4.173.1 dry-run attempt is the next local check. If it fails because of
 - Actual Wrangler dry-run: **NOT YET RUN**.
 - Exact historical source SHA: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
 - Production upload/deploy/promotion: **NOT PERFORMED**.
+
+## 22. Termux v3.0.2 npm config failure and verifier v3.0.3 fix — 24 December 2026
+
+### Owner-run attempt
+
+The owner downloaded and checksum-verified `verify-source-sha-v3-0-2.zip` successfully. Termux preflight remained valid: Node.js 24.24.0, npm 12.2.3, Git 2.98.0, Python 3.14.11; all required commands were present; the bounded source commit existed locally; and `worker/wrangler.toml` declared compatibility date `2026-12-17`.
+
+The first v3.0.2 run stopped during `npm ci` before Wrangler was invoked. The owner-provided error was:
+
+```text
+double-loading config "/dev/null" as "global", previously loaded as "user"
+```
+
+### Root cause and correction
+
+v3.0.2 configured both `npm_config_userconfig` and `npm_config_globalconfig` to the same path, `/dev/null`. npm 12.2.3 rejected loading one file as both user and global configuration.
+
+Verifier v3.0.3 fixes this by creating two separate empty files inside the isolated temporary HOME:
+- `npm-user.npmrc`
+- `npm-global.npmrc`
+
+It removes inherited uppercase `NPM_CONFIG_USERCONFIG` and `NPM_CONFIG_GLOBALCONFIG` values, then points npm's lowercase user/global settings to those distinct files.
+
+### v3.0.3 package and validation
+
+- ZIP SHA-256: `dd1fbc05cfb6c815d6314570c219201f9c2be908453eb196655fd92f19bd479c`
+- Shell script SHA-256: `334693b5b9d11b37efc3e7044fc5fa83e74d1a8e108ba02a665105db92b3d12f`
+- Safety test SHA-256: `d4cbfb39ac169ac029bc61f88be9077d87c92d3ea4ab8634a9838d201b42804b`
+- README SHA-256: `5d63cbf7b96ee145c2158f3a091052d619126f0f333de94d8b726afc6326240b`
+- Wrangler discovery helper SHA-256 unchanged: `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c`
+- Bash syntax: **PASS**.
+- Python compile: **PASS**.
+- Node safety tests: **8/8 PASS**.
+- npm config smoke test with separate empty files: **PASS**; npm reported distinct user/global config paths without the double-loading error.
+
+### Gate status
+
+- v3.0.2 attempt: **STOPPED AT NPM CI; NO WRANGLER BUILD OCCURRED**.
+- Root cause: **IDENTIFIED**.
+- v3.0.3 fix: **PREPARED / STATIC AND CONFIG SMOKE TESTS PASS**.
+- Actual Wrangler 4.173.1 dry-run on Termux: **NOT YET RUN**.
+- Any output SHA / byte comparison: **NOT AVAILABLE**.
+- No Cloudflare API token was used; no Worker upload, deployment, promotion, D1 operation or Production traffic change occurred.
+
+The owner should replace the extracted v3.0.2 helper with v3.0.3 and use a fresh report directory before retrying.
