@@ -255,3 +255,13 @@ This update records the completed implementation and repository CI evidence for 
 - Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
 
 Production readiness remains **PRODUCTION BLOCKED / NO-GO**. This milestone closes the traceable candidate-release implementation gap, not the execution/provenance gate and not the separate version endpoint parity, current-schema archive/restore, Time Travel retention/RPO/RTO, Admin/session/alert delivery, Midtrans Production, V2 key, signed Android release, staging, or five-physical-device gates.
+
+
+### Documentation PR #114 validation and automated build side effect — 24 December 2026
+
+- PR #114 [docs(readiness): record merged Worker candidate release milestone](https://github.com/berkah-pos/Berkahtigaputeri/pull/114) was merged on 23 December 2026 at 21:12:14 UTC as `cbd55b35d530f03f1454fa66b4224c2a993a83e3`.
+- PR Website CI #439 ([run 51439078062](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51439078062)) completed **SUCCESS**; Website CI #487 ([run 51439078084](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51439078084)) completed **SUCCESS**; Cloudflare Pages ([check 158951664737](https://github.com/berkah-pos/Berkahtigaputeri/runs/158951664737)) completed **SUCCESS**.
+- Post-merge Website CI #488 ([run 51439234330](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51439234330)) completed **SUCCESS** on merge commit `cbd55b35d530f03f1454fa66b4224c2a993a83e3`; its static website validation, Actions security policy, dependency audit, Astro build and site validation all passed.
+- The same documentation-only main commit also triggered the automatic **Workers Builds: berkah-pos-licensing** check ([check 158952059122](https://github.com/berkah-pos/Berkahtigaputeri/runs/158952059122)), which completed **SUCCESS**, and Cloudflare Pages ([check 158952339908](https://github.com/berkah-pos/Berkahtigaputeri/runs/158952339908)), which completed **SUCCESS**.
+- This automatic Workers Builds check is separate from the pinned-source candidate workflow in PR #113. No resulting Cloudflare Worker Version ID, script ETag, Git source SHA mapping, active deployment promotion, or traffic percentage was verified from that check. Do not treat its SUCCESS status as evidence that the new release-record workflow was executed or that a version was promoted.
+- **Operational observation:** documentation-only pushes to `main` currently trigger the Cloudflare Workers Builds integration. Future such checks must be distinguished from the manual pinned-source release workflow, and their resulting Worker version/traffic must not be assumed without explicit Cloudflare version/deployment evidence.
