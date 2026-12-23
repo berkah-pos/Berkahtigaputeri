@@ -215,8 +215,8 @@ test("Production workflow, validator and owner guide agree on all eight Environm
     assert.match(guide, new RegExp("-\\s+" + name + "\\s+—"));
     assert.ok(validator.includes('"' + name + '"'), "validator must require " + name);
   }
-  assert.match(workflow, /AWS_ACCESS_KEY_ID:\\s*\\$\\{\\{\\s*secrets\\.R2_ACCESS_KEY_ID\\s*\\}\\}/);
-  assert.match(workflow, /AWS_SECRET_ACCESS_KEY:\\s*\\$\\{\\{\\s*secrets\\.R2_SECRET_ACCESS_KEY\\s*\\}\\}/);
+  assert.ok(workflow.includes("AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}"));
+  assert.ok(workflow.includes("AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}"));
   assert.doesNotMatch(guide, /D1_BACKUP_BUCKET/);
   assert.match(guide, /latest observed Production backup run is #4/);
 });
