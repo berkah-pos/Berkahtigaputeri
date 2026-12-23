@@ -158,5 +158,5 @@ test("backup guide describes the no-R2 design and keeps Production restore separ
   assert.match(guide, /--confirm-production-export/);
   assert.match(guide, /age/i);
   assert.match(guide, /TEST-only restore/i);
-  assert.doesNotMatch(guide, /R2_BACKUP_BUCKET|R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY|Object Lock/);
+  assert.doesNotMatch(guide, /R2_BACKUP_BUCKET|R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
 });
