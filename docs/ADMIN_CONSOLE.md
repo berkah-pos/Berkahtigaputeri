@@ -49,24 +49,32 @@ UI tidak menganggap tombol disabled atau validasi browser sebagai kontrol keaman
 
 ## Monitoring dan batas bukti
 
-Endpoint \`GET /api/admin/monitoring\` menyediakan:
+Endpoint `GET /api/admin/monitoring` saat ini membaca agregat berikut dari D1:
 
-- Status endpoint Worker dan waktu server.
+- Status response Worker dan waktu server.
 - Jumlah email outbox berdasarkan status.
 - Jumlah webhook berdasarkan processing status.
-- Jejak cron harian berdasarkan event \`CRON_*\` di audit log.
-- Event backup berdasarkan \`BACKUP_*\` di audit log.
-- Health record terakhir bila ada \`WORKER_HEALTH\`.
+- Sepuluh jejak cron terakhir dari event `CRON_*` pada `audit_log`.
+- Sepuluh event backup terakhir dari `BACKUP_*` pada `audit_log`.
+- Record `WORKER_HEALTH` terakhir, bila ada.
 
-Tidak adanya record tidak berarti layanan sehat; UI menampilkan \`UNKNOWN\`. Worker saat ini tidak mengirim health heartbeat \`WORKER_HEALTH\` secara terjadwal melalui endpoint tersebut, dan pipeline backup R2 tidak menulis event backup ke audit D1 pada setiap run. Karena itu bagian health/backup dapat tetap UNKNOWN sampai tersedia sumber bukti yang terhubung. UI tidak mengklaim keberhasilan backup hanya berdasarkan keberhasilan membaca API. Status cron/webhook/outbox menggambarkan record yang tersimpan, bukan jaminan provider eksternal selalu sehat.
+Batas interpretasi penting untuk desain recovery no-R2:
+
+1. Workflow D1 Time Travel terjadwal/manual hanya memverifikasi database Production yang dipatok, backend `production`, dan current bookmark. Workflow tersebut tidak menulis event `BACKUP_*` ke D1.
+2. Local encrypted archive adalah operasi manual owner pada perangkat tepercaya. Script archive menulis file archive dan manifest lokal; ia tidak menulis event audit `BACKUP_*` ke D1.
+3. Karena tidak ada event audit yang menghubungkan kedua operasi tersebut ke monitoring D1, daftar `backup_runs` yang kosong harus tetap ditampilkan sebagai `UNKNOWN`/tidak ada bukti, bukan PASS atau bukti backup gagal.
+4. Worker source saat ini tidak menghasilkan periodic `WORKER_HEALTH` heartbeat. Bila `latest_health_record` kosong, UI harus tetap menampilkan `UNKNOWN`; jangan membuat record sintetis atau mengklaim health-monitoring sudah tersedia.
+5. Record cron, webhook dan outbox menunjukkan data yang tersimpan pada tabel terkait, bukan jaminan bahwa provider eksternal selalu sehat atau bahwa email sudah masuk ke inbox owner.
+
+Monitoring endpoint bersifat read-only dan tidak menambahkan route atau mengubah kontrol keamanan. Status backup dan health yang belum mempunyai sumber bukti tetap UNKNOWN.
 
 ## BLOCKED — tindakan owner sebelum penggunaan Production
 
 - **BLOCKED:** Owner harus memasang dan menguji secret enrolment, enkripsi TOTP, dan recovery pepper pada Worker environment yang benar.
 - **BLOCKED:** Owner harus menyelesaikan enrolment pertama, menyimpan recovery codes, lalu menguji login/logout.
 - **BLOCKED:** Owner harus memverifikasi Resend dan alert email pada jalur yang terotorisasi. Jangan gunakan data pelanggan nyata pada pengujian.
-- **BLOCKED:** Owner harus memverifikasi backup retention dan hasil backup/restore secara terpisah sesuai \`docs/PRODUCTION_READINESS.md\`. Monitor UI yang menampilkan UNKNOWN bukan pengganti bukti backup.
-- **BLOCKED:** Production tetap BLOCKED sampai seluruh gate readiness Production terdahulu mendapat bukti owner yang valid. PR ini tidak mengaktifkan v2 signing key atau mengubah credential, D1, R2, payment, email, maupun deployment live.
+- **BLOCKED:** Owner harus memverifikasi retensi D1 Time Travel, archive lokal terenkripsi, serta restore TEST secara terpisah sesuai \`docs/PRODUCTION_READINESS.md\`. Monitor UI yang menampilkan UNKNOWN bukan pengganti bukti tersebut.
+- **BLOCKED:** Production tetap BLOCKED sampai seluruh gate readiness Production terdahulu mendapat bukti owner yang valid. Pembaruan dokumentasi ini tidak membangun ulang Admin Console, tidak menambah route Worker, dan tidak mengubah kontrol auth/CSRF/TOTP, credential, D1, payment, email, maupun deployment live.
 
 ## Tes
 
