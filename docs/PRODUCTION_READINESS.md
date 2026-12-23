@@ -232,7 +232,7 @@ This update records the completed implementation and repository CI evidence for 
   - Worker source Git commit SHA and commit URL.
   - Workflow/orchestrator Git SHA (recorded separately from the Worker source SHA).
   - GitHub Actions Run ID, attempt number, and immutable run URL.
-  - Cloudflare Worker Version ID, version number, creation timestamp, and 64-character script ETag (SHA-256).
+  - Cloudflare Worker Version ID, version number, creation timestamp, and 64-character Cloudflare script ETag (algorithm unspecified).
   - Promotion and traffic-change flags, explicitly false for an uploaded candidate.
 - Cloudflare Workers Builds Build ID is recorded as not applicable for this pipeline because GitHub Actions is the build provider. Do not substitute the GitHub Actions Run ID as a Cloudflare Workers Builds ID.
 
@@ -470,7 +470,7 @@ The owner supplied the account audit-log sequence for the Version 76 deployment 
 
 | Time (UTC) | Audit action | Metadata supplied |
 |---|---|---|
-| 13:58:43.969 | `script_update` | Version ID `d0d6c967-39ee-4806-8aaa-18a0a1eea7e7`; `script_tag=403575ffe568410db190e3d394530592` |
+| 13:58:43.969 | `script_update` | Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`; `script_tag=403575ffe568410db190e3d394530592` |
 | 13:58:47.454 | `script_deploy` | Deployment ID `75236d40-9252-4dd0-bb82-e626b66ad8c7` |
 | 13:58:47.884 | `patch_settings` | Same script tag; observability and Logpush disabled |
 | 13:58:49.972 | `script_schedules` | No additional metadata supplied |
