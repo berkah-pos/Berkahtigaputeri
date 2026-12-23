@@ -21,7 +21,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { PRODUCTION_D1 } from "./production-d1-backup.mjs";
+import { APPLICATION_TABLES, PRODUCTION_D1 } from "./production-d1-backup.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
 import { validateRestoreSql } from "./d1-rest-test.mjs";
 import {
