@@ -210,7 +210,7 @@ This update records the completed implementation and repository CI evidence for 
 - Cloudflare dashboard screenshots supplied on 23 December 2026 show `berkah-pos-licensing` Production deployment `75236d40-9252-4dd0-bb82-e626b66ad8c7`, active Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, version number 76, receiving 100% traffic. This is screenshot evidence at that checkpoint, not a new live API query.
 - The same dashboard observation shows versions 91–96 uploaded but not promoted; version 96 was the latest displayed candidate and was not receiving Production traffic.
 - The owner-provided Cloudflare inspection found no Git SHA annotation, no Workers Builds configuration/history, and no associated build trigger for the inspected versions. The historical source revision for version 76 therefore remains unmapped from available deployment/build metadata.
-- Commit `ecdc55d3c2518facca717e5d54ebba4df049f277` is only a timestamp-correlated historical candidate for version 76. It is not verified provenance and must not be recorded as the source SHA of the active Worker.
+- A previous timestamp-only note named commit `ecdc55d3c2518facca717e5d54ebba4df049f277`; inspection of its full diff shows changes to workflows, migration/restore scripts and tests, but no `worker/src/*` file. It is therefore **not** a Worker runtime source candidate and must not be recorded as the source SHA of active version 76. The latest `worker/src` change before the version 76 upload checkpoint is `54952cf04f6c15b1c20947b2b82c0d1470acbb83`, but this remains a candidate until a reproducible bundle/ETag comparison and matching historical toolchain are established.
 - Do not promote version 96 merely to replace the historical unmapped version 76. Preserve the active deployment until a separately reviewed candidate has passed the required checks.
 
 ### Traceable candidate-release workflow — implementation merged
@@ -323,38 +323,78 @@ Production remains **PRODUCTION BLOCKED / NO-GO** until the candidate is generat
 
 **Gate status remains unchanged:** implementation and repository CI are PASS; owner Environment setup and first pinned-source candidate upload remain PENDING; no Production promotion was performed or authorized.
 
-## 9. Owner-provided Cloudflare Worker Version inventory — 24 December 2026
+## 9. Owner-provided Cloudflare Worker Version / ETag inventory and historical candidate map — 24 December 2026
 
-The following Cloudflare dashboard inventory was supplied by the owner in this checkpoint. It is recorded as an observed version inventory, not as output from the new pinned-source release workflow.
+The inventory and ETag group analysis below were supplied by the owner. The Git commit candidates were independently queried against repository `main` using the supplied UTC upload cutoffs and then inspected for changed paths. This is a historical reconstruction, not Cloudflare deployment provenance.
+
+### Key active and latest version fingerprints
 
 | Version | Worker Version ID | Script ETag (SHA-256) | Created (UTC) | Observed status |
 |---:|---|---|---|---|
+| 76 | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` | `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` | 2026-12-21 13:58:43 | Active deployment; previously observed at 100% traffic |
 | 96 | `5611cf44-1d2f-41d4-85d2-129c8571b071` | `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1` | 2026-12-23 15:10:40 | Alias `main`; not promoted |
-| 95 | `cdda3d6c-c2f4-4122-b814-1aeb67b5d6ad` | Same full ETag as version 96 | 2026-12-23 15:10:13 | Not promoted |
-| 94 | `4678dfd2-82e0-479d-bf58-4d877bc01855` | Same full ETag as version 96 | 2026-12-23 15:09:33 | Not promoted |
-| 93 | `ec593d77-af92-4856-bf6f-3b7277ad8e30` | Same full ETag as version 96 | 2026-12-23 15:08:26 | Not promoted |
-| 92 | `b984c9e4-d88b-4938-b981-bbf061b885b3` | Same full ETag as version 96 | 2026-12-23 14:01:46 | Not promoted |
-| 91 | `045af596-a4d5-49ac-b260-36ffb4dfd8e0` | Same full ETag as version 96 | 2026-12-23 12:50:40 | Not promoted |
-| 76 | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` | Not supplied in this inventory | Earlier dashboard checkpoint: 2026-12-21 13:58 UTC | Active deployment; previously observed at 100% traffic |
 
-### Interpretation and limits
+### Repeated-content inventory across 101 versions
 
-- Versions 91–96 have the same reported 64-character script ETag: `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1`. This is evidence that Cloudflare reports the same script-content fingerprint for those six versions.
-- An identical script ETag does **not** prove identical bindings, environment variables, secrets, compatibility metadata, or deployment configuration. It also does not identify a Git commit SHA.
-- Version 96's `main` alias is a version alias and is explicitly not evidence of Production traffic promotion.
-- Versions 91–96 remain recorded as not promoted in the supplied inventory. The earlier owner-provided deployment view identified version 76 as the active deployment at 100% traffic.
-- The supplied inventory did not include version 76's script ETag. Do not infer that it matches or differs from the ETag of versions 91–96.
-- These dashboard observations were not produced by the pinned-source workflow added in PR #113. They lack the workflow's bound GitHub Actions run ID, source commit SHA, workflow SHA, and immutable JSON/Markdown release record.
-- No candidate was promoted and no Production traffic change is recorded as part of this evidence update.
+The owner reports 101 Worker Version records but only 13 distinct script-content ETags. The ETag values below are complete only where the full fingerprint was supplied.
+
+| Version range | Count | ETag / content fingerprint | Observed interpretation |
+|---|---:|---|---|
+| 29–73 | 45 | Prefix `00fac42c…` (full ETag not supplied) | One repeated script-content group; reported first at 2026-12-20 11:02 UTC and last at 17:52 UTC |
+| 75–78 | 4 | Full ETag `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` | Includes active version 76; version 75 and versions 77–78 reportedly share the same script fingerprint |
+| 79–101 | 23 | Full ETag `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1` | One repeated content group; first reported at 2026-12-22 16:38:45 UTC and re-uploaded through version 101 at 2026-12-23 21:26 UTC |
+
+- Versions 91–96 are a subset of the 79–101 group and share version 96's full ETag. Versions 97–101 add five further uploads after the earlier version 96 inventory; the owner reports these five uploads occurred between 2026-12-23 21:04 and 21:26 UTC and retained the same ETag. Their individual Version IDs and exact creation timestamps were not supplied in this checkpoint.
+- The owner reports that the 29–73 group contains 45 versions, all with the same script ETag. The full ETag for that group was not supplied, so it is intentionally not fabricated here.
+- The reported total of 13 distinct script-content ETags across 101 versions implies many repeated uploads. It does not, by itself, establish whether each repeat was a manual `wrangler` upload, an automated Workers Build, or another upload path.
+
+### Method used for historical Git candidates
+
+For each owner-supplied cutoff, the latest repository commit before that time was queried (the equivalent of `git log --before="<UTC cutoff>" -1`). Separately, the latest commit touching `worker/src` before the cutoff was queried. The latter is a better runtime-source candidate when the latest whole-repository commit changed only tests, docs, or operational scripts.
+
+| ETag boundary / upload cutoff (UTC) | Latest whole-repository commit before cutoff | Latest `worker/src` commit before cutoff | Worker source paths changed by runtime candidate |
+|---|---|---|---|
+| v1→v3 — 2026-12-19 00:10:13 | `d9781864ead1cdb4716dfa1b5d6344eb92111725` (2026-12-18 23:39:24; dry-run workflow only) | `51d5299f314109a263966b818c17c091d0da06d0` (2026-12-17 19:08:32) | `worker/src/index.ts`, `worker/src/trial-issuance.ts` |
+| v6→v7 — 2026-12-19 12:18:38 | `7144cb4a3431fb930179fe61435dac374766e705` (12:18:13; tests only) | `ea040f2ed0fb815abffac5aedd7ddc8dfe8347e0` (12:18:09) | `worker/src/index.ts` |
+| v10→v11 — 2026-12-19 12:22:39 | `0033d4623f26657505cc76b4e57c9b4a8ca06a76` (12:22:38; tests only) | `7536518bc72e247a0845df0c23afd682d5535223` (12:22:25) | `worker/src/outbox.ts` |
+| v11→v12 — 2026-12-19 12:23:21 | `142f0982cf1ce4bea327bd826434a9ea5b7924e8` (12:23:13; migration tests only) | `7536518bc72e247a0845df0c23afd682d5535223` (12:22:25) | `worker/src/outbox.ts` |
+| v15→v16 — 2026-12-19 12:25:36 | `7d3f65937e13c83127c3cebebc3351ef4f7e27e8` (12:25:09; restore helper only) | `705d640c97985c7fcddb007d8ef144ff55558ac7` (12:24:15) | `worker/src/index.ts` |
+| v19→v20 — 2026-12-19 12:27:30 | `7abfcad4cd1508fabb5cc35693032b0572a66506` (12:27:30) | `7abfcad4cd1508fabb5cc35693032b0572a66506` (12:27:30) | `worker/src/outbox.ts` |
+| v22→v23 — 2026-12-19 12:29:07 | `daed82163740626cef49fc0b65262fb5169cd02d` (12:28:30; migration tests only) | `3651881b2e5490cbf35e3813e3c4ce2d97a888ee` (12:27:47) | `worker/src/index.ts` |
+| v27→v28 — 2026-12-20 07:21:13 | `7d721504e5924eed8a4a0f7370f40b326024a7eb` (07:20:33) | `7d721504e5924eed8a4a0f7370f40b326024a7eb` (07:20:33) | `index.ts`, `midtrans.ts`, `outbox-dispatch.ts`, `payments.ts`, `resend.ts` |
+| v28→v29 — 2026-12-20 11:02:19 | `b46582e7f9666c36289a59faebc77f67a26237f6` (11:01:54) | `b46582e7f9666c36289a59faebc77f67a26237f6` (11:01:54) | `admin.ts`, `config.ts`, `crypto.ts`, `dates.ts`, `hwid.ts`, `index.ts`, `midtrans.ts`, `outbox-dispatch.ts`, `outbox.ts`, `payments.ts`, `resend.ts`, `trial-issuance.ts`, `validation.ts` |
+| v73→v74 — 2026-12-21 05:04:52 | `58d2c2e9800f3365a0787074d16404338b64d883` (05:04:14) | `58d2c2e9800f3365a0787074d16404338b64d883` (05:04:14) | `admin.ts`, `index.ts`, `midtrans-events.ts`, `midtrans.ts`, `outbox-dispatch.ts`, `payments.ts`, `reminders.ts`, `resend.ts` |
+| v74→v75 — 2026-12-21 05:12:50 | `54952cf04f6c15b1c20947b2b82c0d1470acbb83` (05:12:18) | `54952cf04f6c15b1c20947b2b82c0d1470acbb83` (05:12:18) | `worker/src/midtrans.ts` |
+| v78→v79 — 2026-12-22 16:38:45 | `caef750536deaf8c77e7049beddfbc4aa6230626` (16:38:01) | `caef750536deaf8c77e7049beddfbc4aa6230626` (16:38:01) | `worker/src/crypto.ts`, `worker/src/index.ts`, `worker/src/payments.ts` |
+
+All rows above are **time-correlated source candidates**, not confirmed Worker Version provenance. In particular, the latest repository commit before a cutoff can be test-only/docs-only and must not be mistaken for the Worker source commit; the separate `worker/src` query avoids that specific error but still does not prove which Git tree Cloudflare uploaded.
+
+### Build-input and toolchain checkpoint
+
+- For the version 76 time window, the latest `worker/src` change before upload is `54952cf04f6c15b1c20947b2b82c0d1470acbb83`; `worker/wrangler.toml` was last changed earlier by `58d2c2e9800f3365a0787074d16404338b64d883`; root `package.json` and `package-lock.json` were last changed before the upload by `c43130dd306f4e5b8c2ec314f8fb7cb837a1becd`.
+- For the version 96 / ETag 5ea518ca… window and through version 101, the latest `worker/src` change remained `caef750536deaf8c77e7049beddfbc4aa6230626`; `worker/wrangler.toml` still last changed at `58d2c2e…`; root `package.json` and `package-lock.json` were last changed at `0138d50f21a379738efbb9de2ca7c2223f56cd35` (2026-12-22 23:20:19 UTC).
+- The historical root lockfiles do not declare a locked `node_modules/wrangler` package. Therefore the exact Wrangler CLI version used for the historical uploads is **not established by package-lock.json**. The current pinned candidate workflow uses Wrangler 4.173.1, but that current setting must not be projected backward onto versions 76 or 96.
+- A reproducible ETag comparison must use the exact historical source tree, lockfile, Wrangler CLI version, compatibility/configuration inputs, and bundling environment. That complete historical toolchain has not yet been established for either version 76 or 96.
+
+### ETag interpretation and provenance limits
+
+- Version 76 and version 96 have different ETags, so their script-content fingerprints are different.
+- Versions 75–78 reportedly share version 76's `18570de…` ETag; versions 79–101 reportedly share version 96's `5ea518ca…` ETag. This sharply reduces the number of distinct script artifacts to investigate.
+- An identical ETag is a strong artifact-content equivalence check when calculated over the same Cloudflare script representation. It is **not a unique Git commit identifier**: multiple commits can produce the same Worker bundle when changes are outside `worker/src` or do not affect the generated script. The same ETag can therefore narrow a candidate set but cannot, by itself, uniquely prove one source SHA.
+- For version 76, the best runtime-source candidate is `54952cf04f6c15b1c20947b2b82c0d1470acbb83`; the later commit `ecdc55d3c2518facca717e5d54ebba4df049f277` changed operational scripts/workflows/tests and no `worker/src` file. Since multiple later commits retained the same Worker source tree, an ETag match would establish bundle equivalence but not a unique Git commit.
+- For version 96 and the repeated 79–101 group, the best runtime-source candidate is `caef750536deaf8c77e7049beddfbc4aa6230626`, with root package/lockfile snapshot later updated at `0138d50f21a379738efbb9de2ca7c2223f56cd35`. This remains a candidate until a reproducible build yields the supplied ETag.
+- No historical candidate has yet been rebuilt with a proven matching Wrangler CLI version and compared to the complete ETag. No source SHA is being promoted to **VERIFIED** by this analysis.
 
 ### Gate decision
 
-- Cloudflare Version IDs for versions 91–96: **OWNER-SUPPLIED / RECORDED**.
-- Shared script ETag among versions 91–96: **OWNER-SUPPLIED / RECORDED**.
-- Version 76 active identity and previously observed 100% traffic: **OWNER-SUPPLIED DASHBOARD EVIDENCE**.
-- Version 76 script ETag: **NOT SUPPLIED**.
-- Git source SHA mapping for versions 76 and 91–96: **UNVERIFIED**.
-- Pinned-source workflow-generated release record: **PENDING**.
+- Version 76 ID + full ETag: **OWNER-SUPPLIED / RECORDED**.
+- Version 96 ID + full ETag: **OWNER-SUPPLIED / RECORDED**.
+- 101 version records / 13 distinct script-content groups and repeated ETag ranges: **OWNER-SUPPLIED ANALYSIS / RECORDED**.
+- Twelve boundary cutoffs and latest repository/runtime-source commit candidates: **GITHUB-HISTORY CORRELATED / RECORDED**.
+- Historical Wrangler CLI and exact build environment: **UNVERIFIED**.
+- ETag-based rebuild comparison for version 76 and version 96: **PENDING TOOLCHAIN EVIDENCE**.
+- Unique Git source SHA for version 76 and version 96: **UNVERIFIED**.
+- Pinned-source workflow-generated release record for a new candidate: **PENDING**.
 - Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
 
-The Production gate remains **BLOCKED / NO-GO** until the new pinned-source workflow produces a real release record and the candidate is reviewed against the separate Production acceptance requirements.
+The Production gate remains **BLOCKED / NO-GO**. Do not promote versions 96 or 101 based on alias, repeated ETag, or timestamp-correlated commit candidates. Use the new pinned-source workflow for the next candidate and retain its immutable GitHub Run ID / Worker Version ID / ETag record.
