@@ -57,6 +57,9 @@ const SOURCE_FILES = Object.freeze({
   migrationScriptProd: "worker/scripts/migrate-production-d1.sh",
   finalizer: "worker/scripts/finalize-child3-legacy-hwid-claims.mjs",
   backupWorkflow: ".github/workflows/licensing-d1-backup.yml",
+  timeTravelCheck: "worker/scripts/production-d1-time-travel-check.mjs",
+  productionD1Rest: "worker/scripts/production-d1-rest.mjs",
+  localProductionBackup: "worker/scripts/local-production-d1-backup.mjs",
   restoreScript: "worker/scripts/restore-test-d1.sh",
   backupManifest: "worker/scripts/backup-manifest.mjs"
 });
@@ -260,13 +263,18 @@ export async function runSourcePreflight() {
 
   checks.push(check(
     "encrypted-backup-restore-source",
-    files.backupWorkflow.includes("maxAgeSeconds === 7776000") &&
-      files.backupWorkflow.includes("age --encrypt") &&
-      files.backupWorkflow.includes("cmp --silent") &&
+    files.backupWorkflow.includes("production-d1-time-travel-check.mjs") &&
+      files.backupWorkflow.includes("CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN") &&
+      !/R2_|AWS_|upload-artifact|wrangler.*export/i.test(files.backupWorkflow) &&
+      files.timeTravelCheck.includes("verifyProductionD1TimeTravel") &&
+      files.productionD1Rest.includes("/time_travel/bookmark") &&
+      files.localProductionBackup.includes("--confirm-production-export") &&
+      files.localProductionBackup.includes("getProductionD1ExportUrl") &&
+      files.localProductionBackup.includes("validateBackupManifest") &&
       files.backupManifest.includes("encrypted_sha256") &&
       files.restoreScript.includes("backup-manifest.mjs") &&
       files.restoreScript.includes(TEST_D1.id),
-    "Source checks 90-day R2 lock, age encryption, archive/manifest read-back, SHA-256 manifest and TEST-only restore target."
+    "Source checks the read-only D1 Time Travel bookmark workflow, explicitly confirmed age-encrypted local export, SHA-256 manifest and TEST-only restore target; no R2 or GitHub artifact storage is used."
   ));
 
   const wranglerMatch = files.wrangler.match(/LICENSE_PUBLIC_KEY_SPKI_BASE64\s*=\s*"([^"]+)"/);
@@ -328,7 +336,7 @@ export async function runSourcePreflight() {
   ));
   checks.push(blocked(
     "production-backup-restore-and-retention",
-    "Workflow source is present, but a successful Production archive/read-back, actual 90-day Object Lock configuration and a separately approved TEST-only restore from that archive remain operational evidence required from the owner."
+    "Source helpers are present, but a live Production D1 Time Travel bookmark, confirmed plan retention window, successful local encrypted archive, and separately approved TEST-only restore remain operational evidence required from the owner."
   ));
   checks.push(blocked(
     "production-ed25519-v2-activation",
