@@ -1,0 +1,146 @@
+name: Licensing Worker pinned version release record
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full 40-character commit SHA reachable from main
+        required: true
+        default: 6ee292613c165ee761507029e53a386938e4aeeb
+        type: string
+      confirmation:
+        description: Type UPLOAD_VERSION_ONLY to upload a candidate without changing traffic
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: licensing-worker-version-release
+  cancel-in-progress: false
+
+jobs:
+  upload-candidate:
+    if: github.ref == 'refs/heads/main'
+    name: Build pinned source and upload an undeployed Worker version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: worker-version-release
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      CLOUDFLARE_ACCOUNT_ID: '151c6548f787c6ccb240876d2a747140'
+      CLOUDFLARE_WORKER_NAME: berkah-pos-licensing
+
+    steps:
+      - name: Checkout release orchestrator main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate owner confirmation and pin exact source worktree
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRMATION" == "UPLOAD_VERSION_ONLY" ]] || { echo "Explicit upload-only confirmation required." >&2; exit 2; }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "source_sha must be a full lowercase Git SHA." >&2; exit 2; }
+          git cat-file -e "${SOURCE_SHA}^{commit}"
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/main || { echo "Source SHA is not reachable from origin/main." >&2; exit 2; }
+          git worktree add --detach "$RUNNER_TEMP/pinned-source" "$SOURCE_SHA"
+          test "$(git -C "$RUNNER_TEMP/pinned-source" rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git -C "$RUNNER_TEMP/pinned-source" status --porcelain)"
+          echo "Worker source SHA: $SOURCE_SHA"
+
+      - name: Verify pinned Production Worker identity and D1 binding
+        working-directory: ${{ runner.temp }}/pinned-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          c = tomllib.loads(Path("worker/wrangler.toml").read_text())
+          assert c["name"] == "berkah-pos-licensing"
+          assert c["main"] == "src/index.ts"
+          assert c["workers_dev"] is False
+          assert c["compatibility_date"] == "2026-12-17"
+          assert c["routes"] == [
+              {"pattern": "berkahtigaputeri.co.id/api/*", "zone_name": "berkahtigaputeri.co.id"},
+              {"pattern": "berkahtigaputeri.co.id/version.json", "zone_name": "berkahtigaputeri.co.id"},
+          ]
+          assert c["d1_databases"] == [{"binding":"DB","database_name":"berkah-pos-licensing-prod","database_id":"bb2eb170-a0e0-4efa-b29f-3b1ed61f029c","migrations_dir":"migrations"}]
+          assert (Path("worker") / c["main"]).is_file()
+          for migration in (
+              "0001_initial.sql",
+              "0002_email_outbox_delivery_metadata.sql",
+              "0003_midtrans_checkout.sql",
+              "0004_child3_config_admin.sql",
+              "0005_child04_payload_hash_refund_timestamp.sql",
+          ):
+              assert (Path("worker/migrations") / migration).is_file(), f"Missing migration: {migration}"
+          print("PASS: exact Worker identity, entrypoint, compatibility date, Production routes, D1 UUID and migrations 0001–0005.")
+          PY
+
+      - name: Verify Node.js, install locked dependencies and test pinned Worker
+        working-directory: ${{ runner.temp }}/pinned-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          node -e 'const fs=require("node:fs");const r=fs.readFileSync(".nvmrc","utf8").trim().replace(/^v/,"").split(".").map(Number);const a=process.versions.node.split(".").map(Number);if(!(a[0]>r[0]||(a[0]===r[0]&&a[1]>r[1])||(a[0]===r[0]&&a[1]===r[1]&&a[2]>=r[2])))process.exit(1)'
+          npm ci --no-audit --no-fund
+          npm run test:worker
+
+      - name: Test release record helper from orchestrator source
+        run: node --test worker/tests/worker-version-release-record.test.mjs
+
+      - name: Compile pinned Worker without upload
+        working-directory: ${{ runner.temp }}/pinned-source
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config worker/wrangler.toml
+
+      - name: Upload a new Worker version without deployment
+        working-directory: ${{ runner.temp }}/pinned-source
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN is missing from worker-version-release Environment." >&2; exit 2; }
+          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/wrangler-version-upload.jsonl"
+          : > "$WRANGLER_OUTPUT_FILE_PATH"
+          npx --yes wrangler@4.173.1 versions upload --config worker/wrangler.toml --keep-vars --strict \
+            --tag "gh-${SOURCE_SHA:0:12}-${GITHUB_RUN_ID}" \
+            --message "source_sha=${SOURCE_SHA}; build_id=${GITHUB_RUN_ID}; attempt=${GITHUB_RUN_ATTEMPT}"
+          test -s "$WRANGLER_OUTPUT_FILE_PATH"
+          echo "Candidate uploaded. No deployment command was run."
+
+      - name: Create immutable Worker release record
+        working-directory: ${{ runner.temp }}/pinned-source
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-version-upload.jsonl
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node "$GITHUB_WORKSPACE/worker/scripts/worker-version-release-record.mjs"
+
+      - name: Publish GitHub Release record (candidate only)
+        working-directory: ${{ runner.temp }}/pinned-source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${SOURCE_SHA:0:12}"
+          RELEASE_TAG="worker-version-candidate-${SHORT_SHA}-run-${GITHUB_RUN_ID}"
+          gh release create "$RELEASE_TAG" worker-release-record.json worker-release-record.md \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title "Worker candidate ${SHORT_SHA} — NOT DEPLOYED" \
+            --notes-file worker-release-record.md
+          echo "Release record: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          cat worker-release-record.md >> "$GITHUB_STEP_SUMMARY"
