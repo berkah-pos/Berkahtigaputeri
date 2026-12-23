@@ -267,3 +267,20 @@ Package hashes:
 - README: `5d63cbf7b96ee145c2158f3a091052d619126f0f333de94d8b726afc6326240b`
 
 The failed v3.0.2 attempt did not invoke Wrangler. The corrected 4.173.1 dry-run has not yet been run. The v3.0.3 helper still runs only `wrangler deploy --dry-run --outdir=...`; no upload or promotion operation is present.
+
+## Historical Version 76 build-only matrix workflow
+
+`.github/workflows/worker76-content-byte-rebuild.yml` is separate from the pinned-source **candidate upload** workflow documented earlier.
+
+- Trigger: automatic `pull_request` when this workflow/Actions allowlist changes, plus `workflow_dispatch`.
+- Runner: `ubuntu-24.04`.
+- Pinned source: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node.js: `22.23.5` (the historical snapshot's `.nvmrc`).
+- Wrangler matrix: `4.173.1`, `4.174.0`, `4.175.0`, `4.176.0`, `4.176.1`.
+- Build command: `wrangler deploy --dry-run --outdir=...` only.
+- Compare the emitted unique `index.js` size/hash with the owner-supplied active Version 76 content reference: 179,146 bytes and SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Each matrix job reports its Wrangler version, Node/npm versions, package-lock SHA-256, emitted bundle byte count/hash and result in the GitHub Actions Summary.
+
+The workflow has read-only repository permissions and uses only full-SHA-pinned allowlisted Actions. It has no Cloudflare token or Cloudflare secret binding, removes common credential variables for npm/Wrangler, and isolates npm's user/global config. It has no Worker upload, deployment, promotion, D1, route, or traffic-changing command.
+
+A matching result is only **artifact-byte equivalence under the GitHub-hosted Linux runner/toolchain**. It is not evidence that this was the exact historical Wrangler CLI or unique source commit used in the 2026-12-21 deployment. The workflow deliberately does not compare the Cloudflare ETag with a local SHA-256.
