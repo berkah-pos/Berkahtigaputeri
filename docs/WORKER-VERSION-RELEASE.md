@@ -298,3 +298,57 @@ Run [51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51
 - Every build result is `NO_MATCH_INCONCLUSIVE`; all emitted bundles were identical across the five tested versions, but 471 bytes smaller than the supplied active Version 76 content.
 - This does not prove the candidate source wrong because the historical host/toolchain, npm version, dependency state, dirty working tree and exact served-content canonicalization are not all known.
 - No Cloudflare token, upload, deployment, promotion, D1 operation, route change or Production traffic action occurred.
+
+## Authoritative active deployment evidence and version 115 — 24 December 2026
+
+### Active Production routing (owner-provided API result)
+
+The owner supplied the Worker deployment API result for `berkah-pos-licensing`:
+
+- Active deployment ID: `75236d40-9252-4dd0-bb82-e626b66ad8c7`.
+- Created: 2026-12-21 13:58:47 UTC.
+- Strategy: `percentage`.
+- Exactly one version entry: `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` at `100%`.
+
+This is a single-version deployment; no percentage traffic split is configured in the supplied deployment response. Cloudflare documents that the `versions` array and per-version `percentage` define which versions actively receive traffic. See [Get Worker Deployment API](https://developers.cloudflare.com/api/workers/deployments/methods/get/) and [Workers Versions & Deployments](https://developers.cloudflare.com/workers/versions-and-deployments/).
+
+### Runtime-content corroboration
+
+The owner reports a current retrieval of the served script content:
+
+- `index.js` size: 179,146 bytes.
+- SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Cloudflare Version 76 ETag: `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`.
+
+The content SHA-256 is distinct from the ETag. Combined with the single-Version-76/100% deployment response, the supplied evidence corroborates Version 76 as the currently served Worker code. This is owner-provided point-in-time evidence; refresh both routing and content evidence after any later deployment.
+
+### Uploaded Version 115 is not the active deployment
+
+The owner reports 115 total Worker versions. The latest uploaded version is `0105d1b6-39df-4542-9196-820983660d19`, created on 2026-12-23 at 23:36 UTC. Versions 77–115 are reported as uploaded but not promoted. Their presence in the version inventory is not evidence of Production traffic; the supplied deployment response still lists only Version 76 at 100%.
+
+Do not promote Version 115 merely because it is the newest version. The owner reports no verified full source SHA for it.
+
+### Android `/version.json` does not identify Worker version
+
+The owner inspected the active bundle's handler. The route returns Android release metadata from `PRODUCTION_VERSION_CODE`, `PRODUCTION_VERSION_NAME`, `PRODUCTION_APK_URL`, `PRODUCTION_APK_SHA256`, and `PRODUCTION_RELEASE_NOTES`, exposed as `versionCode`, `versionName`, `apkUrl`, `sha256`, and `releaseNotes`.
+
+Use this endpoint only as the Android APK release manifest. It does not return a Cloudflare Worker Version ID or deployment ID and is not evidence of Worker routing.
+
+### Correct metadata strategy for future pinned releases
+
+Do not use the suggested `wrangler deploy --annotation "workers/commit_sha=..."` example without a supported contract. The current official Wrangler command reference lists `--tag` and `--message` for `wrangler deploy`; it does not list a generic `--annotation` flag. The Version Upload command also documents `--tag` and `--message`. See [Wrangler Workers command reference](https://developers.cloudflare.com/workers/wrangler/commands/workers/).
+
+The existing repository workflow is the supported audit path:
+1. Build from a full, pinned Git source SHA.
+2. Run tests and a Wrangler dry-run before upload.
+3. Upload an undeployed candidate using `wrangler versions upload`.
+4. Apply a unique tag tying the candidate to the source SHA/build ID, and a message containing the full source SHA, GitHub Actions run ID and run attempt.
+5. Read back the Worker Version ID and ETag.
+6. Save the exact source SHA, workflow SHA, build ID/URL, Worker Version ID, tag, message and ETag into the immutable JSON/Markdown release record.
+7. Keep candidate upload separate from Production deployment/promotion.
+
+The tag/message pair is explicit retrievable provenance metadata, not a claim that Wrangler set the native `workers/commit_sha` annotation. The current GA Create Worker Version schema documents `workers/message` and `workers/tag`; the current Wrangler CLI reference does not document `--annotation`. If native `workers/commit_sha` is required, implement it only against an API contract that explicitly supports the property and test the returned version metadata. Do not assume an undocumented CLI flag exists.
+
+### Promotion boundary
+
+Version promotion is a separate Production-changing operation. A candidate uploaded from a pinned SHA must first pass the release gates and receive explicit owner authorization for the target Version ID and traffic percentage. Do not promote Version 115 or another existing upload without its source mapping and a separate acceptance decision. No promotion was executed in the work recorded above.
