@@ -116,7 +116,7 @@ test("scheduled GitHub workflow checks Time Travel only and uses no R2 or GitHub
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /licensing-d1-backup/);
-  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_API_TOKEN\s*\}\}/);
+  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN\s*\}\}/);
   assert.match(workflow, /production-d1-time-travel-check\.mjs/);
   assert.match(workflow, /persist-credentials: false/);
   assert.doesNotMatch(workflow, /R2_|AWS_|AGE_BACKUP_RECIPIENT|upload-artifact|wrangler.*export/i);
