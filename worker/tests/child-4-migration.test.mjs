@@ -48,15 +48,24 @@ test("receipt token is stored only as a hash on the order and is not a separate 
   assert.doesNotMatch(final, /CREATE TABLE receipt_tokens/);
 });
 
-test("encrypted daily backup and TEST restore use the exact final 12-table allowlist", async () => {
+test("Production Time Travel check and local encrypted archive retain the exact final 12-table allowlist", async () => {
   const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
+  const localBackup = await read("../scripts/local-production-d1-backup.mjs");
+  const rest = await read("../scripts/production-d1-rest.mjs");
+  const allowlist = await read("../scripts/production-d1-backup.mjs");
   const restore = await read("../scripts/restore-test-d1.sh");
   assert.match(workflow, /cron: "0 19/);
-  assert.match(workflow, /maxAgeSeconds === 7776000/);
+  assert.match(workflow, /production-d1-time-travel-check\.mjs/);
+  assert.match(workflow, /CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN/);
+  assert.doesNotMatch(workflow, /R2_|AWS_|upload-artifact|wrangler.*export/i);
   for (const table of [
     "customers","orders","licenses","verification_tokens","reminders_log","audit_log",
     "licence_config","admin_auth","webhook_events","admin_sessions","email_outbox","clock_recovery_tokens"
-  ]) assert.match(workflow, new RegExp("--table " + table));
+  ]) assert.ok(allowlist.includes('"' + table + '"'), "Production allowlist is missing " + table);
+  assert.match(rest, /tables: \[\.\.\.APPLICATION_TABLES\]/);
+  assert.match(localBackup, /--confirm-production-export/);
+  assert.match(localBackup, /"--encrypt"/);
+  assert.match(localBackup, /validateBackupManifest/);
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
   assert.match(restore, /0005_child04_payload_hash_refund_timestamp\.sql/);
   assert.match(restore, /order_payload_hash/);
@@ -65,5 +74,4 @@ test("encrypted daily backup and TEST restore use the exact final 12-table allow
   assert.match(restore, /exactly 12 application tables/);
   assert.match(restore, /foreign_key_check/);
   assert.doesNotMatch(restore, /DELETE FROM receipt_tokens/);
-  assert.doesNotMatch(workflow, /--table d1_migrations/);
 });
