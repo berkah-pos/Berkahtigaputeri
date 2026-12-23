@@ -135,3 +135,25 @@ test("manual readiness workflow is isolated to pinned TEST D1 and uses a dedicat
   assert.doesNotMatch(workflow,/PRODUCTION_D1_DATABASE_ID/);
   assert.doesNotMatch(workflow,/wrangler.*migrations apply|wrangler.*deploy|age --decrypt|api\.resend\.com|api\.midtrans\.com/i);
 });
+
+
+test("Production runtime prerequisites remain OWNER-BLOCKED until independent owner evidence exists", async () => {
+  const results = await runSourcePreflight();
+  const byId = new Map(results.map(result => [result.id, result]));
+  const requiredOwnerGates = [
+    "production-worker-secrets-and-vars",
+    "production-d1-runtime-state",
+    "production-owner-admin-totp",
+    "production-admin-csrf-session-runtime",
+    "production-alert-delivery",
+    "midtrans-production-credentials",
+    "production-backup-restore-and-retention",
+    "production-ed25519-v2-activation"
+  ];
+  for (const id of requiredOwnerGates) {
+    assert.equal(byId.get(id)?.status, "OWNER-BLOCKED", id);
+  }
+  assert.equal(byId.get("android-production-ed25519-v1")?.status, "SOURCE-VERIFIED");
+  assert.equal(byId.get("ed25519-v2-fingerprint-gate")?.status, "SOURCE-VERIFIED");
+  assert.equal(byId.get("repository-default-key-state")?.status, "SOURCE-VERIFIED");
+});
