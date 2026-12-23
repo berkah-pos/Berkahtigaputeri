@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { validateRestoreSql } from "../scripts/d1-rest-test.mjs";
@@ -114,8 +118,11 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
     assert.match(script, /--force/);
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
+  for (const [label, script] of [["TEST", testScript], ["Production", production]]) {
+    assert.ok(script.includes('$(dirname "${BASH_SOURCE[0]}")'), label + " helper must resolve its own script directory.");
+    assert.ok(!script.includes("\\${BASH_SOURCE[0]}"), label + " helper must not escape BASH_SOURCE expansion.");
+  }
   assert.ok(testScript.includes('main = "src/index.ts"'));
-  assert.ok(!testScript.includes("\\${BASH_SOURCE[0]}"));
   assert.ok(testScript.includes('migrations_dir = "$worker_dir/migrations"'));
   assert.match(testScript, /Missing TEST migration file/);
   assert.match(testScript, /TEST Wrangler migrations directory/);
@@ -124,9 +131,91 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
   assert.match(testScript, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(testScript, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
   assert.match(production, /CONFIRM_PRODUCTION_D1_MIGRATION/);
+  for (const [script, requiredGuards] of [
+    [production, [
+      ': "${PRODUCTION_D1_DATABASE_NAME:?Set PRODUCTION_D1_DATABASE_NAME}"',
+      ': "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"',
+      ': "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"',
+      ': "${CONFIRM_PRODUCTION_D1_MIGRATION:?Set CONFIRM_PRODUCTION_D1_MIGRATION=APPLY_PRODUCTION_MIGRATION}"'
+    ]],
+    [testScript, [
+      ': "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"',
+      ': "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"',
+      ': "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"',
+      ': "${CONFIRM_TEST_D1_MIGRATION:?Set CONFIRM_TEST_D1_MIGRATION=APPLY_TEST_MIGRATION}"'
+    ]]
+  ]) {
+    for (const guard of requiredGuards) assert.ok(script.includes(guard), "Missing active parameter guard: " + guard);
+  }
   assert.match(production, /Production D1 migration history verified: 0001 through 0005/);
   assert.match(production, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
   assert.match(production, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+});
+
+test("migration helpers fail closed when required environment variables are missing", () => {
+  const cases = [
+    ["../scripts/migrate-production-d1.sh", /Set PRODUCTION_D1_DATABASE_NAME/],
+    ["../scripts/migrate-test-d1.sh", /Set TEST_D1_DATABASE_NAME/]
+  ];
+  for (const [relativePath, expectedMessage] of cases) {
+    const scriptPath = fileURLToPath(new URL(relativePath, import.meta.url));
+    const result = spawnSync("bash", [scriptPath], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "" }
+    });
+    assert.notEqual(result.status, 0, relativePath + " must reject missing configuration.");
+    assert.match(result.stderr, expectedMessage);
+    assert.doesNotMatch(result.stderr, /unbound variable/);
+  }
+});
+
+test("migration helpers resolve worker paths and reach a mocked Wrangler boundary without network access", () => {
+  const mockBin = mkdtempSync(join(tmpdir(), "berkah-pos-migration-mock-"));
+  const mockNpx = join(mockBin, "npx");
+  writeFileSync(mockNpx, "#!/bin/sh\nprintf '%s\\n' 'MOCK_WRANGLER_REACHED'\nexit 78\n", { mode: 0o755 });
+
+  const cases = [
+    {
+      label: "Production",
+      relativePath: "../scripts/migrate-production-d1.sh",
+      variables: {
+        PRODUCTION_D1_DATABASE_NAME: "berkah-pos-licensing-prod",
+        PRODUCTION_D1_DATABASE_ID: "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c",
+        TEST_D1_DATABASE_ID: "c482177c-fcbf-4082-abcc-f8e868a4347b",
+        CONFIRM_PRODUCTION_D1_MIGRATION: "APPLY_PRODUCTION_MIGRATION"
+      }
+    },
+    {
+      label: "TEST",
+      relativePath: "../scripts/migrate-test-d1.sh",
+      variables: {
+        TEST_D1_DATABASE_NAME: "berkah-pos-licensing-test",
+        TEST_D1_DATABASE_ID: "c482177c-fcbf-4082-abcc-f8e868a4347b",
+        PRODUCTION_D1_DATABASE_ID: "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c",
+        CONFIRM_TEST_D1_MIGRATION: "APPLY_TEST_MIGRATION"
+      }
+    }
+  ];
+
+  try {
+    for (const item of cases) {
+      const scriptPath = fileURLToPath(new URL(item.relativePath, import.meta.url));
+      const result = spawnSync("bash", [scriptPath], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          ...item.variables,
+          PATH: mockBin + delimiter + (process.env.PATH ?? "")
+        }
+      });
+      const output = result.stdout + result.stderr;
+      assert.equal(result.status, 78, item.label + " helper failed before the mocked Wrangler boundary:\\n" + output);
+      assert.match(result.stdout, /MOCK_WRANGLER_REACHED/);
+      assert.doesNotMatch(output, /Wrangler config not found|migration directory not found|Missing TEST migration file/);
+    }
+  } finally {
+    rmSync(mockBin, { recursive: true, force: true });
+  }
 });
 
 test("daily Production check uses D1 Time Travel and the local archive stays encrypted and table-limited", () => {
