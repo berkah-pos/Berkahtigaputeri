@@ -21,7 +21,7 @@ This register records the source/test implementation for Production readiness wi
 | Admin security | Source and tests cover PBKDF2, TOTP, server-side expiring/revocable sessions, Secure/HttpOnly/SameSite cookies, CSRF, and re-authentication for sensitive actions. | Owner enrolment and live Production login are not inferred. |
 | Alerts | Resend and owner-alert delivery paths use idempotency and sanitized failure handling. | No Production email was sent or inbox receipt inferred. |
 | Midtrans | Sandbox/Production credentials are distinct; webhook signature and GET Status controls are covered by tests. | Production merchant credentials are not inspected and no payment request is sent. |
-| Backup | Production workflow source checks 90-day R2 lock, the 12-table export allowlist, age encryption, SHA-256 manifest, encrypted read-back, and plaintext cleanup. | Latest Production run #4 failed before these steps; TEST backup #6 is not restore evidence. |
+| Backup | Production workflow checks the pinned D1 backend and current Time Travel bookmark. Local archive source enforces the 12-table allowlist, data-only export, age encryption, SHA-256 manifest, and plaintext cleanup. | Latest Production run #4 belongs to the retired R2 workflow and failed before export; no new local Production archive is evidenced. TEST backup #6 is not Production evidence. |
 | Ed25519 | Android/Worker V1 public-key source parity and V2 validation gate are source-tested. Active-key default remains V1. | No V2 private key is generated, provisioned, or activated. |
 
 ## Owner-blocked Production evidence
@@ -33,7 +33,7 @@ The following checks deliberately remain `OWNER-BLOCKED` in the source preflight
 3. Actual owner admin enrollment, TOTP login, recovery storage, CSRF rejection, session expiry, and logout revocation.
 4. Resend alert delivery receipt and sender-domain authentication.
 5. Midtrans Production merchant approval and correctly paired Production credentials.
-6. R2 90-day Object Lock configuration, a successful Production encrypted backup/read-back, and a separately approved TEST-only restore from that Production archive.
+6. Production D1 backend version `production`, a current Time Travel bookmark and confirmed plan retention window, a successful local age-encrypted Production archive with matching manifest, and a separately approved TEST-only restore from that archive.
 7. Ed25519 V2 activation: owner-generated key pair, verified Android/Worker public-key fingerprint parity, protected private-key provisioning, and signed test vectors. V1 stays active until that sequence is complete.
 
 ## Existing TEST evidence
