@@ -114,20 +114,20 @@ jobs:
         run: |
           set -euo pipefail
           echo "## Version 76 content-byte rebuild — Wrangler ${WRANGLER_VERSION}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Source SHA: `$SOURCE_SHA`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source SHA: $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "- Node: $(node --version 2>/dev/null || echo unavailable)" >> "$GITHUB_STEP_SUMMARY"
           echo "- npm: $(npm --version 2>/dev/null || echo unavailable)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Wrangler candidate: `$WRANGLER_VERSION`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- package-lock SHA-256: `${PACKAGE_LOCK_SHA256:-not-installed}`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Expected index.js bytes: `$EXPECTED_CONTENT_BYTES`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Expected content SHA-256: `$EXPECTED_CONTENT_SHA256`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Wrangler candidate: $WRANGLER_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "- package-lock SHA-256: ${PACKAGE_LOCK_SHA256:-not-installed}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Expected index.js bytes: $EXPECTED_CONTENT_BYTES" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Expected content SHA-256: $EXPECTED_CONTENT_SHA256" >> "$GITHUB_STEP_SUMMARY"
           if [[ -z "${WORKER76_OUTDIR:-}" || ! -d "$WORKER76_OUTDIR" ]]; then
-            echo "- Result: `BUILD_FAILED_OR_OUTPUT_MISSING`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Result: BUILD_FAILED_OR_OUTPUT_MISSING" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           mapfile -t INDEX_FILES < <(find "$WORKER76_OUTDIR" -type f -name index.js -print)
           if [[ "${#INDEX_FILES[@]}" -ne 1 ]]; then
-            echo "- Result: `INDEX_JS_NOT_UNIQUE`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Result: INDEX_JS_NOT_UNIQUE" >> "$GITHUB_STEP_SUMMARY"
             echo "- Emitted files:" >> "$GITHUB_STEP_SUMMARY"
             find "$WORKER76_OUTDIR" -maxdepth 3 -type f -printf '  - %P (%s bytes)\n' >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -140,9 +140,9 @@ jobs:
             RESULT='NO_MATCH_INCONCLUSIVE'
           fi
           {
-            echo "- Emitted file: `${INDEX_FILES[0]}`"
-            echo "- Actual bytes: `$ACTUAL_BYTES`"
-            echo "- Actual SHA-256: `$ACTUAL_SHA256`"
-            echo "- Result: `$RESULT`"
+            echo "- Emitted file: ${INDEX_FILES[0]}"
+            echo "- Actual bytes: $ACTUAL_BYTES"
+            echo "- Actual SHA-256: $ACTUAL_SHA256"
+            echo "- Result: $RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
           printf 'wrangler=%s,source_sha=%s,expected_bytes=%s,actual_bytes=%s,expected_sha256=%s,actual_sha256=%s,result=%s\n' "$WRANGLER_VERSION" "$SOURCE_SHA" "$EXPECTED_CONTENT_BYTES" "$ACTUAL_BYTES" "$EXPECTED_CONTENT_SHA256" "$ACTUAL_SHA256" "$RESULT"
