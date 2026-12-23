@@ -322,3 +322,39 @@ Production remains **PRODUCTION BLOCKED / NO-GO** until the candidate is generat
 - Post-merge repository `main` head at this checkpoint: `0b1ae7578250df44e547a18222da4611c6dfe067`.
 
 **Gate status remains unchanged:** implementation and repository CI are PASS; owner Environment setup and first pinned-source candidate upload remain PENDING; no Production promotion was performed or authorized.
+
+## 9. Owner-provided Cloudflare Worker Version inventory — 24 December 2026
+
+The following Cloudflare dashboard inventory was supplied by the owner in this checkpoint. It is recorded as an observed version inventory, not as output from the new pinned-source release workflow.
+
+| Version | Worker Version ID | Script ETag (SHA-256) | Created (UTC) | Observed status |
+|---:|---|---|---|---|
+| 96 | `5611cf44-1d2f-41d4-85d2-129c8571b071` | `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1` | 2026-12-23 15:10:40 | Alias `main`; not promoted |
+| 95 | `cdda3d6c-c2f4-4122-b814-1aeb67b5d6ad` | Same full ETag as version 96 | 2026-12-23 15:10:13 | Not promoted |
+| 94 | `4678dfd2-82e0-479d-bf58-4d877bc01855` | Same full ETag as version 96 | 2026-12-23 15:09:33 | Not promoted |
+| 93 | `ec593d77-af92-4856-bf6f-3b7277ad8e30` | Same full ETag as version 96 | 2026-12-23 15:08:26 | Not promoted |
+| 92 | `b984c9e4-d88b-4938-b981-bbf061b885b3` | Same full ETag as version 96 | 2026-12-23 14:01:46 | Not promoted |
+| 91 | `045af596-a4d5-49ac-b260-36ffb4dfd8e0` | Same full ETag as version 96 | 2026-12-23 12:50:40 | Not promoted |
+| 76 | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` | Not supplied in this inventory | Earlier dashboard checkpoint: 2026-12-21 13:58 UTC | Active deployment; previously observed at 100% traffic |
+
+### Interpretation and limits
+
+- Versions 91–96 have the same reported 64-character script ETag: `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1`. This is evidence that Cloudflare reports the same script-content fingerprint for those six versions.
+- An identical script ETag does **not** prove identical bindings, environment variables, secrets, compatibility metadata, or deployment configuration. It also does not identify a Git commit SHA.
+- Version 96's `main` alias is a version alias and is explicitly not evidence of Production traffic promotion.
+- Versions 91–96 remain recorded as not promoted in the supplied inventory. The earlier owner-provided deployment view identified version 76 as the active deployment at 100% traffic.
+- The supplied inventory did not include version 76's script ETag. Do not infer that it matches or differs from the ETag of versions 91–96.
+- These dashboard observations were not produced by the pinned-source workflow added in PR #113. They lack the workflow's bound GitHub Actions run ID, source commit SHA, workflow SHA, and immutable JSON/Markdown release record.
+- No candidate was promoted and no Production traffic change is recorded as part of this evidence update.
+
+### Gate decision
+
+- Cloudflare Version IDs for versions 91–96: **OWNER-SUPPLIED / RECORDED**.
+- Shared script ETag among versions 91–96: **OWNER-SUPPLIED / RECORDED**.
+- Version 76 active identity and previously observed 100% traffic: **OWNER-SUPPLIED DASHBOARD EVIDENCE**.
+- Version 76 script ETag: **NOT SUPPLIED**.
+- Git source SHA mapping for versions 76 and 91–96: **UNVERIFIED**.
+- Pinned-source workflow-generated release record: **PENDING**.
+- Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
+
+The Production gate remains **BLOCKED / NO-GO** until the new pinned-source workflow produces a real release record and the candidate is reviewed against the separate Production acceptance requirements.
