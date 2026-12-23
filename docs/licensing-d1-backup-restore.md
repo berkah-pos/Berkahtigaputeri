@@ -10,7 +10,7 @@ It must never contain POS products, inventory, stock movements, sales, cashier d
 
 This design intentionally does not activate Cloudflare R2, create a bucket, configure Object Lock, create R2 credentials, or upload Production database data to GitHub. There are two separate protections:
 
-1. **Cloudflare D1 Time Travel** is the automatic point-in-time recovery layer. It is always on; no activation or additional Time Travel storage/restore charge is required. Retention is plan-dependent: 7 days on Workers Free and 30 days on Workers Paid. The live database must use the `production` storage backend; `alpha` databases do not support the Time Travel API. The scheduled GitHub workflow checks the pinned database identity and current bookmark only. It does not export, restore, migrate, or write to D1.
+1. **Cloudflare D1 Time Travel** is the automatic point-in-time recovery layer. The current scheduled/manual GitHub workflow checks only the pinned Production database identity, backend version `production`, and current bookmark. It does not export, restore, migrate, or write to D1. The account plan and effective retention window are owner-verification items; a successful bookmark check does not prove how far back the account can restore or establish an RPO/RTO commitment.
 2. **Local encrypted archive** is the owner-controlled export for an independently retained copy. Run it manually on a trusted device. The archive and manifest remain outside the Git repository, encrypted with age, and are not uploaded to GitHub Actions artifacts or Cloudflare storage.
 
 The account plan and effective Time Travel retention window must be verified in the Cloudflare account. The repository cannot infer the account's plan.
@@ -33,7 +33,7 @@ The scheduled/manual workflow `.github/workflows/licensing-d1-backup.yml` uses t
 
 No GitHub Environment variables are required; the account and database IDs are pinned in source. The workflow runs daily at 19:00 UTC (02:00 WIB) and can be started manually from `main`. It checks the database name/UUID/backend and retrieves the current Time Travel bookmark. Its log does not print the token or bookmark value.
 
-The previous `CLOUDFLARE_API_TOKEN` secret was created for the abandoned D1+R2 configuration. Replace it with the read-only secret above, then revoke the old R2-capable token in Cloudflare. Do not reuse the previous token with R2 Edit permission for this read-only workflow.
+No R2 bucket, R2 credential, Object Lock policy, R2 upload, or R2 read-back is part of the current design. The scheduled check uses only the dedicated D1 Read-only Environment secret above. The manual local export uses a separate owner-held D1 Edit token on the trusted device; never reuse that export token in GitHub Actions or chat. The owner remains responsible for confirming that any retired R2-only credential has been revoked; this repository cannot infer remote credential inventory.
 
 ## Local encrypted Production archive
 
@@ -112,20 +112,26 @@ For an age passphrase-encrypted archive, leave `AGE_IDENTITY_FILE` unset and the
 
 The helper's write endpoint is TEST-only. Never run a restore against Production. The local TEST restore does not run Worker runtime smoke tests because `workerd` does not support Android ARM64; those checks require a separate supported Linux runner.
 
-## Current operational state
+## Current operational state — 23 December 2026
 
-- Production backup run #4 (run ID 51199610950) failed during the old R2-era configuration preflight before any D1 export. It is not backup evidence.
-- TEST backup run #6 is historical TEST-only evidence; it is not a Production archive.
-- The new REST/Time Travel and local archive scripts are source changes only until their CI tests pass and the owner runs the read-only check and a real local export.
-- No successful Production local archive, Production-source restore, or actual Time Travel retention window has yet been evidenced.
+- **D1 Time Travel:** workflow run #5 (run ID [51295413670](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670)) completed SUCCESS. It verified the pinned Production database identity, backend `production`, and the availability of a current bookmark using read-only requests. It did not export data or test restoration.
+- **Production D1 migration:** migration run #12 (run ID [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470)) completed SUCCESS for migrations 0001–0005, the guarded legacy-HWID finalizer, exactly 12 application tables, the valid singleton `licence_config`, and zero FK violations. This is schema/migration evidence, not a backup or restore.
+- **Website CI / Worker build:** Website CI #471 ([51350471344](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344)) passed. The Cloudflare Workers Build on Website PR #106 also passed (Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2`; Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3`). Neither result proves active Worker promotion, source-to-active-version mapping, archive creation, or restore.
+- **Retired R2 workflow:** Production backup run #4 ([51199610950](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950)) belongs to the superseded R2 design. Do not classify it as a failure of the current no-R2 Time Travel/local-archive workflow, and do not rerun or recreate it.
+- **Current-schema local archive:** no owner evidence of an encrypted Production export containing the current 12-table schema and a matching manifest has been supplied.
+- **TEST restore:** no owner-approved restore from a current-schema Production archive into pinned TEST D1 has been evidenced. TEST-only script availability and an unrelated TEST export are not restore acceptance.
+- **Retention and recovery objectives:** the Cloudflare plan's effective Time Travel retention window and owner-approved RPO/RTO remain unverified.
+
+The no-R2 implementation is present in source and tests. The operational archive and restore gates remain owner-controlled and BLOCKED until evidence exists. The local archive must remain outside GitHub, Actions artifacts and Cloudflare storage.
 
 ## Acceptance and release boundary
 
-- [ ] GitHub Environment has a dedicated D1 Read-only token and the old R2-capable token has been revoked.
-- [ ] Scheduled/manual Time Travel check reports the pinned Production database uses backend `production` and returns a bookmark.
-- [ ] Owner confirms the active Cloudflare plan and corresponding Time Travel retention window.
-- [ ] Owner performs a local encrypted Production export in a low-traffic window.
-- [ ] Archive and manifest exist outside the repository; manifest SHA-256 and all 12 row counts match; plaintext SQL is absent.
-- [ ] Owner-approved TEST-only restore from the Production archive passes schema, migration, row-count and FK verification.
+- [ ] Owner confirms that the protected Environment uses a dedicated D1 Read-only token and no retired R2 credential is relied on by the current workflow.
+- [x] Time Travel check run #5 (51295413670) verified the pinned Production identity, backend `production`, and current bookmark using read-only requests.
+- [ ] Owner confirms the active Cloudflare plan and effective Time Travel retention window; do not infer retention from bookmark availability.
+- [ ] Owner performs a current-schema local encrypted Production export in a low-traffic window, with explicit confirmation.
+- [ ] Archive and manifest exist outside the repository; manifest SHA-256 and all 12 row counts match; migrations 0001–0005 and zero FK violations are verified; plaintext SQL is absent.
+- [ ] After explicit owner approval, TEST-only restore from the current Production archive passes manifest/checksum, schema, migration, row-count and FK verification.
+- [ ] Owner records measured restore duration and confirms the RPO/RTO target against retention; a Time Travel bookmark alone is not a restore drill.
 
 Time Travel is the automatic point-in-time protection layer, not a separately retained export. The encrypted local archive is the independent copy. Keep Production release readiness **BLOCKED** until actual owner-reviewed evidence for both protections and a separately approved TEST-only restore is available.
