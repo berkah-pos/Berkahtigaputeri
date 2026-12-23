@@ -129,16 +129,21 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
   assert.match(production, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
 });
 
-test("daily encrypted backup covers all 12 tables and verifies a 90-day R2 lock", () => {
+test("daily Production check uses D1 Time Travel and the local archive stays encrypted and table-limited", () => {
   const workflow = read("../../.github/workflows/licensing-d1-backup.yml");
+  const localBackup = read("../scripts/local-production-d1-backup.mjs");
+  const rest = read("../scripts/production-d1-rest.mjs");
   assert.match(workflow, /cron: "0 19 \* \* \*"/);
-  assert.match(workflow, /maxAgeSeconds === 7776000/);
-  for (const table of expectedTables) {
-    assert.match(workflow, new RegExp("--table " + table + "\\b"));
-  }
-  assert.match(workflow, /age --encrypt/);
-  assert.match(workflow, /cmp --silent/);
-  assert.doesNotMatch(workflow, /--table d1_migrations/);
+  assert.match(workflow, /production-d1-time-travel-check\.mjs/);
+  assert.match(workflow, /CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN/);
+  assert.doesNotMatch(workflow, /R2_|AWS_|age|upload-artifact|wrangler.*export/i);
+  assert.match(rest, /tables: \[\.\.\.APPLICATION_TABLES\]/);
+  assert.match(localBackup, /--confirm-production-export/);
+  assert.match(localBackup, /"--encrypt"/);
+  assert.match(localBackup, /"--passphrase"/);
+  assert.match(localBackup, /validateBackupManifest/);
+  assert.match(localBackup, /outside the Git repository/);
+  assert.equal(expectedTables.length, 12);
 });
 
 test("monthly restore helper is TEST-only, Android-compatible, and avoids Worker deployment", () => {
