@@ -899,3 +899,37 @@ It removes inherited uppercase `NPM_CONFIG_USERCONFIG` and `NPM_CONFIG_GLOBALCON
 - No Cloudflare API token was used; no Worker upload, deployment, promotion, D1 operation or Production traffic change occurred.
 
 The owner should replace the extracted v3.0.2 helper with v3.0.3 and use a fresh report directory before retrying.
+
+## 23. Automated Wrangler content-byte build matrix — 24 December 2026
+
+To execute the remaining content-byte experiment without depending on Termux's unsupported native Wrangler runtime, PR #130 adds a dedicated **build-only GitHub Actions workflow**:
+
+`.github/workflows/worker76-content-byte-rebuild.yml`
+
+### Execution contract
+
+- Triggers automatically on PR updates that add/change this workflow or the Actions allowlist; it also supports `workflow_dispatch` after merge.
+- Uses GitHub-hosted `ubuntu-24.04`.
+- Checks out the exact bounded historical source commit `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Pins Node.js to the historical snapshot's `.nvmrc` value `22.23.5`.
+- Runs a matrix over Wrangler `4.173.1`, `4.174.0`, `4.175.0`, `4.176.0`, and `4.176.1`.
+- Installs the source snapshot's root lockfile dependencies, then invokes only `wrangler deploy --dry-run --outdir=...`.
+- Compares the uniquely emitted `index.js` byte count and SHA-256 with the owner-supplied served Version 76 content reference: 179,146 bytes and `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Reports `ARTIFACT_BYTE_EQUIVALENT`, `NO_MATCH_INCONCLUSIVE`, `INDEX_JS_NOT_UNIQUE`, or build failure separately for each Wrangler version.
+
+### Safety boundary
+
+- Workflow permissions are read-only (`contents: read`); only full-SHA-pinned, allowlisted checkout and setup-node Actions are used.
+- It creates no Cloudflare API token and has no Cloudflare secret/environment binding.
+- Common Cloudflare, GitHub and npm credential variables are removed from npm/Wrangler commands; npm uses separate empty user/global config files in an isolated HOME.
+- No `wrangler versions upload`, non-dry-run deploy, D1 operation, route change, promotion, or Production traffic action is present.
+- A successful match proves only **artifact-byte equivalence under this Linux runner/toolchain**, not that this exact Wrangler version ran during the historical deployment and not a unique recovered Git source SHA.
+
+### Current execution state
+
+- Workflow added to PR #130 and configured to run automatically on the PR path update.
+- Actual matrix results are **PENDING** until the GitHub Actions run completes.
+- The failed Termux v3.0.2 run stopped at npm config initialization; it did not invoke Wrangler.
+- The corrected v3.0.3 local helper remains available, but the GitHub-hosted matrix is the selected route for an automated native-supported Linux build.
+
+Do not report any source SHA as historically recovered based solely on the matrix. Preserve the exact runner Node/npm, package-lock SHA, Wrangler version, emitted file path, byte count and output SHA-256 from each job.
