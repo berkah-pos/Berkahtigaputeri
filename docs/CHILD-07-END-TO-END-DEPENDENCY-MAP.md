@@ -1,10 +1,10 @@
 # Peta Dependensi End-to-End BERKAH POS
 
 **Snapshot source:** 23 Desember 2026  
-**Website code snapshot:** berkah-pos/Berkahtigaputeri @ 0138d50f21a379738efbb9de2ca7c2223f56cd35  
-**Website current main:** e106e199f840dd41ed998d86559c125640f183ea (2 docs-only commits beyond implementation snapshot 0138d50f21a379738efbb9de2ca7c2223f56cd35; no application source files changed)  
-**Android main:** berkah-pos/btp @ 490e017b91de4236fe3ea8466a1f60a98e8b8b56  
-**Status:** source map complete; relevant external acceptance and Production backup evidence remain BLOCKED/UNVERIFIED.
+**Website current main / source map:** berkah-pos/Berkahtigaputeri @ eb31866ca19d39f037470012dec2f002d00eb4d7 (current source includes PR #104 no-R2 recovery and PR #105 migration path guards; PR #106 adds readiness evidence documentation).  
+**Android current main HEAD:** berkah-pos/btp @ 43c5abea5070e21ffeaed8cf79a75490d08ff0da (PR #160 documentation-only).  
+**Android implementation/CI source SHA:** 490e017b91de4236fe3ea8466a1f60a98e8b8b56 (Android CI #1177).  
+**Status:** source dependency map refreshed to current main; Production archive/restore, active Worker identity, signed release, staging and five-device acceptance remain BLOCKED/UNVERIFIED.
 
 > Dokumen ini memetakan source dan test pada commit di atas. Ini bukan query live Production D1, bukti transaksi Midtrans sungguhan, bukti inbox email, bukti restore Production, signed release/Play Store, atau uji lima perangkat fisik. Alur yang membutuhkan bukti operasional ditandai BELUM DIVERIFIKASI.
 
@@ -18,32 +18,34 @@
 | POS Android | Room BerkahPosDatabase + PosRepository | Produk, stok, transaksi, pembelian, biaya, retur, QRIS statement dan rekonsiliasi lokal. |
 | License Android | Preferences DataStore + Android Keystore | Signed .btplic, archive, trusted clock terenkripsi; bukan Room dan bukan D1. |
 | Pembayaran online | Midtrans Snap + webhook + GET Status | Browser redirect bukan bukti PAID; Worker memverifikasi signature dan status provider. |
-| Operasional | Worker scheduled handler + GitHub Actions | Cron untuk retry/outbox/reminder; D1 backup/restore adalah workflow terpisah dari backup POS lokal. |
+| Operasional | Worker scheduled handler + GitHub Actions | Cron untuk retry/outbox/reminder; D1 recovery no-R2 terdiri dari read-only Time Travel bookmark checks serta local encrypted archive dan TEST-only restore yang dikelola owner; terpisah dari backup POS Android. |
 
 Status CI pada snapshot:
-- PR #95 dependency remediation telah merged. Website CI #435 and #437 are historical green runs; latest current-main CI is #439 and also passes locked install, npm audit, Astro build and site validation. [Website CI #439](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297)
-- Android main CI #1177 sukses; ini bukan bukti signed release atau uji fisik. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419)
-- PR #100 is the refreshed Child 07 acceptance PR based on current main; 34/34 E2E acceptance outcomes remain BLOCKED. PR #94 is stale/superseded. [PR #100](https://github.com/berkah-pos/Berkahtigaputeri/pull/100) · [Report](https://github.com/berkah-pos/Berkahtigaputeri/blob/qa/05-child07-refresh-current-main-20261223/docs/CHILD-07-ACCEPTANCE-REPORT.md)
+- Website CI #439 (run `51202798297`) and #471 (run `51350471344`) both completed SUCCESS; #471 is on current main `eb31866…`. [CI #439](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297) · [CI #471](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344)
+- Cloudflare Pages and Workers Build checks on PR #106 completed SUCCESS, but active Worker promotion/traffic and revision-to-source mapping remain UNVERIFIED. Worker Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2`; Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3`.
+- Production D1 migration #12 and Time Travel check #5 completed SUCCESS for their separate scopes: migration/schema/finalizer/config/FK and read-only Production identity/backend/bookmark respectively. [Migration #12](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) · [Time Travel #5](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670)
+- Android current main HEAD is `43c5abe…`; CI #1177 succeeded on source SHA `490e017…`, but the signed AAB job was SKIPPED on push. This is not signed release or physical-device evidence. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419)
+- Child 07 checkpoint PR #111 preserves all 34 scenarios: code evidence 24 PASS/9 PARTIAL/1 NOT_RUN; acceptance 34/34 BLOCKED. [PR #111](https://github.com/berkah-pos/Berkahtigaputeri/pull/111)
 
 ## 2. Navigasi source yang dipin
 
 | Komponen | File/rentang |
 |---|---|
-| Worker router, route manifest, alias | [index.ts L107–218, L219–340, L341–573, L575–610, L615–665](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/index.ts#L107-L665) |
-| Order/payment/receipt/refund | [payments.ts L111–337, L403–760](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/payments.ts#L111-L760) |
-| Midtrans provider | [midtrans.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/midtrans.ts) |
-| Webhook queue | [midtrans-events.ts L136–299](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/midtrans-events.ts#L136-L299) |
-| Trial batch | [trial-issuance.ts L17–87](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/trial-issuance.ts#L17-L87) |
-| Admin | [admin.ts L216–566, L582–973](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/admin.ts#L216-L973) |
-| Config/reminders/outbox | [config.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/config.ts) · [reminders.ts L36–149](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/reminders.ts#L36-L149) · [outbox.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/outbox.ts) · [outbox-dispatch.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/outbox-dispatch.ts) |
-| D1 migration chain | [0001](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/migrations/0001_initial.sql) · [0002](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/migrations/0002_email_outbox_delivery_metadata.sql) · [0003](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/migrations/0003_midtrans_checkout.sql) · [0004](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/migrations/0004_child3_config_admin.sql) · [0005](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/migrations/0005_child04_payload_hash_refund_timestamp.sql) |
-| Website callers | [beli.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/src/pages/beli.astro) · [harga.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/src/pages/harga.astro) · [sales-pages.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/src/scripts/sales-pages.js) · [admin-console.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/src/scripts/admin-console.js) |
+| Worker router, route manifest, alias | [index.ts L107–218, L219–340, L341–573, L575–610, L615–665](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/index.ts#L107-L665) |
+| Order/payment/receipt/refund | [payments.ts L111–337, L403–760](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/payments.ts#L111-L760) |
+| Midtrans provider | [midtrans.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/midtrans.ts) |
+| Webhook queue | [midtrans-events.ts L136–299](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/midtrans-events.ts#L136-L299) |
+| Trial batch | [trial-issuance.ts L17–87](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/trial-issuance.ts#L17-L87) |
+| Admin | [admin.ts L216–566, L582–973](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/admin.ts#L216-L973) |
+| Config/reminders/outbox | [config.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/config.ts) · [reminders.ts L36–149](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/reminders.ts#L36-L149) · [outbox.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/outbox.ts) · [outbox-dispatch.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/outbox-dispatch.ts) |
+| D1 migration chain | [0001](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0001_initial.sql) · [0002](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0002_email_outbox_delivery_metadata.sql) · [0003](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0003_midtrans_checkout.sql) · [0004](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0004_child3_config_admin.sql) · [0005](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0005_child04_payload_hash_refund_timestamp.sql) |
+| Website callers | [beli.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/pages/beli.astro) · [harga.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/pages/harga.astro) · [sales-pages.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/scripts/sales-pages.js) · [admin-console.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/scripts/admin-console.js) |
 | Android state/API/manager/gate | [LicenseModels.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/domain/licensing/LicenseModels.kt) · [LicenseActivationApi.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseActivationApi.kt) · [LicenseClockApi.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseClockApi.kt) · [LicenseManager.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt) · [LicenseFeatureGate.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/domain/licensing/LicenseFeatureGate.kt) |
 | Android repo/update/backup | [LicenseEnforcingPosRepository.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/repository/LicenseEnforcingPosRepository.kt) · [AppUpdateManager.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/update/AppUpdateManager.kt) · [BerkahPosDatabase.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/local/BerkahPosDatabase.kt) · [PosBackupService.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/backup/PosBackupService.kt) · [SettingsViewModel.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/ui/settings/SettingsViewModel.kt) |
 
 ## 3. Kontrak lintas-route dan inventaris tepat 25 route
 
-Sumber kebenaran daftar method/path adalah WORKER_ROUTE_MANIFEST di index.ts. Manifest memiliki **tepat 25 entry**. GET /version.json memakai handler GET /api/version dan merupakan alias, bukan route ke-26. [Router + manifest L532–610](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/src/index.ts#L532-L610)
+Sumber kebenaran daftar method/path adalah WORKER_ROUTE_MANIFEST di index.ts. Manifest memiliki **tepat 25 entry**. GET /version.json memakai handler GET /api/version dan merupakan alias, bukan route ke-26. [Router + manifest L532–610](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/index.ts#L532-L610)
 
 Aturan umum source:
 - JSON body harus Content-Type application/json, dibatasi 8 KiB; handler exactKeys menolak property ekstra.
@@ -150,7 +152,7 @@ Nilai yang dideklarasikan saat snapshot adalah HWID_UNAVAILABLE. Ketika provider
 
 ### 5.4 `OrderPaymentState` — D1 commercial payment state
 
-**Tidak ditemukan enum Kotlin OrderPaymentState di berkah-pos/btp/main; identifier search menghasilkan 0 hasil.** Canonical state adalah kolom orders.payment_state Worker D1: PENDING, PAID, EXPIRED, CANCELLED, DENIED, REFUNDED, CHARGEBACK, PARTIAL_REFUND, PARTIAL_CHARGEBACK, NEEDS_MANUAL_REVIEW. Migration 0004 mendefinisikan CHECK constraint. orders.payment_status adalah kolom kompatibilitas yang berbeda dan tidak boleh menggantikan payment_state. [Migration 0004 L9–22](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/migrations/0004_child3_config_admin.sql#L9-L22)
+**Tidak ditemukan enum Kotlin OrderPaymentState di berkah-pos/btp/main; identifier search menghasilkan 0 hasil.** Canonical state adalah kolom orders.payment_state Worker D1: PENDING, PAID, EXPIRED, CANCELLED, DENIED, REFUNDED, CHARGEBACK, PARTIAL_REFUND, PARTIAL_CHARGEBACK, NEEDS_MANUAL_REVIEW. Migration 0004 mendefinisikan CHECK constraint. orders.payment_status adalah kolom kompatibilitas yang berbeda dan tidak boleh menggantikan payment_state. [Migration 0004 L9–22](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0004_child3_config_admin.sql#L9-L22)
 
 State pendukung terpisah: LicenseServiceStatus (response API activation) dan LicenseClockStatus (trusted clock health). Keduanya bukan payment/license state yang sama.
 
@@ -427,27 +429,35 @@ sequenceDiagram
   B-->>VM: RestoreSummary
 ~~~
 
-### 7.10 D1 operational backup / restore
+### 7.10 D1 operational recovery — no R2
 
 ~~~mermaid
 sequenceDiagram
   autonumber
-  participant Owner as Maintainer
+  participant Owner as Owner trusted device
   participant GH as GitHub Actions
-  participant D1 as D1 source
-  participant K as encrypted archive
-  participant T as TEST D1
-  Owner->>GH: approved backup workflow dispatch
-  GH->>D1: read-only preflight schema/migrations/FK/counts
-  GH->>D1: export 12 application tables
-  GH->>K: encrypt archive + manifest/digest
-  GH->>K: verify archive evidence
-  Owner->>GH: separate TEST restore workflow
-  GH->>T: restore only to TEST target
-  GH->>T: verify restored schema/counts/FK
+  participant CF as Cloudflare D1 REST
+  participant D1 as Pinned Production D1
+  participant Age as Local age archive + manifest
+  participant T as Pinned TEST D1
+  Owner->>GH: scheduled/manual Time Travel check
+  GH->>CF: GET database identity/backend
+  GH->>CF: GET current Time Travel bookmark
+  CF-->>GH: pinned identity + production backend + bookmark
+  Note over GH,D1: Read-only only. No SQL export, archive, restore or write.
+  Owner->>CF: local read-only schema/migration/Child04/count/FK preflight
+  CF->>D1: SELECT/PRAGMA exact 12-table validation
+  Owner->>CF: explicit-confirmation data-only export
+  CF->>D1: export exact 12 allowlisted tables (no_schema)
+  D1-->>Owner: temporary signed download URL
+  Owner->>Age: download to private temp, age-encrypt
+  Age->>Age: SHA-256 manifest; remove plaintext/temp data
+  Owner->>Age: retain encrypted archive + manifest locally
+  Owner->>T: after separate approval, TEST-only restore
+  T-->>Owner: verify manifest/schema/migrations/12 counts/FK
 ~~~
 
-D1 restore helper dibatasi ke TEST. Diagram ini bukan bukti restore Production; backup lokal Android dan backup D1 bukan saling menggantikan.
+The scheduled/manual GitHub workflow checks only pinned Production identity, backend `production` and current bookmark. The local archive is owner-operated and is never uploaded to GitHub Actions artifacts or Cloudflare storage. The restore helper writes only to pinned TEST D1 after explicit approval. Bookmark availability is not an archive, restore, retention-window or RPO/RTO proof. Android `.btpbackup` remains a separate local POS backup.
 
 ### 7.11 App update
 
@@ -516,15 +526,15 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 
 ### 9.4 Dua jenis backup
 
-| Sifat | Android local backup | D1 operational backup |
-|---|---|---|
-| Data | Room POS + preference dalam payload | 12 tabel komersial D1 |
-| Pemicu | User lewat Settings/SAF | GitHub Actions owner/maintainer workflow |
-| Format | .btpbackup, JSON BERKAH_POS_BACKUP; schema backup ≠ Room schema | SQL/archive + manifest terenkripsi |
-| Enkripsi | AES-256-GCM; PBKDF2-HMAC-SHA256 dari passphrase user | Archive encryption pada workflow terpisah |
-| Restore target | Room pada perangkat | Helper restore hanya TEST D1 |
-| Caller | SettingsViewModel/PosBackupService | D1 backup/TEST restore workflows |
-| Test evidence | Android instrumentation round-trip/preflight | production-d1-backup.test dan production-readiness.test |
+| Sifat | Android local backup | D1 Time Travel check | D1 local encrypted archive / restore |
+|---|---|---|---|
+| Data | Room POS + preference dalam payload | Point-in-time bookmark metadata only | Exactly 12 commercial/licensing D1 application tables; data-only export |
+| Pemicu | User lewat Settings/SAF | Scheduled/manual GitHub Actions read-only check | Owner explicit manual operation on trusted local device; restore after separate approval |
+| Format | `.btpbackup`, JSON BERKAH_POS_BACKUP; schema backup ≠ Room schema | Database identity/backend/current bookmark response | `.sql.age` plus SHA-256 manifest; no schema DDL or migrations in export |
+| Enkripsi | AES-256-GCM; PBKDF2-HMAC-SHA256 dari passphrase user | Not an archive | age passphrase (default) or optional public recipient; plaintext cleanup |
+| Restore target | Room pada perangkat | Not a restore operation | Pinned TEST D1 only |
+| Caller | SettingsViewModel/PosBackupService | `.github/workflows/licensing-d1-backup.yml` | `local-production-d1-backup.mjs` and `restore-test-d1.sh` |
+| Test evidence | Android instrumentation round-trip/preflight | `production-d1-rest.test.mjs` and Time Travel workflow run #5 | `production-d1-backup.test.mjs`, `production-d1-rest.test.mjs`; current Production archive/restore owner evidence still absent |
 
 ## 10. Gaps dan status yang belum dibuktikan
 
@@ -533,66 +543,78 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 | G-01 | Android tidak memiliki enum Kotlin OrderPaymentState (identifier search 0 results). | SOURCE-VERIFIED ABSENCE; gunakan orders.payment_state Worker. |
 | G-02 | Refund/chargeback memperbarui D1 order dan audit; tidak terlihat update ke license file yang sudah diimpor pada Android DataStore. | NOT DEMONSTRATED; automatic offline entitlement revocation belum dibuktikan. |
 | G-03 | LicenseManager.requireAccess memakai local-only refresh; POST license/check adalah lookup eksplisit, bukan server gate tiap mutasi. | SOURCE-VERIFIED. Payment state D1 tidak otomatis menjadi Android LicenseState. |
-| G-04 | /api/version berasal dari Worker environment, bukan D1. | Source-verified; live Production manifest availability belum diverifikasi di dokumen ini. |
-| G-05 | Website current main CI #439 passed: locked install, npm audit, Astro build, site validation, 29/29 site acceptance tests and 124/124 Worker tests; Android main CI #1177 passed. | TEST-VERIFIED on source; not proof of sandbox/Production transaction, inbox delivery, D1 backup read-back/restore, signed release, or physical-device acceptance. |
-| G-06 | Refreshed PR #100 is based on current main; its matrix preserves 24 PASS/9 PARTIAL/1 NOT_RUN for code evidence and 34/34 acceptance BLOCKED. The validator checks matrix/report structure only and does not execute staging, Production or physical-device scenarios. | ACCEPTANCE BLOCKED until appropriate external evidence exists. |
-| G-07 | 12-table schema dibuktikan oleh migrations/source/preflight tests, bukan live Production D1 query saat dokumen dibuat. | SOURCE/TEST EVIDENCE ONLY. |
-| G-08 | D1 restore helper is TEST-only. Production encrypted-backup workflow #4 failed owner-configuration preflight because required Environment values were absent; R2 lock, Production D1 schema/migration/count/FK checks, export, encryption, upload and read-back were all skipped. | NO Production backup proof from run #4; Production restore not verified. |
+| G-04 | `/api/version` and alias `/version.json` are sourced from Worker environment, not D1. | Source-verified; last HTTP 503 observation is historical, current live status and parity remain UNVERIFIED. |
+| G-05 | Website CI #439 and #471 both SUCCESS; Android CI #1177 succeeds on source SHA `490e017…`; Cloudflare Pages and Workers Build on PR #106 succeeded. | CI/build evidence only; Worker active promotion/source mapping, live endpoints, transactions, inbox delivery, restore, signed release and devices remain unverified. |
+| G-06 | Child 07 checkpoint PR #111 preserves 34 scenarios and recomputes 24 PASS/9 PARTIAL/1 NOT_RUN code-evidence statuses; all 34 acceptance statuses remain BLOCKED. Validator checks matrix/report structure only. | ACCEPTANCE BLOCKED until required staging/Production/device evidence exists. |
+| G-07 | Production D1 migration run #12 verified migrations 0001–0005, finalizer, exactly 12 tables, singleton config and zero FK violations. | OWNER-VERIFIED migration/schema evidence only; not archive, restore or overall Production readiness. |
+| G-08 | No-R2 design separates read-only D1 Time Travel identity/bookmark check, owner-local encrypted 12-table archive and TEST-only restore. Time Travel run #5 succeeded; current-schema local archive and approved TEST restore remain absent. | SOURCE-VERIFIED design + OWNER-VERIFIED bookmark; backup/restore acceptance remains OWNER-BLOCKED. |
 | G-09 | Backup Android dan backup D1 adalah pipeline terpisah. | Source-verified; restore salah satunya tidak memulihkan yang lain. |
 | G-10 | LicenseServiceStatus, LicenseClockStatus, ActivationFlowState, DeviceCondition, LicenseState dan orders.payment_state punya domain berbeda. | SOURCE-VERIFIED; jangan disatukan dalam satu lifecycle enum. |
 
 ### Bukti CI yang dipakai
 
-- Website implementation source snapshot `0138d50f21a379738efbb9de2ca7c2223f56cd35`, current main HEAD `e106e199f840dd41ed998d86559c125640f183ea`: [Website CI #439](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297) — locked install, npm audit, Astro build, site validation; acceptance 29/29 and Worker tests 124/124.
-- Android main SHA `490e017b91de4236fe3ea8466a1f60a98e8b8b56`: [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419) — CI success. Signed Production/Play Store dan uji fisik bukan bagian bukti ini.
-- Core route tests: [worker/tests/index.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/index.test.mjs).
-- Midtrans settlement/refund/chargeback/retry: [child-4-webhook-queue.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/child-4-webhook-queue.test.mjs), [child-4-payments.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/child-4-payments.test.mjs).
-- D1 schema/backup/readiness: [production-d1-backup.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/production-d1-backup.test.mjs), [production-readiness.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/0138d50f21a379738efbb9de2ca7c2223f56cd35/worker/tests/production-readiness.test.mjs).
+- Website current main/source map `eb31866ca19d39f037470012dec2f002d00eb4d7`: [Website CI #471](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344) SUCCESS. [Website CI #439](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297) also SUCCESS on source SHA `e106e199…`.
+- Cloudflare Pages check and Workers Build on PR #106 succeeded; Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2`, Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3`. Active Worker promotion, traffic and source SHA mapping remain UNVERIFIED.
+- Production D1 migration #12 [run 51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) SUCCESS verifies migrations 0001–0005, finalizer, 12 tables, config and zero FK violations. D1 Time Travel check #5 [run 51295413670](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670) SUCCESS checks pinned Production identity/backend/bookmark only.
+- Android current main HEAD `43c5abea5070e21ffeaed8cf79a75490d08ff0da`; CI #1177 ran on source SHA `490e017b91de4236fe3ea8466a1f60a98e8b8b56` and passed quality/dependency jobs; signed job SKIPPED on push. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419). Signed release, Play Store and physical-device testing are not proved.
+- Core route tests: [worker/tests/index.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/tests/index.test.mjs).
+- Midtrans settlement/refund/chargeback/retry: [child-4-webhook-queue.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/tests/child-4-webhook-queue.test.mjs), [child-4-payments.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/tests/child-4-payments.test.mjs).
+- D1 schema/backup/readiness: [production-d1-backup.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/tests/production-d1-backup.test.mjs), [production-readiness.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/tests/production-readiness.test.mjs).
 - Android state/gate/update/local backup tests: LicenseManagerTest, LicenseFeatureGateTest, VersionManifestValidatorTest, UpdateIntegrityTest, PosBackupServiceRoundTripTest, PosBackupRestorePreflightTest dan PosBackupAllCollectionsRoundTripTest.
 
 ## 11. Status urutan Prompt 06 dan bukti terbaru
 
-**Waktu pemeriksaan:** 23 Desember 2026, sekitar 06:48 WIB. Bagian ini sengaja membedakan source/code verification dari prasyarat acceptance serta operasi Production.
+**Waktu pemeriksaan:** 23 Desember 2026. Bagian ini memisahkan source map, automated CI, Production operational evidence, dan owner acceptance.
 
-### 11.1 Remediation dependency — selesai pada source saat ini
+### 11.1 Remediation dependency dan current source
 
-- Website remediation PR #95 telah merged pada 22 Desember 2026. Current website main adalah `e106e199f840dd41ed998d86559c125640f183ea`; implementation source snapshot remains `0138d50f21a379738efbb9de2ca7c2223f56cd35` because later main commits are documentation-only.
-- GitHub compare antara code snapshot 0138d50f21a379738efbb9de2ca7c2223f56cd35 dan current main e106e199f840dd41ed998d86559c125640f183ea menunjukkan dua commit tambahan yang hanya mengubah README.md dan dokumen peta ini; tidak ada file source Worker/website berubah. Karena itu, pin code snapshot pada header tetap representatif untuk source.
-- Website CI #439 pada current main sukses: locked dependencies, npm audit, Astro build, site validation, 29/29 acceptance tests and 124/124 Worker tests. [Website CI #439](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297)
-- Android main tetap `490e017b91de4236fe3ea8466a1f60a98e8b8b56`; Android CI #1177 sukses. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419)
+- Website current `main` adalah `eb31866ca19d39f037470012dec2f002d00eb4d7`. Snapshot ini mencakup no-R2 recovery implementation PR #104 serta migration helper path guards PR #105; PR #106 menambahkan evidence dokumentasi.
+- Current source inventory sudah memuat `WORKER_ROUTE_MANIFEST` tepat 25 entry dan D1 application allowlist tepat 12 table. `GET /version.json` merupakan alias `GET /api/version`, bukan entry route ke-26.
+- Website CI #439 ([51202798297](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297)) dan #471 ([51350471344](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344)) keduanya SUCCESS. #439 adalah SUCCESS, bukan FAIL.
+- Cloudflare Pages dan Workers Build checks pada PR #106 SUCCESS. Workers Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2` dan Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3` adalah build evidence; active promotion, active traffic dan source revision mapping masih UNVERIFIED.
+- Android current `main` HEAD adalah `43c5abea5070e21ffeaed8cf79a75490d08ff0da`; Android CI #1177 run [51191293419](https://github.com/berkah-pos/btp/actions/runs/51191293419) sukses pada source SHA `490e017b91de4236fe3ea8466a1f60a98e8b8b56`. Signed release AAB job SKIPPED pada event push.
 
 ### 11.2 Acceptance 34 skenario — belum selesai
 
-- PR #100 is the refreshed acceptance PR on current main; head `6edd147f8f65e66c64c3246323007a875407b295`, base `e106e199f840dd41ed998d86559c125640f183ea`. PR #94 is the old branch based on an earlier pre-remediation SHA and should not be used as current evidence.
-- Matriks PR #100 membedakan source/test coverage dari outcome acceptance: code evidence 24 PASS, 9 PARTIAL, 1 NOT_RUN; acceptance 0 PASS, 0 FAIL, 34 BLOCKED.
-- Child 07 acceptance matrix validator run #25 sukses pada commit PR #100, tetapi workflow itu hanya memvalidasi struktur matrix/report; bukan menjalankan 34 skenario. [Validator run #25](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51206679425)
-- PR #94 lama telah ditutup sebagai superseded. CI #433/validation #404 pada branch tersebut hanya historical dan tidak mewakili current main setelah dependency remediation PR #95.
-- Tidak ada bukti staging Worker/D1, Midtrans Sandbox + email sandbox, Production owner TOTP, atau uji pada lima perangkat fisik yang mengubah status 34 skenario menjadi PASS. PR #100 telah menyegarkan dokumentasi/matriks; pelaksanaan acceptance baru hanya dapat dinilai setelah prasyarat tersebut tersedia.
+- Checkpoint acceptance terbaru terdapat pada PR #111. Matriks mempertahankan seluruh 34 requirement dan ID.
+- Code evidence dihitung ulang dari source matrix: 24 PASS, 9 PARTIAL, 0 FAIL, 1 NOT_RUN. Ini classification coverage/evidence source, bukan percentage code coverage.
+- Acceptance result tetap 0 PASS, 0 FAIL, 34 BLOCKED. Lima physical-device slots D1–D5 tetap BLOCKED.
+- Validator `scripts/validate-child07-acceptance.mjs` memvalidasi jumlah/ID/field/status summary, device slots dan struktur report; ia tidak menjalankan staging, Production atau physical-device scenarios.
+- Website CI #471 and the dedicated PR validation may validate document structure, not end-to-end outcomes.
+- Scenario 20 keeps the original requirement. Its no-R2 sequence differentiates Time Travel bookmark, owner-local encrypted archive and TEST-only restore. The phrase “Daily encrypted D1 backup” versus a manual local archive cadence must be resolved by owner/SSOT; do not infer the requirement was changed.
 
-### 11.3 Backup D1 Production — belum terverifikasi
+### 11.3 D1 Production migration and recovery — separate proof
 
-- Licensing D1 encrypted backup workflow #4 gagal pada langkah Validate owner-provisioned configuration. Rerun job attempt berikutnya pada 23 Desember 2026 00:48 UTC mengulang kegagalan yang sama: delapan nama GitHub Environment wajib masih kosong. Nilai secret tidak dicatat.
-- Karena gagal pada preflight awal, langkah instalasi age/AWS CLI, verifikasi 90-day R2 object-lock, Production D1 schema/migration/row-count/foreign-key check, export, encryption, upload, serta remote read-back semuanya SKIPPED.
-- Artinya run #4 tidak menghasilkan bukti backup Production, tidak membuktikan object-lock, tidak memverifikasi schema live, dan tidak melakukan read-back. [Licensing D1 encrypted backup #4](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950)
-- D1 restore helper tetap dipin ke TEST. Tidak ada restore Production yang dilakukan.
+- Production D1 migration run #12 [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) SUCCESS. It verifies migrations 0001–0005, guarded legacy-HWID finalizer, exactly 12 application tables, valid singleton `licence_config`, and zero FK violations. Do not rerun migration/finalizer.
+- Time Travel check #5 [51295413670](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670) SUCCESS. It verifies pinned Production identity, backend `production`, and current bookmark by read-only calls only.
+- The scheduled/manual workflow does not export data. The owner-run local archive performs the explicit-confirmation 12-table data-only export, age encryption, SHA-256 manifest and plaintext cleanup on a trusted device; it is not a GitHub Actions artifact or Cloudflare object.
+- Restore helper is pinned to TEST only and verifies manifest/checksum/schema/migrations/12 table counts/FK. No current-schema local Production archive or approved restore from that archive has been evidenced.
+- Production backup run #4 [51199610950](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950) is the retired R2-era workflow. Do not treat it as a current no-R2 workflow failure or revive R2 bucket/Object Lock/credentials/upload.
+- Effective Time Travel retention, archive cadence, measured RPO and RTO remain OWNER-BLOCKED.
 
-### 11.4 Keputusan urutan eksekusi
+### 11.4 Release and runtime owner gates
 
-Prompt 06 sudah dikerjakan sebagai **source dependency map** dan dipin ke source yang aktual. Namun, kondisi "acceptance relevan selesai" dari README urutan eksekusi belum terpenuhi. Karena prompt mengizinkan bagian yang belum selesai diberi label, hasilnya adalah:
+- Version endpoint parity: the HTTP 503 observation on 23 December 2026 is historical. Current live HTTP status/body/header parity is UNVERIFIED until a fresh GET read-only check is performed against both URLs.
+- Worker active revision/source mapping and `WORKER_VERSION` remain unverified/unknown; do not deploy only to change the marker.
+- Owner Admin TOTP/session/recovery, Resend delivery, Midtrans Production, V2 key generation/provisioning, signing Environment/Play Console identity, staging Worker/D1/email/Midtrans Sandbox, and five Android 10–14 devices remain owner gates.
 
-- **Source map:** COMPLETE.
-- **Dependency remediation:** MERGED dan current main CI green.
-- **34-scenario end-to-end acceptance:** BLOCKED / NOT VERIFIED.
-- **Production D1 encrypted backup + restore evidence:** BLOCKED / NOT VERIFIED.
-- **GO LIVE:** NO-GO sampai acceptance dan seluruh bukti operasional yang wajib tersedia.
+### 11.5 Decision
 
-Tidak ada query atau perubahan data Production, transaksi provider, perubahan secret, deploy, atau restore yang dijalankan selama pembaruan status ini. Satu rerun job backup Production berhenti di konfigurasi preflight sebelum mengakses D1 atau R2.
+- **Source map:** COMPLETE for the 25 Worker route entries, 12 D1 application tables, website/Worker/Android call-sites, state boundaries, sequence flows and source/test references.
+- **Migration evidence:** OWNER-VERIFIED for run #12 scope.
+- **Time Travel bookmark:** OWNER-VERIFIED for run #5 scope.
+- **Local archive/TEST restore:** IMPLEMENTED in source; operational acceptance BLOCKED.
+- **Worker active promotion / live version endpoint:** UNVERIFIED.
+- **34-scenario end-to-end acceptance:** 34/34 BLOCKED.
+- **GO LIVE:** NO-GO until every applicable owner/staging/device gate has evidence.
+
+No Production D1 query/export/restore/migration, provider payment/email, secret/config change, Worker deployment, key/signing action or physical-device test is authorized by this dependency map.
 
 ## 12. Kesimpulan dan langkah lanjutan
 
 1. Gunakan WORKER_ROUTE_MANIFEST sebagai inventaris 25 method/path. Catat /version.json sebagai alias saja.
 2. Gunakan migration 0001–0005 sebagai dasar schema final; jangan menghitung tabel legacy sebagai tabel tambahan.
-3. Pertahankan empat domain state sesuai `5. Tidak ada enum Kotlin OrderPaymentState yang perlu dipetakan.
+3. Pertahankan empat domain state utama sesuai bagian 5. Tidak ada enum Kotlin `OrderPaymentState` yang perlu dipetakan; gunakan `orders.payment_state` pada sisi Worker.
 4. Jangan klaim refund/chargeback otomatis mencabut signed license offline sebelum desain dan test lintas-device membuktikannya.
 5. Jalankan acceptance eksternal pada staging/TEST yang diizinkan untuk provider/email/admin/clock; gunakan physical device matrix untuk import/update/backup. Tanpa environment atau bukti, tandai BLOCKED.
 6. Dokumentasi ini tidak melakukan Production write, transaksi Midtrans, perubahan secret, deployment, atau D1 restore.
