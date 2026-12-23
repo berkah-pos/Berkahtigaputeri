@@ -650,3 +650,54 @@ Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 
 - Current repository `main` at this checkpoint: `66131d4edabed725bd55ba573f4b114fc4e371e8`.
 
 **Status remains:** documentation evidence merged; Cloudflare ETag retained as a separate opaque fingerprint; Version 76 served-content SHA-256 remains owner-supplied; exact historical source SHA remains unrecoverable from the retained audit trail; owner-local rebuild equivalence experiment not yet executed; Production promotion not performed.
+
+## 17. Version 76 content-byte verification helper v3 — 24 December 2026
+
+### Availability and scope
+
+- The previously referenced `verify-source-sha-v2.sh` and its README were not found in the current conversation file list, Project Library search results, or the active working directory. Therefore v2 itself could not be inspected or patched. The v3 package is a fresh replacement using the corrected evidence model; it is not represented as a verification of missing v2 bytes.
+- The helper is intended to run on the owner's Termux clone. This execution environment is not the owner's Termux device and does not expose the device's `~/.npm/_logs`, shell history, or local Git clone.
+- The repository's current root `package.json` requires Node `>=22.23.4`. This execution environment reported Node `v22.16.0`; project-level historical build execution was therefore not attempted here. The container also cannot resolve GitHub through its own network path, so no real Wrangler package download/build was performed in this session.
+
+### v3 package
+
+A companion archive was created for the owner to run locally:
+
+- Archive: `verify-source-sha-v3.zip`.
+- Archive SHA-256: `8bf7fbebcb7038f4b8621c76c0ac201c49f728794c43727aeb1b846a11a9a6a3`.
+- `verify-source-sha-v3.sh` SHA-256: `821ade7a620b6a5bab0eec8a25ce3a860a88f142939c934b55286baa56a6f857`.
+- `discover-wrangler-version.py` SHA-256: `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c`.
+- The helper discovers Wrangler version strings from local npm logs/shell history while printing only timestamps, file basenames and versions—not raw lines or arguments that could contain credentials.
+- The verifier defaults to the bounded full-repository snapshot `ecdc55d3c2518facca717e5d54ebba4df049f277`, compatibility date `2026-12-17`, owner-supplied served-content SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`, and expected byte count `179146`.
+- Default Wrangler 4.38.0–4.42.0 is an exploratory sweep only. An exact `WRANGLER_SPEC=wrangler@X.Y.Z` should be used only when supported by the owner's local historical evidence.
+
+### Safety boundary
+
+The verifier creates a detached worktree, checks the pinned compatibility date, installs the historical snapshot's lockfile, and invokes only `wrangler deploy --dry-run --outdir=...`. It strips common Cloudflare credential variables from Wrangler's environment. It contains no Wrangler version upload/deploy/promotion command, no Cloudflare API call, no D1 operation, and no Production traffic operation. The temporary worktree and generated build output are removed on exit; a CSV and logs remain in the report directory.
+
+### Validation actually executed in this session
+
+- `bash -n verify-source-sha-v3.sh`: **PASS**.
+- `python3 -m py_compile discover-wrangler-version.py`: **PASS**.
+- Standalone Node safety contract tests: **6/6 PASS**.
+- Mocked isolated Git fixture: **PASS** for detached worktree setup/cleanup, dry-run-only invocation, Cloudflare-token stripping, CSV result persistence, `ARTIFACT_BYTE_EQUIVALENT` classification, and `NO_MATCH_INCONCLUSIVE` classification.
+- These are script/static/mocked tests only. They are **not** an actual Wrangler build of the BERKAH POS historical source snapshot.
+
+### Owner actions still required
+
+1. Extract the v3 package on the owner's Termux device.
+2. Run `python3 discover-wrangler-version.py` and share only its sanitized output. Do not share raw npm logs, shell history, API tokens, or command lines containing credentials.
+3. If the historical CLI version is identified, run the v3 verifier from the local repository clone with that exact `WRANGLER_SPEC`. Otherwise run the empirical 4.38.0–4.42.0 sweep and label it exploratory.
+4. Share `results.csv`, `run-metadata.txt`, and the relevant per-version build logs. Review them for secrets before sharing.
+
+### Gate decision
+
+- v3 replacement package and local safety/mock validation: **PREPARED / MOCK-TESTED**.
+- Original v2 artifact review: **NOT POSSIBLE — FILE NOT AVAILABLE IN THIS SESSION**.
+- Owner-local historical Wrangler evidence: **PENDING**.
+- Real Wrangler dry-run against Version 76 bounded source candidate: **NOT RUN**.
+- Artifact-byte equivalence to Version 76 served content: **PENDING OWNER EXECUTION**.
+- Exact historical source SHA from retained Cloudflare evidence: **UNRECOVERABLE**.
+- Production deploy, upload, promotion and traffic change: **NOT PERFORMED**.
+
+Do not call v3 mock-test results a historical match. The next acceptance evidence must come from the owner's Termux environment and record the exact Node/npm/Wrangler versions, package-lock SHA, source SHA, compatibility date, output byte count and output SHA-256.
