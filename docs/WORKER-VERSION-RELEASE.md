@@ -199,3 +199,21 @@ The script:
 - `INDEX_JS_NOT_UNIQUE`, `BUILD_FAILED`, or `WRANGLER_VERSION_FAILED`: inspect the matching log; no provenance conclusion is available.
 
 No Cloudflare ETag is compared with local SHA-256. No Cloudflare API call, version upload, deploy, promotion, D1 change, secret change, route change or traffic modification is part of this procedure.
+
+## Verifier package v3.0.1 — credential isolation update
+
+The Version 76 content-byte verification package was updated to v3.0.1 after an additional safety review.
+
+- Both `npm ci` and Wrangler now execute under a temporary isolated HOME, XDG config/cache and npm cache.
+- The process environment removes common Cloudflare credentials, GitHub tokens and npm tokens before npm lifecycle scripts or Wrangler execute.
+- User/global npm configuration files are disabled for those commands, and Wrangler cannot read the owner's existing `~/.wrangler` login configuration.
+- The default report directory is `$HOME/verify-source-sha-v3-report`, outside the Git repository clone.
+- The only Wrangler build command remains `wrangler deploy --dry-run --outdir=...`. No upload, deploy, promotion, Cloudflare API, D1, or traffic-changing action exists.
+
+Updated package archive SHA-256:
+`bc8b6bfb709f2957dc692ed907e1f4237a682837c9fb23bc95f297166c0f80b8`.
+
+Updated shell helper SHA-256:
+`5ca501e41175116873a0d73ccff290138a2465d15723d883dd610ccd4e9a3fee`.
+
+The six safety tests pass, and local mock fixtures exercised both byte-equivalent and no-match classifications. These are static/mocked checks only; the real Wrangler build still must run from the owner's Termux clone with the historical Wrangler evidence.
