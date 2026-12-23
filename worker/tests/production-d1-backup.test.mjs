@@ -128,7 +128,7 @@ test("local Production backup requires explicit confirmation, preflights and enc
   assert.match(script, /verifyProductionD1TimeTravel/);
   assert.match(script, /collectProductionD1Snapshot/);
   assert.match(script, /getProductionD1ExportUrl/);
-  assert.match(script, /age --passphrase/);
+  assert.match(script, /"--passphrase"/);
   assert.match(script, /AGE_BACKUP_RECIPIENT/);
   assert.match(script, /validateBackupManifest/);
   assert.match(script, /sha256/);
