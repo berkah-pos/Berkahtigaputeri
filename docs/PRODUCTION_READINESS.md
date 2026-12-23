@@ -624,3 +624,16 @@ Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 
 - Current repository `main` at this checkpoint: `7c5c6bf74da680dedc1b53591db9ba587a8cc1c2`.
 
 **Gate status:** direct ETag/SHA-256 equivalence assumption **REJECTED** by the owner-provided byte tests; Version 76 served-content SHA-256 **RECORDED**; exact historical source SHA **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**; content-byte rebuild experiment **PENDING OWNER-LOCAL EXECUTION**; Production traffic **UNCHANGED**.
+
+## 15. PR #123 post-merge evidence — 24 December 2026
+
+- PR #123 [record PR #122 content-byte correction evidence](https://github.com/berkah-pos/Berkahtigaputeri/pull/123) merged on 2026-12-23 at 22:20:41 UTC as `5c0976a82ee82ccb1ad95749c36bf3a238b3762e`.
+- PR Website CI #509 ([run 51451815753](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51451815753)) completed **SUCCESS**.
+- PR validation #452 ([run 51451815705](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51451815705)) completed **SUCCESS**.
+- Cloudflare Pages PR check ([158995231348](https://github.com/berkah-pos/Berkahtigaputeri/runs/158995231348)) completed **SUCCESS**.
+- Post-merge Website CI #510 ([run 51451984045](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51451984045)) completed **SUCCESS** on merge commit `5c0976a82ee82ccb1ad95749c36bf3a238b3762e`.
+- Post-merge Cloudflare Pages ([check 158995685725](https://github.com/berkah-pos/Berkahtigaputeri/runs/158995685725)) completed **SUCCESS**.
+- Automatic Workers Builds ([check 158995567370](https://github.com/berkah-pos/Berkahtigaputeri/runs/158995567370)) completed **SUCCESS**. No post-build Active Deployment / traffic inspection was performed in this checkpoint. Do not infer that a new version was promoted, that active traffic changed, or that the automatic build created a pinned-source release record.
+- Current `main` at this checkpoint: `5c0976a82ee82ccb1ad95749c36bf3a238b3762e`.
+
+**Status remains:** PR #123 documentation milestone **MERGED / CI PASS**; Version 76 historical source SHA **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**; owner-reported served-content SHA-256 **RECORDED** separately from Cloudflare ETag; local content-byte rebuild experiment **PENDING OWNER-LOCAL EXECUTION**; Production promotion **NOT PERFORMED**.
