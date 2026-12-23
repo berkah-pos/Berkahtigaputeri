@@ -664,23 +664,25 @@ Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 
 A companion archive was created for the owner to run locally:
 
 - Archive: `verify-source-sha-v3.zip`.
-- Archive SHA-256: `8bf7fbebcb7038f4b8621c76c0ac201c49f728794c43727aeb1b846a11a9a6a3`.
-- `verify-source-sha-v3.sh` SHA-256: `821ade7a620b6a5bab0eec8a25ce3a860a88f142939c934b55286baa56a6f857`.
+- Archive SHA-256 (v3.0.1): `bc8b6bfb709f2957dc692ed907e1f4237a682837c9fb23bc95f297166c0f80b8`.
+- `verify-source-sha-v3.sh` SHA-256 (v3.0.1): `5ca501e41175116873a0d73ccff290138a2465d15723d883dd610ccd4e9a3fee`.
 - `discover-wrangler-version.py` SHA-256: `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c`.
+- `README.md` SHA-256 (v3.0.1): `f7c81613dbfd61c2e644961735ace11958c613874f8217ca271f7d952e44a3ee`.
+- `verify-source-sha-v3-safety.test.mjs` SHA-256 (v3.0.1): `7fc1f4b8edf7ec1ee2f9c83a088ffa7cd9ed06dc8a9cf8487478581e681d0e75`.
 - The helper discovers Wrangler version strings from local npm logs/shell history while printing only timestamps, file basenames and versions—not raw lines or arguments that could contain credentials.
 - The verifier defaults to the bounded full-repository snapshot `ecdc55d3c2518facca717e5d54ebba4df049f277`, compatibility date `2026-12-17`, owner-supplied served-content SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`, and expected byte count `179146`.
 - Default Wrangler 4.38.0–4.42.0 is an exploratory sweep only. An exact `WRANGLER_SPEC=wrangler@X.Y.Z` should be used only when supported by the owner's local historical evidence.
 
 ### Safety boundary
 
-The verifier creates a detached worktree, checks the pinned compatibility date, installs the historical snapshot's lockfile, and invokes only `wrangler deploy --dry-run --outdir=...`. It strips common Cloudflare credential variables from Wrangler's environment. It contains no Wrangler version upload/deploy/promotion command, no Cloudflare API call, no D1 operation, and no Production traffic operation. The temporary worktree and generated build output are removed on exit; a CSV and logs remain in the report directory.
+The v3.0.1 verifier creates a detached worktree, checks the pinned compatibility date, and installs the historical snapshot's lockfile. Both `npm ci` (including lifecycle scripts) and Wrangler run under a temporary isolated HOME, XDG config/cache and npm cache; common Cloudflare, GitHub and npm credential variables are removed, user/global npm config files are disabled, and Wrangler cannot read the owner's existing `~/.wrangler` login file. It invokes only `wrangler deploy --dry-run --outdir=...`. It contains no Wrangler version upload/deploy/promotion command, no Cloudflare API call, no D1 operation, and no Production traffic operation. The temporary worktree and generated build output are removed on exit; reports default to `$HOME/verify-source-sha-v3-report`, outside the repository clone.
 
 ### Validation actually executed in this session
 
 - `bash -n verify-source-sha-v3.sh`: **PASS**.
 - `python3 -m py_compile discover-wrangler-version.py`: **PASS**.
-- Standalone Node safety contract tests: **6/6 PASS**.
-- Mocked isolated Git fixture: **PASS** for detached worktree setup/cleanup, dry-run-only invocation, Cloudflare-token stripping, CSV result persistence, `ARTIFACT_BYTE_EQUIVALENT` classification, and `NO_MATCH_INCONCLUSIVE` classification.
+- Standalone Node safety contract tests after v3.0.1 hardening: **6/6 PASS**.
+- Mocked isolated Git fixtures after v3.0.1 hardening: **PASS for both outcomes** — `ARTIFACT_BYTE_EQUIVALENT` and `NO_MATCH_INCONCLUSIVE`; both confirmed isolated `npm ci`/Wrangler environments, credential removal, CSV persistence, and detached-worktree cleanup.
 - These are script/static/mocked tests only. They are **not** an actual Wrangler build of the BERKAH POS historical source snapshot.
 
 ### Owner actions still required
@@ -721,3 +723,35 @@ Do not call v3 mock-test results a historical match. The next acceptance evidenc
 - Current repository `main` at this checkpoint: `ee6dad1b61a6eb15f11f285fe39fb4aa6106ae2a`.
 
 **Gate status unchanged:** v3 helper is prepared and mock-tested; owner-local npm/shell evidence and real Wrangler dry-run remain pending; exact historical Version 76 source SHA remains unrecoverable from retained Cloudflare records; no Worker upload, deployment, promotion, or Production traffic change was performed.
+
+## 19. Verifier v3.0.1 credential isolation hardening — 24 December 2026
+
+The v3 package was hardened after reviewing its original local validation. The updated companion archive is `verify-source-sha-v3.zip`, version **3.0.1**.
+
+### Changes
+
+- `npm ci` and all Wrangler commands now run through one isolated environment with a temporary HOME, XDG config/cache, npm cache, and `npm_config_userconfig=/dev/null` / `npm_config_globalconfig=/dev/null`.
+- Common Cloudflare credentials (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_API_KEY`, `CLOUDFLARE_EMAIL`, `CF_API_TOKEN`, `CF_API_KEY`), GitHub tokens (`GITHUB_TOKEN`, `GH_TOKEN`), and npm credentials (`NPM_TOKEN`, `NODE_AUTH_TOKEN`) are removed before invoking npm lifecycle scripts and Wrangler.
+- The isolated HOME prevents Wrangler from reading an existing owner `~/.wrangler` login configuration.
+- Default report location changed to `$HOME/verify-source-sha-v3-report`, outside the source clone, so results do not leave an untracked report directory in the repository.
+- Required command preflight now covers the external utilities used by the script.
+
+### Updated package hashes
+
+| File | SHA-256 |
+|---|---|
+| `verify-source-sha-v3.zip` | `bc8b6bfb709f2957dc692ed907e1f4237a682837c9fb23bc95f297166c0f80b8` |
+| `verify-source-sha-v3.sh` | `5ca501e41175116873a0d73ccff290138a2465d15723d883dd610ccd4e9a3fee` |
+| `discover-wrangler-version.py` | `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c` |
+| `README.md` | `f7c81613dbfd61c2e644961735ace11958c613874f8217ca271f7d952e44a3ee` |
+| `verify-source-sha-v3-safety.test.mjs` | `7fc1f4b8edf7ec1ee2f9c83a088ffa7cd9ed06dc8a9cf8487478581e681d0e75` |
+
+### Additional validation
+
+- `bash -n`: **PASS**.
+- `python3 -m py_compile`: **PASS**.
+- Node safety tests: **6/6 PASS**.
+- A deterministic local mock Git fixture ran the full shell script twice: once to exercise `ARTIFACT_BYTE_EQUIVALENT`, once to exercise `NO_MATCH_INCONCLUSIVE`. Both confirmed isolated npm/Wrangler credentials, detached worktree removal, and CSV output. These runs used mocked npm/Wrangler executables and are not actual builds of the BERKAH POS historical source.
+- Actual Wrangler build on the owner's Termux remains **NOT RUN**. The historical version evidence and owner-local repository are unavailable in this environment.
+
+The v3.0.1 archive hash above supersedes the earlier v3 archive hash in this readiness section. Do not use an older package copy with the earlier hashes.
