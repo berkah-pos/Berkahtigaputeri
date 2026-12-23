@@ -637,3 +637,16 @@ Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 
 - Current `main` at this checkpoint: `5c0976a82ee82ccb1ad95749c36bf3a238b3762e`.
 
 **Status remains:** PR #123 documentation milestone **MERGED / CI PASS**; Version 76 historical source SHA **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**; owner-reported served-content SHA-256 **RECORDED** separately from Cloudflare ETag; local content-byte rebuild experiment **PENDING OWNER-LOCAL EXECUTION**; Production promotion **NOT PERFORMED**.
+
+## 16. PR #124 post-merge evidence — 24 December 2026
+
+- PR #124 [record PR #123 post-merge evidence](https://github.com/berkah-pos/Berkahtigaputeri/pull/124) merged on 2026-12-23 at 22:23:31 UTC as `66131d4edabed725bd55ba573f4b114fc4e371e8`.
+- PR Website CI #511 ([run 51452237596](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51452237596)) completed **SUCCESS**.
+- PR Astro validation #453 ([run 51452237829](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51452237829)) completed **SUCCESS**.
+- PR Cloudflare Pages ([check 158996980515](https://github.com/berkah-pos/Berkahtigaputeri/runs/158996980515)) completed **SUCCESS**.
+- Post-merge Website CI #512 ([run 51452505504](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51452505504)) completed **SUCCESS**.
+- Post-merge Cloudflare Pages ([check 158997478090](https://github.com/berkah-pos/Berkahtigaputeri/runs/158997478090)) completed **SUCCESS**.
+- Automatic Workers Builds ([check 158997424312](https://github.com/berkah-pos/Berkahtigaputeri/runs/158997424312)) completed **SUCCESS**. The resulting Active Deployment / traffic inventory was not inspected; no promotion, traffic change, pinned release record, or source-SHA provenance is inferred.
+- Current repository `main` at this checkpoint: `66131d4edabed725bd55ba573f4b114fc4e371e8`.
+
+**Status remains:** documentation evidence merged; Cloudflare ETag retained as a separate opaque fingerprint; Version 76 served-content SHA-256 remains owner-supplied; exact historical source SHA remains unrecoverable from the retained audit trail; owner-local rebuild equivalence experiment not yet executed; Production promotion not performed.
