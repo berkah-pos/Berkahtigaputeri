@@ -7,10 +7,10 @@ readonly EXPECTED_PRODUCTION_D1_ID="bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"
 readonly EXPECTED_TEST_D1_ID="c482177c-fcbf-4082-abcc-f8e868a4347b"
 readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 
-: "\${PRODUCTION_D1_DATABASE_NAME:?Set PRODUCTION_D1_DATABASE_NAME}"
-: "\${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
-: "\${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
-: "\${CONFIRM_PRODUCTION_D1_MIGRATION:?Set CONFIRM_PRODUCTION_D1_MIGRATION=APPLY_PRODUCTION_MIGRATION}"
+: "${PRODUCTION_D1_DATABASE_NAME:?Set PRODUCTION_D1_DATABASE_NAME}"
+: "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"
+: "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"
+: "${CONFIRM_PRODUCTION_D1_MIGRATION:?Set CONFIRM_PRODUCTION_D1_MIGRATION=APPLY_PRODUCTION_MIGRATION}"
 
 [[ "$PRODUCTION_D1_DATABASE_NAME" == "$EXPECTED_PRODUCTION_D1_NAME" ]] || { echo "Refusing unexpected Production D1 name." >&2; exit 2; }
 [[ "$PRODUCTION_D1_DATABASE_ID" == "$EXPECTED_PRODUCTION_D1_ID" ]] || { echo "Refusing unexpected Production D1 UUID." >&2; exit 2; }
@@ -19,7 +19,7 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 [[ "$PRODUCTION_D1_DATABASE_ID" != "$EXPECTED_QRIS_D1_ID" ]] || { echo "Refusing QRIS database ID." >&2; exit 2; }
 [[ "$CONFIRM_PRODUCTION_D1_MIGRATION" == "APPLY_PRODUCTION_MIGRATION" ]] || { echo "Refusing missing Production migration confirmation." >&2; exit 2; }
 
-script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 config="$worker_dir/wrangler.toml"
 finalizer_dir="$(mktemp -d "$worker_dir/.finalize-production.XXXXXX")"
