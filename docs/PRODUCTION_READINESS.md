@@ -996,3 +996,37 @@ The latest PR #130 head at this checkpoint is `4eb143290108cf5377f2fc3334373194a
 - The workflow trigger is limited to PR `opened` / `reopened` events plus manual `workflow_dispatch`, preventing subsequent documentation-only branch syncs from repeating the matrix.
 
 PR #130 remains open pending merge. Its changes are read-only CI/workflow/documentation only. No Cloudflare token, upload, deployment, promotion, D1 operation, route change, secret mutation or Production traffic modification was performed.
+
+## 26. PR #130 merge and Worker 76 automated build checkpoint — 24 December 2026
+
+### Merge and repository validation
+
+- PR #130 [automated Version 76 rebuild matrix and Termux verifier fix](https://github.com/berkah-pos/Berkahtigaputeri/pull/130) merged to `main` as `42b8e2b823e8baeb90379fa704a1fd952f84f018`.
+- Post-merge Website CI #537 ([run 51464136687](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51464136687)) completed **SUCCESS**.
+- Post-merge Cloudflare Pages ([check 159036986283](https://github.com/berkah-pos/Berkahtigaputeri/runs/159036986283)) completed **SUCCESS**.
+- Automatic Cloudflare Workers Builds integration ([check 159036945919](https://github.com/berkah-pos/Berkahtigaputeri/runs/159036945919)) completed **SUCCESS**. This check is separate from the five-job Wrangler dry-run matrix and does not, by itself, identify the resulting Worker Version ID, active deployment, or traffic allocation.
+- Current repository `main` at this checkpoint: `42b8e2b823e8baeb90379fa704a1fd952f84f018`.
+
+### Automated Worker build result
+
+The manual-independent matrix was automatically triggered on the PR and completed successfully:
+
+- [GitHub Actions run 51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554).
+- All five Wrangler dry-run jobs compiled successfully.
+- Node/npm: `22.23.5 / 10.9.9`; package-lock SHA-256: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- All five Wrangler versions emitted exactly 178,675 bytes with SHA-256 `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+- Owner-supplied active Version 76 content reference remains 179,146 bytes and SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- All five byte comparisons: **NO_MATCH_INCONCLUSIVE**. This does not prove the bounded source commit is wrong; it demonstrates that changing Wrangler within the tested pre-deployment range alone did not reproduce the as-served bytes.
+- No Cloudflare ETag was compared to a local hash; the ETag remains a separate opaque Cloudflare version fingerprint.
+
+### Deployment and provenance boundary
+
+- The five-job matrix ran on GitHub-hosted Ubuntu 24.04 and invoked only `wrangler deploy --dry-run --outdir=...`; it did not use Cloudflare credentials or invoke upload, deployment, promotion, D1, routes, or secrets.
+- The automatic Workers Builds integration was triggered by merging the PR. Its SUCCESS check is recorded, but the resulting Active Deployment / version and traffic split were not inspected in this checkpoint. Therefore the post-merge active deployment state is **UNVERIFIED**; do not infer either a traffic change or no traffic change from the check status alone.
+- Version 76 exact historical Git source SHA remains **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**. The five-run no-match result does not change that conclusion.
+
+### Next investigation boundary
+
+Do not widen the Wrangler version sweep again without new evidence. The next useful work is to explain the 471-byte / content-hash difference by checking the exact representation returned from `content/v2`, the Wrangler dry-run output file shape, and possible non-committed/generated inputs in the original deployment workspace. Any future comparison must retain the distinction between byte-equivalence and historical source provenance.
+
+**Gate status:** automated dry-run matrix **PASS (5/5 build executions)**; content byte equivalence **NO MATCH (0/5)**; exact historical source SHA **UNRECOVERABLE**; post-merge active Worker deployment state **UNVERIFIED**; no promotion was initiated by this matrix.
