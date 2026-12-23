@@ -236,7 +236,7 @@ Cloudflare currently lists Wrangler support for macOS 13.5+, Windows 11, and Lin
 
 ### v3.0.2 package hashes
 
-- ZIP: `a29f0cd591bca50e818ee449e55ed08a5eccb4533b308cce31c334bf3ea6eed7`
+- ZIP: `0e6c98eead7ef1c98f4ef34688c83b2f9e8800149aa28fda8aa5276d629f1a47`
 - Script: `7fa89ddb7ba8ebe871cf81925f0aa09e6e95891a6b06f2311a7fefde2e623e24`
 - Safety tests: 7/7 pass, including a release-window candidate-list regression test.
 
