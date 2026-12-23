@@ -708,3 +708,16 @@ The verifier creates a detached worktree, checks the pinned compatibility date, 
 - Production deploy, upload, promotion and traffic change: **NOT PERFORMED**.
 
 Do not call v3 mock-test results a historical match. The next acceptance evidence must come from the owner's Termux environment and record the exact Node/npm/Wrangler versions, package-lock SHA, source SHA, compatibility date, output byte count and output SHA-256.
+
+## 18. PR #126 verifier v3 documentation merge evidence — 24 December 2026
+
+- PR #126 [Version 76 verifier v3 preparation](https://github.com/berkah-pos/Berkahtigaputeri/pull/126) merged on 2026-12-23 at 22:40:21 UTC as `ee6dad1b61a6eb15f11f285fe39fb4aa6106ae2a`.
+- PR Website CI #516 ([run 51455356690](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51455356690)) completed **SUCCESS**.
+- PR validation #456 ([run 51455356675](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51455356675)) completed **SUCCESS**.
+- Cloudflare Pages PR check ([159007113317](https://github.com/berkah-pos/Berkahtigaputeri/runs/159007113317)) completed **SUCCESS**.
+- Post-merge Website CI #517 ([run 51455494864](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51455494864)) completed **SUCCESS** on merge commit `ee6dad1b61a6eb15f11f285fe39fb4aa6106ae2a`.
+- Post-merge Cloudflare Pages ([check 159007730835](https://github.com/berkah-pos/Berkahtigaputeri/runs/159007730835)) completed **SUCCESS**.
+- Automatic Workers Builds ([check 159007553818](https://github.com/berkah-pos/Berkahtigaputeri/runs/159007553818)) completed **SUCCESS**. This is the repository's build integration side effect; no Active Deployment / traffic inspection was performed, and it is not the historical Version 76 rebuild-equivalence experiment or a pinned-source candidate release.
+- Current repository `main` at this checkpoint: `ee6dad1b61a6eb15f11f285fe39fb4aa6106ae2a`.
+
+**Gate status unchanged:** v3 helper is prepared and mock-tested; owner-local npm/shell evidence and real Wrangler dry-run remain pending; exact historical Version 76 source SHA remains unrecoverable from retained Cloudflare records; no Worker upload, deployment, promotion, or Production traffic change was performed.
