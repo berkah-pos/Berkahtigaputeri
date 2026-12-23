@@ -41,6 +41,11 @@ export const REQUIRED_MIGRATIONS = Object.freeze([
 const EXPECTED_TABLES = [...APPLICATION_TABLES].sort();
 const EXPECTED_MIGRATIONS = [...REQUIRED_MIGRATIONS];
 
+function sortedEquals(actual, expected) {
+  return Array.isArray(actual) &&
+    JSON.stringify([...actual].sort()) === JSON.stringify([...expected].sort());
+}
+
 export function validateProductionD1Snapshot(snapshot) {
   if (!sortedEquals(snapshot.schema_tables, EXPECTED_TABLES)) {
     throw new Error("Production D1 application schema is not exactly the approved 12-table allowlist.");
