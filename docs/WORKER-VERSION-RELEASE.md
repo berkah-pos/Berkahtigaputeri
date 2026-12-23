@@ -217,3 +217,84 @@ Updated shell helper SHA-256:
 `5ca501e41175116873a0d73ccff290138a2465d15723d883dd610ccd4e9a3fee`.
 
 The six safety tests pass, and local mock fixtures exercised both byte-equivalent and no-match classifications. These are static/mocked checks only; the real Wrangler build still must run from the owner's Termux clone with the historical Wrangler evidence.
+
+## Version 76 verifier v3.0.2 — corrected Wrangler candidates
+
+The v3.0.1 default Wrangler sweep (4.38.0–4.42.0) was incorrect for the December 2026 deployment window. Do not use that default range.
+
+The owner's sanitized Termux npm logs show Wrangler 4.173.1 on 19–20 December and 4.176.2 at 23:46 UTC on 21 December. The active Version 76 deployment update occurred at 13:58:43 UTC on 21 December, so the 4.176.2 log is after the deployment and cannot identify its CLI.
+
+Cloudflare's immutable release page shows Wrangler 4.176.1 was released at 12:00 UTC on 21 December, before the deployment, while 4.176.2 was released at 18:29 UTC, after it. See [Cloudflare Workers SDK releases](https://github.com/cloudflare/workers-sdk/releases). The corrected pre-deployment empirical set is:
+
+`wrangler@4.173.1 wrangler@4.174.0 wrangler@4.175.0 wrangler@4.176.0 wrangler@4.176.1`.
+
+Run 4.173.1 first because it is the only version observed in the owner-local npm logs before the deployment date. This is corroborating evidence, not proof that it was the deployment CLI. If it does not match, use the remaining four versions in a separately named report directory. A match proves only content-byte equivalence under that tested toolchain.
+
+### Termux platform note
+
+Cloudflare currently lists Wrangler support for macOS 13.5+, Windows 11, and Linux distributions that support glibc 2.35. Android Termux is not listed as a supported platform. See [Install/Update Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/). If Wrangler fails on Termux due to native binary, ELF, or glibc incompatibility, stop; do not install unofficial system-library replacements. A supported Linux runner may be used as a separate environment and must be recorded as such.
+
+### v3.0.2 package hashes
+
+- ZIP: `0e6c98eead7ef1c98f4ef34688c83b2f9e8800149aa28fda8aa5276d629f1a47`
+- Script: `7fa89ddb7ba8ebe871cf81925f0aa09e6e95891a6b06f2311a7fefde2e623e24`
+- Safety tests: 7/7 pass, including a release-window candidate-list regression test.
+
+The owner's Termux preflight reports Node.js 24.24.0, npm 12.2.3, Git 2.98.0 and Python 3.14.11; all verifier commands are present, the bounded commit object exists locally, and the Worker compatibility date matches 2026-12-17. No Wrangler build has yet been run.
+
+## Version 76 verifier v3.0.3 — npm 12 isolated-config correction
+
+The owner ran verifier v3.0.2 on Termux. ZIP integrity, Node/npm/Git/Python versions, required commands, local source commit and compatibility date all passed. The script stopped at `npm ci` before Wrangler because npm 12.2.3 rejected the same `/dev/null` path being set as both user and global config:
+
+`double-loading config "/dev/null" as "global", previously loaded as "user"`.
+
+v3.0.3 fixes this by creating two separate empty files in its isolated temporary HOME:
+- `npm-user.npmrc`
+- `npm-global.npmrc`
+
+It unsets inherited uppercase `NPM_CONFIG_USERCONFIG` / `NPM_CONFIG_GLOBALCONFIG` overrides and assigns the lowercase npm config variables to the distinct files.
+
+v3.0.3 validation:
+- Bash syntax: PASS.
+- Python compile: PASS.
+- Node safety tests: 8/8 PASS.
+- npm config smoke test reports separate user/global config file paths: PASS.
+
+Package hashes:
+- ZIP: `dd1fbc05cfb6c815d6314570c219201f9c2be908453eb196655fd92f19bd479c`
+- Script: `334693b5b9d11b37efc3e7044fc5fa83e74d1a8e108ba02a665105db92b3d12f`
+- Tests: `d4cbfb39ac169ac029bc61f88be9077d87c92d3ea4ab8634a9838d201b42804b`
+- README: `5d63cbf7b96ee145c2158f3a091052d619126f0f333de94d8b726afc6326240b`
+
+The failed v3.0.2 attempt did not invoke Wrangler. The corrected 4.173.1 dry-run has not yet been run. The v3.0.3 helper still runs only `wrangler deploy --dry-run --outdir=...`; no upload or promotion operation is present.
+
+## Historical Version 76 build-only matrix workflow
+
+`.github/workflows/worker76-content-byte-rebuild.yml` is separate from the pinned-source **candidate upload** workflow documented earlier.
+
+- Trigger: automatic on `pull_request` `opened` / `reopened` when this workflow/Actions allowlist is part of the PR, plus `workflow_dispatch` for deliberate reruns. The limited PR event types prevent documentation-only syncs from repeating the five-job matrix.
+- Runner: `ubuntu-24.04`.
+- Pinned source: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node.js: `22.23.5` (the historical snapshot's `.nvmrc`).
+- Wrangler matrix: `4.173.1`, `4.174.0`, `4.175.0`, `4.176.0`, `4.176.1`.
+- Build command: `wrangler deploy --dry-run --outdir=...` only.
+- Compare the emitted unique `index.js` size/hash with the owner-supplied active Version 76 content reference: 179,146 bytes and SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Each matrix job reports its Wrangler version, Node/npm versions, package-lock SHA-256, emitted bundle byte count/hash and result in the GitHub Actions Summary.
+
+The workflow has read-only repository permissions and uses only full-SHA-pinned allowlisted Actions. It has no Cloudflare token or Cloudflare secret binding, removes common credential variables for npm/Wrangler, and isolates npm's user/global config. It has no Worker upload, deployment, promotion, D1, route, or traffic-changing command.
+
+A matching result is only **artifact-byte equivalence under the GitHub-hosted Linux runner/toolchain**. It is not evidence that this was the exact historical Wrangler CLI or unique source commit used in the 2026-12-21 deployment. The workflow deliberately does not compare the Cloudflare ETag with a local SHA-256.
+
+
+### First automated matrix result — 23 December 2026
+
+Run [51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554) completed successfully with all five Wrangler jobs successful.
+
+- Source commit: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node/npm: `22.23.5 / 10.9.9`.
+- package-lock SHA-256: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- Expected served `index.js`: 179,146 bytes, SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- All five Wrangler versions (4.173.1–4.176.1) emitted 178,675 bytes with SHA-256 `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+- Every build result is `NO_MATCH_INCONCLUSIVE`; all emitted bundles were identical across the five tested versions, but 471 bytes smaller than the supplied active Version 76 content.
+- This does not prove the candidate source wrong because the historical host/toolchain, npm version, dependency state, dirty working tree and exact served-content canonicalization are not all known.
+- No Cloudflare token, upload, deployment, promotion, D1 operation, route change or Production traffic action occurred.

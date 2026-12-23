@@ -769,3 +769,230 @@ The v3.0.1 archive hash above supersedes the earlier v3 archive hash in this rea
 - Current `main` at this checkpoint: `1fdb85975f0e47b0da230a516fc5be5d54dc77d5`.
 
 **Gate status unchanged:** verifier package is prepared and safety/mock-tested; exact historical source SHA remains unrecoverable from retained Cloudflare audit records; no Worker upload/deployment/promotion or Production traffic change was performed.
+
+## 21. Owner Termux preflight and Wrangler candidate correction — 24 December 2026
+
+### Owner-provided Termux preflight evidence
+
+The owner completed the first local preflight using verifier v3.0.1 and supplied the following output:
+
+| Check | Observed value | Result |
+|---|---|---|
+| Downloaded v3.0.1 ZIP SHA-256 | `bc8b6bfb709f2957dc692ed907e1f4237a682837c9fb23bc95f297166c0f80b8` | **PASS** |
+| Node.js | `v24.24.0` | Meets repository requirement `>=22.23.4` |
+| npm | `12.2.3` | Available |
+| Git | `2.98.0` | Available |
+| Python | `3.14.11` | Available |
+| Verifier required commands | No `MISSING` entries | **PASS** |
+| Local Git repository | `$HOME/Berkahtigaputeri` | Found |
+| Bounded source commit | `ecdc55d3c2518facca717e5d54ebba4df049f277` | Present in local object database |
+| Worker compatibility date | `2026-12-17` | **PASS** |
+
+The storage setup command reported that `~/storage` already existed; the owner confirmed rebuilding its directory links. No evidence of deletion of underlying shared-storage content was reported.
+
+### Owner-local Wrangler evidence
+
+The sanitized discovery helper reported npm-log file modification times in UTC:
+
+- 2026-12-19 11:48 and 11:49 UTC: Wrangler **4.173.1**.
+- 2026-12-20 16:57 UTC: Wrangler **4.173.1**.
+- 2026-12-21 23:46 UTC: Wrangler **4.176.2**.
+- 2026-12-23 10:18 UTC: shell-history record of a Wrangler command without an explicit version.
+
+The first three entries are npm debug-log filesystem modification timestamps, not a direct audit record of the exact CLI process used for the 2026-12-21 13:58:43 UTC deployment. The 4.176.2 entry is later than that deployment; the 2026-12-23 unpinned shell command is also later and does not identify its resolved version. Therefore the exact historical Wrangler version remains **UNKNOWN**.
+
+### Corrected pre-deployment candidate set
+
+The v3.0.1 package incorrectly defaulted to Wrangler 4.38.0–4.42.0. That range is obsolete for the December 2026 deployment window and must not be used.
+
+Cloudflare's immutable release information shows Wrangler 4.176.1 was published on 2026-12-21 at 12:00 UTC, before the Version 76 update at 13:58:43 UTC. Wrangler 4.176.2 was published later at 18:29 UTC and is excluded from the pre-deployment set. See [Cloudflare Workers SDK releases](https://github.com/cloudflare/workers-sdk/releases). The npm version history also lists 4.173.1, 4.174.0, 4.175.0, 4.176.0 and 4.176.1 before that cutoff: [Wrangler npm version history](https://www.npmjs.com/package/wrangler?activeTab=versions).
+
+The corrected empirical set in verifier v3.0.2 is:
+
+`4.173.1, 4.174.0, 4.175.0, 4.176.0, 4.176.1`.
+
+- 4.173.1 is the only version actually found in the owner's local npm logs before the deployment date, but not in the exact deployment window.
+- 4.176.1 was available before the deployment time but no owner-local execution evidence for it was found.
+- 4.176.2 is intentionally excluded because its release was after the deployment.
+
+This is a bounded empirical candidate set, not proof of the historical CLI version.
+
+### Verifier v3.0.2 package
+
+The corrected replacement package is `verify-source-sha-v3-0-2.zip` (version **3.0.2**).
+
+| File | SHA-256 |
+|---|---|
+| `verify-source-sha-v3-0-2.zip` | `0e6c98eead7ef1c98f4ef34688c83b2f9e8800149aa28fda8aa5276d629f1a47` |
+| `verify-source-sha-v3.sh` | `7fa89ddb7ba8ebe871cf81925f0aa09e6e95891a6b06f2311a7fefde2e623e24` |
+| `discover-wrangler-version.py` | `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c` |
+| `README.md` | `6a24216f690eaa95537b53cce1f157a4bd359fe2a9328b9de7444b2a699d6a78` |
+| `verify-source-sha-v3-safety.test.mjs` | `64438ac9f950b25e8ca6d96fdb4eddf9f87a0bdbab43d42714050df4633901d7` |
+
+Validation on the package in this environment:
+- Bash syntax: **PASS**.
+- Python compile: **PASS**.
+- Node safety tests: **7/7 PASS**, including a new test that asserts the default list contains only versions available before the deployment and excludes 4.176.2.
+- ZIP integrity test: **PASS**.
+
+### Platform compatibility caution
+
+Cloudflare's published Wrangler requirements list macOS 13.5+, Windows 11, and Linux distributions supporting glibc 2.35. Android Termux is not listed as a supported platform. See [Install/Update Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/). Node/npm version compliance alone does not establish that Wrangler's native dependencies can execute on Android/Bionic.
+
+A single 4.173.1 dry-run attempt is the next local check. If it fails because of an unsupported OS, native binary, ELF, or glibc dependency, stop there; do not install unofficial system-library replacements. A supported Linux runner is the fallback, but its result must be labelled as a different build environment.
+
+### Next owner action and gate decision
+
+1. Extract v3.0.2, verify its ZIP SHA-256, and run the script first with `WRANGLER_SPEC=wrangler@4.173.1`.
+2. If that works and returns `NO_MATCH_INCONCLUSIVE`, run the remaining pre-deployment candidates using `WRANGLER_SPECS` and a separate `REPORT_DIR`.
+3. Share only the CSV, run metadata and relevant build logs after checking them for sensitive values.
+
+- Termux preflight: **PASS**.
+- Exact historical Wrangler version: **UNKNOWN**.
+- v3.0.1 default candidate range: **SUPERSEDED / DO NOT USE**.
+- v3.0.2 corrected candidate package: **PREPARED / STATIC TESTS PASS**.
+- Actual Wrangler dry-run: **NOT YET RUN**.
+- Exact historical source SHA: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
+- Production upload/deploy/promotion: **NOT PERFORMED**.
+
+## 22. Termux v3.0.2 npm config failure and verifier v3.0.3 fix — 24 December 2026
+
+### Owner-run attempt
+
+The owner downloaded and checksum-verified `verify-source-sha-v3-0-2.zip` successfully. Termux preflight remained valid: Node.js 24.24.0, npm 12.2.3, Git 2.98.0, Python 3.14.11; all required commands were present; the bounded source commit existed locally; and `worker/wrangler.toml` declared compatibility date `2026-12-17`.
+
+The first v3.0.2 run stopped during `npm ci` before Wrangler was invoked. The owner-provided error was:
+
+```text
+double-loading config "/dev/null" as "global", previously loaded as "user"
+```
+
+### Root cause and correction
+
+v3.0.2 configured both `npm_config_userconfig` and `npm_config_globalconfig` to the same path, `/dev/null`. npm 12.2.3 rejected loading one file as both user and global configuration.
+
+Verifier v3.0.3 fixes this by creating two separate empty files inside the isolated temporary HOME:
+- `npm-user.npmrc`
+- `npm-global.npmrc`
+
+It removes inherited uppercase `NPM_CONFIG_USERCONFIG` and `NPM_CONFIG_GLOBALCONFIG` values, then points npm's lowercase user/global settings to those distinct files.
+
+### v3.0.3 package and validation
+
+- ZIP SHA-256: `dd1fbc05cfb6c815d6314570c219201f9c2be908453eb196655fd92f19bd479c`
+- Shell script SHA-256: `334693b5b9d11b37efc3e7044fc5fa83e74d1a8e108ba02a665105db92b3d12f`
+- Safety test SHA-256: `d4cbfb39ac169ac029bc61f88be9077d87c92d3ea4ab8634a9838d201b42804b`
+- README SHA-256: `5d63cbf7b96ee145c2158f3a091052d619126f0f333de94d8b726afc6326240b`
+- Wrangler discovery helper SHA-256 unchanged: `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c`
+- Bash syntax: **PASS**.
+- Python compile: **PASS**.
+- Node safety tests: **8/8 PASS**.
+- npm config smoke test with separate empty files: **PASS**; npm reported distinct user/global config paths without the double-loading error.
+
+### Gate status
+
+- v3.0.2 attempt: **STOPPED AT NPM CI; NO WRANGLER BUILD OCCURRED**.
+- Root cause: **IDENTIFIED**.
+- v3.0.3 fix: **PREPARED / STATIC AND CONFIG SMOKE TESTS PASS**.
+- Actual Wrangler 4.173.1 dry-run on Termux: **NOT YET RUN**.
+- Any output SHA / byte comparison: **NOT AVAILABLE**.
+- No Cloudflare API token was used; no Worker upload, deployment, promotion, D1 operation or Production traffic change occurred.
+
+The owner should replace the extracted v3.0.2 helper with v3.0.3 and use a fresh report directory before retrying.
+
+## 23. Automated Wrangler content-byte build matrix — 24 December 2026
+
+To execute the remaining content-byte experiment without depending on Termux's unsupported native Wrangler runtime, PR #130 adds a dedicated **build-only GitHub Actions workflow**:
+
+`.github/workflows/worker76-content-byte-rebuild.yml`
+
+### Execution contract
+
+- Triggers automatically when a PR containing this workflow/allowlist is opened or reopened; `workflow_dispatch` remains available for deliberate reruns after merge. The PR event types are limited to avoid repeating the matrix for later documentation-only syncs.
+- Uses GitHub-hosted `ubuntu-24.04`.
+- Checks out the exact bounded historical source commit `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Pins Node.js to the historical snapshot's `.nvmrc` value `22.23.5`.
+- Runs a matrix over Wrangler `4.173.1`, `4.174.0`, `4.175.0`, `4.176.0`, and `4.176.1`.
+- Installs the source snapshot's root lockfile dependencies, then invokes only `wrangler deploy --dry-run --outdir=...`.
+- Compares the uniquely emitted `index.js` byte count and SHA-256 with the owner-supplied served Version 76 content reference: 179,146 bytes and `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Reports `ARTIFACT_BYTE_EQUIVALENT`, `NO_MATCH_INCONCLUSIVE`, `INDEX_JS_NOT_UNIQUE`, or build failure separately for each Wrangler version.
+
+### Safety boundary
+
+- Workflow permissions are read-only (`contents: read`); only full-SHA-pinned, allowlisted checkout and setup-node Actions are used.
+- It creates no Cloudflare API token and has no Cloudflare secret/environment binding.
+- Common Cloudflare, GitHub and npm credential variables are removed from npm/Wrangler commands; npm uses separate empty user/global config files in an isolated HOME.
+- No `wrangler versions upload`, non-dry-run deploy, D1 operation, route change, promotion, or Production traffic action is present.
+- A successful match proves only **artifact-byte equivalence under this Linux runner/toolchain**, not that this exact Wrangler version ran during the historical deployment and not a unique recovered Git source SHA.
+
+### Current execution state
+
+- Workflow added to PR #130 and configured to run automatically on the PR path update.
+- The first matrix run [51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554) completed with all five dry-run jobs successful; byte-comparison results are recorded in Section 24.
+- The failed Termux v3.0.2 run stopped at npm config initialization; it did not invoke Wrangler.
+- The corrected v3.0.3 local helper remains available, but the GitHub-hosted matrix is the selected route for an automated native-supported Linux build.
+
+Do not report any source SHA as historically recovered based solely on the matrix. Preserve the exact runner Node/npm, package-lock SHA, Wrangler version, emitted file path, byte count and output SHA-256 from each job.
+
+## 24. Automated Version 76 Wrangler matrix results — 24 December 2026
+
+### Run evidence
+
+- GitHub Actions workflow: [Worker 76 content-byte rebuild (dry-run only)](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554).
+- Run ID: `51462707554`; event: `pull_request`; source/workflow PR head at execution: `736735c1aea6c967673edbea473fbf5b8d9aadbf`.
+- All five matrix jobs completed **SUCCESS**; this means each Wrangler dry-run compiled successfully, not that its output matched the active Version 76 bytes.
+- Source commit built: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node.js: `v22.23.5`; npm: `10.9.9`.
+- Root `package-lock.json` SHA-256: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- Expected active Version 76 content: 179,146 bytes, SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+### Per-version results
+
+| Wrangler | GitHub job | Build result | Emitted `index.js` bytes | Emitted SHA-256 | Comparison |
+|---|---|---|---:|---|---|
+| 4.173.1 | [Job 159031957511](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957511) | SUCCESS | 178,675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | NO MATCH |
+| 4.174.0 | [Job 159031957357](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957357) | SUCCESS | 178,675 | Same | NO MATCH |
+| 4.175.0 | [Job 159031957410](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957410) | SUCCESS | 178,675 | Same | NO MATCH |
+| 4.176.0 | [Job 159031957580](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957580) | SUCCESS | 178,675 | Same | NO MATCH |
+| 4.176.1 | [Job 159031956871](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031956871) | SUCCESS | 178,675 | Same | NO MATCH |
+
+All five candidate Wrangler versions emitted the same `index.js` fingerprint under this GitHub-hosted Linux environment. The emitted bundle was **471 bytes smaller** than the owner-supplied active Version 76 `content/v2` extraction, and its SHA-256 differed.
+
+### Interpretation
+
+- Matrix build execution: **PASS (5/5)**.
+- Byte-equivalence with the owner-supplied Version 76 content: **NO MATCH (0/5)**.
+- Correct classification: **`NO_MATCH_INCONCLUSIVE`**. This is not proof that the bounded source commit is wrong because the historical deploy Node/npm/Wrangler environment, exact original build invocation, dependency state, and canonical content representation are not fully established.
+- The fact that all five Wrangler versions emit identical bytes means changing only Wrangler within this tested range does not close the 471-byte / hash difference.
+- The run uses a GitHub-hosted Ubuntu 24.04 runner, Node 22.23.5 and npm 10.9.9. It is not a reproduction of Android Termux/Bionic or proof of the original deployment host environment.
+- Cloudflare ETag `18570de…` was not used as a comparison target.
+- No historical source SHA is recovered. The source commit remains a bounded candidate only.
+
+### Safety and workflow refinement
+
+- All five jobs used `wrangler deploy --dry-run`; no Wrangler upload/deploy/promotion command or Cloudflare API token was used.
+- No D1 action, route edit, secret update, or Production traffic change occurred.
+- The workflow's automatic PR trigger is now limited to `opened`/`reopened` events so later documentation-only pushes do not re-run the five-job matrix. `workflow_dispatch` remains available for a deliberate later rerun after review.
+
+### Gate decision
+
+- Automated dry-run matrix: **PASS**.
+- Candidate output byte match to active Version 76: **NOT MATCHED**.
+- Historical Wrangler range tested: **EXHAUSTED FOR THIS SOURCE/TOOLCHAIN**.
+- Alternative source tree / dirty working tree / different historical package manager or bundling inputs: **NOT YET TESTED**.
+- Exact historical source SHA: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
+- Production upload/deploy/promotion: **NOT PERFORMED**.
+
+The next investigation must focus on build inputs beyond the Wrangler minor version: whether the active deployment came from a dirty working tree or uncommitted/generated files, and whether the served `content/v2` representation is byte-for-byte the same output file emitted by Wrangler's `--outdir`. Do not widen the Wrangler version sweep again without new evidence.
+
+## 25. PR #130 validation evidence — 24 December 2026
+
+The latest PR #130 head at this checkpoint is `4eb143290108cf5377f2fc3334373194a1ba4413`.
+
+- Website CI [run 51463658889](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51463658889) — **SUCCESS**.
+- Astro / pull request validation [run 51463658707](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51463658707) — **SUCCESS**.
+- Cloudflare Pages [check 159035391645](https://github.com/berkah-pos/Berkahtigaputeri/runs/159035391645) — **SUCCESS**.
+- The earlier automated content-byte matrix [run 51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554) remains the build evidence for the unchanged dry-run matrix logic; its five Wrangler jobs all completed successfully at the build step and all reported `NO_MATCH_INCONCLUSIVE`.
+- The workflow trigger is limited to PR `opened` / `reopened` events plus manual `workflow_dispatch`, preventing subsequent documentation-only branch syncs from repeating the matrix.
+
+PR #130 remains open pending merge. Its changes are read-only CI/workflow/documentation only. No Cloudflare token, upload, deployment, promotion, D1 operation, route change, secret mutation or Production traffic modification was performed.
