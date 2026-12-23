@@ -135,7 +135,7 @@ The implementation verifies the notification signature with the separate Signatu
 
 ## TEST backup and restore checkpoint
 
-The TEST database is backed up separately from the Production daily backup:
+The TEST database uses a separate short-lived encrypted checkpoint; it is not the Production Time Travel check or the owner's local Production archive:
 
 - `.github/workflows/licensing-d1-test-backup.yml` is manually dispatched with `EXPORT_TEST_BACKUP` and pins `berkah-pos-licensing-test` / `c482177c-fcbf-4082-abcc-f8e868a4347b`.
 - It uses the existing `licensing-d1-test-migration` GitHub environment and requires the owner-provided public `AGE_BACKUP_RECIPIENT` environment variable.
@@ -164,7 +164,7 @@ The existing `.github/workflows/licensing-d1-backup.yml` is a separate Productio
 
 ## Environment bindings (names only; never commit values)
 
-Backup-only settings belong to the GitHub Environment licensing-d1-backup, not the Cloudflare Worker Environment. See docs/licensing-d1-backup-restore.md for the exact Secret/Variable split.
+The Production Time Travel check uses only the GitHub Environment secret CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN. The separate D1 Edit token for a manually requested local archive stays on the owner's device and is not stored in GitHub. No R2 or Worker deployment settings are required. See docs/licensing-d1-backup-restore.md.
 
 ### Worker secrets
 - `EMAIL_VERIFICATION_PEPPER`
@@ -226,7 +226,7 @@ See [docs/PRODUCTION_READINESS.md](../docs/PRODUCTION_READINESS.md) for the sour
 ## Production NO-GO conditions
 
 - Child 04's complete Midtrans status/refund/retry suite has not passed.
-- Production config row, admin TOTP enrollment, alert delivery, R2 lock and daily backup have not been staged and verified.
+- Production config row, admin TOTP enrollment, alert delivery, Time Travel backend/bookmark, local encrypted archive and TEST-only restore have not been verified.
 - Owner-managed Production signing-key v2 has not been supplied, verified against Android's matching public key and staged.
 - D1 migration, encrypted backup/restore and Worker routes have not been accepted in isolated TEST/staging.
 - Any secret is missing, any D1 schema differs from exactly 12 tables, any shared vector fails, or an admin security/alert/backup check fails.
