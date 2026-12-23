@@ -769,3 +769,88 @@ The v3.0.1 archive hash above supersedes the earlier v3 archive hash in this rea
 - Current `main` at this checkpoint: `1fdb85975f0e47b0da230a516fc5be5d54dc77d5`.
 
 **Gate status unchanged:** verifier package is prepared and safety/mock-tested; exact historical source SHA remains unrecoverable from retained Cloudflare audit records; no Worker upload/deployment/promotion or Production traffic change was performed.
+
+## 21. Owner Termux preflight and Wrangler candidate correction — 24 December 2026
+
+### Owner-provided Termux preflight evidence
+
+The owner completed the first local preflight using verifier v3.0.1 and supplied the following output:
+
+| Check | Observed value | Result |
+|---|---|---|
+| Downloaded v3.0.1 ZIP SHA-256 | `bc8b6bfb709f2957dc692ed907e1f4237a682837c9fb23bc95f297166c0f80b8` | **PASS** |
+| Node.js | `v24.24.0` | Meets repository requirement `>=22.23.4` |
+| npm | `12.2.3` | Available |
+| Git | `2.98.0` | Available |
+| Python | `3.14.11` | Available |
+| Verifier required commands | No `MISSING` entries | **PASS** |
+| Local Git repository | `$HOME/Berkahtigaputeri` | Found |
+| Bounded source commit | `ecdc55d3c2518facca717e5d54ebba4df049f277` | Present in local object database |
+| Worker compatibility date | `2026-12-17` | **PASS** |
+
+The storage setup command reported that `~/storage` already existed; the owner confirmed rebuilding its directory links. No evidence of deletion of underlying shared-storage content was reported.
+
+### Owner-local Wrangler evidence
+
+The sanitized discovery helper reported npm-log file modification times in UTC:
+
+- 2026-12-19 11:48 and 11:49 UTC: Wrangler **4.173.1**.
+- 2026-12-20 16:57 UTC: Wrangler **4.173.1**.
+- 2026-12-21 23:46 UTC: Wrangler **4.176.2**.
+- 2026-12-23 10:18 UTC: shell-history record of a Wrangler command without an explicit version.
+
+The first three entries are npm debug-log filesystem modification timestamps, not a direct audit record of the exact CLI process used for the 2026-12-21 13:58:43 UTC deployment. The 4.176.2 entry is later than that deployment; the 2026-12-23 unpinned shell command is also later and does not identify its resolved version. Therefore the exact historical Wrangler version remains **UNKNOWN**.
+
+### Corrected pre-deployment candidate set
+
+The v3.0.1 package incorrectly defaulted to Wrangler 4.38.0–4.42.0. That range is obsolete for the December 2026 deployment window and must not be used.
+
+Cloudflare's immutable release information shows Wrangler 4.176.1 was published on 2026-12-21 at 12:00 UTC, before the Version 76 update at 13:58:43 UTC. Wrangler 4.176.2 was published later at 18:29 UTC and is excluded from the pre-deployment set. See [Cloudflare Workers SDK releases](https://github.com/cloudflare/workers-sdk/releases). The npm version history also lists 4.173.1, 4.174.0, 4.175.0, 4.176.0 and 4.176.1 before that cutoff: [Wrangler npm version history](https://www.npmjs.com/package/wrangler?activeTab=versions).
+
+The corrected empirical set in verifier v3.0.2 is:
+
+`4.173.1, 4.174.0, 4.175.0, 4.176.0, 4.176.1`.
+
+- 4.173.1 is the only version actually found in the owner's local npm logs before the deployment date, but not in the exact deployment window.
+- 4.176.1 was available before the deployment time but no owner-local execution evidence for it was found.
+- 4.176.2 is intentionally excluded because its release was after the deployment.
+
+This is a bounded empirical candidate set, not proof of the historical CLI version.
+
+### Verifier v3.0.2 package
+
+The corrected replacement package is `verify-source-sha-v3-0-2.zip` (version **3.0.2**).
+
+| File | SHA-256 |
+|---|---|
+| `verify-source-sha-v3-0-2.zip` | `a29f0cd591bca50e818ee449e55ed08a5eccb4533b308cce31c334bf3ea6eed7` |
+| `verify-source-sha-v3.sh` | `7fa89ddb7ba8ebe871cf81925f0aa09e6e95891a6b06f2311a7fefde2e623e24` |
+| `discover-wrangler-version.py` | `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c` |
+| `README.md` | `c1514fc836bd5526eee248e28f1c411735dd72617083fd7e920d279aeba9225c` |
+| `verify-source-sha-v3-safety.test.mjs` | `64438ac9f950b25e8ca6d96fdb4eddf9f87a0bdbab43d42714050df4633901d7` |
+
+Validation on the package in this environment:
+- Bash syntax: **PASS**.
+- Python compile: **PASS**.
+- Node safety tests: **7/7 PASS**, including a new test that asserts the default list contains only versions available before the deployment and excludes 4.176.2.
+- ZIP integrity test: **PASS**.
+
+### Platform compatibility caution
+
+Cloudflare's published Wrangler requirements list macOS 13.5+, Windows 11, and Linux distributions supporting glibc 2.35. Android Termux is not listed as a supported platform. See [Install/Update Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/). Node/npm version compliance alone does not establish that Wrangler's native dependencies can execute on Android/Bionic.
+
+A single 4.173.1 dry-run attempt is the next local check. If it fails because of an unsupported OS, native binary, ELF, or glibc dependency, stop there; do not install unofficial system-library replacements. A supported Linux runner is the fallback, but its result must be labelled as a different build environment.
+
+### Next owner action and gate decision
+
+1. Extract v3.0.2, verify its ZIP SHA-256, and run the script first with `WRANGLER_SPEC=wrangler@4.173.1`.
+2. If that works and returns `NO_MATCH_INCONCLUSIVE`, run the remaining pre-deployment candidates using `WRANGLER_SPECS` and a separate `REPORT_DIR`.
+3. Share only the CSV, run metadata and relevant build logs after checking them for sensitive values.
+
+- Termux preflight: **PASS**.
+- Exact historical Wrangler version: **UNKNOWN**.
+- v3.0.1 default candidate range: **SUPERSEDED / DO NOT USE**.
+- v3.0.2 corrected candidate package: **PREPARED / STATIC TESTS PASS**.
+- Actual Wrangler dry-run: **NOT YET RUN**.
+- Exact historical source SHA: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
+- Production upload/deploy/promotion: **NOT PERFORMED**.
