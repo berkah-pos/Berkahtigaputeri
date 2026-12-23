@@ -908,7 +908,7 @@ To execute the remaining content-byte experiment without depending on Termux's u
 
 ### Execution contract
 
-- Triggers automatically on PR updates that add/change this workflow or the Actions allowlist; it also supports `workflow_dispatch` after merge.
+- Triggers automatically when a PR containing this workflow/allowlist is opened or reopened; `workflow_dispatch` remains available for deliberate reruns after merge. The PR event types are limited to avoid repeating the matrix for later documentation-only syncs.
 - Uses GitHub-hosted `ubuntu-24.04`.
 - Checks out the exact bounded historical source commit `ecdc55d3c2518facca717e5d54ebba4df049f277`.
 - Pins Node.js to the historical snapshot's `.nvmrc` value `22.23.5`.
@@ -928,7 +928,7 @@ To execute the remaining content-byte experiment without depending on Termux's u
 ### Current execution state
 
 - Workflow added to PR #130 and configured to run automatically on the PR path update.
-- Actual matrix results are **PENDING** until the GitHub Actions run completes.
+- The first matrix run [51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554) completed with all five dry-run jobs successful; byte-comparison results are recorded in Section 24.
 - The failed Termux v3.0.2 run stopped at npm config initialization; it did not invoke Wrangler.
 - The corrected v3.0.3 local helper remains available, but the GitHub-hosted matrix is the selected route for an automated native-supported Linux build.
 
