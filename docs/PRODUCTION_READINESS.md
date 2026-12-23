@@ -417,15 +417,46 @@ The Production gate remains **BLOCKED / NO-GO**. Do not promote versions 96 or 1
 - The currently documented GA metadata endpoint is `GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}`; it returns a Worker version's immutable ID, number, creation metadata, configuration and optional modules. Cloudflare documents the endpoint as Generally Available. See [GA Get Worker Version API](https://developers.cloudflare.com/api/workers/versions/methods/get/).
 - The formerly used `/workers/scripts/{script_name}/versions/{version_id}` route is in Cloudflare's **Legacy** API group and marked **Deprecated**. Its response schema exposes `resources.script.etag`, described as hashed script content. See [Legacy Get Worker Script Version API](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/get/).
 - The GA Version API schema currently does not include the ETag field. A local hash of returned modules must not be substituted for Cloudflare's ETag unless the exact canonicalization/hash algorithm is documented and equivalence is proven.
-- The release helper is being changed to dual-read: obtain Version ID/number/creation time from the GA endpoint; obtain only `resources.script.etag` from the deprecated endpoint; require both responses to match the exact Version ID and number. Any HTTP failure, identity mismatch, or missing/invalid ETag fails closed.
+- PR #119 merged the dual-read correction: obtain Version ID/number/creation time from the GA endpoint; obtain only `resources.script.etag` from the deprecated endpoint; require both responses to match the exact Version ID and number. Any HTTP failure, identity mismatch, or missing/invalid ETag fails closed.
 - This is a temporary compatibility dependency on a deprecated endpoint. It must be revisited if Cloudflare adds ETag to the GA schema or removes the legacy route.
 
 ### Gate decision
 
 - PR #118 inventory and historical Worker source-candidate analysis: **MERGED / CI PASS**.
 - Post-merge automatic Workers Builds check: **SUCCESS, NOT A CANDIDATE RELEASE RECORD**.
-- Pinned-source release workflow: implementation exists; API metadata-readback correction is in progress under [PR #120](https://github.com/berkah-pos/Berkahtigaputeri/pull/120).
+- Pinned-source release workflow: implementation and API metadata-readback correction are **MERGED** under [PR #119](https://github.com/berkah-pos/Berkahtigaputeri/pull/119); first manual candidate upload remains pending.
 - First manual candidate upload and actual immutable release JSON/Markdown record: **PENDING**.
 - Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
 
 Production remains **BLOCKED / NO-GO**. The manual candidate workflow must not be run until the API correction and its tests have merged and passed.
+
+
+## 11. PR #119 GA metadata / legacy ETag dual-read correction — 24 December 2026
+
+### Merged implementation
+
+- PR #119 [fix(worker): use GA version metadata API with legacy ETag readback](https://github.com/berkah-pos/Berkahtigaputeri/pull/119) merged on 2026-12-23 at 21:48:37 UTC as `aec6ae5e86c1b27e643ac3e51d052b7cb5ef1b25`.
+- The release-record helper now uses the Generally Available Worker Version API as the primary source for the immutable Version ID, version number, and creation timestamp:
+  `GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}`.
+- The GA response schema does not currently expose `resources.script.etag`. The helper therefore performs a second, read-only compatibility GET against the deprecated legacy Script Version API solely for that ETag field.
+- The helper requires both responses to agree on the exact Wrangler-uploaded Version ID and version number. A failed HTTP response, missing/invalid ETag, or identity/number mismatch stops record creation. The release record retains the API source for each field and does not claim an undocumented hash algorithm.
+- `docs/WORKER-VERSION-RELEASE.md` now documents both API paths, the deprecated compatibility dependency, the fail-closed behavior and the requirement to revisit the legacy read when Cloudflare adds ETag to the GA schema or removes the deprecated endpoint.
+
+### CI and test evidence
+
+- PR Website CI #498 ([run 51445743422](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51445743422)) completed **SUCCESS**.
+- PR validation #445 ([run 51445743241](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51445743241)) completed **SUCCESS**.
+- The PR validation's `npm run check:site` included Worker and acceptance tests: **137 tests passed, 0 failed**. The five release-record-specific tests were test numbers 133–137 and cover parsing Wrangler output, GA/legacy dual-read, GA metadata failures, mismatched legacy identity, and ETag/number failures. See the [PR validation run #445](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51445743241).
+- Cloudflare Pages PR check ([158974290795](https://github.com/berkah-pos/Berkahtigaputeri/runs/158974290795)) completed **SUCCESS**.
+- Post-merge Website CI #499 ([run 51446062590](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51446062590)) completed **SUCCESS** on merge commit `aec6ae5e86c1b27e643ac3e51d052b7cb5ef1b25`.
+- Post-merge Cloudflare Pages ([check 158975648409](https://github.com/berkah-pos/Berkahtigaputeri/runs/158975648409)) completed **SUCCESS**.
+- The same push triggered automatic Workers Builds ([check 158975549805](https://github.com/berkah-pos/Berkahtigaputeri/runs/158975549805)), which completed **SUCCESS**. This automatic integration check is distinct from the manual pinned-source candidate workflow and is not evidence of a release record or Production promotion.
+
+### Remaining limits and gate decision
+
+- The current source now has a tested dual-read path for GA Version metadata and the deprecated ETag response. The legacy endpoint remains a temporary compatibility dependency solely because the published GA response schema does not expose the ETag field.
+- The first manual candidate upload has **not** been run. No new Worker Version ID / ETag release record or GitHub candidate Release exists from the pinned-source workflow.
+- GitHub Environment `worker-version-release` and owner-controlled Cloudflare API token setup remain owner actions and are not verified by repository CI.
+- No Worker version was promoted, no Production traffic changed, and no D1 migration/backup/restore or runtime secret mutation was executed.
+
+**Gate status:** API read-back implementation and repository tests **PASS**; owner Environment setup and first candidate upload **PENDING**; Production promotion **NOT AUTHORIZED / NOT PERFORMED**. Production remains **BLOCKED / NO-GO**.
