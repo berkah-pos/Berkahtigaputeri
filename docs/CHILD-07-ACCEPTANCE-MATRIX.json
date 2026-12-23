@@ -12,39 +12,45 @@
     "scenario_count": 34,
     "code_status_counts": {
       "PASS": 24,
-      "NOT_RUN": 1,
-      "PARTIAL": 9
+      "PARTIAL": 9,
+      "FAIL": 0,
+      "NOT_RUN": 1
     },
     "acceptance_status_counts": {
       "PASS": 0,
       "FAIL": 0,
       "BLOCKED": 34
     },
-    "note": "Code status describes source/automated-test coverage only; all acceptance outcomes remain BLOCKED."
+    "note": "Code status is a source/automated-test assessment, not a coverage percentage. All 34 acceptance outcomes remain BLOCKED."
   },
   "evidence_snapshot": {
     "android": {
       "repository": "berkah-pos/btp",
-      "main_sha": "490e017b91de4236fe3ea8466a1f60a98e8b8b56",
+      "main_sha": "43c5abea5070e21ffeaed8cf79a75490d08ff0da",
       "workflow_run": 51191293419,
       "result": "SUCCESS",
       "url": "https://github.com/berkah-pos/btp/actions/runs/51191293419",
-      "scope": "Current Android main CI #1177 passed unit tests, lint, release-bundle checks, strict dependency verification and unsigned AAB validation. Signed release AAB was skipped on push and is not signature evidence; private signing key is excluded."
+      "scope": "Current main HEAD 43c5abe (PR #160 docs-only); CI #1177 succeeded on source SHA 490e017. Quality, release bundle and strict dependency jobs passed; signed AAB job SKIPPED on push.",
+      "ci_source_sha": "490e017b91de4236fe3ea8466a1f60a98e8b8b56"
     },
     "worker": {
       "repository": "berkah-pos/Berkahtigaputeri",
-      "main_sha": "e106e199f840dd41ed998d86559c125640f183ea",
-      "tree": "a4b62a8e0e5a1b3ead6163aa97eb6b8dac668817",
+      "main_sha": "eb31866ca19d39f037470012dec2f002d00eb4d7",
+      "tree": "e54ead1f2dc7c166c9870805db00b3a726c64344",
       "merged_pr": 93,
-      "latest_main_ci": 51202798297,
+      "latest_main_ci": 51350471344,
       "latest_main_ci_result": "SUCCESS",
-      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297",
+      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344",
       "last_green_pr_run": 51120395745,
       "last_green_pr_run_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51120395745",
       "last_green_run_scope": "Same merged source SHA fced5e34e76bfe8f8cb37634a430514861b11917; Worker 124/124 and updated endpoint bytes/SHA/headers test passed before merge.",
-      "code_snapshot_sha": "0138d50f21a379738efbb9de2ca7c2223f56cd35",
-      "code_snapshot_note": "The current main HEAD adds documentation only after this implementation snapshot; no Worker/website source files changed in those documentation commits.",
-      "latest_main_ci_scope": "Website CI #439 passed locked dependency installation, npm audit, Astro build, and production site validation including website acceptance and Worker test suites."
+      "code_snapshot_sha": "eb31866ca19d39f037470012dec2f002d00eb4d7",
+      "code_snapshot_note": "Current main includes no-R2 implementation PR #104, migration path guards PR #105, and readiness evidence PR #106. Implementation source 0d72b9a is parent of docs-only PR #106; current main HEAD is eb31866.",
+      "latest_main_ci_scope": "Website CI #471 succeeded on current main. Website CI #439 also succeeded. CI is not active Worker promotion or runtime acceptance.",
+      "prior_main_ci_439": 51202798297,
+      "prior_main_ci_439_result": "SUCCESS",
+      "prior_main_ci_439_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297",
+      "implementation_source_sha": "0d72b9aa6c32113b50b804acb429085ab22d8ae0"
     },
     "child04_test": {
       "run": 50815933678,
@@ -61,34 +67,94 @@
     "production_backup": {
       "run": 51199610950,
       "url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950",
-      "result": "FAIL",
-      "scope": "Latest Production backup run #4 failed at Validate owner-provisioned configuration with eight missing Environment names: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, D1_DATABASE_NAME, D1_DATABASE_ID, R2_BACKUP_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, AGE_BACKUP_RECIPIENT. All later backup steps were skipped; no Production export/encryption/R2 upload/read-back occurred."
+      "result": "RETIRED_HISTORICAL",
+      "scope": "Run #4 is the superseded R2-era workflow; it is not the current no-R2 design's backup status. No current-schema Production local archive or approved TEST restore is evidenced."
     },
     "historical_child07": {
       "run": 50725129273,
       "url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50725129273",
       "result": "SUCCESS_HISTORICAL",
       "scope": "Old branch validator only; 34 matrix records/five device slots/fail-closed schema checked, 109 tests then; not current main or real acceptance."
+    },
+    "production_time_travel": {
+      "run": 51295413670,
+      "url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670",
+      "result": "SUCCESS",
+      "scope": "Read-only pinned Production D1 identity/backend=production/current bookmark check; no export, restore or retention proof."
+    },
+    "production_migration": {
+      "run": 51346723470,
+      "url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470",
+      "result": "SUCCESS",
+      "source_sha": "0d72b9aa6c32113b50b804acb429085ab22d8ae0",
+      "scope": "Owner-verified migrations 0001–0005, guarded legacy-HWID finalizer, exactly 12 application tables, valid singleton licence_config, zero FK violations. Not backup/restore or release evidence."
+    },
+    "cloudflare_build": {
+      "website_commit": "eb31866ca19d39f037470012dec2f002d00eb4d7",
+      "pages_check": "SUCCESS",
+      "pages_external_id": "8a47d099-dda1-4ce2-9512-a83d00e5b67b",
+      "workers_build": "SUCCESS",
+      "worker_name": "berkah-pos-licensing",
+      "build_id": "b892367b-a42f-46ae-9cca-369755ee7cb2",
+      "version_id": "b984c9e4-d88b-4938-b981-bbf061b885b3",
+      "active_promotion": "UNVERIFIED",
+      "active_traffic": "UNVERIFIED",
+      "active_revision_source_sha": "UNVERIFIED"
     }
   },
   "quality_gates": [
     {
       "id": "worker-main-ci",
       "status": "PASS",
-      "evidence": "Latest current-main Website CI #439 (run 51202798297) passed locked dependency installation, npm audit, Astro build and production site validation, including website acceptance and Worker tests."
+      "evidence": "Website CI #471 run 51350471344 SUCCESS on current main eb31866; Website CI #439 run 51202798297 also SUCCESS. CI is source/build evidence only."
+    },
+    {
+      "id": "website-ci-439",
+      "status": "PASS",
+      "evidence": "Run 51202798297 has conclusion=success on e106e199."
+    },
+    {
+      "id": "cloudflare-pages-build",
+      "status": "PASS",
+      "evidence": "PR #106 Pages check reported Deployed successfully; this does not prove Worker promotion."
+    },
+    {
+      "id": "cloudflare-workers-build",
+      "status": "PASS",
+      "evidence": "Worker Build SUCCESS; Build ID b892367b-a42f-46ae-9cca-369755ee7cb2, Version ID b984c9e4-d88b-4938-b981-bbf061b885b3. Active promotion/source mapping UNVERIFIED."
+    },
+    {
+      "id": "worker-active-promotion",
+      "status": "UNVERIFIED",
+      "evidence": "No evidence maps latest successful build to active Production Worker revision, traffic and source SHA."
+    },
+    {
+      "id": "production-d1-migration-12",
+      "status": "PASS",
+      "evidence": "Run 51346723470 verifies migrations 0001–0005, 12 tables, finalizer, singleton config and zero FK violations."
+    },
+    {
+      "id": "production-d1-time-travel-5",
+      "status": "PASS",
+      "evidence": "Run 51295413670 verifies pinned Production identity, backend production and current bookmark only."
+    },
+    {
+      "id": "android-ci-1177",
+      "status": "PASS",
+      "evidence": "Run 51191293419 passed quality/dependency jobs on source SHA 490e017; Signed release AAB skipped on push."
     }
   ],
   "environments": [
     {
       "name": "Android main",
       "purpose": "Current Android source",
-      "status": "Current main CI #1177 passed unit/lint/release-bundle/strict dependency and unsigned AAB checks; signed release remains unrun because the owner private signing key is excluded; physical-device acceptance remains unverified.",
+      "status": "Current Android main HEAD 43c5abe; CI #1177 SUCCESS on source SHA 490e017; signed AAB SKIPPED; physical device/signing acceptance unverified.",
       "identifier": "490e017b / CI #1177"
     },
     {
       "name": "Worker/website main",
       "purpose": "Current Worker and website source",
-      "status": "Current main CI #439 passed dependency audit, website build/site validation and Worker/site tests. This does not prove deployed staging or Production acceptance.",
+      "status": "Current Website main HEAD eb31866; CI #439 and #471 SUCCESS; Pages and Workers Build checks on PR #106 succeeded; Worker active promotion/source mapping unverified.",
       "identifier": "e106e199 / CI #439"
     },
     {
@@ -106,7 +172,7 @@
     {
       "name": "Worker Production D1",
       "purpose": "Live licensing data",
-      "status": "Not accessed or modified; latest Production backup run #4 failed before D1 export.",
+      "status": "Migration #12 verified schema/migration/finalizer/config/FK; Time Travel #5 verified identity/backend/bookmark; current local archive and TEST restore absent.",
       "identifier": "Not accessed"
     },
     {
@@ -240,8 +306,22 @@
       "id": "daily-backup",
       "name": "Daily encrypted Production D1 backup and staging restore drill",
       "status": "BLOCKED",
-      "evidence": "TEST backup #6 completed export/encryption validation but no restore was demonstrated. Latest Production backup #4 failed configuration preflight with eight missing Environment values before export/encryption/R2.",
-      "required": "Owner provisions protected Environment, completes approved Production backup/read-back and separately approved TEST-only restore with 12 table counts/FK checks."
+      "evidence": "Time Travel run #5 (51295413670) verifies Production identity/backend/bookmark only; migration #12 is separate schema evidence. No current-schema local 12-table age archive or approved TEST restore is evidenced. Run #4 is retired R2-era workflow, not current no-R2 status. Retention and measured RPO/RTO unknown.",
+      "required": "Owner confirms effective Time Travel retention, performs current-schema 12-table local age archive, then separately approves TEST-only restore and retains manifest/checksum, migrations, all 12 counts, FK and measured RPO/RTO."
+    },
+    {
+      "id": "worker-active-promotion",
+      "name": "Production Worker active promotion and source identity",
+      "status": "BLOCKED",
+      "evidence": "Workers Build SUCCESS but active deployment, traffic and source SHA mapping are unverified.",
+      "required": "Owner verifies active Worker revision, active traffic and deployed source commit."
+    },
+    {
+      "id": "version-endpoint-parity",
+      "name": "Fresh Production version endpoint GET and parity",
+      "status": "BLOCKED",
+      "evidence": "HTTP 503 is historical; no fresh current status/body/header parity evidence.",
+      "required": "Fresh read-only GET for both endpoints; HTTP 200 and matching raw body/SHA-256/required headers."
     }
   ],
   "scenarios": [
@@ -257,8 +337,8 @@
       "expected_result": "All shared vectors match; five distinct physical Android 10–14 devices pass without Build.SERIAL; evidence is masked.",
       "code_status": "PASS",
       "evidence": [
-        "Android main HwidProviderTest covers all three shared HWID v2 vectors.",
-        "Android CI #1177 passed on main commit 186d6d8."
+        "Android current main HEAD is 43c5abe (PR #160 documentation-only); CI #1177 ran on source SHA 490e017.",
+        "HwidProviderTest covers all three shared HWID v2 vectors; no five-phone D1–D5 evidence."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
@@ -276,7 +356,8 @@
       "expected_result": "Manifest/schema, APK SHA-256 and signer verify; install/update/launch succeeds on all five phones.",
       "code_status": "NOT_RUN",
       "evidence": [
-        "Android CI #1177 uploaded an unsigned release AAB candidate; Signed release AAB job was skipped."
+        "Android CI #1177 uploaded only an unsigned AAB candidate; Signed release AAB job was SKIPPED on push.",
+        "Current Android main HEAD 43c5abe; CI source SHA 490e017. No signed artifact, signer evidence or five-device installation evidence."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
@@ -294,14 +375,14 @@
       "expected_result": "HTTP status is 200; bodies are byte-identical and SHA-256/header values match.",
       "code_status": "PASS",
       "evidence": [
-        "Current main worker/tests/index.test.mjs compares raw response bytes and SHA-256 for /api/version and /version.json.",
-        "The same test asserts equal Content-Type, Cache-Control, X-Content-Type-Options and Referrer-Policy values, including the expected JSON/cache/security contract.",
-        "Merged Worker PR #93 CI #431 passed the 124-test Worker suite on the exact source SHA fced5e34e76bfe8f8cb37634a430514861b11917, now merged as main commit e106e199f840dd41ed998d86559c125640f183ea.",
-        "Post-merge main CI #439 failed earlier at npm audit before tests ran; this is recorded as a separate active global quality gate."
+        "Current Worker source index.test.mjs compares raw body bytes and SHA-256 for /api/version and /version.json.",
+        "Source tests assert equal Content-Type, Cache-Control, X-Content-Type-Options and Referrer-Policy.",
+        "Website CI #439 and #471 completed SUCCESS; Cloudflare Workers Build on PR #106 also succeeded.",
+        "HTTP 503 is a historical observation on 23 December; no fresh live GET verifies current status or parity."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No deployed Staging Worker endpoint comparison or Production endpoint verification."
+      "notes": "Code evidence: PASS. Acceptance remains BLOCKED: no fresh live Production GET or deployed staging parity. Historical HTTP 503 is not current status; both endpoints must freshly return HTTP 200 with exact body/header parity."
     },
     {
       "id": 4,
@@ -594,20 +675,25 @@
     {
       "id": 20,
       "requirement": "Daily encrypted D1 backup including config/audit/admin/webhook data restores to staging",
-      "applicability": "Staging D1/R2",
+      "applicability": "Production D1 Time Travel + owner local encrypted archive + TEST D1 restore (no R2)",
       "repository_component": "Worker / website",
       "steps": [
-        "Create an approved encrypted TEST backup and restore to a clean TEST/staging D1; verify manifest, all 12 row counts and FK checks."
+        "Run the scheduled/manual read-only Time Travel identity/backend/bookmark check; this is bookmark evidence only, not export or restore.",
+        "Owner performs a separately confirmed local Production export for exactly 12 application tables after migrations 0001–0005, Child 04 schema, row-count and FK preflight; encrypt using age and retain SHA-256 manifest outside the repository.",
+        "After explicit owner approval for Production-to-TEST data copy, restore using the pinned TEST-only helper; verify manifest/checksum, all 12 counts, schema/migrations and zero FK violations.",
+        "Record effective Time Travel retention and measured restore duration/RPO/RTO against the owner-approved target."
       ],
-      "data_or_test_vector": "Encrypted TEST D1 backup plus manifest; 12-table allowlist and migration/FK evidence.",
-      "expected_result": "Restored D1 matches approved manifest, 12-table counts and FK integrity; RPO/RTO measured.",
+      "data_or_test_vector": "Read-only bookmark check; age-encrypted local data-only archive and SHA-256 manifest; 12-table allowlist; migrations 0001–0005; Child 04 orders schema/index; row-count and FK results.",
+      "expected_result": "Approved recovery design has documented retention/RPO/RTO target; local archive matches 12-table manifest and approved restore to pinned TEST reproduces all counts with schema/migration/FK integrity.",
       "code_status": "PARTIAL",
       "evidence": [
-        "Backup and TEST restore helpers, 12-table allowlist, migration checks and encryption workflow are present; Child 04 TEST migration #50712611380 passed."
+        "No-R2 source implements read-only Time Travel bookmark check, owner-local 12-table archive and TEST-only restore with manifest/schema/count/FK validation.",
+        "Time Travel #5 SUCCESS proves pinned identity/backend/bookmark only; migration #12 separately verifies schema/migration/finalizer/config/FK.",
+        "No current-schema local Production archive or approved TEST restore execution is evidenced."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No executed daily Production backup and no restore drill of a complete encrypted backup into a clean staging D1."
+      "notes": "Code evidence remains PARTIAL; acceptance remains BLOCKED. Original requirement says 'Daily encrypted D1 backup' while no-R2 design separates automatic Time Travel point-in-time recovery from manual owner-run local archive. Bookmark check is not archive or restore. Do not silently reinterpret cadence; owner must resolve local archive cadence and RPO/RTO in SSOT."
     },
     {
       "id": 21,
@@ -857,11 +943,12 @@
       "expected_result": "Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 25 routes.",
       "code_status": "PASS",
       "evidence": [
-        "Child 04 Worker tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and dedupe; route inventory test asserts exactly 25 method/path routes."
+        "Current Worker index.ts WORKER_ROUTE_MANIFEST contains exactly 25 method/path entries (lines 575–600); GET /version.json is an alias of GET /api/version, not an additional entry.",
+        "Worker route inventory and Child 04 tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and deduplication."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No end-to-end staged paid order/renewal/retry and no final deployed Worker route inventory check."
+      "notes": "Code evidence: PASS. Acceptance remains BLOCKED without deployed staging order/settlement/retry and final active Worker route inventory evidence."
     }
   ]
 }
