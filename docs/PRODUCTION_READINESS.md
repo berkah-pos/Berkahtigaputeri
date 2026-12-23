@@ -933,3 +933,54 @@ To execute the remaining content-byte experiment without depending on Termux's u
 - The corrected v3.0.3 local helper remains available, but the GitHub-hosted matrix is the selected route for an automated native-supported Linux build.
 
 Do not report any source SHA as historically recovered based solely on the matrix. Preserve the exact runner Node/npm, package-lock SHA, Wrangler version, emitted file path, byte count and output SHA-256 from each job.
+
+## 24. Automated Version 76 Wrangler matrix results — 24 December 2026
+
+### Run evidence
+
+- GitHub Actions workflow: [Worker 76 content-byte rebuild (dry-run only)](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554).
+- Run ID: `51462707554`; event: `pull_request`; source/workflow PR head at execution: `736735c1aea6c967673edbea473fbf5b8d9aadbf`.
+- All five matrix jobs completed **SUCCESS**; this means each Wrangler dry-run compiled successfully, not that its output matched the active Version 76 bytes.
+- Source commit built: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node.js: `v22.23.5`; npm: `10.9.9`.
+- Root `package-lock.json` SHA-256: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- Expected active Version 76 content: 179,146 bytes, SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+### Per-version results
+
+| Wrangler | GitHub job | Build result | Emitted `index.js` bytes | Emitted SHA-256 | Comparison |
+|---|---|---|---:|---|---|
+| 4.173.1 | [Job 159031957511](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957511) | SUCCESS | 178,675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | NO MATCH |
+| 4.174.0 | [Job 159031957357](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957357) | SUCCESS | 178,675 | Same | NO MATCH |
+| 4.175.0 | [Job 159031957410](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957410) | SUCCESS | 178,675 | Same | NO MATCH |
+| 4.176.0 | [Job 159031957580](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031957580) | SUCCESS | 178,675 | Same | NO MATCH |
+| 4.176.1 | [Job 159031956871](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554/job/159031956871) | SUCCESS | 178,675 | Same | NO MATCH |
+
+All five candidate Wrangler versions emitted the same `index.js` fingerprint under this GitHub-hosted Linux environment. The emitted bundle was **471 bytes smaller** than the owner-supplied active Version 76 `content/v2` extraction, and its SHA-256 differed.
+
+### Interpretation
+
+- Matrix build execution: **PASS (5/5)**.
+- Byte-equivalence with the owner-supplied Version 76 content: **NO MATCH (0/5)**.
+- Correct classification: **`NO_MATCH_INCONCLUSIVE`**. This is not proof that the bounded source commit is wrong because the historical deploy Node/npm/Wrangler environment, exact original build invocation, dependency state, and canonical content representation are not fully established.
+- The fact that all five Wrangler versions emit identical bytes means changing only Wrangler within this tested range does not close the 471-byte / hash difference.
+- The run uses a GitHub-hosted Ubuntu 24.04 runner, Node 22.23.5 and npm 10.9.9. It is not a reproduction of Android Termux/Bionic or proof of the original deployment host environment.
+- Cloudflare ETag `18570de…` was not used as a comparison target.
+- No historical source SHA is recovered. The source commit remains a bounded candidate only.
+
+### Safety and workflow refinement
+
+- All five jobs used `wrangler deploy --dry-run`; no Wrangler upload/deploy/promotion command or Cloudflare API token was used.
+- No D1 action, route edit, secret update, or Production traffic change occurred.
+- The workflow's automatic PR trigger is now limited to `opened`/`reopened` events so later documentation-only pushes do not re-run the five-job matrix. `workflow_dispatch` remains available for a deliberate later rerun after review.
+
+### Gate decision
+
+- Automated dry-run matrix: **PASS**.
+- Candidate output byte match to active Version 76: **NOT MATCHED**.
+- Historical Wrangler range tested: **EXHAUSTED FOR THIS SOURCE/TOOLCHAIN**.
+- Alternative source tree / dirty working tree / different historical package manager or bundling inputs: **NOT YET TESTED**.
+- Exact historical source SHA: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
+- Production upload/deploy/promotion: **NOT PERFORMED**.
+
+The next investigation must focus on build inputs beyond the Wrangler minor version: whether the active deployment came from a dirty working tree or uncommitted/generated files, and whether the served `content/v2` representation is byte-for-byte the same output file emitted by Wrangler's `--outdir`. Do not widen the Wrangler version sweep again without new evidence.
