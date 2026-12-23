@@ -217,3 +217,27 @@ Updated shell helper SHA-256:
 `5ca501e41175116873a0d73ccff290138a2465d15723d883dd610ccd4e9a3fee`.
 
 The six safety tests pass, and local mock fixtures exercised both byte-equivalent and no-match classifications. These are static/mocked checks only; the real Wrangler build still must run from the owner's Termux clone with the historical Wrangler evidence.
+
+## Version 76 verifier v3.0.2 — corrected Wrangler candidates
+
+The v3.0.1 default Wrangler sweep (4.38.0–4.42.0) was incorrect for the December 2026 deployment window. Do not use that default range.
+
+The owner's sanitized Termux npm logs show Wrangler 4.173.1 on 19–20 December and 4.176.2 at 23:46 UTC on 21 December. The active Version 76 deployment update occurred at 13:58:43 UTC on 21 December, so the 4.176.2 log is after the deployment and cannot identify its CLI.
+
+Cloudflare's immutable release page shows Wrangler 4.176.1 was released at 12:00 UTC on 21 December, before the deployment, while 4.176.2 was released at 18:29 UTC, after it. See [Cloudflare Workers SDK releases](https://github.com/cloudflare/workers-sdk/releases). The corrected pre-deployment empirical set is:
+
+`wrangler@4.173.1 wrangler@4.174.0 wrangler@4.175.0 wrangler@4.176.0 wrangler@4.176.1`.
+
+Run 4.173.1 first because it is the only version observed in the owner-local npm logs before the deployment date. This is corroborating evidence, not proof that it was the deployment CLI. If it does not match, use the remaining four versions in a separately named report directory. A match proves only content-byte equivalence under that tested toolchain.
+
+### Termux platform note
+
+Cloudflare currently lists Wrangler support for macOS 13.5+, Windows 11, and Linux distributions that support glibc 2.35. Android Termux is not listed as a supported platform. See [Install/Update Wrangler](https://developers.cloudflare.com/workers/wrangler/install-and-update/). If Wrangler fails on Termux due to native binary, ELF, or glibc incompatibility, stop; do not install unofficial system-library replacements. A supported Linux runner may be used as a separate environment and must be recorded as such.
+
+### v3.0.2 package hashes
+
+- ZIP: `a29f0cd591bca50e818ee449e55ed08a5eccb4533b308cce31c334bf3ea6eed7`
+- Script: `7fa89ddb7ba8ebe871cf81925f0aa09e6e95891a6b06f2311a7fefde2e623e24`
+- Safety tests: 7/7 pass, including a release-window candidate-list regression test.
+
+The owner's Termux preflight reports Node.js 24.24.0, npm 12.2.3, Git 2.98.0 and Python 3.14.11; all verifier commands are present, the bounded commit object exists locally, and the Worker compatibility date matches 2026-12-17. No Wrangler build has yet been run.
