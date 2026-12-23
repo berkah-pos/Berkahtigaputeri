@@ -23,6 +23,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PRODUCTION_D1 } from "./production-d1-backup.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
+import { validateRestoreSql } from "./d1-rest-test.mjs";
 import {
   collectProductionD1Snapshot,
   getProductionD1ExportUrl,
@@ -106,6 +107,12 @@ async function assertDataOnlySql(path) {
     lines.close();
     input.destroy();
   }
+
+  const sql = await readFile(path, "utf8");
+  const validated = validateRestoreSql(sql);
+  if (validated.tables.some(name => !APPLICATION_TABLES.includes(name))) {
+    throw new Error("Refusing an export that references a table outside the 12-table allowlist.");
+  }
 }
 
 async function sha256File(path) {
@@ -151,6 +158,7 @@ async function main() {
   const encryptedPath = join(temporaryDir, "production-data.sql.age");
   const manifestPath = join(temporaryDir, "production-data.manifest.json");
   let publishedArchive = null;
+  let publishedManifest = null;
 
   try {
     console.log("Target: " + PRODUCTION_D1.name + " (" + PRODUCTION_D1.id + ")");
@@ -200,13 +208,14 @@ async function main() {
       flag: "wx"
     });
 
-    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const stamp = new Date().toISOString().replace(/[-:]/g, "");
     const archiveName = "berkah-pos-licensing-prod-" + stamp + ".sql.age";
     const finalArchive = join(outputDir, archiveName);
     const finalManifest = join(outputDir, archiveName + ".manifest.json");
     await rename(encryptedPath, finalArchive);
     publishedArchive = finalArchive;
     await rename(manifestPath, finalManifest);
+    publishedManifest = finalManifest;
     await chmod(finalArchive, 0o600);
     await chmod(finalManifest, 0o600);
 
@@ -219,6 +228,7 @@ async function main() {
     console.log("No plaintext SQL remains in the backup directory.");
   } catch (error) {
     if (publishedArchive) await unlink(publishedArchive).catch(() => {});
+    if (publishedManifest) await unlink(publishedManifest).catch(() => {});
     throw error;
   } finally {
     await rm(temporaryDir, { recursive: true, force: true });
