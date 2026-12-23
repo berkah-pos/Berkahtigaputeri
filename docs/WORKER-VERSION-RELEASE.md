@@ -241,3 +241,29 @@ Cloudflare currently lists Wrangler support for macOS 13.5+, Windows 11, and Lin
 - Safety tests: 7/7 pass, including a release-window candidate-list regression test.
 
 The owner's Termux preflight reports Node.js 24.24.0, npm 12.2.3, Git 2.98.0 and Python 3.14.11; all verifier commands are present, the bounded commit object exists locally, and the Worker compatibility date matches 2026-12-17. No Wrangler build has yet been run.
+
+## Version 76 verifier v3.0.3 — npm 12 isolated-config correction
+
+The owner ran verifier v3.0.2 on Termux. ZIP integrity, Node/npm/Git/Python versions, required commands, local source commit and compatibility date all passed. The script stopped at `npm ci` before Wrangler because npm 12.2.3 rejected the same `/dev/null` path being set as both user and global config:
+
+`double-loading config "/dev/null" as "global", previously loaded as "user"`.
+
+v3.0.3 fixes this by creating two separate empty files in its isolated temporary HOME:
+- `npm-user.npmrc`
+- `npm-global.npmrc`
+
+It unsets inherited uppercase `NPM_CONFIG_USERCONFIG` / `NPM_CONFIG_GLOBALCONFIG` overrides and assigns the lowercase npm config variables to the distinct files.
+
+v3.0.3 validation:
+- Bash syntax: PASS.
+- Python compile: PASS.
+- Node safety tests: 8/8 PASS.
+- npm config smoke test reports separate user/global config file paths: PASS.
+
+Package hashes:
+- ZIP: `dd1fbc05cfb6c815d6314570c219201f9c2be908453eb196655fd92f19bd479c`
+- Script: `334693b5b9d11b37efc3e7044fc5fa83e74d1a8e108ba02a665105db92b3d12f`
+- Tests: `d4cbfb39ac169ac029bc61f88be9077d87c92d3ea4ab8634a9838d201b42804b`
+- README: `5d63cbf7b96ee145c2158f3a091052d619126f0f333de94d8b726afc6326240b`
+
+The failed v3.0.2 attempt did not invoke Wrangler. The corrected 4.173.1 dry-run has not yet been run. The v3.0.3 helper still runs only `wrangler deploy --dry-run --outdir=...`; no upload or promotion operation is present.
