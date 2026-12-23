@@ -823,10 +823,10 @@ The corrected replacement package is `verify-source-sha-v3-0-2.zip` (version **3
 
 | File | SHA-256 |
 |---|---|
-| `verify-source-sha-v3-0-2.zip` | `a29f0cd591bca50e818ee449e55ed08a5eccb4533b308cce31c334bf3ea6eed7` |
+| `verify-source-sha-v3-0-2.zip` | `0e6c98eead7ef1c98f4ef34688c83b2f9e8800149aa28fda8aa5276d629f1a47` |
 | `verify-source-sha-v3.sh` | `7fa89ddb7ba8ebe871cf81925f0aa09e6e95891a6b06f2311a7fefde2e623e24` |
 | `discover-wrangler-version.py` | `463d6b7003636c11d532c9d13fc5b8abb80bb16f929dc225653bcf67edbe503c` |
-| `README.md` | `c1514fc836bd5526eee248e28f1c411735dd72617083fd7e920d279aeba9225c` |
+| `README.md` | `6a24216f690eaa95537b53cce1f157a4bd359fe2a9328b9de7444b2a699d6a78` |
 | `verify-source-sha-v3-safety.test.mjs` | `64438ac9f950b25e8ca6d96fdb4eddf9f87a0bdbab43d42714050df4633901d7` |
 
 Validation on the package in this environment:
