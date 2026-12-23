@@ -210,7 +210,7 @@ This update records the completed implementation and repository CI evidence for 
 - Cloudflare dashboard screenshots supplied on 23 December 2026 show `berkah-pos-licensing` Production deployment `75236d40-9252-4dd0-bb82-e626b66ad8c7`, active Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, version number 76, receiving 100% traffic. This is screenshot evidence at that checkpoint, not a new live API query.
 - The same dashboard observation shows versions 91–96 uploaded but not promoted; version 96 was the latest displayed candidate and was not receiving Production traffic.
 - The owner-provided Cloudflare inspection found no Git SHA annotation, no Workers Builds configuration/history, and no associated build trigger for the inspected versions. The historical source revision for version 76 therefore remains unmapped from available deployment/build metadata.
-- A previous timestamp-only note named commit `ecdc55d3c2518facca717e5d54ebba4df049f277`; inspection of its full diff shows changes to workflows, migration/restore scripts and tests, but no `worker/src/*` file. It is therefore **not** a Worker runtime source candidate and must not be recorded as the source SHA of active version 76. The latest `worker/src` change before the version 76 upload checkpoint is `54952cf04f6c15b1c20947b2b82c0d1470acbb83`, but this remains a candidate until a reproducible bundle/ETag comparison and matching historical toolchain are established.
+- A previous timestamp-only note named commit `ecdc55d3c2518facca717e5d54ebba4df049f277`; inspection of its full diff shows changes to workflows, migration/restore scripts and tests, but no `worker/src/*` file. It is therefore **not** a Worker runtime source candidate and must not be recorded as the source SHA of active version 76. The latest `worker/src` change before the version 76 upload checkpoint is `54952cf04f6c15b1c20947b2b82c0d1470acbb83`, but this remains a time-correlated build candidate, not historical provenance.
 - Do not promote version 96 merely to replace the historical unmapped version 76. Preserve the active deployment until a separately reviewed candidate has passed the required checks.
 
 ### Traceable candidate-release workflow — implementation merged
@@ -232,7 +232,7 @@ This update records the completed implementation and repository CI evidence for 
   - Worker source Git commit SHA and commit URL.
   - Workflow/orchestrator Git SHA (recorded separately from the Worker source SHA).
   - GitHub Actions Run ID, attempt number, and immutable run URL.
-  - Cloudflare Worker Version ID, version number, creation timestamp, and 64-character script ETag (SHA-256).
+  - Cloudflare Worker Version ID, version number, creation timestamp, and 64-character Cloudflare script ETag (algorithm unspecified).
   - Promotion and traffic-change flags, explicitly false for an uploaded candidate.
 - Cloudflare Workers Builds Build ID is recorded as not applicable for this pipeline because GitHub Actions is the build provider. Do not substitute the GitHub Actions Run ID as a Cloudflare Workers Builds ID.
 
@@ -331,7 +331,7 @@ The inventory and ETag group analysis below were supplied by the owner. The Git 
 
 ### Key active and latest version fingerprints
 
-| Version | Worker Version ID | Script ETag (64-hex; owner labels SHA-256) | Created (UTC) | Observed status |
+| Version | Worker Version ID | Cloudflare script ETag (64-hex; algorithm unspecified) | Created (UTC) | Observed status |
 |---:|---|---|---|---|
 | 76 | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` | `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` | 2026-12-21 13:58:43 | Active deployment; previously observed at 100% traffic |
 | 96 | `5611cf44-1d2f-41d4-85d2-129c8571b071` | `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1` | 2026-12-23 15:10:40 | Alias `main`; not promoted |
@@ -340,7 +340,7 @@ The inventory and ETag group analysis below were supplied by the owner. The Git 
 
 The owner reports 101 Worker Version records but only 13 distinct script-content ETags. The ETag values below are complete only where the full fingerprint was supplied.
 
-| Version range | Count | ETag / content fingerprint | Observed interpretation |
+| Version range | Count | Cloudflare script ETag | Observed interpretation |
 |---|---:|---|---|
 | 29–73 | 45 | Prefix `00fac42c…` (full ETag not supplied) | One repeated script-content group; reported first at 2026-12-20 11:02 UTC and last at 17:52 UTC |
 | 75–78 | 4 | Full ETag `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` | Includes active version 76; version 75 and versions 77–78 reportedly share the same script fingerprint |
@@ -381,9 +381,9 @@ All rows above are **time-correlated source candidates**, not confirmed Worker V
 ### ETag interpretation and provenance limits
 
 - Version 76 and version 96 have different ETags, so their script-content fingerprints are different.
-- Cloudflare's published API schema describes `resources.script.etag` as **hashed script content**; it does not explicitly specify the hash algorithm. The supplied values are 64-character hexadecimal strings and the owner labels them SHA-256. Preserve the ETag exactly as returned; do not treat an assumed algorithm as a separate verified fact.
+- Cloudflare's published API schema describes `resources.script.etag` as **hashed script content**; it does not explicitly specify the hash algorithm or canonical bytes. The supplied values are 64-character hexadecimal strings. Preserve the ETag exactly as returned; do not treat it as a SHA-256 of a downloaded module.
 - Versions 75–78 reportedly share version 76's `18570de…` ETag; versions 79–101 reportedly share version 96's `5ea518ca…` ETag. This sharply reduces the number of distinct script artifacts to investigate.
-- An identical ETag is a strong artifact-content equivalence check when calculated over the same Cloudflare script representation. It is **not a unique Git commit identifier**: multiple commits can produce the same Worker bundle when changes are outside `worker/src` or do not affect the generated script. The same ETag can therefore narrow a candidate set but cannot, by itself, uniquely prove one source SHA.
+- An identical ETag groups versions by Cloudflare's script-content fingerprint, but the owner-supplied tests below show that this ETag is not the direct SHA-256 of the downloaded `index.js` bytes or the tested newline/multipart variants. ETag equality is **not a unique Git commit identifier** and must not be directly compared to `sha256sum` of a local bundle.
 - For version 76, `54952cf04f6c15b1c20947b2b82c0d1470acbb83` is only the latest commit that changed `worker/src` before the upload window; the full repository snapshot before the update is `ecdc55d3c2518facca717e5d54ebba4df049f277`. Neither is proven deployment provenance. The latter changed operational scripts/workflows/tests and no `worker/src` file. Since multiple later commits retained the same Worker source tree, an ETag match would establish bundle equivalence but not a unique Git commit.
 - For version 96 and the repeated 79–101 group, `caef750536deaf8c77e7049beddfbc4aa6230626` is the latest commit that changed `worker/src` before the first reported upload, with root package/lockfile snapshot later updated at `0138d50f21a379738efbb9de2ca7c2223f56cd35`. This is a bounded rebuild candidate, not proven deployment provenance.
 - No historical candidate has yet been rebuilt with a proven matching Wrangler CLI version and compared to the complete ETag. No source SHA is being promoted to **VERIFIED** by this analysis.
@@ -462,7 +462,7 @@ Production remains **BLOCKED / NO-GO**. The manual candidate workflow must not b
 **Gate status:** API read-back implementation and repository tests **PASS**; owner Environment setup and first candidate upload **PENDING**; Production promotion **NOT AUTHORIZED / NOT PERFORMED**. Production remains **BLOCKED / NO-GO**.
 
 
-## 12. Version 76 audit-log provenance closure and bounded ETag rebuild test — 24 December 2026
+## 12. Version 76 audit-log provenance closure and content-byte reproducibility experiment — 24 December 2026
 
 ### Owner-supplied Cloudflare account audit log
 
@@ -476,15 +476,15 @@ The owner supplied the account audit-log sequence for the Version 76 deployment 
 | 13:58:49.972 | `script_schedules` | No additional metadata supplied |
 | 13:58:50.086–50.099 | `route_delete` / `route_create` | `berkahtigaputeri.co.id/api/*` and `berkahtigaputeri.co.id/version.json` |
 
-The owner reports that the only actor in this window was `berkahtigaputeri@gmail.com`. None of the retained audit records contains a Git commit SHA, branch, repository, or source annotation. The `script_tag` in these audit events is a Cloudflare audit identifier and must not be confused with either the Worker Version ID or the script ETag.
+The owner reports that the only actor in this window was `berkahtigaputeri@gmail.com`. None of the retained audit records contains a Git commit SHA, branch, repository, or source annotation. The `script_tag` in these audit events is a Cloudflare audit identifier and must not be confused with the Worker Version ID or script ETag.
 
-The owner also reports that the Worker had no connected Workers Builds configuration/history/trigger during this deployment window, and that none of the 101 retained Worker versions carries a commit annotation. Under those observed conditions, Cloudflare's retained audit/deployment records do not contain the source SHA.
+The owner also reports that the Worker had no connected Workers Builds configuration/history/trigger during this deployment window, and that none of the 101 retained Worker versions carries a commit annotation.
 
 ### Provenance conclusion
 
 **The exact historical Git source SHA for active Worker version 76 is not recoverable from the retained Cloudflare audit log, deployment metadata, or version annotations described above.** This is a data-provenance limitation, not a remaining access/tooling task. Do not mark any timestamp-correlated Git commit as the exact historical source SHA.
 
-The following commit snapshots are only a bounded starting point for a build-equivalence experiment:
+The following commit snapshots remain useful only as bounded rebuild candidates:
 
 | Build input | Latest repository commit before 2026-12-21 13:58:43 UTC |
 |---|---|
@@ -493,67 +493,115 @@ The following commit snapshots are only a bounded starting point for a build-equ
 | Last commit changing `worker/wrangler.toml` | `58d2c2e9800f3365a0787074d16404338b64d883` |
 | Last commit changing root `package.json` / `package-lock.json` | `c43130dd306f4e5b8c2ec314f8fb7cb837a1becd` |
 
-The full repository snapshot is the starting tree to reproduce first. Its `worker/src` content is the runtime source last changed by `54952cf…`; the whole-repository commit `ecdc55d…` itself changes operational workflows/scripts/tests and does not change `worker/src/*`.
+The full repository snapshot is the starting tree for reproducing the pre-deployment source tree. Its `worker/src` content was last changed by `54952cf…`; commit `ecdc55d…` itself did not change `worker/src/*`.
 
-### Bounded rebuild-equivalence experiment
+### Owner-supplied active Version 76 content-byte evidence
 
-The only remaining practical test is to rebuild the bounded historical source snapshot and compare the generated Worker artifact fingerprint to the owner-supplied Version 76 ETag:
+The owner reports downloading the script content served by Cloudflare's legacy `GET /accounts/{account_id}/workers/scripts/{script_name}/content/v2` endpoint while Version 76 was active. The extracted `index.js` was reported as **179,146 bytes**. The endpoint is currently documented as Deprecated and described as fetching Worker script content only; the published route does not accept a Version ID parameter. See [Get Worker Script Content](https://developers.cloudflare.com/api/workers/legacy/scripts/content/methods/get/).
 
+The owner reports the following SHA-256 calculations over the retrieved Version 76 content:
+
+| Input bytes tested | SHA-256 | Equals Cloudflare ETag? |
+|---|---|---|
+| `index.js` as served | `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1` | No |
+| CRLF-normalized | `63a837d810482164dc09b9a5e2e98fafa8fbc122816cca5789e4d91e8f6241d2` | No |
+| LF-normalized | Same as as-served | No |
+| Trailing newline removed | `c864da6a63eb415463206ca64e7f26245abd5d582748ca7f9c835d0a818ca608` | No |
+| Newline appended | `da8d5c131b5e28209c91e28f207829f136f60e8a5dfef0c14d5711bcd8b20cd5` | No |
+| Entire multipart response | `f0231352adfb71891a021d130987290bf72ffda3be02f257a54163ca130bafe8` | No |
+
+The Cloudflare Version 76 script ETag remains:
 `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`.
 
-Use a detached Git worktree so the current `main` checkout is not moved. Use the historical Wrangler CLI version and build environment if they can be established. The exact Wrangler version used for the 2026-12-21 upload has not been recovered; the current release workflow's Wrangler 4.173.1 must not be assumed to be the historical version.
+These observed non-matches invalidate the earlier procedure that compared `sha256sum .verify/index.js` directly to the Cloudflare ETag. **Do not use the ETag as a SHA-256 target.** Cloudflare describes the ETag as “Hashed script content”, but its published schema does not specify the exact algorithm or canonical input. The current evidence does not establish whether the ETag includes additional script metadata or how Cloudflare computes it; claims about bindings or compatibility data being included remain unverified.
 
-Cloudflare documents `wrangler deploy --dry-run --outdir=...` as compiling the Worker without deploying and producing the bundled Worker output for inspection. See [Wrangler deploy command](https://developers.cloudflare.com/workers/wrangler/commands/workers/) and [Wrangler bundling](https://developers.cloudflare.com/workers/wrangler/bundling/).
+The owner reports that `content/v2` returned the active script rather than an arbitrary historical Version ID. Treat the supplied byte hash as a Version 76 observation only. Do not use it to infer the content of Version 96 or other versions that were not active during retrieval.
 
-Example experiment (run only in a local clone; replace the Wrangler version placeholder with a historically evidenced version):
+### Corrected bounded rebuild-equivalence experiment
+
+The corrected comparison target is the SHA-256 of the **downloaded active script bytes**, not the Cloudflare ETag:
+
+`EXPECTED_CONTENT_SHA256=10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+Use a detached worktree. Keep `--dry-run`; never deploy or upload during this historical comparison. The exact historical Wrangler CLI version is still unknown. The current release workflow's Wrangler 4.173.1 must not be assumed to be the version used on 2026-12-21.
+
+First inspect local npm logs and shell history for the original CLI version, as those are owner-local evidence unavailable from GitHub or Cloudflare metadata:
+
+```bash
+grep -l wrangler ~/.npm/_logs/*.log 2>/dev/null | xargs -r grep -h "wrangler@" | sort -u
+ls -lt ~/.npm/_logs 2>/dev/null | head -30
+grep -n "wrangler" ~/.zsh_history ~/.bash_history 2>/dev/null | grep -iE 'deploy|versions'
+```
+
+Then, in a local clone, use the historically evidenced Wrangler version when available:
 
 ```bash
 REPO="$HOME/Berkahtigaputeri"
 WT="$HOME/berkah-pos-worker76-rebuild"
 SOURCE_SHA="ecdc55d3c2518facca717e5d54ebba4df049f277"
-EXPECTED_ETAG="18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae"
-
-# Set only after finding independent evidence of the exact historical Wrangler version.
+CONTENT_V2_INDEX="$HOME/worker76-content-v2/index.js"
+EXPECTED_CONTENT_SHA256="10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1"
 WRANGLER_VERSION=""
 
+test -s "$CONTENT_V2_INDEX"
+SERVED_SHA256="$(sha256sum "$CONTENT_V2_INDEX" | awk '{print $1}')"
+test "$SERVED_SHA256" = "$EXPECTED_CONTENT_SHA256"
+
+: "${WRANGLER_VERSION:?Set the historically evidenced Wrangler version first}"
 git -C "$REPO" worktree add --detach "$WT" "$SOURCE_SHA"
 cd "$WT"
 
-: "${WRANGLER_VERSION:?Set the historically evidenced Wrangler version first}"
 npx --yes "wrangler@$WRANGLER_VERSION" --version
-
 rm -rf .verify
 npx --yes "wrangler@$WRANGLER_VERSION" deploy \
   --dry-run \
   --outdir=.verify \
   --config worker/wrangler.toml
 
-# Inspect the emitted files first; do not assume every toolchain emits one file.
 find .verify -maxdepth 2 -type f -print
 
-# Hash index.js only after confirming it is the complete script content.
+# Compare only after confirming this is the complete emitted Worker script
+# corresponding byte-for-byte to the extracted content/v2 index.js.
 test -s .verify/index.js
-ACTUAL_ETAG="$(sha256sum .verify/index.js | awk '{print $1}')"
-printf 'expected=%s\nactual=%s\n' "$EXPECTED_ETAG" "$ACTUAL_ETAG"
-test "$ACTUAL_ETAG" = "$EXPECTED_ETAG"
+BUILT_SHA256="$(sha256sum .verify/index.js | awk '{print $1}')"
+printf 'served_content_sha256=%s\\nbuilt_index_sha256=%s\\n' "$SERVED_SHA256" "$BUILT_SHA256"
+test "$BUILT_SHA256" = "$EXPECTED_CONTENT_SHA256"
 ```
 
-Important interpretation limits:
+### Interpretation rules
 
-- Cloudflare's legacy Version API describes `resources.script.etag` as “hashed script content”, but its published schema does not explicitly identify the algorithm or canonical byte representation. The owner labels the supplied 64-hex fingerprint SHA-256; direct `sha256sum .verify/index.js` equality is therefore a testable hypothesis, not a contract already established by the API schema. See [Get Worker Script Version API](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/get/).
-- First verify that `.verify/index.js` is the complete script content whose bytes Cloudflare fingerprints for this Worker. If Wrangler emits additional executable modules or the version is multi-module, hashing only `index.js` may be incomplete.
-- An exact digest match, with the historical Wrangler version, matching configuration, compatibility date, dependencies and bundling inputs established, demonstrates that the candidate tree reproduces the same script content. It does not recreate a missing audit-log commit field, and it does not prove that this Git commit was the unique historical commit if another commit produces the same bundle.
-- If the exact historical Wrangler version or hash canonicalization cannot be established, a non-match is **INCONCLUSIVE**, not proof that the candidate code is wrong.
-- `--dry-run` must remain present. Do not run a real `wrangler deploy`, `wrangler versions upload`, or any promotion as part of this historical comparison.
+- The `content/v2` endpoint is Deprecated and does not expose a Version ID selector in its documented path. The byte hash recorded here is associated with Version 76 only because the owner reports Version 76 was active when content was retrieved. It is not a historical-version archive API.
+- Confirm that `.verify/index.js` is the complete emitted script corresponding to the downloaded `index.js`. If Wrangler emits additional executable modules or separate files, a single-file hash is not a valid whole-script comparison until the exact served representation is reconstructed.
+- An exact byte-hash match under matching source tree, Wrangler version, Node/npm environment, dependency graph, `worker/wrangler.toml`, compatibility date (`2026-12-17`), and bundling inputs demonstrates that the tested commit tree can reproduce the observed Version 76 script bytes. It does **not** restore a missing audit-log commit field or prove that this was the unique commit used historically; multiple commits can produce identical output.
+- If the historical CLI version or exact build environment cannot be established, a mismatch is **INCONCLUSIVE**, not proof that the candidate source is wrong.
+- A candidate that matches the downloaded bytes must be reported as **ARTIFACT-BYTE-EQUIVALENT UNDER THE TESTED TOOLCHAIN**, not as recovered historical provenance or verified original source SHA.
+- The Cloudflare ETag remains a separate opaque/version fingerprint for this experiment. Do not compare it directly to a local SHA-256.
+- Keep `--dry-run`. Do not run a real `wrangler deploy`, `wrangler versions upload`, version promotion, or any Production traffic change as part of this historical comparison.
 
 ### Gate decision
 
-- Cloudflare Version 76 audit/deployment sequence: **OWNER-SUPPLIED / RECORDED**.
-- Commit/branch/repository annotation in retained deployment evidence: **ABSENT per owner audit review**.
-- Exact historical source SHA from platform records: **UNRECOVERABLE FROM RETAINED EVIDENCE**.
-- Bounded candidate tree for a local rebuild experiment: **IDENTIFIED, NOT YET REBUILT**.
-- Historical Wrangler version and ETag canonicalization: **NOT ESTABLISHED**.
-- ETag rebuild-equivalence experiment: **PENDING**.
+- Version 76 audit/deployment sequence: **OWNER-SUPPLIED / RECORDED**.
+- Exact historical Git source SHA from retained platform records: **UNRECOVERABLE FROM RETAINED EVIDENCE**.
+- Version 76 served content SHA-256: **OWNER-SUPPLIED / RECORDED** (`10384c45…`, 179,146-byte `index.js`).
+- Version 76 ETag direct-SHA-256 hypothesis: **REJECTED BY OWNER-SUPPLIED BYTE TESTS**.
+- Cloudflare ETag algorithm/canonical input: **UNSPECIFIED / UNKNOWN**.
+- Bounded candidate tree: **IDENTIFIED, NOT YET REBUILT**.
+- Historical Wrangler version: **NOT ESTABLISHED; OWNER-LOCAL LOG CHECK PENDING**.
+- Content-byte rebuild-equivalence experiment: **PENDING**.
+- Exact historical source SHA: **NOT RECOVERED; do not infer from a byte match**.
 - Production traffic: **UNCHANGED**; this checkpoint does not authorize promotion.
 
-Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 76. At most, a later successful reproducibility test can report that a specified commit tree produces an artifact with the same ETag under the tested toolchain.
+Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 76. A successful rebuild comparison can only establish artifact-byte equivalence under the tested toolchain.
+ 
+## 13. PR #121 provenance closure documentation merge evidence — 24 December 2026
+
+- PR #121 [close Worker 76 historical source provenance gap](https://github.com/berkah-pos/Berkahtigaputeri/pull/121) merged on 2026-12-23 at 22:05:48 UTC as `90bcc6555a02a15fd289a7243fa23e26bae69068`.
+- PR Website CI #502 ([run 51449025054](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51449025054)) completed **SUCCESS**.
+- PR validation #447 ([run 51449025063](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51449025063)) completed **SUCCESS**.
+- Cloudflare Pages PR check ([158985966003](https://github.com/berkah-pos/Berkahtigaputeri/runs/158985966003)) completed **SUCCESS**.
+- Post-merge Website CI #503 ([run 51449223990](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51449223990)) completed **SUCCESS** on merge commit `90bcc6555a02a15fd289a7243fa23e26bae69068`.
+- Post-merge Cloudflare Pages ([check 158986427749](https://github.com/berkah-pos/Berkahtigaputeri/runs/158986427749)) completed **SUCCESS**.
+- The documentation-only merge triggered automatic Workers Builds ([check 158986337016](https://github.com/berkah-pos/Berkahtigaputeri/runs/158986337016)), which completed **SUCCESS**. The resulting Cloudflare version/deployment inventory was not inspected in this checkpoint. Do not infer an active version, traffic promotion, or Git source-SHA provenance from the build check alone.
+- Current `main` at this documentation checkpoint: `90bcc6555a02a15fd289a7243fa23e26bae69068`.
+
+**Status remains:** Version 76 exact historical source SHA is **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**. The bounded local rebuild-equivalence experiment has been documented but **NOT YET EXECUTED**. Production traffic was not changed by this documentation work.
