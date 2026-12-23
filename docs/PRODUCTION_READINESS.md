@@ -286,7 +286,9 @@ The current Cloudflare documentation confirms the workflow's output and artifact
 
 - Wrangler's `versions upload` creates a Worker version that is **not deployed immediately**. The documented command supports `--tag` and `--message`; `--keep-vars` preserves dashboard-managed variables and `--strict` prevents uploads when conflicting remote changes exist. See [Wrangler Workers commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/).
 - `WRANGLER_OUTPUT_FILE_PATH` writes NDJSON. The documented `version-upload` record contains `type`, `worker_name`, and `version_id`. See [Wrangler system environment variables](https://developers.cloudflare.com/workers/wrangler/system-environment-variables/).
-- The Worker Script Version API returns version resources including the script ETag at `result.resources.script.etag`. See [Get Worker Script Version API](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/versions/methods/get/).
+- The current **Generally Available Get Worker Version API** is `GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}`. It returns immutable version identity/metadata and supports `worker_id` as either the Worker ID or name. See [GA Get Worker Version API](https://developers.cloudflare.com/api/workers/versions/methods/get/).
+- The GA Version API response schema does not currently expose `resources.script.etag`. The legacy **Get Worker Script Version API** exposes `result.resources.script.etag`, described as hashed script content, but Cloudflare marks that endpoint **Deprecated**. See [Legacy Get Worker Script Version API](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/get/).
+- To avoid relying on the deprecated endpoint for all version metadata, the release-record helper now reads identity/number/creation time from the GA API, then reads only the ETag from the legacy endpoint. It fails closed unless both reads return the exact same Version ID and version number. This retains a temporary legacy ETag dependency until the GA schema exposes the field or Cloudflare provides a non-deprecated equivalent.
 
 These official contracts match the workflow's use of structured Wrangler output and post-upload API read-back. The script ETag is an artifact content fingerprint, not a Git commit SHA; the release record retains both identifiers separately.
 
@@ -295,7 +297,7 @@ These official contracts match the workflow's use of structured Wrangler output 
 - The owner must configure GitHub Environment `worker-version-release` and add `CLOUDFLARE_API_TOKEN` with only the Cloudflare Workers Scripts Read + Write permissions required by the candidate upload and version metadata read-back. Do not reuse a D1 migration token. The Environment/secret value is not readable or verified in this evidence checkpoint.
 - The workflow must be manually dispatched from `main`, with a reviewed full 40-character source SHA reachable from current `main` and the exact confirmation `UPLOAD_VERSION_ONLY`.
 - Initial default source input remains `6ee292613c165ee761507029e53a386938e4aeeb`; it is a selectable source snapshot, not implicit approval. Review it immediately before the run.
-- Expected output after a successful run: GitHub Actions Run ID/attempt/URL, Worker source SHA, workflow SHA, Cloudflare Worker Version ID, version number, and script ETag SHA-256, attached as JSON and Markdown assets to a GitHub Release tagged at the exact Worker source SHA.
+- Expected output after a successful run: GitHub Actions Run ID/attempt/URL, Worker source SHA, workflow SHA, Cloudflare Worker Version ID, version number, and the exact Cloudflare script ETag string, attached as JSON and Markdown assets to a GitHub Release tagged at the exact Worker source SHA.
 - GitHub Actions Run ID is the build ID for this pipeline. Cloudflare Workers Builds Build ID remains not applicable because the source is built in GitHub Actions.
 - The workflow uses `wrangler versions upload` only. No `wrangler deploy`, `wrangler versions deploy`, D1 migration/export/restore, secret mutation, payment, email, or traffic-promotion command is part of this run.
 
@@ -329,7 +331,7 @@ The inventory and ETag group analysis below were supplied by the owner. The Git 
 
 ### Key active and latest version fingerprints
 
-| Version | Worker Version ID | Script ETag (SHA-256) | Created (UTC) | Observed status |
+| Version | Worker Version ID | Script ETag (64-hex; owner labels SHA-256) | Created (UTC) | Observed status |
 |---:|---|---|---|---|
 | 76 | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` | `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` | 2026-12-21 13:58:43 | Active deployment; previously observed at 100% traffic |
 | 96 | `5611cf44-1d2f-41d4-85d2-129c8571b071` | `5ea518cabd4901cc5d9d6711ed3bf7c98a4020a8ead3bbebdba7a428fa5711d1` | 2026-12-23 15:10:40 | Alias `main`; not promoted |
@@ -379,6 +381,7 @@ All rows above are **time-correlated source candidates**, not confirmed Worker V
 ### ETag interpretation and provenance limits
 
 - Version 76 and version 96 have different ETags, so their script-content fingerprints are different.
+- Cloudflare's published API schema describes `resources.script.etag` as **hashed script content**; it does not explicitly specify the hash algorithm. The supplied values are 64-character hexadecimal strings and the owner labels them SHA-256. Preserve the ETag exactly as returned; do not treat an assumed algorithm as a separate verified fact.
 - Versions 75–78 reportedly share version 76's `18570de…` ETag; versions 79–101 reportedly share version 96's `5ea518ca…` ETag. This sharply reduces the number of distinct script artifacts to investigate.
 - An identical ETag is a strong artifact-content equivalence check when calculated over the same Cloudflare script representation. It is **not a unique Git commit identifier**: multiple commits can produce the same Worker bundle when changes are outside `worker/src` or do not affect the generated script. The same ETag can therefore narrow a candidate set but cannot, by itself, uniquely prove one source SHA.
 - For version 76, the best runtime-source candidate is `54952cf04f6c15b1c20947b2b82c0d1470acbb83`; the later commit `ecdc55d3c2518facca717e5d54ebba4df049f277` changed operational scripts/workflows/tests and no `worker/src` file. Since multiple later commits retained the same Worker source tree, an ETag match would establish bundle equivalence but not a unique Git commit.
@@ -398,3 +401,31 @@ All rows above are **time-correlated source candidates**, not confirmed Worker V
 - Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
 
 The Production gate remains **BLOCKED / NO-GO**. Do not promote versions 96 or 101 based on alias, repeated ETag, or timestamp-correlated commit candidates. Use the new pinned-source workflow for the next candidate and retain its immutable GitHub Run ID / Worker Version ID / ETag record.
+
+
+## 10. Worker Version metadata API correction and PR #118 post-merge evidence — 24 December 2026
+
+### PR #118 evidence
+
+- PR #118 [Worker Version IDs, ETag inventory and historical source candidates](https://github.com/berkah-pos/Berkahtigaputeri/pull/118) merged on 2026-12-23 at 21:41:09 UTC as `3c1470cd68f7b9e9f50de2ac971c43c72c643c86`.
+- Post-merge Website CI #497 ([run 51444670551](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51444670551)) completed **SUCCESS**.
+- Cloudflare Pages ([check 158971129963](https://github.com/berkah-pos/Berkahtigaputeri/runs/158971129963)) completed **SUCCESS**.
+- The documentation-only merge triggered automatic Workers Builds ([check 158970744296](https://github.com/berkah-pos/Berkahtigaputeri/runs/158970744296)), which completed **SUCCESS**. This automatic build is not the manually dispatched pinned-source candidate workflow. No Worker Version ID, ETag-to-SHA release record, Production promotion, or traffic change is inferred from it.
+
+### API contract correction
+
+- The currently documented GA metadata endpoint is `GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}`; it returns a Worker version's immutable ID, number, creation metadata, configuration and optional modules. Cloudflare documents the endpoint as Generally Available. See [GA Get Worker Version API](https://developers.cloudflare.com/api/workers/versions/methods/get/).
+- The formerly used `/workers/scripts/{script_name}/versions/{version_id}` route is in Cloudflare's **Legacy** API group and marked **Deprecated**. Its response schema exposes `resources.script.etag`, described as hashed script content. See [Legacy Get Worker Script Version API](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/get/).
+- The GA Version API schema currently does not include the ETag field. A local hash of returned modules must not be substituted for Cloudflare's ETag unless the exact canonicalization/hash algorithm is documented and equivalence is proven.
+- The release helper is being changed to dual-read: obtain Version ID/number/creation time from the GA endpoint; obtain only `resources.script.etag` from the deprecated endpoint; require both responses to match the exact Version ID and number. Any HTTP failure, identity mismatch, or missing/invalid ETag fails closed.
+- This is a temporary compatibility dependency on a deprecated endpoint. It must be revisited if Cloudflare adds ETag to the GA schema or removes the legacy route.
+
+### Gate decision
+
+- PR #118 inventory and historical Worker source-candidate analysis: **MERGED / CI PASS**.
+- Post-merge automatic Workers Builds check: **SUCCESS, NOT A CANDIDATE RELEASE RECORD**.
+- Pinned-source release workflow: implementation exists; API metadata-readback correction is in progress under [PR #120](https://github.com/berkah-pos/Berkahtigaputeri/pull/120).
+- First manual candidate upload and actual immutable release JSON/Markdown record: **PENDING**.
+- Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
+
+Production remains **BLOCKED / NO-GO**. The manual candidate workflow must not be run until the API correction and its tests have merged and passed.
