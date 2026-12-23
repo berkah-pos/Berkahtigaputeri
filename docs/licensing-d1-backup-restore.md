@@ -41,7 +41,7 @@ The previous `CLOUDFLARE_API_TOKEN` secret was created for the abandoned D1+R2 c
 
 - Node.js at least the version in `.nvmrc` (currently 22.23.5).
 - The `age` command available on the local device.
-- A dedicated Cloudflare API token with **Account > D1 > Edit** on only the pinned Cloudflare account. This permission is required by Cloudflare's D1 export endpoint. Keep this token on the trusted local device; do not put it in GitHub, the repository, a command-line argument, or chat.
+- A dedicated Cloudflare API token with **Account > D1 > Write** (shown as **D1: Edit** in the dashboard) on only the pinned Cloudflare account. This permission is required by Cloudflare's D1 export endpoint. Keep this token on the trusted local device; do not put it in GitHub, the repository, a command-line argument, or chat.
 - Enough free local storage for the temporary SQL export and final encrypted archive.
 
 No Wrangler, `workerd`, AWS CLI, R2 account activation, R2 API key, or GitHub artifact storage is used. The helper calls the Cloudflare D1 REST API directly, which also avoids Wrangler's unsupported `workerd` runtime on Android ARM64.
