@@ -489,7 +489,7 @@ The following commit snapshots are only a bounded starting point for a build-equ
 | Build input | Latest repository commit before 2026-12-21 13:58:43 UTC |
 |---|---|
 | Full repository snapshot | `ecdc55d3c2518facca717e5d54ebba4df049f277` (2026-12-21 13:58:20 UTC) |
-| Last commit changing `worker/src` | `54952cf04f6c15b1c20947b2b82c0d1470accbb83` |
+| Last commit changing `worker/src` | `54952cf04f6c15b1c20947b2b82c0d1470acbb83` |
 | Last commit changing `worker/wrangler.toml` | `58d2c2e9800f3365a0787074d16404338b64d883` |
 | Last commit changing root `package.json` / `package-lock.json` | `c43130dd306f4e5b8c2ec314f8fb7cb837a1becd` |
 
