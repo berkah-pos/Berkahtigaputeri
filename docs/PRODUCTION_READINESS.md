@@ -557,3 +557,16 @@ Important interpretation limits:
 - Production traffic: **UNCHANGED**; this checkpoint does not authorize promotion.
 
 Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 76. At most, a later successful reproducibility test can report that a specified commit tree produces an artifact with the same ETag under the tested toolchain.
+
+## 13. PR #121 provenance closure documentation merge evidence — 24 December 2026
+
+- PR #121 [close Worker 76 historical source provenance gap](https://github.com/berkah-pos/Berkahtigaputeri/pull/121) merged on 2026-12-23 at 22:05:48 UTC as `90bcc6555a02a15fd289a7243fa23e26bae69068`.
+- PR Website CI #502 ([run 51449025054](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51449025054)) completed **SUCCESS**.
+- PR validation #447 ([run 51449025063](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51449025063)) completed **SUCCESS**.
+- Cloudflare Pages PR check ([158985966003](https://github.com/berkah-pos/Berkahtigaputeri/runs/158985966003)) completed **SUCCESS**.
+- Post-merge Website CI #503 ([run 51449223990](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51449223990)) completed **SUCCESS** on merge commit `90bcc6555a02a15fd289a7243fa23e26bae69068`.
+- Post-merge Cloudflare Pages ([check 158986427749](https://github.com/berkah-pos/Berkahtigaputeri/runs/158986427749)) completed **SUCCESS**.
+- The documentation-only merge triggered automatic Workers Builds ([check 158986337016](https://github.com/berkah-pos/Berkahtigaputeri/runs/158986337016)), which completed **SUCCESS**. The resulting Cloudflare version/deployment inventory was not inspected in this checkpoint. Do not infer an active version, traffic promotion, or Git source-SHA provenance from the build check alone.
+- Current `main` at this documentation checkpoint: `90bcc6555a02a15fd289a7243fa23e26bae69068`.
+
+**Status remains:** Version 76 exact historical source SHA is **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**. The bounded local rebuild-equivalence experiment has been documented but **NOT YET EXECUTED**. Production traffic was not changed by this documentation work.
