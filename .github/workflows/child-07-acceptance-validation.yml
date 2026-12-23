@@ -1,0 +1,43 @@
+name: Child 07 acceptance matrix validation
+
+on:
+  push:
+    branches:
+      - child-07/acceptance-refresh-20261223
+    paths:
+      - "docs/CHILD-07-ACCEPTANCE-MATRIX.json"
+      - "docs/CHILD-07-ACCEPTANCE-REPORT.md"
+      - "scripts/validate-child07-acceptance.mjs"
+      - ".github/workflows/child-07-acceptance-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "docs/CHILD-07-ACCEPTANCE-MATRIX.json"
+      - "docs/CHILD-07-ACCEPTANCE-REPORT.md"
+      - "scripts/validate-child07-acceptance.mjs"
+      - ".github/workflows/child-07-acceptance-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: child-07-acceptance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate 34-scenario matrix and fail-closed report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Actions security policy
+        run: python3 .github/scripts/check-actions-security.py
+
+      - name: Validate acceptance evidence structure and release decision
+        run: node scripts/validate-child07-acceptance.mjs
