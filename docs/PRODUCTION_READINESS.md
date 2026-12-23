@@ -513,22 +513,28 @@ WT="$HOME/berkah-pos-worker76-rebuild"
 SOURCE_SHA="ecdc55d3c2518facca717e5d54ebba4df049f277"
 EXPECTED_ETAG="18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae"
 
+# Set only after finding independent evidence of the exact historical Wrangler version.
+WRANGLER_VERSION=""
+
 git -C "$REPO" worktree add --detach "$WT" "$SOURCE_SHA"
 cd "$WT"
 
-# Use an evidenced historical Wrangler version; do not substitute "latest".
-npx --yes wrangler@<HISTORICAL_VERSION> --version
+: "${WRANGLER_VERSION:?Set the historically evidenced Wrangler version first}"
+npx --yes "wrangler@$WRANGLER_VERSION" --version
+
 rm -rf .verify
-npx --yes wrangler@<HISTORICAL_VERSION> deploy \
+npx --yes "wrangler@$WRANGLER_VERSION" deploy \
   --dry-run \
   --outdir=.verify \
   --config worker/wrangler.toml
 
-# Confirm the actual bundled entry file produced by this Wrangler version.
+# Inspect the emitted files first; do not assume every toolchain emits one file.
 find .verify -maxdepth 2 -type f -print
+
+# Hash index.js only after confirming it is the complete script content.
 test -s .verify/index.js
 ACTUAL_ETAG="$(sha256sum .verify/index.js | awk '{print $1}')"
-printf 'expected=%s\\nactual=%s\\n' "$EXPECTED_ETAG" "$ACTUAL_ETAG"
+printf 'expected=%s\nactual=%s\n' "$EXPECTED_ETAG" "$ACTUAL_ETAG"
 test "$ACTUAL_ETAG" = "$EXPECTED_ETAG"
 ```
 
