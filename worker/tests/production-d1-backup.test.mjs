@@ -218,5 +218,5 @@ test("Production workflow, validator and owner guide agree on all eight Environm
   assert.ok(workflow.includes("AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}"));
   assert.ok(workflow.includes("AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}"));
   assert.doesNotMatch(guide, /D1_BACKUP_BUCKET/);
-  assert.match(guide, /latest observed Production backup run is #4/);
+  assert.ok(guide.includes("latest observed Production backup run is #4"));
 });
