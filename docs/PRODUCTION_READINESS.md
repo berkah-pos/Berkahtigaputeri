@@ -25,7 +25,7 @@ Names of variables or secrets in source code, README files or GitHub workflows a
 - Admin source implements first-owner enrolment, PBKDF2-SHA256 password hashing, RFC 6238 TOTP (six digits, 30-second period), encrypted TOTP storage, hashed recovery codes, server-side session token hashes, CSRF token hashes, expiry, revocation and hardened cookies. Unit tests exercise enrolment, throttling, CSRF and session revocation.
 - Alerts are queued in audit_log and sent through Resend with idempotency keys. Missing provider configuration prevents delivery; source/tests do not prove a real Production email reached the owner.
 - Midtrans source has separate sandbox and Production Server Key, Signature Secret Key and Client Key bindings. Automated provider tests use synthetic sandbox credentials and fake HTTP responses. They do not prove that the Production account, merchant ID or credential pair is valid.
-- The Production backup source checks the 90-day R2 Object Lock rule, age encryption, exact 12-table data export and archive/manifest read-back. The existence of this code is not evidence that the live R2 bucket has the required lock or that a Production backup has succeeded.
+- D1 Time Travel is the automatic point-in-time recovery layer; it is always on, needs no activation, and has plan-dependent retention (7 days Workers Free, 30 days Workers Paid). The repository now has a read-only backend/bookmark check and a local D1 REST export that preflights the exact 12-table schema, migrations, Child 04 order schema, row counts and foreign keys, encrypts with age, hashes a manifest and removes plaintext. These are source controls, not evidence that a live Time Travel check or local Production archive has succeeded.
 - Android Production Ed25519 v1 public SPKI has the recorded SHA-256 fingerprint 1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f. The Worker wrangler.toml v1 public key matches this fingerprint.
 - Android Production v2 public-key slot remains empty. Worker active key version defaults to v1. Worker v2 signing now additionally requires LICENSE_PUBLIC_KEY_SHA256_V2 and verifies the supplied fingerprint against the configured v2 SPKI before signing. This is a fail-closed guard, not a v2 key setup or activation.
 
@@ -107,15 +107,15 @@ Sandbox-only and optional overlap variables are not a substitute for the Product
 - [ ] OWNER-BLOCKED — Confirm the Worker is deployed with those Production bindings and the live route points to the reviewed Worker.
 - [ ] OWNER-BLOCKED — No real payment, Snap session or live provider request is performed by this preflight. Payment acceptance still requires a separately approved end-to-end production acceptance.
 
-### Encrypted backup, restore and R2 retention
+### D1 Time Travel, encrypted local archive and restore
 
-- [x] SOURCE-VERIFIED — Production backup source checks the exact 12-table allowlist, data-only export, age encryption, plaintext cleanup, SHA-256 manifest and archive/manifest byte-for-byte read-back.
-- [x] SOURCE-VERIFIED — Production workflow requires an enabled R2 Object Lock Age rule on licensing/ with maxAgeSeconds = 7776000 (90 days).
-- [x] SOURCE-VERIFIED — TEST restore helper accepts an evidence-complete Production-source manifest but its only D1 write destination remains the pinned TEST D1 and its SQL allowlist remains restricted to the 12 approved tables.
-- [ ] OWNER-BLOCKED — Verify the actual private R2 bucket and enabled 90-day Object Lock rule. Workflow code does not create or configure the bucket lock.
-- [ ] OWNER-BLOCKED — A valid, owner-authorised Production backup must complete, including remote R2 upload and archive/manifest read-back.
+- [x] SOURCE-VERIFIED — Local Production archive source pins the Production account/database, requires explicit export confirmation, preflights the exact 12-table allowlist, migrations 0001–0005, Child 04 schema, row counts and foreign keys, encrypts data-only export with age, hashes the archive manifest, and removes temporary plaintext.
+- [x] SOURCE-VERIFIED — Scheduled/manual Production workflow checks only the pinned D1 database identity, backend version `production`, and current Time Travel bookmark; it does not export, restore, migrate, deploy or write.
+- [x] SOURCE-VERIFIED — TEST restore helper accepts an evidence-complete Production-source manifest but its only D1 write destination remains the pinned TEST D1 and its SQL allowlist remains restricted to the 12 approved tables. Passphrase-encrypted local archives can be decrypted interactively.
+- [ ] OWNER-BLOCKED — Owner must verify the live Production D1 backend is `production`, a current Time Travel bookmark is available, and the account plan's retention window is understood.
+- [ ] OWNER-BLOCKED — Owner must run a local age-encrypted Production export during a low-traffic window and verify the archive/manifest SHA-256, exact 12 table row counts, and plaintext cleanup. No archive is uploaded to GitHub or Cloudflare storage.
 - [ ] OWNER-BLOCKED — Obtain explicit approval before copying Production licensing records into TEST. A TEST-only restore from a retained Production archive must then verify manifest SHA-256, schema/migration/FK evidence and all 12 row counts.
-- [ ] OWNER-BLOCKED — RPO <= 7 days and RTO <= 1 day remain unverified until real backup and restore evidence has been reviewed.
+- [ ] OWNER-BLOCKED — Obtain explicit approval before copying Production licensing records into TEST. A TEST-only restore from the local Production archive must verify manifest SHA-256, schema/migration/FK evidence and all 12 row counts. Actual restore/RTO evidence remains unverified.
 
 ### TEST / Production / QRIS isolation
 
@@ -142,7 +142,7 @@ Create/verify protected GitHub Environment licensing-d1-readiness-test in berkah
 **Variable**
 - CLOUDFLARE_ACCOUNT_ID — must match the pinned TEST account. It is not a secret.
 
-The owner may manually dispatch workflow Licensing Production readiness — pinned TEST preflight on main with confirmation CHECK_TEST_READINESS. It does not touch Production, QRIS, Cloudflare Worker routes, live Worker variables or secrets, payments, email, or R2.
+The owner may manually dispatch workflow Licensing Production readiness — pinned TEST preflight on main with confirmation CHECK_TEST_READINESS. It does not touch Production, QRIS, Cloudflare Worker routes, live Worker variables or secrets, payments or email.
 
 ## 5. Run locally
 
@@ -159,6 +159,6 @@ The script only sends SELECT/PRAGMA queries to the pinned TEST D1 ID. It never s
 
 ## 6. Evidence boundary
 
-A successful TEST preflight establishes only that the pinned TEST resource passed the checks at the time of the run. It does not establish that Production D1, Production admin, Production email delivery, Midtrans Production credentials, Worker secrets, live Worker routes, Production R2 retention, a Production backup, or Production v2 key setup are ready.
+A successful TEST preflight establishes only that the pinned TEST resource passed the checks at the time of the run. It does not establish that Production D1, Production admin, Production email delivery, Midtrans Production credentials, Worker secrets, live Worker routes, Time Travel retention, a local Production archive, or Production v2 key setup are ready.
 
 **Final release decision stays PRODUCTION BLOCKED** until every OWNER-BLOCKED item has owner-reviewed evidence and any separately authorised Production acceptance is complete.
