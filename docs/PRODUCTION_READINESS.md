@@ -755,3 +755,17 @@ The v3 package was hardened after reviewing its original local validation. The u
 - Actual Wrangler build on the owner's Termux remains **NOT RUN**. The historical version evidence and owner-local repository are unavailable in this environment.
 
 The v3.0.1 archive hash above supersedes the earlier v3 archive hash in this readiness section. Do not use an older package copy with the earlier hashes.
+
+## 20. PR #128 v3.0.1 credential-isolation post-merge evidence — 24 December 2026
+
+- PR #128 [verifier v3.0.1 credential isolation hardening](https://github.com/berkah-pos/Berkahtigaputeri/pull/128) merged on 2026-12-23 at 22:49:34 UTC as `1fdb85975f0e47b0da230a516fc5be5d54dc77d5`.
+- PR Website CI, Astro validation and Cloudflare Pages checks completed **SUCCESS**.
+- Post-merge Website CI #521 ([run 51457090728](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51457090728)) completed **SUCCESS** on merge commit `1fdb85975f0e47b0da230a516fc5be5d54dc77d5`.
+- Post-merge Cloudflare Pages ([check 159013070356](https://github.com/berkah-pos/Berkahtigaputeri/runs/159013070356)) completed **SUCCESS**.
+- Automatic Workers Builds ([check 159012839826](https://github.com/berkah-pos/Berkahtigaputeri/runs/159012839826)) completed **SUCCESS**. This is an integration side effect, not the Version 76 local rebuild-equivalence test or a pinned-source candidate release. No Active Deployment/traffic inspection was performed.
+- Updated v3.0.1 archive SHA-256: `bc8b6bfb709f2957dc692ed907e1f4237a682837c9fb23bc95f297166c0f80b8`.
+- v3.0.1 local static/safety tests: **6/6 PASS**; deterministic mocked Git fixtures exercised both `ARTIFACT_BYTE_EQUIVALENT` and `NO_MATCH_INCONCLUSIVE`, confirmed isolated npm/Wrangler credentials, CSV persistence and detached-worktree cleanup.
+- Real Wrangler build in the owner's Termux clone remains **NOT RUN**. Historical Wrangler evidence and actual bundle byte-equivalence result remain pending owner execution.
+- Current `main` at this checkpoint: `1fdb85975f0e47b0da230a516fc5be5d54dc77d5`.
+
+**Gate status unchanged:** verifier package is prepared and safety/mock-tested; exact historical source SHA remains unrecoverable from retained Cloudflare audit records; no Worker upload/deployment/promotion or Production traffic change was performed.
