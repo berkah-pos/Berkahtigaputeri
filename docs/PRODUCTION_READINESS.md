@@ -690,6 +690,13 @@ The verifier creates a detached worktree, checks the pinned compatibility date, 
 3. If the historical CLI version is identified, run the v3 verifier from the local repository clone with that exact `WRANGLER_SPEC`. Otherwise run the empirical 4.38.0–4.42.0 sweep and label it exploratory.
 4. Share `results.csv`, `run-metadata.txt`, and the relevant per-version build logs. Review them for secrets before sharing.
 
+### PR and CI evidence
+
+- This documentation checkpoint is proposed in [PR #126 — Version 76 verifier v3 preparation](https://github.com/berkah-pos/Berkahtigaputeri/pull/126).
+- PR Website CI [run 51455184313](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51455184313) completed **SUCCESS**.
+- PR validation / Astro build [run 51455184292](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51455184292) completed **SUCCESS**.
+- Cloudflare Pages PR check [159006454991](https://github.com/berkah-pos/Berkahtigaputeri/runs/159006454991) completed **SUCCESS**.
+
 ### Gate decision
 
 - v3 replacement package and local safety/mock validation: **PREPARED / MOCK-TESTED**.
