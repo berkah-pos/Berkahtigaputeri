@@ -145,3 +145,57 @@ test "$BUILT_SHA256" = "$EXPECTED_CONTENT_SHA256"
 - Keep `--dry-run`. No `wrangler deploy` without `--dry-run`, `wrangler versions upload`, version promotion, or Production traffic change is part of this experiment.
 
 The exact historical source SHA for Version 76 remains **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**. A successful local match can establish only artifact-byte equivalence, not retroactive deployment provenance.
+
+## Version 76 content-byte verification — v3 replacement procedure
+
+This procedure supersedes any older script that compares a local SHA-256 directly with the Cloudflare Worker ETag.
+
+### Evidence values
+
+- Active Version 76 Cloudflare ETag: `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`. Keep this as a separate Cloudflare version fingerprint.
+- Owner-reported SHA-256 of the active Version 76 `index.js` bytes: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Owner-reported byte count: `179146`.
+- Bounded full repository snapshot: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Required compatibility date in `worker/wrangler.toml`: `2026-12-17`.
+
+The ETag must not be supplied as `EXPECTED_CONTENT_SHA256`. The v3 procedure compares only the local generated `index.js` bytes against the owner-reported served-content SHA-256.
+
+### Owner-local Wrangler discovery
+
+The actual 21 December Wrangler version is not in the retained Cloudflare deployment/audit evidence or the historical root lockfile reviewed so far. The earlier v2 verification script was not present in the current conversation files, Project Library search, or active working directory; v3 is a fresh replacement and not a byte-for-byte audit of v2.
+
+Run the sanitized helper on the owner's Termux device:
+
+```bash
+python3 discover-wrangler-version.py
+```
+
+It scans npm debug-log timestamps and common Bash/Zsh/Fish/Termux history files and prints only timestamps, file basenames and extracted version strings. It does not print raw log/history lines or command arguments. A bare `wrangler deploy` without an explicit version is not proof of which binary was used.
+
+### Run the bounded dry-run test
+
+From the owner's local clone root, after extracting the v3 package:
+
+```bash
+REPO_PATH="$PWD" WRANGLER_SPEC=wrangler@X.Y.Z ./verify-source-sha-v3.sh
+```
+
+Replace `X.Y.Z` only with a version supported by owner-local evidence. If no exact version is found, omit `WRANGLER_SPEC`; the script performs an exploratory Wrangler 4.38.0–4.42.0 sweep. This range is not asserted to be the historical version.
+
+The script:
+- creates a detached worktree at the bounded source SHA and does not switch the owner's current branch;
+- checks that the pinned config declares compatibility date `2026-12-17`;
+- installs the candidate tree's root dependencies with its lockfile using `npm ci`;
+- removes `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_API_KEY`, and `CLOUDFLARE_EMAIL` from the Wrangler process;
+- runs only `wrangler deploy --dry-run --outdir=...`;
+- hashes the generated `index.js` and checks both byte count and SHA-256 against the owner-reported served-content fingerprint;
+- records versions, lockfile hash, bundle size/hash, logs and results in a CSV/report directory;
+- removes the detached worktree and temporary bundle output on exit.
+
+### Result interpretation
+
+- `ARTIFACT_BYTE_EQUIVALENT`: the generated `index.js` matched the supplied byte count and content SHA-256 under the recorded toolchain. This is **artifact-byte equivalence only**, not recovered historical deployment provenance or proof of a unique source commit.
+- `NO_MATCH_INCONCLUSIVE`: the output did not match. If historical Wrangler, Node/npm, dependencies or bundling behavior are unknown, this does not reject the source candidate.
+- `INDEX_JS_NOT_UNIQUE`, `BUILD_FAILED`, or `WRANGLER_VERSION_FAILED`: inspect the matching log; no provenance conclusion is available.
+
+No Cloudflare ETag is compared with local SHA-256. No Cloudflare API call, version upload, deploy, promotion, D1 change, secret change, route change or traffic modification is part of this procedure.
