@@ -186,8 +186,12 @@ export async function getProductionD1ExportUrl(options = {}) {
   );
 
   let result = initial;
+  if (result?.status === "error") {
+    throw new Error("Production D1 export did not complete successfully.");
+  }
   let bookmark = initial?.at_bookmark;
-  if (typeof bookmark !== "string" || !bookmark) {
+  if (result?.status === "active" &&
+      (typeof bookmark !== "string" || !bookmark)) {
     throw new Error("Production D1 export did not return a polling bookmark.");
   }
 
