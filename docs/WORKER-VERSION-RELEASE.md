@@ -272,7 +272,7 @@ The failed v3.0.2 attempt did not invoke Wrangler. The corrected 4.173.1 dry-run
 
 `.github/workflows/worker76-content-byte-rebuild.yml` is separate from the pinned-source **candidate upload** workflow documented earlier.
 
-- Trigger: automatic `pull_request` when this workflow/Actions allowlist changes, plus `workflow_dispatch`.
+- Trigger: automatic on `pull_request` `opened` / `reopened` when this workflow/Actions allowlist is part of the PR, plus `workflow_dispatch` for deliberate reruns. The limited PR event types prevent documentation-only syncs from repeating the five-job matrix.
 - Runner: `ubuntu-24.04`.
 - Pinned source: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
 - Node.js: `22.23.5` (the historical snapshot's `.nvmrc`).
@@ -284,3 +284,17 @@ The failed v3.0.2 attempt did not invoke Wrangler. The corrected 4.173.1 dry-run
 The workflow has read-only repository permissions and uses only full-SHA-pinned allowlisted Actions. It has no Cloudflare token or Cloudflare secret binding, removes common credential variables for npm/Wrangler, and isolates npm's user/global config. It has no Worker upload, deployment, promotion, D1, route, or traffic-changing command.
 
 A matching result is only **artifact-byte equivalence under the GitHub-hosted Linux runner/toolchain**. It is not evidence that this was the exact historical Wrangler CLI or unique source commit used in the 2026-12-21 deployment. The workflow deliberately does not compare the Cloudflare ETag with a local SHA-256.
+
+
+### First automated matrix result — 23 December 2026
+
+Run [51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554) completed successfully with all five Wrangler jobs successful.
+
+- Source commit: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node/npm: `22.23.5 / 10.9.9`.
+- package-lock SHA-256: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- Expected served `index.js`: 179,146 bytes, SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- All five Wrangler versions (4.173.1–4.176.1) emitted 178,675 bytes with SHA-256 `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+- Every build result is `NO_MATCH_INCONCLUSIVE`; all emitted bundles were identical across the five tested versions, but 471 bytes smaller than the supplied active Version 76 content.
+- This does not prove the candidate source wrong because the historical host/toolchain, npm version, dependency state, dirty working tree and exact served-content canonicalization are not all known.
+- No Cloudflare token, upload, deployment, promotion, D1 operation, route change or Production traffic action occurred.
