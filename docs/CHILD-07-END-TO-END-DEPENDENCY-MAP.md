@@ -565,7 +565,7 @@ D1 tidak menyimpan transaksi POS, transaction items, katalog, persediaan, HPP, p
 
 - PR #100 is the refreshed acceptance PR on current main; head `6edd147f8f65e66c64c3246323007a875407b295`, base `e106e199f840dd41ed998d86559c125640f183ea`. PR #94 is the old branch based on an earlier pre-remediation SHA and should not be used as current evidence.
 - Matriks PR #100 membedakan source/test coverage dari outcome acceptance: code evidence 24 PASS, 9 PARTIAL, 1 NOT_RUN; acceptance 0 PASS, 0 FAIL, 34 BLOCKED.
-- Child 07 acceptance matrix validator #24 sukses pada commit PR tersebut, tetapi workflow itu hanya memvalidasi struktur matrix/report; bukan menjalankan 34 skenario. [Validator run #24](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51191062928)
+- Child 07 acceptance matrix validator run #25 sukses pada commit PR #100, tetapi workflow itu hanya memvalidasi struktur matrix/report; bukan menjalankan 34 skenario. [Validator run #25](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51206679425)
 - PR #94 lama telah ditutup sebagai superseded. CI #433/validation #404 pada branch tersebut hanya historical dan tidak mewakili current main setelah dependency remediation PR #95.
 - Tidak ada bukti staging Worker/D1, Midtrans Sandbox + email sandbox, Production owner TOTP, atau uji pada lima perangkat fisik yang mengubah status 34 skenario menjadi PASS. PR #100 telah menyegarkan dokumentasi/matriks; pelaksanaan acceptance baru hanya dapat dinilai setelah prasyarat tersebut tersedia.
 
@@ -586,7 +586,7 @@ Prompt 06 sudah dikerjakan sebagai **source dependency map** dan dipin ke source
 - **Production D1 encrypted backup + restore evidence:** BLOCKED / NOT VERIFIED.
 - **GO LIVE:** NO-GO sampai acceptance dan seluruh bukti operasional yang wajib tersedia.
 
-Tidak ada tindakan Production, transaksi provider, perubahan secret, deploy, atau restore yang dijalankan selama pembaruan status ini.
+Tidak ada query atau perubahan data Production, transaksi provider, perubahan secret, deploy, atau restore yang dijalankan selama pembaruan status ini. Satu rerun job backup Production berhenti di konfigurasi preflight sebelum mengakses D1 atau R2.
 
 ## 12. Kesimpulan dan langkah lanjutan
 
