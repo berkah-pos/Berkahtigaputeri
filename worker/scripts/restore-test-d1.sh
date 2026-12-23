@@ -14,7 +14,6 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 : "$TEST_D1_DATABASE_ID"
 : "$PRODUCTION_D1_DATABASE_ID"
 : "$CONFIRM_TEST_D1_OVERWRITE"
-: "$AGE_IDENTITY_FILE"
 : "$ENCRYPTED_BACKUP"
 : "$BACKUP_MANIFEST"
 
@@ -26,7 +25,11 @@ readonly EXPECTED_QRIS_D1_ID="3ec94ad0-ed54-413c-82a8-3bc274e68b81"
 [[ "$TEST_D1_DATABASE_ID" != "$PRODUCTION_D1_DATABASE_ID" ]] || { echo "Refusing Production database ID." >&2; exit 2; }
 [[ "$TEST_D1_DATABASE_ID" != "$EXPECTED_QRIS_D1_ID" ]] || { echo "Refusing QRIS database ID." >&2; exit 2; }
 [[ "$CONFIRM_TEST_D1_OVERWRITE" == "YES" ]] || { echo "Refusing unconfirmed TEST restore." >&2; exit 2; }
-[[ -f "$AGE_IDENTITY_FILE" && -f "$ENCRYPTED_BACKUP" && -f "$BACKUP_MANIFEST" ]] || { echo "Restore input missing." >&2; exit 2; }
+[[ -f "$ENCRYPTED_BACKUP" && -f "$BACKUP_MANIFEST" ]] || { echo "Restore input missing." >&2; exit 2; }
+if [[ -n "${AGE_IDENTITY_FILE:-}" && ! -f "$AGE_IDENTITY_FILE" ]]; then
+  echo "AGE_IDENTITY_FILE does not point to a readable file." >&2
+  exit 2
+fi
 
 command -v node >/dev/null
 node --version
@@ -44,8 +47,14 @@ trap cleanup EXIT INT TERM
 started_at="$(date +%s)"
 
 node "$script_dir/backup-manifest.mjs" "$BACKUP_MANIFEST" "$ENCRYPTED_BACKUP"
-echo "Decrypting TEST backup locally..."
-age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"
+echo "Decrypting encrypted backup locally..."
+if [[ -n "${AGE_IDENTITY_FILE:-}" ]]; then
+  age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"
+else
+  # Passphrase-encrypted archives prompt securely; never put the passphrase in
+  # shell history, command arguments, environment variables, or GitHub secrets.
+  age --decrypt --output "$sql_file" "$ENCRYPTED_BACKUP"
+fi
 test -s "$sql_file"
 
 # Read-only preflight against the pinned TEST D1 REST API. This avoids

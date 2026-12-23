@@ -1,55 +1,131 @@
-# Licensing D1 backup and restore
+# Licensing D1 backup and restore — no R2
 
-## Scope and schedule
+## Scope and protection model
 
-The database contains commercial/licensing metadata only. It must never contain POS products, inventory, stock movements, sales, cashier data, reports, analytics, financial calculations, PDFs or POS backup content.
+The database contains commercial/licensing metadata only. The approved application-data export scope is exactly these 12 tables:
 
-The Production workflow runs daily at 19:00 UTC (02:00 WIB) and also supports an owner-triggered workflow_dispatch from main. Before export, it performs read-only checks against the pinned Production D1: the exact 12 application tables, migration history 0001–0005, the Child 04 orders payload-hash/refund schema and partial index, row counts for all 12 tables, and zero foreign-key violations. It then exports data only from the exact 12-table allowlist, encrypts the SQL with the owner's age public recipient, removes the plaintext SQL before upload, and writes a non-secret manifest containing source identity, schema/migration/FK evidence, table counts and the encrypted archive SHA-256. The encrypted archive and its manifest are uploaded to the private R2 licensing/ prefix; both are downloaded again and compared byte-for-byte. Temporary plaintext, encrypted, manifest, read-back and preflight files are removed at job exit. No GitHub Actions artifact is uploaded.
+`admin_auth`, `admin_sessions`, `audit_log`, `clock_recovery_tokens`, `customers`, `email_outbox`, `licence_config`, `licenses`, `orders`, `reminders_log`, `verification_tokens`, and `webhook_events`.
 
-## 90-day private retention
+It must never contain POS products, inventory, stock movements, sales, cashier data, reports, analytics, financial calculations, PDFs or POS backup content.
 
-The production backup target is a private Cloudflare R2 bucket, for example berkah-pos-licensing-backups. Do not enable public bucket access or a public custom domain. Configure an enabled R2 bucket-lock rule named licensing-backups-90d, prefix licensing/, retention type Age, maxAgeSeconds 7776000 (90 days). Bucket locks prevent object deletion or overwrite for the configured retention period, including deletion by lifecycle rules. Verify the rule in the R2 bucket Settings before enabling the scheduled workflow.
+This design intentionally does not activate Cloudflare R2, create a bucket, configure Object Lock, create R2 credentials, or upload Production database data to GitHub. There are two separate protections:
 
-The repository AGENTS.md limits GitHub artifacts to seven days unless the owner approves an exception. This workflow therefore avoids GitHub artifacts entirely and uses R2 for private 90-day retention. The R2 access credentials must be an R2 API token with Object Read & Write, restricted to the backup bucket only. R2 must be activated/purchased in the Cloudflare account before R2 API tokens can be generated; only the authorized account owner should handle any billing or purchase decision.
+1. **Cloudflare D1 Time Travel** is the automatic point-in-time recovery layer. It is always on; no activation or additional Time Travel storage/restore charge is required. Retention is plan-dependent: 7 days on Workers Free and 30 days on Workers Paid. The live database must use the `production` storage backend; `alpha` databases do not support the Time Travel API. The scheduled GitHub workflow checks the pinned database identity and current bookmark only. It does not export, restore, migrate, or write to D1.
+2. **Local encrypted archive** is the owner-controlled export for an independently retained copy. Run it manually on a trusted device. The archive and manifest remain outside the Git repository, encrypted with age, and are not uploaded to GitHub Actions artifacts or Cloudflare storage.
 
-## GitHub Environment
+The account plan and effective Time Travel retention window must be verified in the Cloudflare account. The repository cannot infer the account's plan.
 
-Create or update the protected Environment licensing-d1-backup in berkah-pos/Berkahtigaputeri. The workflow must use these exact names and scopes.
+## Pinned Production identity
 
-**Secrets**
-- CLOUDFLARE_API_TOKEN — least-privilege token for read-only D1 inspection/export and reading the R2 bucket-lock setting.
-- R2_ACCESS_KEY_ID — R2 S3 Access Key ID scoped to the private backup bucket.
-- R2_SECRET_ACCESS_KEY — matching R2 S3 Secret Access Key, also bucket-scoped.
+- Cloudflare account ID: `151c6548f787c6ccb240876d2a747140`
+- Database name: `berkah-pos-licensing-prod`
+- Database ID: `bb2eb170-a0e0-4efa-b29f-3b1ed61f029c`
+- Wrangler binding: `DB` in `worker/wrangler.toml`
+- Required backend version: `production`
 
-**Variables**
-- CLOUDFLARE_ACCOUNT_ID — 32-character Cloudflare account ID; non-secret.
-- D1_DATABASE_NAME — must be berkah-pos-licensing-prod.
-- D1_DATABASE_ID — must match the pinned Production D1 UUID in worker/wrangler.toml.
-- R2_BACKUP_BUCKET — exact private R2 bucket name.
-- AGE_BACKUP_RECIPIENT — owner-controlled public age recipient beginning with age1.
+The scripts reject an unexpected account or database. Do not change the pinned IDs to make a check pass.
 
-**Owner checklist**
-- [ ] Create/verify protected Environment licensing-d1-backup in the website repository.
-- [ ] Add the three items under Secrets and the five items under Variables above; do not put CLOUDFLARE_ACCOUNT_ID under Secrets.
-- [ ] Scope the Cloudflare token to the required D1 read/export and R2 bucket-lock read operations only.
-- [ ] Provision a private R2 bucket; disable public bucket access and public custom domains.
-- [ ] Apply an enabled Object Lock rule for prefix licensing/, retention type Age, maxAgeSeconds = 7776000 (90 days).
-- [ ] Restrict the R2 S3 key to read/write objects in that backup bucket only.
-- [ ] Store the age private identity offline; enter only its public recipient as the Environment variable.
-- [ ] Review the missing/invalid variable names reported by the preflight. The workflow must never print configuration values.
+## GitHub Environment — read-only Time Travel check
 
-The age private identity remains only in the owner's offline vault. Do not place it in GitHub, Git, chat, logs or artifacts. The workflow fails closed when a required setting is missing, invalid, or inconsistent with the pinned Production D1 configuration.
+The scheduled/manual workflow `.github/workflows/licensing-d1-backup.yml` uses the protected Environment `licensing-d1-backup` and needs only this Environment secret:
 
-## TEST-only restore
+- `CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN` — account-scoped Cloudflare token with **D1 Read** permission for the account above. No D1 Edit, R2, Worker deployment, DNS or other permission is needed by this check.
 
-Use worker/scripts/restore-test-d1.sh. The destination is permanently pinned to berkah-pos-licensing-test and its TEST UUID; the D1 REST helper accepts writes only to the 12-table TEST allowlist. The encrypted archive and matching manifest may originate from the approved Production D1 or the isolated TEST D1. A Production-source manifest is accepted only when it includes the exact 12-table schema, migrations 0001–0005, zero foreign-key violations, row counts, and a SHA-256 that matches the encrypted archive. The script verifies the source manifest before decryption, inspects the TEST schema/migration history/FK state before restore, requires explicit CONFIRM_TEST_D1_OVERWRITE=YES, and verifies all 12 row counts and foreign keys after restore. This procedure never has a Production write target. A Production-to-TEST restore copies licensing customer data into TEST; obtain owner approval and follow the project's data-handling policy before doing it.
+No GitHub Environment variables are required; the account and database IDs are pinned in source. The workflow runs daily at 19:00 UTC (02:00 WIB) and can be started manually from `main`. It checks the database name/UUID/backend and retrieves the current Time Travel bookmark. Its log does not print the token or bookmark value.
 
-The helper then runs PRAGMA foreign_key_check and requires zero violations, reports row counts for customers, orders, licenses, hwid_claims, trial_verifications, email_outbox, reminders and request_rate_limit_events, runs the shared Worker-generated .btplic vector test, and starts a local-only Worker connected to TEST D1 to call the read-only status API. It stops that local Worker and records the elapsed restore/verification time. It never attaches a public route and never restores into Production. The test vector is an ephemeral test key fixture, not the production licence private key; production key match remains enforced by the signLicense fingerprint/self-verification checks when the production secret is configured. Record the restore start/end time and confirm the RTO target <=1 day.
+The previous `CLOUDFLARE_API_TOKEN` secret was created for the abandoned D1+R2 configuration. Replace it with the read-only secret above, then revoke the old R2-capable token in Cloudflare. Do not reuse the previous token with R2 Edit permission for this read-only workflow.
+
+## Local encrypted Production archive
+
+### Requirements
+
+- Node.js at least the version in `.nvmrc` (currently 22.23.5).
+- The `age` command available on the local device.
+- A dedicated Cloudflare API token with **Account > D1 > Write** (shown as **D1: Edit** in the dashboard) on only the pinned Cloudflare account. This permission is required by Cloudflare's D1 export endpoint. Keep this token on the trusted local device; do not put it in GitHub, the repository, a command-line argument, or chat.
+- Enough free local storage for the temporary SQL export and final encrypted archive.
+
+No Wrangler, `workerd`, AWS CLI, R2 account activation, R2 API key, or GitHub artifact storage is used. The helper calls the Cloudflare D1 REST API directly, which also avoids Wrangler's unsupported `workerd` runtime on Android ARM64.
+
+### Run from the repository root
+
+Install Node.js and age using trusted package sources for the operating system, then verify both commands:
+
+```sh
+node --version
+age --version
+```
+
+Set the token interactively so it is not typed into shell history:
+
+```sh
+read -rsp "Cloudflare D1 export token: " CLOUDFLARE_API_TOKEN
+printf '\\n'
+export CLOUDFLARE_API_TOKEN
+export CLOUDFLARE_ACCOUNT_ID=151c6548f787c6ccb240876d2a747140
+```
+
+First run the read-only Time Travel check:
+
+```sh
+node worker/scripts/production-d1-time-travel-check.mjs
+```
+
+Then deliberately confirm a Production data export:
+
+```sh
+node worker/scripts/local-production-d1-backup.mjs --confirm-production-export
+```
+
+By default, age prompts for a passphrase and stores the encrypted archive under:
+
+```text
+$HOME/berkah-pos-backups/production/
+```
+
+Use a unique passphrase and keep it in the owner's private password vault. It is not saved in the archive, shell history, environment, repository, or logs. The owner must retain the passphrase separately; without it, the archive cannot be decrypted. An optional public `AGE_BACKUP_RECIPIENT` may be supplied instead, but the matching private identity must remain offline and separate.
+
+The script performs these checks and steps:
+
+1. Confirms the exact Production account/database and verifies backend `production` plus a current Time Travel bookmark.
+2. Runs read-only checks for the exact 12 application tables, migrations 0001–0005, Child 04 order hash/refund columns and partial index, all 12 row counts, and zero foreign-key violations.
+3. Requests a D1 REST export restricted to the approved 12 tables with `no_schema: true`; it does not export DDL or `d1_migrations`.
+4. Polls the export endpoint until it completes, then downloads the temporary signed URL directly to a private temporary directory.
+5. Encrypts the data-only SQL with age, deletes the plaintext SQL, computes SHA-256, validates the production manifest, and writes the archive/manifest with restrictive local file permissions.
+6. Removes temporary export, manifest, and any incomplete files on exit/failure.
+
+**Operational caution:** Cloudflare documents that a running D1 export can temporarily block other database requests. Run the manual export during a low-traffic maintenance window and do not start multiple exports at once. The export endpoint must be polled until completion. The signed download URL is temporary and must not be shared.
+
+The script does not upload any archive or manifest. Copy the encrypted `.sql.age` file and its `.manifest.json` beside it to an owner-controlled encrypted device backup or other private storage already available to the owner. Keep at least one separate copy of the decryption passphrase/identity. Do not commit these files, attach them to issues/PRs, or upload them as GitHub Actions artifacts.
+
+After a successful local run, the console prints the archive path, manifest path, encrypted byte count, SHA-256, table scope, and confirmation that plaintext SQL was removed. A successful Time Travel bookmark check alone is not proof that a local archive has been created.
+
+## TEST-only restore from a local archive
+
+Use `worker/scripts/restore-test-d1.sh` only after explicitly approving a Production-to-TEST copy of the licensing customer data. Its write destination remains permanently pinned to:
+
+- TEST name: `berkah-pos-licensing-test`
+- TEST ID: `c482177c-fcbf-4082-abcc-f8e868a4347b`
+
+The helper rejects Production and QRIS as a write destination, verifies the source manifest and SHA-256, checks TEST schema/migrations/foreign keys before restore, requires `CONFIRM_TEST_D1_OVERWRITE=YES`, and compares all 12 restored table counts plus foreign-key integrity. The helper does not deploy a Worker or attach a public route.
+
+For an age passphrase-encrypted archive, leave `AGE_IDENTITY_FILE` unset and the `age --decrypt` command prompts for the passphrase. For a recipient-encrypted archive, set `AGE_IDENTITY_FILE` to the local path of the owner's private age identity. Never send the passphrase or private identity to an agent or store it in GitHub.
+
+The helper's write endpoint is TEST-only. Never run a restore against Production. The local TEST restore does not run Worker runtime smoke tests because `workerd` does not support Android ARM64; those checks require a separate supported Linux runner.
 
 ## Current operational state
 
-As of 23 December 2026, latest observed Production backup run is #4 (run ID 51199610950; https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51199610950). It failed during owner-provisioned configuration validation before D1 export, age encryption, R2 upload or read-back. The job log listed eight missing Environment values: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, D1_DATABASE_NAME, D1_DATABASE_ID, R2_BACKUP_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and AGE_BACKUP_RECIPIENT. Later backup steps were skipped. The preflight reports names only and never logs values. No successful Production backup or Production-source restore is evidenced.
+- Production backup run #4 (run ID 51199610950) failed during the old R2-era configuration preflight before any D1 export. It is not backup evidence.
+- TEST backup run #6 is historical TEST-only evidence; it is not a Production archive.
+- The new REST/Time Travel and local archive scripts are source changes only until their CI tests pass and the owner runs the read-only check and a real local export.
+- No successful Production local archive, Production-source restore, or actual Time Travel retention window has yet been evidenced.
 
-TEST backup run #6 completed successfully and verified the TEST database backup path. It is not Production backup evidence. The automated restore contract now accepts a verified Production-source manifest while keeping its write destination fixed to TEST. No backup or restore was executed while implementing this change. Production remains **BLOCKED** until the owner provisions the protected Environment, a properly authorised Production run completes schema/migration/FK checks and encrypted R2 read-back, and a separately approved TEST-only restore from that Production archive verifies the manifest row counts and integrity.
+## Acceptance and release boundary
 
-RPO <= 7 days and RTO <= 1 day remain unverified until an authorised Production backup and a TEST-only restore have actually completed and their evidence is reviewed.
+- [ ] GitHub Environment has a dedicated D1 Read-only token and the old R2-capable token has been revoked.
+- [ ] Scheduled/manual Time Travel check reports the pinned Production database uses backend `production` and returns a bookmark.
+- [ ] Owner confirms the active Cloudflare plan and corresponding Time Travel retention window.
+- [ ] Owner performs a local encrypted Production export in a low-traffic window.
+- [ ] Archive and manifest exist outside the repository; manifest SHA-256 and all 12 row counts match; plaintext SQL is absent.
+- [ ] Owner-approved TEST-only restore from the Production archive passes schema, migration, row-count and FK verification.
+
+Time Travel is the automatic point-in-time protection layer, not a separately retained export. The encrypted local archive is the independent copy. Keep Production release readiness **BLOCKED** until actual owner-reviewed evidence for both protections and a separately approved TEST-only restore is available.

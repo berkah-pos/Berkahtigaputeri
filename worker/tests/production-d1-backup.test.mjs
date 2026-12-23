@@ -6,33 +6,11 @@ import {
   PRODUCTION_D1,
   REQUIRED_MIGRATIONS,
   TEST_D1,
-  formatBackupConfigDiagnostics,
-  validateProductionBackupConfig,
   validateProductionD1Snapshot
 } from "../scripts/production-d1-backup.mjs";
 import { validateBackupManifest } from "../scripts/backup-manifest.mjs";
 
 const read = async path => readFile(new URL(path, import.meta.url), "utf8");
-
-function validConfig() {
-  return {
-    CLOUDFLARE_API_TOKEN: "synthetic-cloudflare-token",
-    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
-    D1_DATABASE_NAME: PRODUCTION_D1.name,
-    D1_DATABASE_ID: PRODUCTION_D1.id,
-    R2_BACKUP_BUCKET: "berkah-pos-licensing-backups",
-    R2_ACCESS_KEY_ID: "synthetic-r2-access-key",
-    R2_SECRET_ACCESS_KEY: "synthetic-r2-secret",
-    AGE_BACKUP_RECIPIENT: "age1qsyntheticpublicrecipient"
-  };
-}
-
-const wranglerConfig = [
-  '[[d1_databases]]',
-  'binding = "DB"',
-  'database_name = "berkah-pos-licensing-prod"',
-  'database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"'
-].join("\n");
 
 function validSnapshot() {
   return {
@@ -59,35 +37,7 @@ function validProductionManifest(digest = "a".repeat(64)) {
   };
 }
 
-test("Production backup config accepts the documented Environment secrets and variables", () => {
-  const result = validateProductionBackupConfig(validConfig(), wranglerConfig);
-  assert.deepEqual(result, { missing: [], invalid: [] });
-});
-
-test("missing configuration diagnostics list names only and never print values", () => {
-  const env = { ...validConfig(), CLOUDFLARE_API_TOKEN: "", R2_SECRET_ACCESS_KEY: "" };
-  const result = validateProductionBackupConfig(env, wranglerConfig);
-  const diagnostic = formatBackupConfigDiagnostics(result);
-  assert.deepEqual(result.missing, ["CLOUDFLARE_API_TOKEN", "R2_SECRET_ACCESS_KEY"]);
-  assert.match(diagnostic, /CLOUDFLARE_API_TOKEN/);
-  assert.match(diagnostic, /R2_SECRET_ACCESS_KEY/);
-  assert.doesNotMatch(diagnostic, /synthetic-cloudflare-token|synthetic-r2-secret/);
-});
-
-test("invalid configuration reports only the affected setting names", () => {
-  const env = {
-    ...validConfig(),
-    D1_DATABASE_NAME: "wrong-database",
-    R2_BACKUP_BUCKET: "Not A Bucket",
-    AGE_BACKUP_RECIPIENT: "not-a-recipient"
-  };
-  const result = validateProductionBackupConfig(env, wranglerConfig);
-  assert.deepEqual(result.invalid, ["D1_DATABASE_NAME", "R2_BACKUP_BUCKET", "AGE_BACKUP_RECIPIENT"]);
-  const diagnostic = formatBackupConfigDiagnostics(result);
-  assert.doesNotMatch(diagnostic, /wrong-database|Not A Bucket|not-a-recipient/);
-});
-
-test("Production D1 preflight requires exact schema, all migrations, Child 04 schema, counts and zero FK violations", () => {
+test("Production D1 preflight requires the exact 12-table schema, migrations, Child 04 schema, counts and zero FK violations", () => {
   const manifest = validateProductionD1Snapshot(validSnapshot());
   assert.equal(manifest.database_name, PRODUCTION_D1.name);
   assert.equal(manifest.database_id, PRODUCTION_D1.id);
@@ -161,62 +111,52 @@ test("legacy TEST manifests remain restorable, while Production manifests requir
   }, "c".repeat(64)), /missing schema, migration, or foreign-key evidence/);
 });
 
-test("backup workflow keeps Production isolated and stores a manifest with the 90-day encrypted archive", async () => {
+test("scheduled GitHub workflow checks Time Travel only and uses no R2 or GitHub artifact storage", async () => {
   const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
-  assert.match(workflow, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{\s*vars\.CLOUDFLARE_ACCOUNT_ID\s*\}\}/);
-  assert.doesNotMatch(workflow, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{\s*secrets\.CLOUDFLARE_ACCOUNT_ID\s*\}\}/);
-  assert.match(workflow, /validate-production-backup-config\.mjs/);
-  assert.match(workflow, /production-d1-backup\.mjs/);
-  assert.match(workflow, /maxAgeSeconds === 7776000/);
-  assert.ok(workflow.includes("--config worker/wrangler.toml --remote --skip-confirmation"));
-  assert.match(workflow, /age --encrypt/);
-  assert.match(workflow, /backup-manifest\.mjs/);
-  assert.match(workflow, /manifest_key=/);
-  assert.match(workflow, /cmp --silent "\$encrypted" "\$retrieved"/);
-  assert.match(workflow, /cmp --silent "\$manifest" "\$manifest_retrieved"/);
-  assert.match(workflow, /rm -f "\$raw"/);
-  assert.match(workflow, /trap cleanup EXIT/);
-  assert.doesNotMatch(workflow, /upload-artifact/);
-  for (const table of APPLICATION_TABLES) {
-    assert.match(workflow, new RegExp("--table " + table));
-  }
-  assert.doesNotMatch(workflow, /--table d1_migrations/);
+  assert.match(workflow, /schedule:/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /licensing-d1-backup/);
+  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN\s*\}\}/);
+  assert.match(workflow, /production-d1-time-travel-check\.mjs/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.doesNotMatch(workflow, /R2_|AWS_|AGE_BACKUP_RECIPIENT|upload-artifact|wrangler.*export/i);
 });
 
-test("restore helper accepts a validated backup manifest but its write path remains pinned to TEST D1", async () => {
+test("local Production backup requires explicit confirmation, preflights and encrypts before local storage", async () => {
+  const script = await read("../scripts/local-production-d1-backup.mjs");
+  assert.match(script, /--confirm-production-export/);
+  assert.match(script, /verifyProductionD1TimeTravel/);
+  assert.match(script, /collectProductionD1Snapshot/);
+  assert.match(script, /getProductionD1ExportUrl/);
+  assert.match(script, /"--passphrase"/);
+  assert.match(script, /AGE_BACKUP_RECIPIENT/);
+  assert.match(script, /validateBackupManifest/);
+  assert.match(script, /sha256/);
+  assert.match(script, /berkah-pos-backups/);
+  assert.match(script, /outside the Git repository/);
+  assert.match(script, /rm\(temporaryDir/);
+  assert.doesNotMatch(script, /aws s3|r2\.cloudflarestorage\.com|upload-artifact/i);
+});
+
+test("TEST restore remains pinned to TEST D1 and supports owner-prompted age passphrase decryption", async () => {
   const restore = await read("../scripts/restore-test-d1.sh");
   const helper = await read("../scripts/d1-rest-test.mjs");
-  assert.match(restore, /backup-manifest\.mjs/);
   assert.match(restore, /EXPECTED_TEST_D1_ID\s*=\s*"c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.match(restore, /EXPECTED_PRODUCTION_D1_ID\s*=\s*"bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
+  assert.match(restore, /age --decrypt --identity/);
+  assert.match(restore, /age --decrypt --output/);
   assert.match(helper, /EXPECTED_TEST_D1_ID\s*=\s*"c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.match(helper, /EXPECTED_TEST_D1_ID\}\/query/);
   assert.doesNotMatch(helper, /PRODUCTION_D1_ID.*\/query/);
 });
 
-
-test("Production workflow, validator and owner guide agree on all eight Environment names and scopes", async () => {
-  const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
+test("backup guide describes the no-R2 design and keeps Production restore separate", async () => {
   const guide = await read("../../docs/licensing-d1-backup-restore.md");
-  const validator = await read("../scripts/production-d1-backup.mjs");
-  const required = [
-    ["CLOUDFLARE_API_TOKEN", "secrets"],
-    ["CLOUDFLARE_ACCOUNT_ID", "vars"],
-    ["D1_DATABASE_NAME", "vars"],
-    ["D1_DATABASE_ID", "vars"],
-    ["R2_BACKUP_BUCKET", "vars"],
-    ["R2_ACCESS_KEY_ID", "secrets"],
-    ["R2_SECRET_ACCESS_KEY", "secrets"],
-    ["AGE_BACKUP_RECIPIENT", "vars"]
-  ];
-  for (const [name, scope] of required) {
-    assert.match(workflow, new RegExp(name + ":\\s*\\$\\{\\{\\s*" + scope + "\\." + name + "\\s*\\}\\}"));
-    assert.match(guide, new RegExp("-\\s+" + name + "\\s+—"));
-    assert.ok(validator.includes('"' + name + '"'), "validator must require " + name);
-  }
-  assert.ok(workflow.includes("AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}"));
-  assert.ok(workflow.includes("AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}"));
-  assert.doesNotMatch(guide, /D1_BACKUP_BUCKET/);
-  assert.ok(guide.includes("latest observed Production backup run is #4"));
+  assert.match(guide, /Time Travel/);
+  assert.match(guide, /Local encrypted Production archive/i);
+  assert.match(guide, /--confirm-production-export/);
+  assert.match(guide, /age/i);
+  assert.match(guide, /TEST-only restore/i);
+  assert.doesNotMatch(guide, /R2_BACKUP_BUCKET|R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
 });

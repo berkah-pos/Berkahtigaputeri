@@ -135,7 +135,7 @@ The implementation verifies the notification signature with the separate Signatu
 
 ## TEST backup and restore checkpoint
 
-The TEST database is backed up separately from the Production daily backup:
+The TEST database uses a separate short-lived encrypted checkpoint; it is not the Production Time Travel check or the owner's local Production archive:
 
 - `.github/workflows/licensing-d1-test-backup.yml` is manually dispatched with `EXPORT_TEST_BACKUP` and pins `berkah-pos-licensing-test` / `c482177c-fcbf-4082-abcc-f8e868a4347b`.
 - It uses the existing `licensing-d1-test-migration` GitHub environment and requires the owner-provided public `AGE_BACKUP_RECIPIENT` environment variable.
@@ -151,18 +151,20 @@ The existing `.github/workflows/licensing-d1-backup.yml` is a separate Productio
 
 ## Backup, restore and monitoring
 
-- The Production backup workflow runs daily at 19:00 UTC (02:00 WIB) and supports owner-triggered workflow_dispatch on main. It fails closed unless the protected GitHub Environment licensing-d1-backup is complete and its values match the pinned Production D1 binding.
-- Before exporting Production data, a read-only preflight verifies exactly 12 application tables, migrations 0001–0005, the Child 04 orders payload-hash/refund columns and partial index, row counts for all 12 tables, and zero foreign-key violations.
-- The export is data-only and restricted to the exact 12-table allowlist. It never exports schema DDL or d1_migrations. The SQL is age-encrypted before upload and the plaintext file is removed first.
-- The private R2 licensing/ prefix must have an enabled Age-based Object Lock rule with maxAgeSeconds 7776000 (90 days). The workflow uploads the encrypted archive and a non-secret manifest containing source identity, schema/migration/FK evidence, table counts and encrypted SHA-256. It downloads both objects and verifies byte-for-byte read-back. It does not upload GitHub Actions artifacts.
-- worker/scripts/restore-test-d1.sh can validate either a TEST-source archive or an evidence-complete Production-source archive. Its only remote write target remains the pinned TEST D1; worker/scripts/d1-rest-test.mjs enforces the TEST account/database UUID and the 12-table INSERT/DELETE allowlist. The script requires CONFIRM_TEST_D1_OVERWRITE=YES and verifies the source checksum, TEST schema, migration history, foreign keys, and all 12 restored row counts.
-- A Production-to-TEST restore copies licensing customer data into TEST and therefore requires explicit owner approval. Do not run it as part of ordinary CI.
-- No backup or restore helper deploys a Worker. Monitoring should alert on a missed daily cron, repeated webhook failure, elevated email failure and backup failure.
-- Owner configuration and acceptance checklist: docs/licensing-d1-backup-restore.md. Production remains BLOCKED until an authorised Production backup has succeeded and a separately approved TEST-only restore from that Production archive has passed.
+- Cloudflare D1 Time Travel is the automatic point-in-time recovery layer. It is always on and has no separate Time Travel history/restore fee. Retention is 7 days on Workers Free and 30 days on Workers Paid; confirm the actual account plan. The Production database must report backend version `production`, not `alpha`.
+- `.github/workflows/licensing-d1-backup.yml` is now a daily/manual **read-only Time Travel check** on `main`. It verifies the pinned Production database identity and retrieves a current bookmark. It does not export, restore, migrate, deploy, or write to D1.
+- The workflow's protected GitHub Environment `licensing-d1-backup` needs only `CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN` with Account D1 Read permission. No R2 credentials or GitHub artifacts are used.
+- The independent archive is created manually on an owner-controlled device by `worker/scripts/local-production-d1-backup.mjs --confirm-production-export`. It uses the Cloudflare D1 REST API directly (no Wrangler/workerd), verifies the exact 12-table schema, migrations 0001–0005, Child 04 order hash/refund schema, table counts and foreign keys, requests data-only export for the 12-table allowlist, encrypts with age, hashes the archive, and stores the encrypted archive plus manifest outside the repository.
+- The local export token requires Account D1 Write (shown as D1: Edit in the dashboard) and remains on the owner's device only. The default age mode prompts for an interactive passphrase; an optional public `AGE_BACKUP_RECIPIENT` can be used instead. Keep the passphrase or age private identity separate from the archive. Never upload Production archives, passphrases or private identities to Git, GitHub issues/PRs, workflow artifacts or chat.
+- The D1 export endpoint can temporarily block other D1 requests while an export is running. Perform the manual export during a low-traffic window and allow the script to poll the export until completion.
+- `worker/scripts/restore-test-d1.sh` remains the only approved restore helper for a retained Production-source archive. Its only remote write target is the pinned TEST D1; `worker/scripts/d1-rest-test.mjs` enforces the TEST account/database UUID and the 12-table INSERT/DELETE allowlist. It requires `CONFIRM_TEST_D1_OVERWRITE=YES` and verifies the source checksum, TEST schema, migration history, foreign keys and all 12 restored row counts.
+- A Production-to-TEST restore copies licensing customer data into TEST and therefore requires explicit owner approval. Do not run it as part of ordinary CI. The helper supports either the locally prompted age passphrase or an owner-held age identity.
+- No backup or restore helper deploys a Worker. Monitoring should alert on a missed Time Travel check, repeated webhook failure, elevated email failure and missing local archive evidence.
+- Owner configuration and acceptance checklist: `docs/licensing-d1-backup-restore.md`. Production remains BLOCKED until a real encrypted local Production archive has been created, integrity verified, and a separately approved TEST-only restore from that archive has passed.
 
 ## Environment bindings (names only; never commit values)
 
-Backup-only settings belong to the GitHub Environment licensing-d1-backup, not the Cloudflare Worker Environment. See docs/licensing-d1-backup-restore.md for the exact Secret/Variable split.
+The Production Time Travel check uses only the GitHub Environment secret CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN. The separate D1 Edit token for a manually requested local archive stays on the owner's device and is not stored in GitHub. No R2 or Worker deployment settings are required. See docs/licensing-d1-backup-restore.md.
 
 ### Worker secrets
 - `EMAIL_VERIFICATION_PEPPER`
@@ -224,7 +226,7 @@ See [docs/PRODUCTION_READINESS.md](../docs/PRODUCTION_READINESS.md) for the sour
 ## Production NO-GO conditions
 
 - Child 04's complete Midtrans status/refund/retry suite has not passed.
-- Production config row, admin TOTP enrollment, alert delivery, R2 lock and daily backup have not been staged and verified.
+- Production config row, admin TOTP enrollment, alert delivery, Time Travel backend/bookmark, local encrypted archive and TEST-only restore have not been verified.
 - Owner-managed Production signing-key v2 has not been supplied, verified against Android's matching public key and staged.
 - D1 migration, encrypted backup/restore and Worker routes have not been accepted in isolated TEST/staging.
 - Any secret is missing, any D1 schema differs from exactly 12 tables, any shared vector fails, or an admin security/alert/backup check fails.
