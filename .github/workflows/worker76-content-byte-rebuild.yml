@@ -2,6 +2,7 @@ name: Worker 76 content-byte rebuild (dry-run only)
 
 on:
   pull_request:
+    types: [opened, reopened]
     branches: [main]
     paths:
       - '.github/workflows/worker76-content-byte-rebuild.yml'
