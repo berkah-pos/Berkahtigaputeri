@@ -265,3 +265,47 @@ Production readiness remains **PRODUCTION BLOCKED / NO-GO**. This milestone clos
 - The same documentation-only main commit also triggered the automatic **Workers Builds: berkah-pos-licensing** check ([check 158952059122](https://github.com/berkah-pos/Berkahtigaputeri/runs/158952059122)), which completed **SUCCESS**, and Cloudflare Pages ([check 158952339908](https://github.com/berkah-pos/Berkahtigaputeri/runs/158952339908)), which completed **SUCCESS**.
 - This automatic Workers Builds check is separate from the pinned-source candidate workflow in PR #113. No resulting Cloudflare Worker Version ID, script ETag, Git source SHA mapping, active deployment promotion, or traffic percentage was verified from that check. Do not treat its SUCCESS status as evidence that the new release-record workflow was executed or that a version was promoted.
 - **Operational observation:** documentation-only pushes to `main` currently trigger the Cloudflare Workers Builds integration. Future such checks must be distinguished from the manual pinned-source release workflow, and their resulting Worker version/traffic must not be assumed without explicit Cloudflare version/deployment evidence.
+
+## 7. Pinned Worker release verification — 24 December 2026
+
+This checkpoint re-verifies the merged release workflow and the official Cloudflare command/API contracts. It does **not** claim an uploaded candidate or a Production promotion.
+
+### Repository and CI evidence
+
+- Current repository `main` at this check: `a68b436f92ac26ad6561dc6b8427f4ad646c02b6`.
+- PR #113 [pinned non-deploying Worker release workflow](https://github.com/berkah-pos/Berkahtigaputeri/pull/113) merged on 2026-12-23 at 21:04:12 UTC as `afed01fae5d71be19021fc8234646f8572cf7f86`.
+- PR #114 [readiness milestone record](https://github.com/berkah-pos/Berkahtigaputeri/pull/114) merged at 21:12:14 UTC as `cbd55b35d530f03f1454fa66b4224c2a993a83e3`.
+- PR #115 [documentation validation and Workers Builds evidence](https://github.com/berkah-pos/Berkahtigaputeri/pull/115) merged at 21:14:30 UTC as `a68b436f92ac26ad6561dc6b8427f4ad646c02b6`.
+- Main Website CI #490 ([run 51439662869](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51439662869)) completed **SUCCESS** on current `main`.
+- The manually dispatched workflow is active in GitHub Actions: [Licensing Worker pinned version release record](https://github.com/berkah-pos/Berkahtigaputeri/actions/workflows/worker-version-release.yml).
+- A check of the latest 100 repository Actions run records on 2026-12-24 returned no run matching the pinned release workflow name/path. This is consistent with the candidate upload still being pending; no candidate release record is inferred from CI or the separate automatic Workers Builds checks.
+
+### Cloudflare contract verification
+
+The current Cloudflare documentation confirms the workflow's output and artifact-reading contracts:
+
+- Wrangler's `versions upload` creates a Worker version that is **not deployed immediately**. The documented command supports `--tag` and `--message`; `--keep-vars` preserves dashboard-managed variables and `--strict` prevents uploads when conflicting remote changes exist. See [Wrangler Workers commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/).
+- `WRANGLER_OUTPUT_FILE_PATH` writes NDJSON. The documented `version-upload` record contains `type`, `worker_name`, and `version_id`. See [Wrangler system environment variables](https://developers.cloudflare.com/workers/wrangler/system-environment-variables/).
+- The Worker Script Version API returns version resources including the script ETag at `result.resources.script.etag`. See [Get Worker Script Version API](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/versions/methods/get/).
+
+These official contracts match the workflow's use of structured Wrangler output and post-upload API read-back. The script ETag is an artifact content fingerprint, not a Git commit SHA; the release record retains both identifiers separately.
+
+### Owner setup and first execution still pending
+
+- The owner must configure GitHub Environment `worker-version-release` and add `CLOUDFLARE_API_TOKEN` with only the Cloudflare Workers Scripts Read + Write permissions required by the candidate upload and version metadata read-back. Do not reuse a D1 migration token. The Environment/secret value is not readable or verified in this evidence checkpoint.
+- The workflow must be manually dispatched from `main`, with a reviewed full 40-character source SHA reachable from current `main` and the exact confirmation `UPLOAD_VERSION_ONLY`.
+- Initial default source input remains `6ee292613c165ee761507029e53a386938e4aeeb`; it is a selectable source snapshot, not implicit approval. Review it immediately before the run.
+- Expected output after a successful run: GitHub Actions Run ID/attempt/URL, Worker source SHA, workflow SHA, Cloudflare Worker Version ID, version number, and script ETag SHA-256, attached as JSON and Markdown assets to a GitHub Release tagged at the exact Worker source SHA.
+- GitHub Actions Run ID is the build ID for this pipeline. Cloudflare Workers Builds Build ID remains not applicable because the source is built in GitHub Actions.
+- The workflow uses `wrangler versions upload` only. No `wrangler deploy`, `wrangler versions deploy`, D1 migration/export/restore, secret mutation, payment, email, or traffic-promotion command is part of this run.
+
+### Gate decision
+
+- Release workflow implementation and CI: **PASS**.
+- Wrangler NDJSON output contract and Cloudflare script ETag API contract: **SOURCE/DOCUMENTATION VERIFIED**.
+- GitHub Environment secret setup: **OWNER ACTION / NOT VERIFIED**.
+- First pinned-source candidate upload: **PENDING**.
+- Actual Worker Version ID + script ETag + GitHub Actions Run ID record: **PENDING**.
+- Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
+
+Production remains **PRODUCTION BLOCKED / NO-GO** until the candidate is generated, its source and ETag are reviewed, and the separate production acceptance gates pass.
