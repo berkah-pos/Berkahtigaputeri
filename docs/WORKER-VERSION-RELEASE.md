@@ -54,9 +54,9 @@ The workflow validates the pinned Worker identity, entry point, `workers_dev=fal
 
 There is no `wrangler deploy`, `wrangler versions deploy`, D1 migration/export/restore, secret mutation, payment, email, or traffic-promotion operation in this workflow. The candidate is not approved for promotion until its source, ETag, bindings/configuration and separate acceptance gates are reviewed.
 
-## Historical Version 76 source SHA: provenance limit and local rebuild experiment
+## Historical Version 76 source SHA and content-byte rebuild experiment
 
-The owner reviewed the Cloudflare account audit-log window for the active Version 76 deployment on 2026-12-21. The sequence records a script update, deployment, settings patch, schedules operation, and route delete/create operations. It records the Version ID, a Cloudflare `script_tag`, a deployment ID and the actor, but no Git commit SHA, branch, repository, or source annotation. The owner also reports no connected Workers Builds configuration/history/trigger at that time and no commit annotation on the 101 retained versions.
+The owner reviewed the Cloudflare account audit-log window for the active Version 76 deployment on 2026-12-21. The sequence records a script update, deployment, settings patch, schedules operation, and route delete/create operations. It records the Version ID, a Cloudflare `script_tag`, a deployment ID and actor, but no Git commit SHA, branch, repository, or source annotation. The owner also reports no connected Workers Builds configuration/history/trigger at that time and no commit annotation on the 101 retained versions.
 
 **Conclusion:** the exact historical Git source SHA is absent from the retained platform evidence and cannot be recovered from those records. This is a provenance-data limitation, not an outstanding access request. Do not label a time-correlated commit as the proven source of Version 76.
 
@@ -69,51 +69,79 @@ The latest full repository commit before the owner-supplied update timestamp `20
 - Last commit changing `worker/wrangler.toml`: `58d2c2e9800f3365a0787074d16404338b64d883`.
 - Last root `package.json` / `package-lock.json` change before that window: `c43130dd306f4e5b8c2ec314f8fb7cb837a1becd`.
 
-Start the rebuild experiment from the full repository snapshot `ecdc55d…`, because it is the last repository tree before the update. That tree's Worker runtime source was last changed by `54952cf…`; the `ecdc55d…` commit itself did not modify `worker/src/*`.
+These are bounded rebuild candidates, not historical deployment provenance. The full repository snapshot is the tree to reproduce first; its Worker runtime source was last changed by `54952cf…`.
 
-### Safe local build-equivalence experiment
+### Owner-supplied Version 76 content-byte fingerprint
 
-Cloudflare documents `wrangler deploy --dry-run --outdir=...` as a compile-only operation that does not deploy, and as a way to inspect the exact bundle Wrangler generated. See [Wrangler deploy command](https://developers.cloudflare.com/workers/wrangler/commands/workers/) and [Wrangler bundling](https://developers.cloudflare.com/workers/wrangler/bundling/).
+The owner reports retrieving the active script from Cloudflare's legacy `GET /accounts/{account_id}/workers/scripts/{script_name}/content/v2` endpoint. The extracted `index.js` was reported as **179,146 bytes**. Cloudflare documents this endpoint as Deprecated and as fetching Worker script content only. Its documented path does not accept a historical Version ID selector. See [Get Worker Script Content](https://developers.cloudflare.com/api/workers/legacy/scripts/content/methods/get/).
 
-Run this only in a local clone. Use a detached worktree so the main checkout is untouched:
+Owner-reported SHA-256 results:
+
+| Input | SHA-256 | Matches Cloudflare ETag? |
+|---|---|---|
+| `index.js` as served | `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1` | No |
+| CRLF-normalized | `63a837d810482164dc09b9a5e2e98fafa8fbc122816cca5789e4d91e8f6241d2` | No |
+| LF-normalized | Same as as-served | No |
+| Trailing newline removed | `c864da6a63eb415463206ca64e7f26245abd5d582748ca7f9c835d0a818ca608` | No |
+| Newline appended | `da8d5c131b5e28209c91e28f207829f136f60e8a5dfef0c14d5711bcd8b20cd5` | No |
+| Entire multipart response | `f0231352adfb71891a021d130987290bf72ffda3be02f257a54163ca130bafe8` | No |
+
+Version 76 Cloudflare ETag remains `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`.
+
+These byte tests reject the earlier assumption that the Cloudflare ETag is the direct SHA-256 of the downloaded `index.js` or the tested normalized/multipart variants. Cloudflare describes the ETag as “Hashed script content”, but the published schema does not specify the exact algorithm or canonical input. Do not infer that it includes bindings or metadata; that remains unverified. Keep the ETag separate from a local content hash.
+
+### Corrected local build-equivalence experiment
+
+The target for this experiment is the SHA-256 of the **as-served Version 76 script bytes**, not its Cloudflare ETag:
+
+`10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+First, inspect owner-local npm logs and shell history for independent evidence of the historical Wrangler CLI version. That version is not present in the retained Cloudflare metadata; do not assume the current pinned Wrangler 4.173.1 was used for the 2026-12-21 upload.
+
+Run only in a local clone and use a detached worktree:
 
 ```bash
 REPO="$HOME/Berkahtigaputeri"
 WT="$HOME/berkah-pos-worker76-rebuild"
 SOURCE_SHA="ecdc55d3c2518facca717e5d54ebba4df049f277"
-EXPECTED_ETAG="18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae"
-
-# Set only after finding independent evidence of the exact historical Wrangler version.
+SERVED_INDEX="$HOME/worker76-content-v2/index.js"
+EXPECTED_CONTENT_SHA256="10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1"
 WRANGLER_VERSION=""
 
+# Verify the locally retained content/v2 extraction first.
+test -s "$SERVED_INDEX"
+SERVED_SHA256="$(sha256sum "$SERVED_INDEX" | awk '{print $1}')"
+test "$SERVED_SHA256" = "$EXPECTED_CONTENT_SHA256"
+
+# Set WRANGLER_VERSION only after finding independent historical evidence.
+: "${WRANGLER_VERSION:?Set the historically evidenced Wrangler version first}"
 git -C "$REPO" worktree add --detach "$WT" "$SOURCE_SHA"
 cd "$WT"
 
-: "${WRANGLER_VERSION:?Set the historically evidenced Wrangler version first}"
 npx --yes "wrangler@$WRANGLER_VERSION" --version
-
 rm -rf .verify
 npx --yes "wrangler@$WRANGLER_VERSION" deploy \
   --dry-run \
   --outdir=.verify \
   --config worker/wrangler.toml
 
-# Inspect the emitted files first; do not assume every toolchain emits one file.
 find .verify -maxdepth 2 -type f -print
 
-# Use this only after confirming index.js is the complete script content
-# represented by the Cloudflare script ETag for this single-bundle output.
+# Only valid if index.js is the complete emitted script corresponding
+# byte-for-byte to the extracted content/v2 index.js.
 test -s .verify/index.js
-ACTUAL_ETAG="$(sha256sum .verify/index.js | awk '{print $1}')"
-printf 'expected=%s\nactual=%s\n' "$EXPECTED_ETAG" "$ACTUAL_ETAG"
-test "$ACTUAL_ETAG" = "$EXPECTED_ETAG"
+BUILT_SHA256="$(sha256sum .verify/index.js | awk '{print $1}')"
+printf 'served_content_sha256=%s\nbuilt_index_sha256=%s\n' "$SERVED_SHA256" "$BUILT_SHA256"
+test "$BUILT_SHA256" = "$EXPECTED_CONTENT_SHA256"
 ```
 
-### Interpretation rules
+### Interpretation limits
 
-- This experiment must use the same historical Wrangler version, Node/npm environment, dependency resolution, `worker/wrangler.toml`, compatibility date (`2026-12-17`), build configuration and bundling behavior as the original update. The historical Wrangler version is not established by the root lockfile; the current pinned release workflow's Wrangler 4.173.1 is not evidence of the 2026-12-21 CLI version.
-- Cloudflare describes `resources.script.etag` as “Hashed script content”, but the published API field schema does not explicitly specify the algorithm or canonical byte representation. A direct SHA-256 of `.verify/index.js` is a testable hypothesis, not an API guarantee. See [Get Worker Script Version API](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/get/).
-- If Wrangler emits additional executable modules, hashing only `index.js` may not represent the full script content. Confirm the emitted bundle shape and canonical representation before interpreting a mismatch.
-- A match under a verified historical toolchain demonstrates that the candidate tree reproduces the same script artifact fingerprint. It does not restore a missing audit-log commit field or prove uniqueness if a different commit builds to identical bytes.
-- If the historical CLI version or ETag canonicalization cannot be established, a mismatch is **INCONCLUSIVE**, not a rejection of the candidate.
-- Keep `--dry-run`. Do not run a real `wrangler deploy`, `wrangler versions upload`, or any deployment/promotion operation during this historical comparison.
+- Cloudflare's `content/v2` endpoint is Deprecated and does not expose a Version ID selector in its documented route. The recorded byte hash applies to Version 76 only because the owner reports Version 76 was active when the content was retrieved. It cannot retrieve Version 96 or other inactive historical versions through a version-specific selector.
+- Confirm that `.verify/index.js` is the complete emitted script matching the downloaded `index.js`. If Wrangler emits additional executable modules or files, comparing one file is incomplete.
+- An exact match under the same source tree, historical Wrangler version, Node/npm environment, dependencies, `worker/wrangler.toml`, compatibility date (`2026-12-17`), and bundling inputs demonstrates **artifact-byte equivalence under the tested toolchain**. It does not restore a missing audit-log commit field or prove the commit was the unique historical source; multiple commits can generate identical bytes.
+- If the historical Wrangler version or build environment cannot be established, a mismatch is **INCONCLUSIVE**.
+- Cloudflare script ETag is a separate version fingerprint for this experiment. Never compare it directly with `sha256sum` of a local file.
+- Keep `--dry-run`. No `wrangler deploy` without `--dry-run`, `wrangler versions upload`, version promotion, or Production traffic change is part of this experiment.
+
+The exact historical source SHA for Version 76 remains **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**. A successful local match can establish only artifact-byte equivalence, not retroactive deployment provenance.
