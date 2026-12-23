@@ -154,7 +154,7 @@ test("TEST restore remains pinned to TEST D1 and supports owner-prompted age pas
 test("backup guide describes the no-R2 design and keeps Production restore separate", async () => {
   const guide = await read("../../docs/licensing-d1-backup-restore.md");
   assert.match(guide, /Time Travel/);
-  assert.match(guide, /local encrypted backup/i);
+  assert.match(guide, /Local encrypted Production archive/i);
   assert.match(guide, /--confirm-production-export/);
   assert.match(guide, /age/i);
   assert.match(guide, /TEST-only restore/i);
