@@ -194,3 +194,29 @@ test("restore helper accepts a validated backup manifest but its write path rema
   assert.match(helper, /EXPECTED_TEST_D1_ID\}\/query/);
   assert.doesNotMatch(helper, /PRODUCTION_D1_ID.*\/query/);
 });
+
+
+test("Production workflow, validator and owner guide agree on all eight Environment names and scopes", async () => {
+  const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
+  const guide = await read("../../docs/licensing-d1-backup-restore.md");
+  const validator = await read("../scripts/production-d1-backup.mjs");
+  const required = [
+    ["CLOUDFLARE_API_TOKEN", "secrets"],
+    ["CLOUDFLARE_ACCOUNT_ID", "vars"],
+    ["D1_DATABASE_NAME", "vars"],
+    ["D1_DATABASE_ID", "vars"],
+    ["R2_BACKUP_BUCKET", "vars"],
+    ["R2_ACCESS_KEY_ID", "secrets"],
+    ["R2_SECRET_ACCESS_KEY", "secrets"],
+    ["AGE_BACKUP_RECIPIENT", "vars"]
+  ];
+  for (const [name, scope] of required) {
+    assert.match(workflow, new RegExp(name + ":\\s*\\$\\{\\{\\s*" + scope + "\\." + name + "\\s*\\}\\}"));
+    assert.match(guide, new RegExp("-\\s+" + name + "\\s+—"));
+    assert.ok(validator.includes('"' + name + '"'), "validator must require " + name);
+  }
+  assert.match(workflow, /AWS_ACCESS_KEY_ID:\\s*\\$\\{\\{\\s*secrets\\.R2_ACCESS_KEY_ID\\s*\\}\\}/);
+  assert.match(workflow, /AWS_SECRET_ACCESS_KEY:\\s*\\$\\{\\{\\s*secrets\\.R2_SECRET_ACCESS_KEY\\s*\\}\\}/);
+  assert.doesNotMatch(guide, /D1_BACKUP_BUCKET/);
+  assert.match(guide, /latest observed Production backup run is #4/);
+});
