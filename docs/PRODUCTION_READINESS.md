@@ -1030,3 +1030,88 @@ The manual-independent matrix was automatically triggered on the PR and complete
 Do not widen the Wrangler version sweep again without new evidence. The next useful work is to explain the 471-byte / content-hash difference by checking the exact representation returned from `content/v2`, the Wrangler dry-run output file shape, and possible non-committed/generated inputs in the original deployment workspace. Any future comparison must retain the distinction between byte-equivalence and historical source provenance.
 
 **Gate status:** automated dry-run matrix **PASS (5/5 build executions)**; content byte equivalence **NO MATCH (0/5)**; exact historical source SHA **UNRECOVERABLE**; post-merge active Worker deployment state **UNVERIFIED**; no promotion was initiated by this matrix.
+
+## 27. Owner-confirmed active Worker routing and runtime identity — 24 December 2026
+
+### Authoritative deployment routing (owner-provided API evidence)
+
+The owner supplied the current deployment API result for Worker `berkah-pos-licensing`:
+
+| Field | Owner-supplied value |
+|---|---|
+| Active deployment ID | `75236d40-9252-4dd0-bb82-e626b66ad8c7` |
+| Deployment source | `wrangler` |
+| Strategy | `percentage` |
+| Created | 2026-12-21 13:58:47 UTC |
+| Active version entries | Exactly one |
+| Version ID | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` |
+| Traffic share | `100%` |
+
+The deployment response contains one version entry at 100%. Under Cloudflare's percentage routing semantics, this is a single-version deployment with no configured percentage split. Cloudflare documents that a deployment may contain one version at 100% or multiple versions whose percentages sum to 100%; see [Workers Versions & Deployments](https://developers.cloudflare.com/workers/versions-and-deployments/) and [Get Worker Deployment API](https://developers.cloudflare.com/api/workers/deployments/methods/get/).
+
+This closes the prior uncertainty about whether versions 97–115 were already serving part of Production traffic: the supplied deployment API record identifies Version 76 as the sole configured active version. This is owner-provided API evidence, not an independently authenticated API read in this session. Deployment propagation/edge convergence remains Cloudflare's runtime behavior; the observation is a point-in-time deployment configuration.
+
+### Runtime bytes served (owner-provided empirical evidence)
+
+The owner also reports a fresh retrieval of the script content currently served by Cloudflare:
+
+- Extracted `index.js`: **179,146 bytes**.
+- SHA-256 of the as-served bytes: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Owner reports this matches the byte fingerprint previously recorded while Version 76 was active.
+- Cloudflare Version 76 ETag remains `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`; it is a separate Cloudflare fingerprint and is **not** the SHA-256 above.
+
+Taken together, the supplied deployment API response (Version 76 at 100%) and the supplied runtime-content hash (same Version 76 bytes) corroborate that the currently served script is Version 76, not the later uploaded-but-not-deployed versions. The two records are owner-provided evidence and should be refreshed after any subsequent deployment.
+
+### Version inventory and uploaded candidate state
+
+The owner reports the Worker version inventory has grown to **115 versions**:
+
+- Latest uploaded Version 115: `0105d1b6-39df-4542-9196-820983660d19`.
+- Uploaded on 2026-12-23 at 23:36 UTC.
+- Owner reports Versions 77–115 (39 versions) were uploaded after active Version 76 and remain unpromoted.
+- These versions are uploads/candidates; their existence alone does not route Production traffic to them. The deployment API record above remains the authority for the active traffic set.
+
+The latest Version 115 does not carry a verified full Git commit SHA according to the owner's inventory. Do not promote it on the assumption that its source can be reconstructed. Promotion of an unannotated version would not repair the missing provenance.
+
+### `/version.json` is Android release metadata, not Worker identity
+
+The owner inspected the handler in the served Worker bundle. The `/version.json` handler reads these configuration values:
+
+- `PRODUCTION_VERSION_CODE`
+- `PRODUCTION_VERSION_NAME`
+- `PRODUCTION_APK_URL`
+- `PRODUCTION_APK_SHA256`
+- `PRODUCTION_RELEASE_NOTES`
+
+It returns the Android application release fields `versionCode`, `versionName`, `apkUrl`, `sha256`, and `releaseNotes`. This endpoint is an Android APK release manifest; it does **not** identify the Cloudflare Worker Version ID or deployment ID. Do not use `GET https://berkahtigaputeri.co.id/version.json` as proof of Worker deployment identity.
+
+### Analytics limitation
+
+The owner reports that a GraphQL attempt to group `workersInvocationsAdaptive` by `versionId` was rejected because `versionId` is not an accepted field in that query. Per-version invocation analytics are therefore not an accepted verification method in this evidence set. Use the deployment API's `versions[].version_id` and `versions[].percentage` as routing evidence, corroborated by a contemporaneous runtime-content retrieval where appropriate.
+
+### Release annotation correction and next-release rule
+
+The suggested CLI example `wrangler deploy --annotation "workers/commit_sha=..."` is **not documented by the current Wrangler CLI reference**. The documented `wrangler deploy` and `wrangler versions upload` options include `--tag` and `--message`; the current CLI reference does not list a generic `--annotation` flag. See [Wrangler Workers commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/), especially the `deploy` and `versions upload` options.
+
+The repository's pinned candidate workflow already uses the supported and auditable pattern:
+- upload an undeployed candidate from a full pinned source SHA;
+- set a unique Worker Version tag containing a short source SHA and build ID;
+- set a Worker Version message containing the full source SHA, GitHub Actions run ID, and attempt;
+- read back the immutable Worker Version ID and Cloudflare ETag;
+- store the full mapping in JSON/Markdown release records and a GitHub Release;
+- do not deploy or promote the candidate in the upload workflow.
+
+The current workflow does **not** claim that the tag/message fields are the native `workers/commit_sha` annotation. They are explicit, retrievable provenance metadata plus the release record. Any future attempt to set a dedicated `workers/commit_sha` property must use an API/CLI contract that explicitly supports that field; do not invent a Wrangler `--annotation` option.
+
+### Gate decision
+
+- Active deployment routing (single Version 76 entry at 100%): **OWNER-SUPPLIED API EVIDENCE / VERIFIED FOR THIS OBSERVATION**.
+- Current served bytes match the owner's Version 76 content fingerprint: **OWNER-SUPPLIED EMPIRICAL EVIDENCE / CORROBORATED**.
+- Versions 77–115 present but not promoted: **OWNER-SUPPLIED VERSION INVENTORY**.
+- `/version.json` as Worker identity proof: **REJECTED; ANDROID RELEASE MANIFEST ONLY**.
+- Version-ID GraphQL analytics: **NOT AVAILABLE IN THE QUERY ATTEMPTED**.
+- Latest Version 115 full source SHA: **NOT VERIFIED**.
+- Exact historical Version 76 source SHA: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
+- Promotion of Version 115 or any other candidate: **NOT PERFORMED / REQUIRES SEPARATE OWNER APPROVAL**.
+
+No production deployment or traffic change was executed during this documentation update.
