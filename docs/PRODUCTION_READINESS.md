@@ -605,3 +605,22 @@ Do not report `54952cf…` or `ecdc55d…` as the proven source SHA for version 
 - Current `main` at this documentation checkpoint: `90bcc6555a02a15fd289a7243fa23e26bae69068`.
 
 **Status remains:** Version 76 exact historical source SHA is **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**. The bounded local rebuild-equivalence experiment has been documented but **NOT YET EXECUTED**. Production traffic was not changed by this documentation work.
+
+## 14. PR #122 ETag/content-byte correction merge evidence — 24 December 2026
+
+- PR #122 [correct Worker 76 ETag and record content-byte evidence](https://github.com/berkah-pos/Berkahtigaputeri/pull/122) merged on 2026-12-23 at 22:18:23 UTC as `7c5c6bf74da680dedc1b53591db9ba587a8cc1c2`.
+- PR Website CI #504 ([run 51451310430](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51451310430)) completed **SUCCESS**.
+- PR Astro validation ([run 51451310276](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51451310276)) completed **SUCCESS**.
+- PR Cloudflare Pages check ([158993536451](https://github.com/berkah-pos/Berkahtigaputeri/runs/158993536451)) completed **SUCCESS**.
+- Post-merge Website CI #505 ([run 51451562055](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51451562055)) completed **SUCCESS** on merge commit `7c5c6bf74da680dedc1b53591db9ba587a8cc1c2`.
+- Post-merge Cloudflare Pages ([check 158994277687](https://github.com/berkah-pos/Berkahtigaputeri/runs/158994277687)) completed **SUCCESS**.
+- Automatic Workers Builds ([check 158994094413](https://github.com/berkah-pos/Berkahtigaputeri/runs/158994094413)) completed **SUCCESS**. The resulting Cloudflare deployment/version inventory was not inspected in this checkpoint; no active version, traffic change, or source-SHA mapping is inferred.
+- The readiness and Worker release docs now clearly separate:
+  - Cloudflare ETag `18570de…` as an opaque/version script fingerprint whose exact algorithm/canonical input is not specified by the published schema;
+  - owner-reported SHA-256 `10384c45…` of the 179,146-byte active Version 76 `index.js` content retrieved through `content/v2`;
+  - Git source commit SHA, which remains absent from the retained deployment audit evidence.
+- The earlier direct comparison of `sha256sum .verify/index.js` to the Cloudflare ETag has been removed. The corrected local `--dry-run` experiment compares built output bytes to the as-served content SHA only, subject to the exact emitted-file and toolchain caveats in Sections 12 and the Worker release instructions.
+- The `content/v2` API is currently documented by Cloudflare as Deprecated and fetches script content only; the owner reports that it returned the active script rather than a selected historical Version ID. Do not use the recorded content hash as evidence for Version 96 or another inactive version.
+- Current repository `main` at this checkpoint: `7c5c6bf74da680dedc1b53591db9ba587a8cc1c2`.
+
+**Gate status:** direct ETag/SHA-256 equivalence assumption **REJECTED** by the owner-provided byte tests; Version 76 served-content SHA-256 **RECORDED**; exact historical source SHA **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**; content-byte rebuild experiment **PENDING OWNER-LOCAL EXECUTION**; Production traffic **UNCHANGED**.
