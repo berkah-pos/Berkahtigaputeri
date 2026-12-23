@@ -199,3 +199,59 @@ The Android release document records an HTTP 503 observation for `GET /api/versi
 ### Owner gates unchanged
 
 Active Worker/source identity, Production secret/variable inventory, admin TOTP/session runtime, alert delivery, Midtrans Production readiness, Time Travel retention, current-schema local archive, approved TEST restore/RPO/RTO, V2 key activation, fresh version endpoint parity, signed-release owner prerequisites, isolated staging and five physical devices remain OWNER-BLOCKED. Production remains **NO-GO / BLOCKED**.
+
+
+## 6. Evidence refresh — 24 December 2026 (PR #113 merged: pinned Worker candidate release)
+
+This update records the completed implementation and repository CI evidence for traceable Worker candidate uploads. It does not claim an uploaded candidate, a new active deployment, or a Production promotion.
+
+### Active Worker and legacy source provenance
+
+- Cloudflare dashboard screenshots supplied on 23 December 2026 show `berkah-pos-licensing` Production deployment `75236d40-9252-4dd0-bb82-e626b66ad8c7`, active Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, version number 76, receiving 100% traffic. This is screenshot evidence at that checkpoint, not a new live API query.
+- The same dashboard observation shows versions 91–96 uploaded but not promoted; version 96 was the latest displayed candidate and was not receiving Production traffic.
+- The owner-provided Cloudflare inspection found no Git SHA annotation, no Workers Builds configuration/history, and no associated build trigger for the inspected versions. The historical source revision for version 76 therefore remains unmapped from available deployment/build metadata.
+- Commit `ecdc55d3c2518facca717e5d54ebba4df049f277` is only a timestamp-correlated historical candidate for version 76. It is not verified provenance and must not be recorded as the source SHA of the active Worker.
+- Do not promote version 96 merely to replace the historical unmapped version 76. Preserve the active deployment until a separately reviewed candidate has passed the required checks.
+
+### Traceable candidate-release workflow — implementation merged
+
+- PR #113 [ci(worker): add pinned non-deploying version release workflow](https://github.com/berkah-pos/Berkahtigaputeri/pull/113) was merged on 23 December 2026 at 21:04:12 UTC.
+- Merge commit: `afed01fae5d71be19021fc8234646f8572cf7f86`.
+- PR head commit: `30c32469105b9ce8bc76701ad0c25a5b78b8cd64`; PR base at creation: `6ee292613c165ee761507029e53a386938e4aeeb`.
+- Main Website CI #486 ([run 51437699225](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51437699225)) completed **SUCCESS** on merge commit `afed01f…`.
+- PR Website CI #485 ([run 51437017616](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51437017616)) completed **SUCCESS**. PR validation #438 ([run 51437017696](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51437017696)) completed **SUCCESS**. The Cloudflare Pages check ([check 158944932411](https://github.com/berkah-pos/Berkahtigaputeri/runs/158944932411)) also completed **SUCCESS**.
+- The merged implementation adds:
+  - `.github/workflows/worker-version-release.yml`: manually dispatched, full-SHA-pinned candidate build/upload workflow.
+  - `worker/scripts/worker-version-release-record.mjs`: validates Wrangler's structured upload output, reads back the exact Cloudflare Worker Version ID and script ETag, and creates JSON/Markdown evidence.
+  - `worker/tests/worker-version-release-record.test.mjs`: tests upload-output parsing, provenance binding, ETag validation, and fail-closed cases.
+  - `docs/WORKER-VERSION-RELEASE.md`: owner setup and operating instructions.
+  - A scoped exception in `.github/scripts/check-actions-security.py` for the release workflow's GitHub Release write permission.
+- The workflow checks out its release orchestrator from `main`, creates a detached worktree at the exact supplied Worker source commit SHA, verifies that commit is reachable from `main` and the worktree is clean, checks Worker identity/entry point/Production routes/Production D1 UUID/migrations 0001–0005, installs locked dependencies, runs Worker tests, and performs a pinned Wrangler dry-run compile.
+- It uses `wrangler versions upload --keep-vars --strict` to create a candidate version. It does not call `wrangler deploy` or `wrangler versions deploy`; it does not promote traffic, migrate D1, export/restore D1, mutate Worker secrets, send email, or initiate payments.
+- The immutable release record schema binds:
+  - Worker source Git commit SHA and commit URL.
+  - Workflow/orchestrator Git SHA (recorded separately from the Worker source SHA).
+  - GitHub Actions Run ID, attempt number, and immutable run URL.
+  - Cloudflare Worker Version ID, version number, creation timestamp, and 64-character script ETag (SHA-256).
+  - Promotion and traffic-change flags, explicitly false for an uploaded candidate.
+- Cloudflare Workers Builds Build ID is recorded as not applicable for this pipeline because GitHub Actions is the build provider. Do not substitute the GitHub Actions Run ID as a Cloudflare Workers Builds ID.
+
+### Operational execution still pending
+
+- PR #113 merge and CI are complete, but the new workflow has not yet been evidenced as executed.
+- The GitHub Environment `worker-version-release` must be configured by the owner with `CLOUDFLARE_API_TOKEN` scoped to Workers Scripts Read + Write for the account hosting this Worker. It must not reuse a D1 migration token. Never store or share its value in repository content, workflow inputs, release assets, logs, or chat.
+- No new Worker Version ID or script ETag has yet been produced by this workflow. No GitHub Release candidate record has yet been evidenced.
+- The default source input is `6ee292613c165ee761507029e53a386938e4aeeb`, the reviewed main snapshot used when PR #113 was prepared. It is an explicit candidate source input, not automatic approval to promote it. Before running, review the selected source SHA and ensure it remains reachable from current main.
+- The workflow requires branch `main`, a full 40-character source SHA, and explicit confirmation `UPLOAD_VERSION_ONLY`. It creates an uploaded-but-not-deployed candidate only.
+- No promotion or Production traffic change has occurred as part of PR #113 implementation or its CI validation.
+
+### Gate decision
+
+- Active deployment identity and 100% traffic: **VERIFIED BY OWNER-SUPPLIED CLOUDFLARE DASHBOARD SCREENSHOTS (23 DECEMBER CHECKPOINT)**.
+- Historical active version 76 source SHA: **UNMAPPED; timestamp-correlated commit candidate only**.
+- Pinned-source candidate release implementation: **MERGED; MAIN CI PASS**.
+- Owner Environment secret and first workflow execution: **PENDING**.
+- Actual release record with a real Worker Version ID and script ETag: **PENDING WORKFLOW EXECUTION**.
+- Production promotion: **NOT AUTHORIZED / NOT PERFORMED**.
+
+Production readiness remains **PRODUCTION BLOCKED / NO-GO**. This milestone closes the traceable candidate-release implementation gap, not the execution/provenance gate and not the separate version endpoint parity, current-schema archive/restore, Time Travel retention/RPO/RTO, Admin/session/alert delivery, Midtrans Production, V2 key, signed Android release, staging, or five-physical-device gates.
