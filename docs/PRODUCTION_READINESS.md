@@ -984,3 +984,15 @@ All five candidate Wrangler versions emitted the same `index.js` fingerprint und
 - Production upload/deploy/promotion: **NOT PERFORMED**.
 
 The next investigation must focus on build inputs beyond the Wrangler minor version: whether the active deployment came from a dirty working tree or uncommitted/generated files, and whether the served `content/v2` representation is byte-for-byte the same output file emitted by Wrangler's `--outdir`. Do not widen the Wrangler version sweep again without new evidence.
+
+## 25. PR #130 validation evidence — 24 December 2026
+
+The latest PR #130 head at this checkpoint is `4eb143290108cf5377f2fc3334373194a1ba4413`.
+
+- Website CI [run 51463658889](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51463658889) — **SUCCESS**.
+- Astro / pull request validation [run 51463658707](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51463658707) — **SUCCESS**.
+- Cloudflare Pages [check 159035391645](https://github.com/berkah-pos/Berkahtigaputeri/runs/159035391645) — **SUCCESS**.
+- The earlier automated content-byte matrix [run 51462707554](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51462707554) remains the build evidence for the unchanged dry-run matrix logic; its five Wrangler jobs all completed successfully at the build step and all reported `NO_MATCH_INCONCLUSIVE`.
+- The workflow trigger is limited to PR `opened` / `reopened` events plus manual `workflow_dispatch`, preventing subsequent documentation-only branch syncs from repeating the matrix.
+
+PR #130 remains open pending merge. Its changes are read-only CI/workflow/documentation only. No Cloudflare token, upload, deployment, promotion, D1 operation, route change, secret mutation or Production traffic modification was performed.
