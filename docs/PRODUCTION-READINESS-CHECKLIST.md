@@ -1,47 +1,62 @@
-# Production Readiness — Source Evidence and Owner Gates
+# Production Readiness — Current Evidence Checklist
 
 **Reviewed:** 23 December 2026  
 **Website repository:** `berkah-pos/Berkahtigaputeri`  
-**Current main:** `e106e199f840dd41ed998d86559c125640f183ea`  
-**Decision:** **BLOCKED — source preflight is not Production runtime evidence.**
+**Current Website main:** `eb31866ca19d39f037470012dec2f002d00eb4d7`  
+**Decision:** **NO-GO / PRODUCTION BLOCKED**
 
-## Scope
+> Canonical readiness record: [`docs/PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md). This file is a concise gate checklist, not a competing source of truth. Detailed source controls, Production migration evidence, owner operations and evidence boundaries are maintained in the canonical record.
 
-This register records the source/test implementation for Production readiness without querying or changing live Production. It complements `worker/scripts/production-readiness-preflight.mjs` and the pinned TEST-only workflow `.github/workflows/licensing-production-readiness-test.yml`.
+## 1. Evidence labels
 
-## Source-verified controls
+| Label | Meaning |
+|---|---|
+| IMPLEMENTED+VERIFIED | Source and tests establish the implementation contract, or the precisely named operational run verified its stated postconditions. The layer is always stated. |
+| IMPLEMENTED-UNVERIFIED | Implementation exists but the required environment/runtime outcome has not been evidenced. |
+| OWNER-BLOCKED | Requires an owner-controlled account, credential, runtime operation, external receipt, device or explicit approval. |
+| MISSING | Required source capability is absent. |
+| FAILED | A required check actually failed at the relevant layer. |
 
-| Control | Source evidence | Boundary |
+Do not convert a successful source/CI check into Production readiness. Do not treat an old workflow or historical observation as current runtime evidence.
+
+## 2. Verified evidence at this snapshot
+
+| Area | Status | Evidence and exact scope |
 |---|---|---|
-| D1 schema | Exactly 12 application tables are defined in the shared allowlist. | Production table count is not queried by source preflight. |
-| Migrations | Immutable migration files 0001–0005 are required. | Applied Production migration history remains owner/runtime evidence. |
-| Legacy HWID finalizer | Deterministic SHA-256 finalizer, idempotent audit insert, and guarded TEST/Production migration scripts are checked. | Do not run migrations as part of this audit. |
-| TEST isolation | TEST D1, Production D1, and QRIS IDs are pinned separately; TEST readiness accepts only read-only SELECT/approved PRAGMA statements. | No write or Production query is performed by this register. |
-| License configuration | Worker validation fails closed for missing/corrupt/out-of-range configuration. | Live Production row validity is unverified. |
-| Admin security | Source and tests cover PBKDF2, TOTP, server-side expiring/revocable sessions, Secure/HttpOnly/SameSite cookies, CSRF, and re-authentication for sensitive actions. | Owner enrolment and live Production login are not inferred. |
-| Alerts | Resend and owner-alert delivery paths use idempotency and sanitized failure handling. | No Production email was sent or inbox receipt inferred. |
-| Midtrans | Sandbox/Production credentials are distinct; webhook signature and GET Status controls are covered by tests. | Production merchant credentials are not inspected and no payment request is sent. |
-| Backup | Production workflow checks the pinned D1 backend and current Time Travel bookmark. Local archive source enforces the 12-table allowlist, data-only export, age encryption, SHA-256 manifest, and plaintext cleanup. | Latest Production run #4 belongs to the retired R2 workflow and failed before export; no new local Production archive is evidenced. TEST backup #6 is not Production evidence. |
-| Ed25519 | Android/Worker V1 public-key source parity and V2 validation gate are source-tested. Active-key default remains V1. | No V2 private key is generated, provisioned, or activated. |
+| Website current main CI | IMPLEMENTED+VERIFIED | Website CI #471, run [51350471344](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344), SUCCESS on `eb31866…`. Website CI #439, run [51202798297](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297), is also SUCCESS. |
+| Android current main / CI | IMPLEMENTED+VERIFIED (source/CI only) | Android current HEAD `43c5abe…`; CI #1177 run [51191293419](https://github.com/berkah-pos/btp/actions/runs/51191293419) passed on source SHA `490e017…`. Signed AAB job was SKIPPED on push. |
+| Production D1 migration | OWNER-VERIFIED | Run #12 [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470), SUCCESS: migrations 0001–0005, guarded legacy-HWID finalizer, exactly 12 application tables, valid singleton `licence_config`, zero FK violations. Do not rerun the migration/finalizer. |
+| D1 Time Travel | OWNER-VERIFIED | Read-only run #5 [51295413670](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670), SUCCESS: pinned Production identity, backend `production`, current bookmark. It does not prove plan retention or restore. |
+| Cloudflare Pages / Workers Build | IMPLEMENTED+VERIFIED (build checks only) | Pages check on PR #106 reported SUCCESS. Workers Build SUCCESS: Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2`; Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3`. Active promotion, traffic and source-to-active-version mapping remain UNVERIFIED. |
+| 12-table local archive / TEST restore | IMPLEMENTED-UNVERIFIED | Source/tests exist. Current-schema Production archive and owner-approved TEST restore have not been evidenced. |
+| Version endpoint | IMPLEMENTED-UNVERIFIED | Handler and source parity tests exist. Last recorded HTTP 503 is historical; current live HTTP status/body/header parity has not been freshly verified. |
+| Admin/TOTP, alerts, Midtrans, V2 key, signed release, devices | OWNER-BLOCKED | See owner gates below and canonical `PRODUCTION_READINESS.md`. |
 
-## Owner-blocked Production evidence
+## 3. Owner-blocked gates
 
-The following checks deliberately remain `OWNER-BLOCKED` in the source preflight until their independent evidence exists:
+- [ ] **Worker active revision:** owner verifies the actual active Worker version, traffic promotion and source SHA mapping. Build ID/Version ID alone is insufficient. `WORKER_VERSION` remains reported as `unknown`; do not deploy merely to change the marker.
+- [ ] **Worker settings:** owner checks required Production secrets/vars and bindings without exposing values. Source names do not prove remote configuration.
+- [ ] **Admin Console:** first-owner enrollment, password+TOTP login, recovery-code custody, CSRF, session expiry, logout revocation and protected actions are verified in the intended Production environment.
+- [ ] **Alerts/email:** owner supplies an existing provider delivery receipt and matching inbox confirmation, or separately approves a controlled test.
+- [ ] **Midtrans:** owner confirms merchant approval and Production credential pairing; no real payment is part of this checklist.
+- [ ] **D1 retention:** owner confirms actual plan and effective Time Travel retention window.
+- [ ] **Local archive:** owner creates the current-schema 12-table age-encrypted archive and manifest on a trusted device, outside GitHub/Cloudflare storage, with plaintext cleanup.
+- [ ] **TEST restore:** after separate approval for a Production-to-TEST data copy, the owner restores to the pinned TEST D1 and verifies manifest/checksum, all 12 counts, migrations and FK integrity; record RPO/RTO.
+- [ ] **V2 signing:** owner generates/custodies V2 offline, approves public-key fingerprint parity and provisions private key through the protected Worker secret mechanism. V1 stays active.
+- [ ] **Version endpoint:** fresh read-only GET of both `/api/version` and `/version.json` returns HTTP 200; raw body bytes, SHA-256, Content-Type, Cache-Control, X-Content-Type-Options and Referrer-Policy match.
+- [ ] **Android release:** owner confirms Play Console package ID, approved full commit SHA, unused versionCode, `android-release` Environment and signing certificate. Signed job remains manual.
+- [ ] **Staging/device acceptance:** isolated staging Worker/D1, Midtrans Sandbox and email sandbox are verified; the 34 scenarios run at the correct layer and five distinct physical Android 10–14 devices complete their applicable tests.
 
-1. Cloudflare Production Worker secrets/variables and deployed-source identity.
-2. Production D1 exact schema, migration history, finalizer completion, valid config, and zero foreign-key violations.
-3. Actual owner admin enrollment, TOTP login, recovery storage, CSRF rejection, session expiry, and logout revocation.
-4. Resend alert delivery receipt and sender-domain authentication.
-5. Midtrans Production merchant approval and correctly paired Production credentials.
-6. Production D1 backend version `production`, a current Time Travel bookmark and confirmed plan retention window, a successful local age-encrypted Production archive with matching manifest, and a separately approved TEST-only restore from that archive.
-7. Ed25519 V2 activation: owner-generated key pair, verified Android/Worker public-key fingerprint parity, protected private-key provisioning, and signed test vectors. V1 stays active until that sequence is complete.
+## 4. No-R2 and historical-evidence rules
 
-## Existing TEST evidence
+- Current D1 recovery design is read-only Time Travel identity/bookmark checking plus an owner-operated local encrypted archive and TEST-only restore.
+- Production backup run #4 is a retired R2-era workflow. It is not the current design's backup result and must not be used as an active failure.
+- Production migration run #12 is migration/schema evidence; Time Travel run #5 is identity/bookmark evidence. Neither is a local archive or restore.
+- A local archive does not automatically create an audit-log `BACKUP_*` record. Missing monitoring evidence remains `UNKNOWN`.
+- A Worker Build SUCCESS is not evidence of an active promotion or healthy live endpoint.
 
-- Child 04 TEST run #12 succeeded for read-only pinned TEST D1 preflight and local Worker health/config smoke checks. It did not deploy a Worker, run writes, payments, or email.
-- TEST backup run #6 succeeded for TEST export/encryption validation. It did not perform a restore and is not Production evidence.
-- Website CI #439 passed the current main build/site/dependency validation; Android CI #1177 passed its quality and strict dependency jobs. These CI results do not replace the owner/runtime evidence above.
+## 5. Release decision
 
-## Release decision
+**NO-GO / PRODUCTION BLOCKED.** Keep the Production release and signed Android release blocked until every applicable owner gate has independent evidence. No deployment, migration rerun, secret/configuration mutation, payment, email, restore, key generation or signing is authorised by this documentation update.
 
-**NO-GO / BLOCKED.** Keep Production operations disabled until the owner-provisioned checks and required evidence are complete. Never substitute a present secret name, synthetic test value, unit test, or source inspection for live credential/runtime proof.
+For the full source/test inventory and dated operational record, use [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md).

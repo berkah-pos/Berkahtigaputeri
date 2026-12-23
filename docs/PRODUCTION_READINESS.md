@@ -171,3 +171,31 @@ The script only sends SELECT/PRAGMA queries to the pinned TEST D1 ID. It never s
 A successful TEST preflight establishes only that the pinned TEST resource passed the checks at the time of the run. Production D1 now has separate owner-verified migration, schema, configuration and live-health evidence recorded above; this does not establish that Production admin, Production email delivery, Midtrans Production credentials, the complete Worker secret inventory, live Worker source-revision mapping, Time Travel retention, a current-schema local Production archive/restore, or Production v2 key setup are ready.
 
 **Final release decision stays PRODUCTION BLOCKED** until every OWNER-BLOCKED item has owner-reviewed evidence and any separately authorised Production acceptance is complete.
+
+
+## 5. Evidence refresh — 23 December 2026 (PR #106 baseline)
+
+This addendum pins the post-PR #106 evidence separately from the earlier Cloudflare Active Deployments observation above.
+
+### Website CI and Cloudflare build evidence
+
+- Current Website `main`: `eb31866ca19d39f037470012dec2f002d00eb4d7`.
+- Website CI #439 ([run 51202798297](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297)) is **SUCCESS** on `e106e199f840dd41ed998d86559c125640f183ea`. Any report section that calls #439 FAIL is incorrect.
+- Website CI #471 ([run 51350471344](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344)) is **SUCCESS** on current main `eb31866…`.
+- Cloudflare Pages check on PR #106 reported SUCCESS (`Deployed successfully`). Cloudflare Workers Build for `berkah-pos-licensing` also reported SUCCESS (Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2`; Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3`).
+- **Active Worker promotion, active traffic and Worker revision → source commit mapping remain UNVERIFIED.** Build metadata does not prove that Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3` is active. The earlier observation of version `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` at 100% traffic was made at an earlier checkpoint and must not be silently carried forward as current after PR #106.
+- `WORKER_VERSION` remains reported as `unknown`. Do not deploy only to replace this marker.
+
+### Production D1 and Time Travel evidence
+
+- Production D1 migration run #12 ([51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470)) completed SUCCESS on `0d72b9aa6c32113b50b804acb429085ab22d8ae0`. It verified migrations 0001–0005, the guarded legacy-HWID finalizer, exactly 12 application tables, the valid singleton `licence_config`, and zero foreign-key violations. This is owner-verified migration/schema evidence; do not rerun migrations 0003–0005 or the finalizer.
+- D1 Time Travel check run #5 ([51295413670](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670)) completed SUCCESS using read-only requests and verified the pinned Production identity, backend `production`, and a current bookmark. It does not establish the account-plan retention window.
+- The no-R2 local Production archive and TEST-only restore implementation is present, but no current-schema 12-table local archive or approved restore from that archive has been evidenced. The retired R2 backup run #4 is historical and is not a failure of the current no-R2 workflow.
+
+### Version endpoint freshness
+
+The Android release document records an HTTP 503 observation for `GET /api/version` and `GET /version.json` on 23 December 2026. That observation is historical. No fresh successful live GET/body/header parity result is established by this addendum; current endpoint status is therefore **UNVERIFIED**, not presumed to remain 503 or to have recovered. Signed release remains blocked until both URLs return HTTP 200 and the exact byte/SHA-256/header parity gate passes.
+
+### Owner gates unchanged
+
+Active Worker/source identity, Production secret/variable inventory, admin TOTP/session runtime, alert delivery, Midtrans Production readiness, Time Travel retention, current-schema local archive, approved TEST restore/RPO/RTO, V2 key activation, fresh version endpoint parity, signed-release owner prerequisites, isolated staging and five physical devices remain OWNER-BLOCKED. Production remains **NO-GO / BLOCKED**.
