@@ -2036,3 +2036,53 @@ PR #148 pre-merge checks were 3/3 SUCCESS. Post-merge Website CI [51550467470](h
 - Overall Production remains **NO-GO** pending independent direct-APK, Admin runtime, Resend, Midtrans, policy and physical-device acceptance.
 
 **Next owner action:** review the open Android PRs #166/#167 and this documentation follow-up after required checks complete; no Production action is requested.
+
+
+## 46. Prompts 03–05 follow-up merges and final CI reconciliation — 24 December 2026
+
+This entry supersedes Section 45's last observation that Android PRs #166/#167 and Website PR #149 were open or still running. All three PRs subsequently merged; Section 45 remains unchanged as the earlier observation.
+
+### Final merge and repository checkpoint
+
+- Website PR [#149](https://github.com/berkah-pos/Berkahtigaputeri/pull/149) merged at 2026-12-24 09:15:40 UTC (16:15:40 WIB), merge commit / Website `main`:
+  `82ffde013786068d008093c148445df1a3aea68c`.
+- Android PR [#166](https://github.com/berkah-pos/btp/pull/166) merged at 2026-12-24 09:14:45 UTC (16:14:45 WIB), merge commit:
+  `2691c7457dc4b6e194db772f8e2e73df69e8fe81`.
+- Android PR [#167](https://github.com/berkah-pos/btp/pull/167) merged at 2026-12-24 09:15:08 UTC (16:15:08 WIB), merge commit / current Android `main`:
+  `c7a4201f7296134343edccfc70d7fc3ade21e76e`.
+- Both canonical repositories had no open PRs at this final verification.
+
+### Website documentation and Admin post-merge checks
+
+Website PR #149 merged the expanded Section 45 and report addendum (two Markdown files; +101 / 0). On its merge commit, all three checks completed **SUCCESS**:
+- Website CI [51553528142](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51553528142): **SUCCESS**.
+- Cloudflare Pages deployment/check [c427769b-4ed7-42c0-b4ce-8570931631af](https://dash.cloudflare.com/?to=/151c6548f787c6ccb240876d2a747140/pages/view/berkahtigaputeri/c427769b-4ed7-42c0-b4ce-8570931631af): **SUCCESS**.
+- Cloudflare Workers Builds [802f7d2a-1934-4e3a-82e8-0dfa0d5244ef](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/802f7d2a-1934-4e3a-82e8-0dfa0d5244ef): **SUCCESS**.
+
+Website PR #148's Admin monitoring correction is in Website main. The successful post-merge Website CI [51550467470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51550467470), Pages and Workers Builds checks remain the evidence for that merged change. No live Admin/TOTP/session or Production heartbeat acceptance is inferred.
+
+### Android direct-APK follow-up merges and final main CI
+
+Android PR #166 merged the direct-APK candidate handoff: signed universal APK is explicitly the customer candidate; AAB is an internal intermediate; signed candidate artifact packaging now includes `docs/RELEASE_PROCESS.md`, not the archived Play checklist. Its PR Android CI [51551569833](https://github.com/berkah-pos/btp/actions/runs/51551569833) completed **SUCCESS** for unit/lint/release-bundle and strict dependency verification. The concurrent push check on its merge commit [51553362988](https://github.com/berkah-pos/btp/actions/runs/51553362988) was **CANCELLED** by the subsequent main update; it is not reported as a pass. The current main run below validates the combined final tree.
+
+Android PR #167 moved QA version-ledger validation into the early gate before JDK/SDK setup and before any step consumes signing secrets. Its PR Android CI [51551629452](https://github.com/berkah-pos/btp/actions/runs/51551629452) completed **SUCCESS** for unit/lint/release-bundle and strict dependency verification. The signed candidate and Room schema-baseline write jobs were **SKIPPED**, not PASS.
+
+On final Android main `c7a4201f7296134343edccfc70d7fc3ade21e76e`, Android CI [51553430586](https://github.com/berkah-pos/btp/actions/runs/51553430586) completed **SUCCESS**:
+- Unit tests, lint and release-bundle checks: **SUCCESS**.
+- Clean strict dependency verification: **SUCCESS**.
+- Signed direct-APK release candidate: **SKIPPED** (no signing dispatch).
+- Room v3 schema-baseline write: **SKIPPED** (no schema write requested).
+
+The POS checkout and Room v1–v8 instrumentation run [51550508281](https://github.com/berkah-pos/btp/actions/runs/51550508281) completed **SUCCESS** on PR #165 source SHA `581d91d84fb47bf496427f322faa045a08a1603`. This verifies the tested source snapshot; it does not represent a physical-device acceptance matrix. No APK was signed, published, hosted or installed.
+
+### Distribution gate and preserved statuses
+
+- The internal direct-APK release ledger remains intentionally unconfirmed: `distribution_history_confirmed=false`, `next_approved_version_code` blank, and `ci_validation_version_code=1` for unsigned CI quality only. The QA early validator is now merged and fail-closed. Do not assign a Production/QA code until the owner verifies prior direct-APK distribution history and approves the next sequential code through a reviewed ledger change.
+- No Google Play publication, Play Console account/payment, listing, screenshots or AAB submission is required by the owner-selected channel. Android Developer Verification remains a separate Prompt 11 policy review.
+- Prompt 03 remains **NO CHANGE REQUIRED** for the inspected current-main Worker/API/D1 contracts; the Child 04 branch-specific historical TEST run remains explicitly classified as diverged, not current-main acceptance.
+- Prompt 05 monitoring source fix and tests remain merged; missing/malformed heartbeat evidence stays UNKNOWN/null, not synthetic PASS.
+- The four owner-confirmed completed workstreams retain exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS** for its recorded scope.
+- No Production D1 operation, backup/restore, RPO/RTO drill, key operation, staging rerun, live payment/email/provider call, signing dispatch, APK generation/publication/hosting, Worker upload/promotion/traffic change or physical-device install/test was performed.
+- Overall Production remains **NO-GO** pending the independent direct-APK, Admin runtime, Resend, Midtrans, Android Developer Verification policy and required physical-device acceptance gates.
+
+**Next owner action:** confirm the historical direct-APK distribution record (or explicitly confirm that none exists) so the internal version ledger can be updated through a reviewed PR; do not guess or derive a release code from CI.

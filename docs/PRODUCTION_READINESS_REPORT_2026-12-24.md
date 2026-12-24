@@ -673,3 +673,21 @@ This source/docs/CI work does not change the offline-first Android POS boundary 
 The four owner-confirmed operational workstreams retain their exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains PASS for its recorded scope.
 
 Overall Production remains **NO-GO** pending direct-APK version-history approval, signed artifact and manifest/hosting acceptance, Android Developer Verification policy review, Admin runtime acceptance, Resend, Midtrans and the required physical-device matrix. No Play Store submission is required by the current business decision.
+
+
+---
+
+## 21. Numbering and post-merge status clarification — 24 December 2026
+
+The historical report's Section 20 records the cross-chat completion correction. A second addendum carrying the same Section 20 heading was appended later to preserve the owner-approved direct-APK distribution decision without rewriting earlier report text. For unambiguous reference, treat that later direct-APK distribution addendum as **Section 20A**; its contents remain valid and its history is preserved. This clarification does not modify either existing Section 20 block.
+
+### Final Prompt 03–05 PR status
+
+- Website PR #149 merged to Website `main` at `82ffde013786068d008093c148445df1a3aea68c`; Website CI, Cloudflare Pages and Workers Builds checks all succeeded.
+- Android PR #166 merged at `2691c7457dc4b6e194db772f8e2e73df69e8fe81`; its PR CI passed unit/lint/release-bundle and strict dependency verification. Its concurrent merge push run was cancelled by a subsequent main update; final combined Android main validation is recorded below.
+- Android PR #167 merged at `c7a4201f7296134343edccfc70d7fc3ade21e76e`; its PR CI passed unit/lint/release-bundle and strict dependency verification.
+- Android main CI [51553430586](https://github.com/berkah-pos/btp/actions/runs/51553430586) completed SUCCESS for unit tests, lint, release-bundle and clean strict dependency verification. Signed candidate and Room schema-baseline write jobs were SKIPPED, not PASS.
+- Room checkout/Room v1–v8 instrumentation [51550508281](https://github.com/berkah-pos/btp/actions/runs/51550508281) completed SUCCESS for the tested PR source snapshot.
+- No signed APK was generated, no signing workflow was dispatched, and no physical-device test was performed.
+
+The direct-APK owner decision, internal version ledger state and outstanding Production acceptance requirements remain as recorded in the distribution addendum and the canonical readiness ledger. Overall Production remains **NO-GO**.
