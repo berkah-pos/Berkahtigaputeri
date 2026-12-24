@@ -1,0 +1,56 @@
+# BERKAH POS — Versioned Agent Prompt Releases
+
+**Canonical evidence register:** [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134)  
+**Current prompt release:** **v1.1.0**  
+**Release family:** prompt/documentation releases only; not Android application releases.
+
+## Release history
+
+| Version | Date | Status | Distribution policy | Prompt files |
+|---|---|---|---|---:|
+| [v1.0.0](releases/v1.0.0/README.md) | 2026-12-24 | Historical / superseded | Play publication deferred; source, tests, CI and docs continue without Play Console payment | 10 (00–09) |
+| [v1.1.0](releases/v1.1.0/README.md) | 2026-12-24 | **Current** | No Google Play publication planned; direct signed APK through approved Indonesian social-commerce channels | 12 (00–11) |
+
+## Canonical prompt source files
+
+- [v1.0.0 combined prompt source](releases/v1.0.0/COMBINED.md)
+- [v1.1.0 combined prompt source — current](releases/v1.1.0/COMBINED.md)
+
+Each combined source preserves individual prompts under their original Prompt 00–09 / 00–11 headings. The original ZIP packages and separate combined companions are also archived in the ChatGPT Library under `/BERKAH POS/Prompt Releases/`; the GitHub combined files are the agent-readable source of record here.
+
+## Current distribution decision — v1.1.0
+
+- Google Play Store publication, Play Console account/payment, listing, Play Billing and Play submission are outside the approved company plan.
+- The intended customer deliverable is a **signed APK** served from a company-controlled HTTPS download location.
+- Indonesian social-commerce channels are promotion, customer contact and order-coordination routes, not the trusted canonical APK host.
+- Preserve Application ID `id.co.berkahtigaputeri.btp`, Kotlin namespace `id.berkahtigaputeri.basicpos`, and APK signing identity continuity.
+- `versionCode` must come from a reviewed, monotonic internal release ledger, never from Play Console history or CI run numbers.
+- Android Developer Verification is a separate policy issue. Prompt 11 is research-only; it does not authorize account creation, payment, identity submission, package registration, or bypass.
+- This policy does not authorize signing dispatch, APK publication/hosting, Worker Production changes, traffic changes, live payment/email, backup/restore, key operations, staging reruns, or physical-device execution.
+
+## Non-negotiable cross-release rules
+
+1. Read root `AGENTS.md`, both repository instructions where applicable, Issue #134 and the latest readiness report before each task.
+2. Refresh main SHAs, PRs, branches, CI and deployment evidence. An open PR is durable evidence.
+3. Preserve all PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states. Do not rerun completed Production backup/restore, RPO/RTO, key or staging operations to recreate evidence.
+4. Work in focused feature branches and PRs. No direct main pushes, unauthorized merges, or Production mutations.
+5. A skipped job is SKIPPED, not PASS. Source/CI tests are not proof of live operations or device acceptance.
+6. Append material updates to Issue #134. Do not publish secrets, signing material, or customer data.
+
+## Release artifacts and integrity
+
+| Version | ZIP SHA-256 | Combined Markdown SHA-256 |
+|---|---|---|
+| v1.0.0 | `9b78c08f7b8a5f47b318fcc39d7f910c0c60c9c7cf24bcb0c653c4b8ae35b25b` | `ae6148b3ed4023f302357c359306cf598b58909fe98f3d125b3ae268d7249233` |
+| v1.1.0 | `66756672ff8b6df9945044d107d66e4147c912a7af433525d13a7ce31a6dba88` | `e981b46027af0051d24d06899c23b8beea93aae83a49fb746b96eaffc9cd08f0` |
+
+Per-file checksums and release manifests are stored inside each release directory. The ZIP hashes refer to the downloadable original packages; do not regenerate or replace historical releases without a new version.
+
+## Related records
+
+- [Issue #134 — Persistent Progress & Evidence Register](https://github.com/berkah-pos/Berkahtigaputeri/issues/134)
+- [Prompt release v1.0.0 record](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8023924658)
+- [Distribution decision revision v1.1.0](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8024106784)
+- [Android reference note](https://github.com/berkah-pos/btp/blob/main/docs/AGENT_PROMPT_RELEASES.md)
+
+This documentation archive is not an application release and does not authorize any operational release action.
