@@ -665,15 +665,28 @@ async function readMonitoring(env: AdminEnvironment): Promise<Response> {
     env.DB.prepare("SELECT processing_status,COUNT(*) AS count FROM webhook_events GROUP BY processing_status").all(),
     env.DB.prepare("SELECT action,created_at FROM audit_log WHERE action LIKE 'CRON_%' ORDER BY created_at DESC LIMIT 10").all(),
     env.DB.prepare("SELECT action,created_at FROM audit_log WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10").all(),
-    env.DB.prepare("SELECT status,created_at FROM audit_log WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1").first()
+    env.DB.prepare("SELECT new_value_json,created_at FROM audit_log WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1").first()
   ]);
+  let latestHealthRecord: { status: string; created_at: string } | null = null;
+  if (health) {
+    let status = "UNKNOWN";
+    if (typeof health.new_value_json === "string") {
+      try {
+        const parsed = JSON.parse(health.new_value_json) as { status?: unknown };
+        if (typeof parsed.status === "string" && parsed.status.trim()) status = parsed.status;
+      } catch {
+        // A malformed/missing event payload is not evidence of a healthy Worker.
+      }
+    }
+    latestHealthRecord = { status, created_at: health.created_at };
+  }
   return json({
     worker: { status: "OK", server_time_utc: new Date().toISOString() },
     email_outbox: outbox.results,
     webhook_events: webhook.results,
     cron_runs: cron.results,
     backup_runs: backup.results,
-    latest_health_record: health
+    latest_health_record: latestHealthRecord
   });
 }
 async function adminConfigPut(
