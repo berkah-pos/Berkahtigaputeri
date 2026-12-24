@@ -196,3 +196,16 @@ The GitHub connection available for this review does not expose an Actions `work
 ### Readiness boundary
 
 No current QA APK has passed emulator first-launch validation or been provided for physical-device preview. Source CI PASS does not substitute for that QA workflow. The Product/Production decision remains separate from this QA demonstration; no Production versionCode, signer, Worker/D1, payment, account, or customer distribution state was changed.
+
+
+### 14.1. 25 December 2026 — corrected workflow YAML and HTTP 422 diagnosis
+
+**Superseding current dispatch status:** The latest Android `main` QA workflow had become structurally malformed after the prior AVD fix PR #172. The shell `until adb devices ...` block was truncated mid-command; subsequent YAML steps were inserted before that shell block completed, with a stray `; do` fragment after upload steps. This explains why GitHub REST returned the workflow path as its display name and why Termux `gh workflow run ...` returned HTTP 422 `Workflow does not have 'workflow_dispatch' trigger`. It was not a token, account or repository-permission failure: owner account `Andisatriawan` has repository admin access and token scopes include `repo` and `workflow`.
+
+**Corrective PR:** Android [PR #173](https://github.com/berkah-pos/btp/pull/173), branch `fix/qa-workflow-yaml-structure-20261225`, head `b279729f4c760637043274bc77c37cfec2482b07`, is OPEN/mergeable/unmerged. It restores the workflow from the last known-valid structure, preserves `workflow_dispatch` and the `clean_install_only` input, externalizes emulator creation/boot and failure-diagnostic scripts, and adds six workflow-structure regression tests. YAML entrypoint is now 304 lines / 14,634 bytes.
+
+**PR checks:** Android CI #1210 / [run 51687862355](https://github.com/berkah-pos/btp/actions/runs/51687862355) SUCCESS, including 23 Python tests, unit/lint/release-bundle checks and strict dependency verification; CI Admission #447 / [run 51687862359](https://github.com/berkah-pos/btp/actions/runs/51687862359) SUCCESS. Dependency metadata refresh, Room baseline commit and signed direct-APK candidate were SKIPPED under normal workflow conditions.
+
+**Current status:** Android `main` remains `9ac3fc1ec4bf504f45eff7f9556b3eb71835c4a9`; no new QA workflow run or current QA APK exists. The Termux dispatch must be retried only after owner merges PR #173. Then verify GitHub workflow metadata displays `BERKAH POS QA Clean-Install Preview`, the exact CLI command returns a fresh `workflow_dispatch` run, and the run completes AVD boot, clean install, first launch and upload before claiming an APK is available.
+
+No Production release ledger, signing/key, Worker/D1, payment, staging, backup/restore, RPO/RTO, physical device, publication or traffic state changed. The broader product/Production analysis in this report remains the earlier 24 December review and was not re-audited as part of this QA workflow repair.
