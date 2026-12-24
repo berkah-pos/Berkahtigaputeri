@@ -289,3 +289,34 @@ test("invalid D1 config fails closed and monitoring backend errors are sanitised
     DB.close();
   }
 });
+
+
+test("monitoring reports absent backup and Worker heartbeat evidence as empty/unknown, not synthetic success", async () => {
+  const DB = new D1();
+  try {
+    const { env, secret, password } = await createOwner(DB);
+    const login = await loginOwner(env, secret, password);
+    const response = await handleAdminRoute(
+      request("/api/admin/monitoring", "GET", undefined, { Cookie: login.cookie }),
+      env, "/api/admin/monitoring", "GET"
+    );
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.ok, true);
+    const monitoring = payload.data;
+    // "worker.status=OK" means this monitoring API request succeeded; it is not a Worker heartbeat record.
+    assert.equal(monitoring.worker.status, "OK");
+    assert.deepEqual(monitoring.backup_runs, []);
+    assert.equal(monitoring.latest_health_record, null);
+    assert.equal(
+      DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action LIKE 'BACKUP_%'").get().count,
+      0
+    );
+    assert.equal(
+      DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action='WORKER_HEALTH'").get().count,
+      0
+    );
+  } finally {
+    DB.close();
+  }
+});
