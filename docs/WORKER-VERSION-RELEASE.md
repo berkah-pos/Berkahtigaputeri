@@ -562,3 +562,55 @@ Commit `3cd2758…` is an ancestor of the active Pages production deployment sou
 Do not promote Version 116 as it is currently uploaded. Wait for an approved signed Production APK and derive the five metadata values from it. Add those non-secret public values to the Worker `[vars]` source of truth (or use the documented `--var` option on an upload-only `wrangler versions upload` operation with `--keep-vars`). This creates a **new undeployed Worker Version**; it does not update Version 116 or change traffic.
 
 Test the new candidate's Version URL, require both version endpoints to return 200 with matching metadata and an APK digest that matches the actual signed artifact, then conduct the remaining release acceptance checks. Only a separately approved new candidate may proceed to a staged deployment.
+
+## Android release bootstrap and metadata availability — 24 December 2026
+
+The five Worker `PRODUCTION_*` vars cannot be populated with guessed values. Cross-checking canonical Android `main` commit `af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8` found:
+
+- `app/build.gradle.kts` currently declares `versionName = "0.1.0"`, but that is a source default, not proof of an approved signed Production artifact.
+- Production `versionCode` is a required explicit `btpVersionCode` input checked against Google Play Console history. The local Gradle fallback `1` must not be used for Production.
+- The latest referenced Android CI #1177 produced an unsigned AAB candidate; the signed release job was not run.
+- No signed Production APK, final APK hash or approved hosted APK URL is established by the inspected source evidence.
+- The signed release process requires an owner-approved final APK and approved release notes.
+
+References:
+- [Android app Gradle configuration](https://github.com/berkah-pos/btp/blob/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8/app/build.gradle.kts)
+- [Android release process](https://github.com/berkah-pos/btp/blob/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8/docs/RELEASE_PROCESS.md)
+- [Android signed release readiness](https://github.com/berkah-pos/btp/blob/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8/docs/ANDROID_SIGNED_RELEASE_READINESS.md)
+
+### Bootstrap deadlock in the current Android signed release workflow
+
+The current `.github/workflows/android-ci.yml` signed-release job requires live `GET /api/version` and `GET /version.json` to return HTTP 200, identical bodies and matching headers **before** configuring the upload keystore and building the signed AAB. But the five Worker values that make those endpoints return 200 depend on metadata from the signed APK that this job is meant to create.
+
+With the five vars absent, the signed-release job cannot reach the signing/build steps. This is a bootstrap deadlock. It should be corrected by a narrowly scoped manual **bootstrap signed-candidate-only** path:
+- require the exact approved Android main SHA, next unused `versionCode` from Play Console, and the existing required reviewer approval for Environment `android-release`;
+- build/sign the AAB and universal APK and validate manifest, package ID, signer, signature, 16 KB alignment, non-debuggable state and SHA-256;
+- do not require the current Worker manifest to be HTTP 200 for this bootstrap artifact-only stage;
+- do not upload to Play Console, host/publish the APK, modify Worker variables, upload a Worker version or change Worker traffic;
+- store the signed candidate and evidence in owner-controlled restricted release storage.
+
+The normal final release/distribution workflow must retain manifest parity checks before any publication/distribution. The bootstrap exception is only to create the signed artifact needed to populate the manifest; it is not a general release-gate bypass.
+
+### Dashboard and API choice for an undeployed metadata version
+
+Cloudflare's documented dashboard environment-variable procedure ends with selecting **Deploy** to implement the variables. Treat that as a Production-impacting action, not as an upload-only candidate mechanism. Keep Version 76 at 100% while preparing and testing a candidate. See [Environment variables](https://developers.cloudflare.com/workers/configuration/environment-variables/).
+
+For an undeployed version, use `wrangler versions upload` or the current GA API:
+`POST /accounts/{account_id}/workers/workers/{worker_id}/versions`
+with no `deploy=true`. The legacy `POST /accounts/{account_id}/workers/scripts/{script_name}/versions` API is marked **Deprecated**; do not build a new upload process on it. See [Create Worker Version API](https://developers.cloudflare.com/api/workers/versions/methods/create/) and [legacy API status](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/create/).
+
+The GA API supports binding inheritance from a specific Worker Version ID. When preserving the exact Version 76 code/configuration baseline, inherit existing secrets/bindings from `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, not from the default `latest` uploaded version (which may be Version 116 or another later candidate). This avoids accidental binding drift. See [multipart binding inheritance rules](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
+
+### Safe sequence once a signed APK exists
+
+1. Owner confirms the next unused Production versionCode from Play Console.
+2. Generate and review a signed APK/AAB using the bootstrap-only release flow.
+3. Verify the APK manifest versionCode/versionName, upload certificate, non-debuggable flag, 16 KB alignment and final APK SHA-256.
+4. Host that exact signed APK at the approved canonical HTTPS URL.
+5. Owner approves release notes for the same artifact.
+6. Create a new **undeployed** Worker Version based on the selected code baseline, with the five verified public `PRODUCTION_*` vars and explicit binding inheritance from Version 76.
+7. Test its Version URL. Require both `GET /api/version` and `GET /version.json` to return 200 with identical JSON and headers, and compare the returned APK digest with the exact hosted signed APK.
+8. Preserve Version 76 at 100% until all checks and separate application acceptance gates pass.
+9. Only then may a separately approved traffic deployment be considered.
+
+**Current state:** no metadata value is invented; no new Worker version has been uploaded; no dashboard Deploy action has been taken; Version 76 remains the last owner-confirmed 100% deployment in the latest supplied snapshot.
