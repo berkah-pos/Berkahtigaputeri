@@ -1567,3 +1567,40 @@ The GA API's `inherit` binding supports a specific `version_id`. If the selected
 - Legacy script-version API: **DEPRECATED**.
 - New GA Worker Version API / upload-only path: **DOCUMENTED FOR FUTURE CANDIDATE CREATION**.
 - No metadata values have been invented or added; no Worker version was uploaded and no Production traffic was changed.
+
+## 34. Consolidated Production Readiness Report — 24 December 2026
+
+The complete, consolidated report is now available at:
+
+[`docs/PRODUCTION_READINESS_REPORT_2026-12-24.md`](PRODUCTION_READINESS_REPORT_2026-12-24.md)
+
+The report consolidates both repositories and all current operational evidence into one dated release-readiness decision. It includes the active Worker routing and recovered Version 76 provenance, Version 116 NO-GO analysis, Production D1 migration, Time Travel/archive/restore gates, Admin/TOTP/session, Resend, Midtrans, Ed25519 V1/V2, Android bootstrap signing, APK release metadata, staging, five physical Android 10–14 devices, and owner actions.
+
+### Current consolidated decision
+
+**PRODUCTION NO-GO / BLOCKED.**
+
+Verified or owner-evidenced:
+- Version 76 is the sole owner-confirmed active licensing Worker version at 100%; source SHA `ecdc55d3c2518facca717e5d54ebba4df049f277` is recovered through its version-scoped Cloudflare Builds API record.
+- Production D1 migration 0001–0005, exactly 12 application tables, valid licence config and zero foreign-key violations passed in Actions run #12.
+- Post-migration `/api/health` returned HTTP 200 with database/configuration OK at the recorded 23 Dec timestamp.
+- Android bootstrap signed-candidate mode is merged in Android PR #162; Android post-merge CI and clean strict dependency verification passed.
+
+Still BLOCKED / missing evidence:
+- No signed Production AAB/APK candidate yet; Play Console next unused versionCode and signing Environment review are pending owner action.
+- Five `PRODUCTION_*` metadata variables remain absent; promoting Version 116 as uploaded will not repair the manifest endpoint failure.
+- Admin owner/TOTP/recovery/session live acceptance, Resend delivery receipt/inbox confirmation, and Midtrans Production credential pairing/end-to-end acceptance remain unproven.
+- Current-schema 12-table encrypted Production archive, approved TEST-only restore, Time Travel retention, archive cadence and measured RPO/RTO remain incomplete.
+- Ed25519 V2 key provisioning/cross-platform vectors, staging end-to-end and five physical Android 10–14 device results remain incomplete.
+
+### Supersession and evidence discipline
+
+This consolidated report is the current summary for 24 Dec 2026 and supersedes older conflicting statements in earlier chronological addenda where specifically noted:
+- Version 76 source SHA is **RECOVERED**, not unrecoverable, by the owner-supplied version-scoped Builds API record in Section 29.
+- Version 80 matching Worker ETag is explained: commit `3cd2758…` modifies Pages Admin UI, not Worker runtime.
+- Version 116 is **NO-GO as uploaded** because its five Android release metadata values are absent.
+- Android PR #162's bootstrap candidate workflow breaks the manifest/signing dependency cycle but has not yet produced a signed candidate.
+
+The evidence file records owner-supplied Cloudflare data separately from independent source/CI checks. No Production promotion, D1 restore, live payment, email test or Play Store publication was performed to produce this report.
+
+PR #133 is the open review vehicle for this report and the related readiness corrections. It is intentionally not merged automatically because a merge to `main` has previously triggered Cloudflare Workers Builds and created additional undeployed Worker Versions.
