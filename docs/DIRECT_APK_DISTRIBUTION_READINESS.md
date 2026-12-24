@@ -109,3 +109,61 @@ The open readiness PR [#133](https://github.com/berkah-pos/Berkahtigaputeri/pull
 4. Prompt 11: complete official Android Developer Verification policy research before any broad public customer campaign.
 
 **Current owner decision required before public rollout:** the company must review the unresolved direct-APK artifact/hosting/device gates and Prompt 11 policy findings. No account or Production action is requested by this ledger.
+
+
+---
+
+## 9. Prompt 08 — Application ID and non-Play preflight correction — 24 December 2026
+
+This addendum supersedes earlier snapshot statements in Section 3 that the internal release ledger was not present and that Play Console history was a source to inspect. The earlier text records the state at its original snapshot; this section records the current source state without changing any release or Production resource.
+
+### Current identity source reconciliation
+
+- Android `main`: `c7a4201f7296134343edccfc70d7fc3ade21e76e`.
+- Website/Worker `main`: `36411c9ea0002f8ae8bceed5fd2b7f2578b5e72a`.
+- Application ID in `app/build.gradle.kts` and `release/version-ledger.properties`: `id.co.berkahtigaputeri.btp`.
+- Kotlin namespace in both source definitions: `id.berkahtigaputeri.basicpos`.
+- Gradle property: `btpApplicationId`; Android CI/QA workflow maps GitHub variable `BTP_APPLICATION_ID` to that property.
+- Gradle rejects a configured alternate Application ID. Release workflow validates the built AAB/APK manifest package against the approved `BTP_APPLICATION_ID`.
+- The Android manifest has no hard-coded `package` attribute; Gradle owns the Application ID and namespace.
+- `AppUpdateManager.kt` pins `EXPECTED_APPLICATION_ID` to the same value and checks Production build identity, downloaded APK package ID, version, SHA-256, non-debuggable state and signing-certificate continuity.
+- Worker `version()` exposes only the five version metadata fields (versionCode, versionName, apkUrl, sha256, releaseNotes); it does not define a competing package ID. The Android updater validates the actual APK package before installation.
+
+The selected Application ID is the permanent **internal Android package identity** for install/update compatibility. It is not a Play Store reservation and does not imply a Play listing.
+
+### Corrections to the earlier snapshot
+
+| Earlier text | Current state |
+|---|---|
+| “No repository-controlled internal release-version ledger was found.” | Superseded. Android now contains `release/version-ledger.properties` and `scripts/verify-release-version-ledger.py`; Gradle/CI consume this fail-closed ledger. |
+| “Current release docs still refer to Play Console history.” | Superseded. Current `docs/RELEASE_PROCESS.md` and `docs/ANDROID_SIGNED_RELEASE_READINESS.md` specify direct signed APK and explicitly exclude Play Console/Play Store/Play Billing. The remaining `docs/STORE_LISTING.md` is an archived historical draft in Android PR [#168](https://github.com/berkah-pos/btp/pull/168). |
+| “Availability must be confirmed in Play Console.” | Removed from the active identity decision. The internal Application ID is not reserved through Play Console. |
+| Play Console history as a versionCode source | Not applicable. VersionCode must be owner-approved in the source-controlled ledger; never infer it from a CI run, old AAB, QA build or Play Console. |
+
+### Current release ledger state — do not infer a version
+
+The source ledger currently records:
+- `distribution_model=direct_signed_apk`;
+- `distribution_history_confirmed=false`;
+- `first_release_confirmed=false`;
+- last-distributed release fields empty; and
+- `next_approved_version_code` empty.
+
+This is intentionally fail-closed. No versionCode is assigned by this audit. A future release must record an owner-approved distribution-history decision and complete the monotonic release metadata required by the ledger.
+
+The GitHub variable name is wired in workflow source, but its remote value was not independently inspected. Signing secrets, Environment reviewers and certificate material were not accessed.
+
+### Non-Play and separate policy gates
+
+- Google Play publication, Play Console account/payment, Play listing and Play Billing are not product acceptance requirements.
+- Customer delivery remains a Production Signed APK from a company-controlled HTTPS location; social-commerce channels promote/coordinate but are not the canonical binary host.
+- Android Developer Verification in Indonesia remains a separate Prompt 11 policy gate. This audit does not mark it passed and does not create an account, register package names, pay, submit personal identity or bypass verification.
+- Signed APK bytes, signer continuity, SHA-256, official HTTPS hosting, live Worker metadata parity, install/update and physical-device acceptance remain separate gates. Android CI #1194 passing is not signed APK or device evidence.
+
+### Evidence and impact
+
+- Android CI [#1194 / run 51553430586](https://github.com/berkah-pos/btp/actions/runs/51553430586): SUCCESS for unit/lint/release-bundle and strict dependency verification; signed candidate job SKIPPED.
+- Android source audit and archived legacy listing draft: [Prompt 08 PR #168](https://github.com/berkah-pos/btp/pull/168), currently open and unmerged.
+- No Application ID/namespace change, remote variable update, Worker metadata mutation, signing dispatch, APK generation/install/publication/hosting, staging/Production operation, or traffic change was performed.
+
+**Conclusion:** Application ID and namespace are consistent; no identity change is justified. Preserve both values. The remaining work is owner-controlled release-history/version approval, signed APK/hosting evidence and the separate Prompt 11 policy decision—not Play Console onboarding.
