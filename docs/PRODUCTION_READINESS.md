@@ -1604,3 +1604,29 @@ This consolidated report is the current summary for 24 Dec 2026 and supersedes o
 The evidence file records owner-supplied Cloudflare data separately from independent source/CI checks. No Production promotion, D1 restore, live payment, email test or Play Store publication was performed to produce this report.
 
 PR #133 is the open review vehicle for this report and the related readiness corrections. It is intentionally not merged automatically because a merge to `main` has previously triggered Cloudflare Workers Builds and created additional undeployed Worker Versions.
+
+## 35. Correction: four gates owner-confirmed complete in earlier project conversations — 24 December 2026
+
+The owner explicitly states that the following workstreams were completed in earlier project/chat sessions. The 23 December audit and Child 07 report reflected an older point-in-time snapshot. The 24 December consolidated report initially carried that stale status forward without cross-chat reconciliation; that was a reporting error.
+
+**Do not repeat these operations merely because the current chat lacks the original link.**
+
+| Workstream | Corrected status | Rule |
+|---|---|---|
+| Current 12-table Production archive and TEST restore | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not run another Production export or TEST restore. Link original archive manifest/hash and restore run/report. |
+| D1 Time Travel retention, archive cadence, measured RPO/RTO | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not repeat/reconfigure retention or recovery drill. Link the original retention observation, cadence, recovery point, start/end timestamps and measured RPO/RTO. |
+| Ed25519 V2 provisioning and validation | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not generate/rotate/reactivate keys. Link public SPKI fingerprint, active-version proof and Android/Worker shared-vector test report; never record private key material. |
+| Deployed staging end-to-end acceptance | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not redeploy staging or rerun the completed suite. Link the original staging source/deployment identifiers and acceptance report. |
+
+These four statuses record the owner's explicit completion confirmation. Their original evidence still needs to be connected to this canonical ledger for independent audit review. That is a **documentation/evidence-reference task**, not a request to rerun any operation. A missing link in the currently opened chat must not be interpreted as proof that the work was not performed.
+
+### Anti-repeat control for all future readiness reports
+
+1. A newer owner-confirmed completion supersedes an older snapshot; historical reports remain historical.
+2. Use `OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY` when completion is reported but its earlier evidence reference has not yet been linked here.
+3. Never repeat Production exports, TEST restores, key generation/activation, payment/email tests or staging deployments solely to create a new report link.
+4. Each gate must have a durable record: gate ID, status, completion timestamp, source SHA/deployment/run ID, artifact/report reference, checksum where relevant, owner and any actual expiry/revalidation rule.
+5. Generate future reports from the current evidence register. A new report date alone does not expire a completed gate.
+6. Revalidate only for an actual reason: changed schema, changed key, changed staging source, policy-defined retention expiry, new release candidate or a genuine incident.
+
+The consolidated [Production Readiness Report — 24 December 2026](PRODUCTION_READINESS_REPORT_2026-12-24.md) has been corrected to Version 1.1 and no longer lists these four completed workstreams as tasks to execute again. The overall GO/NO-GO decision remains controlled by the other release gates and the linked evidence review; this correction does not assert that unrelated Admin, email, Midtrans, signed APK, release-manifest or physical-device gates are complete.
