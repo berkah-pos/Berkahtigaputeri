@@ -402,7 +402,10 @@ const requiredContent = [
     "sales velocity",
     "kandidat pencilan statistik",
     "branch utama repository Android",
-    "Google Play",
+    "Production Signed APK",
+    "Tombol unduh dan QR hanya ditampilkan",
+    "SHA-256",
+    "Jangan menerima APK dari lampiran chat",
     "Bluetooth Classic RFCOMM/SPP",
     "halaman tes ESC/POS",
     "tidak ada model printer yang disertifikasi"
@@ -453,18 +456,19 @@ const requiredContent = [
     "Pencetakan otomatis struk penjualan belum tersedia",
     "tidak ada model printer yang disertifikasi",
     "bukan klaim dukungan BLE atau USB",
-    "Versi:</strong> 1.9",
-    "Terakhir diperbarui:</strong> 21 Desember 2026",
     "Aplikasi meminta izin Android",
     "GET /api/config",
+    "POST /api/license/trial-request",
+    "/api/license/verification/resend",
+    "/api/license/resend",
+    "/api/license/check",
     "POST /api/license/clock-recovery/redeem",
-    "tidak memuat katalog produk, stok, transaksi",
+    "bukti foto/video singkat",
+    "tidak mengirim katalog produk, stok, transaksi",
     "Data untuk pembelian dan lisensi",
-    "tidak ada alur otomatis untuk mengunggah data POS lokal atau backup",
+    "Tidak ada sinkronisasi data POS atau unggahan otomatis backup",
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.7",
-    "Tanggal berlaku:</strong> 21 Desember 2026",
     "AES-256-GCM",
     "PBKDF2-HMAC-SHA256 600.000 iterasi",
     "pemilih dokumen Android",
@@ -500,6 +504,13 @@ const requiredContent = [
     "Trial diberikan satu kali untuk setiap HWID yang memenuhi syarat",
     "tidak ada penagihan atau perpanjangan otomatis",
     "Harga dan durasi mengikuti konfigurasi saat order dibuat",
+    "Production Signed APK",
+    "Google Play, Play Store, Play Billing, dan akun Google Play Console bukan bagian",
+    "minimum konfigurasi Android API 24",
+    "SHA-256 yang ditampilkan harus cocok",
+    "7 hari sejak pembelian",
+    "permintaan tidak otomatis disetujui",
+    "salinan lisensi offline dapat tetap berlaku",
   ]]
 ];
 const forbiddenContent = [
@@ -585,6 +596,21 @@ for (const [relativePath, expectedText] of pages) {
     if (canonicalHref !== metadata.canonical) {
       failures.push(`${relativePath}: canonical tidak sesuai. Expected "${metadata.canonical}", found "${canonicalHref ?? "missing"}".`);
     }
+  }
+}
+
+// Current legal-page version/date markers are validated separately from feature wording.
+const legalPageMetadata = [
+  ["kebijakan-privasi/index.html", /<strong>Versi:<\/strong>\s*\d+\.\d+/, /<strong>Terakhir diperbarui:<\/strong>\s*\d{1,2} [A-Za-z]+ 20\d{2}/],
+  ["syarat-ketentuan/index.html", /<strong>Versi:<\/strong>\s*\d+\.\d+/, /<strong>Tanggal berlaku:<\/strong>\s*\d{1,2} [A-Za-z]+ 20\d{2}/]
+];
+for (const [relativePath, versionPattern, datePattern] of legalPageMetadata) {
+  try {
+    const html = await readFile(path.join(root, relativePath), "utf8");
+    if (!versionPattern.test(html)) failures.push(relativePath + ": nomor versi dokumen legal tidak ditemukan.");
+    if (!datePattern.test(html)) failures.push(relativePath + ": tanggal berlaku/pembaruan tidak ditemukan.");
+  } catch {
+    failures.push(relativePath + ": gagal membaca versi/tanggal dokumen legal.");
   }
 }
 
