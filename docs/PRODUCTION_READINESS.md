@@ -1864,3 +1864,40 @@ These are build/integration check outcomes only. They do not independently prove
 - Successful Cloudflare Pages and Workers Builds checks do not prove an active Worker deployment change. Independent Admin, Resend, Midtrans, signed-artifact, direct-APK, release-manifest and physical-device gates retain their separately recorded status. Overall Production remains **NO-GO** until the applicable release acceptance criteria are evidenced.
 
 **Next owner action:** review the append-only readiness-ledger follow-up PR after its checks complete; no Production action is requested.
+
+
+## 42. PR #144 merge and post-merge verification — 24 December 2026
+
+This entry supersedes Section 41's final owner-action sentence, which requested review of PR #144 while it remained open. PR #144 subsequently merged; Section 41 remains unchanged as a historical record of the earlier state.
+
+### Merge confirmation
+
+Website PR [#144](https://github.com/berkah-pos/Berkahtigaputeri/pull/144), titled **docs(readiness): record PR #143 merge and post-merge checks**, is **MERGED** at 2026-12-24 07:57:03 UTC. Its merge commit `e1f0b956627eb90cf46dd6adbcb36578bdb9c8f2` is the Website `main` SHA at this verification.
+
+PR #144 merged append-only Section 41, documenting PR #143's merge and post-merge checks. No historical readiness section was rewritten.
+
+### Post-merge checks on Website main
+
+All checks for commit `e1f0b956627eb90cf46dd6adbcb36578bdb9c8f2` completed successfully:
+
+- Website CI [51540607333](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51540607333): **SUCCESS**.
+- Cloudflare Pages [159288548389](https://github.com/berkah-pos/Berkahtigaputeri/runs/159288548389): **SUCCESS**.
+- Cloudflare Workers Builds [159288517083](https://github.com/berkah-pos/Berkahtigaputeri/runs/159288517083): **SUCCESS**.
+
+These are build/integration check outcomes only. They do not independently prove the active Worker Version, routing percentage, or Production release acceptance.
+
+### Current canonical repository snapshot
+
+- Website/Worker `main`: `e1f0b956627eb90cf46dd6adbcb36578bdb9c8f2`.
+- Android `main`: `e68492ea9806bb4b7cd3f63d672b48a0e24f614f`.
+- Both canonical repositories had no open PRs at the observation before this documentation follow-up was opened.
+- Android PR #164 remains a documentation-only merge. Its review-only metadata job was **SKIPPED**; no Android app build, signed artifact, or physical-device acceptance is inferred from it.
+
+### Gate status and operational impact
+
+- The four owner-confirmed completed workstreams retain the exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. No status was downgraded and no completed operational gate was repeated.
+- Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS** for its previously recorded migration/schema scope.
+- PR #144 and this follow-up are documentation-only. No Production D1 operation, archive/restore, RPO/RTO drill, key operation, staging rerun, live payment/email test, signing dispatch, APK publication/hosting, physical-device test, or deliberate Production traffic change was performed.
+- Successful Cloudflare Pages and Workers Builds checks do not prove an active Worker deployment change. Independent Admin, Resend, Midtrans, signed-artifact, direct-APK, release-manifest and physical-device gates retain their separately recorded status. Overall Production remains **NO-GO** until the applicable release acceptance criteria are evidenced.
+
+**Next owner action:** review the append-only readiness-ledger follow-up PR after its checks complete; no Production action is requested.
