@@ -96,5 +96,7 @@ This Prompt 09 review and documentation change did **not**:
 
 The source-grounded Indonesian operating blueprint is documented in [docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md](INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md). It maps the supported customer journey from social discovery/contact to official `/harga` and `/beli`, server-priced prepaid order, Midtrans webhook/status verification, signed licence, and conditional company-HTTPS APK download. It distinguishes source-supported flows from owner decisions still required for active social handles/operators, invoice/tax procedure, partner commissions, support/release RACI, and first customer APK release.
 
+The older Child 3-only API note was reconciled to the current source-defined 25 route manifest in [docs/licensing-api.md](licensing-api.md). This describes the merged Worker source contract and explicitly separates declared source routes from Production runtime/bindings/secrets readiness.
+
 The blueprint does not prove an active social-commerce account, live Midtrans Production readiness, customer invoice issuance, signed APK availability, or physical-device acceptance. It introduces no cloud POS, telemetry, remote AI, Google Play dependency, account registration, live transaction, or Production operation.
 
