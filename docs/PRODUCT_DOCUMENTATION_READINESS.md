@@ -1,0 +1,89 @@
+# Product Documentation and Continuous Readiness — Prompt 09
+
+**Review date:** 24 December 2026 (Asia/Jakarta)  
+**Gate:** PROMPT-09-PRODUCT-DOCS-CONTINUOUS-READINESS  
+**Review type:** source/documentation reconciliation; no Production or device operation.
+
+## 1. Source snapshot
+
+| Surface | Repository / branch | Source SHA |
+|---|---|---|
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 2e331f521ce48f701c17477c78fcacaa297a72f9 |
+| Android | berkah-pos/btp / main | 30fd4131605bafc625366ec36181fa0da35bd0a9 |
+
+Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
+
+## 2. What is implemented versus what is sold
+
+### Product and licensing facts supported by current source
+
+- Customer application artifact is a **Production Signed APK** delivered from company-controlled HTTPS hosting. Social-commerce channels in Indonesia are for promotion, contact, and order coordination—not canonical APK hosting or file attachments.
+- Google Play, Play Store listing, Play Billing, Google Play Console onboarding, and AAB submission are not part of the owner-selected distribution path. Android Developer Verification is separate and remains under Prompt 11.
+- The current licence contract/source specifies one product: **BERKAH POS COMPLETE**, plan COMPLETE, module COMPLETE. The Android source allows read-only features when no valid entitlement is present, but gates write operations behind an active/trial entitlement and a trusted online clock check. The code does not evidence a separate, permanently free, write-enabled “Basic POS” tier.
+- Trial is free and is issued once per eligible HWID only after email verification and explicit confirmation. Paid terms are prepaid, customer-initiated, and do not automatically renew.
+- Worker source defaults are 7 trial days, 30 monthly days, 365 annual days, 3 grace days, Rp99.900 monthly, and Rp999.000 annual. The active configuration can be changed in D1; the public price page reads /api/config and warns that fallback defaults are estimates. This source review did **not** read or mutate live Production D1, so those defaults must not be presented as independently verified active Production prices.
+- When a licence expires, the source keeps read/view/export/backup/restore available while write operations remain locked from the first expired date; the 3-day grace value is informational and does not enable POS writes.
+
+### Business-model reconciliation still requires owner decision
+
+Earlier owner-facing project direction described Basic POS as a free offline promotional app leading to paid web services. The current merged app source instead implements the COMPLETE entitlement model above and does not show a separate unrestricted free write tier or a POS cloud-sync SaaS product.
+
+**Do not change the licence gate, prices, or public commercial model in this documentation PR.** Until the owner explicitly reconciles the product brief with current source, do not advertise a separate free/unrestricted Basic tier, do not advertise cloud POS sync, and do not characterize the licensing service as a cloud POS backend. The supported current statement is that POS data and daily analytics remain local while licensing, purchase, and release metadata are separate online services.
+
+## 3. Offline boundary, permissions, and supported Android
+
+- Android source configures minSdk = 24 (Android 7.0) and targetSdk = 36. Minimum SDK is a build configuration, not proof that every Android 7+ model/ROM has been physically tested or certified.
+- The manifest declares INTERNET, REQUEST_INSTALL_PACKAGES, CAMERA, and Bluetooth permissions (BLUETOOTH / BLUETOOTH_ADMIN through API 30, plus BLUETOOTH_CONNECT). Camera and Bluetooth are optional hardware features in the manifest.
+- Internet is used for download, licence trial request and email verification, licence resend/status, initial trusted time/configuration and one-time recovery, and user-initiated update checking/downloading. The current Android client sends email and HWID V2 (SHA-256 hash) to licence endpoints; one-time clock recovery additionally sends the recovery token.
+- After entitlement and trusted-time initialization, normal POS writes, Room/SQLite data, reports, and deterministic sales analytics operate locally. Source does not show upload/sync of product catalogue, stock, transactions, cashier activity, reports, analytics, or POS backups to the licensing Worker.
+- The user-initiated updater compares /version.json and /api/version, validates manifest parity, APK SHA-256, Application ID, version, and signer-certificate continuity, then invokes Android's installer for user confirmation.
+- New backup files are .btpbackup, AES-256-GCM encrypted, with PBKDF2-HMAC-SHA256 600,000 iterations and a user-selected 12–128 character password. The password is not recoverable by the company. Legacy plaintext JSON backup schemas v2–v10 remain restorable and are not encrypted by the app. Users must store backup and password separately.
+- QRIS V1 is provider-neutral and manual-first: no bank API, payment callback, active CSV/XLS/XLSX import, or automatic payment confirmation. Bluetooth output is currently an ESC/POS test page over paired Bluetooth Classic RFCOMM/SPP; automatic sales receipt printing and model certification are not evidenced.
+- Sales Insight / Level 2 is deterministic local statistics, not an external LLM or cloud ML service. Statistical anomaly candidates are not fraud findings.
+
+## 4. Customer-facing documentation changed in this Prompt 09 branch
+
+- src/pages/dukungan.astro: removes the obsolete Google Play download statement; links to the official price/download page; explains manifest-gated download availability, checksum, manual update checks, safe handling of Android warnings, minimum API, licensing, and the refund/complaint route. Corrects the blanket “no internet required” statement.
+- src/pages/syarat-ketentuan.astro: versions the terms to 1.8 (24 December 2026); states the current COMPLETE contract, direct signed-APK distribution, checksum/update checks, no Play distribution, minimum Android API, local/offline boundary, seven-day conditional refund process, and contact/complaint details.
+- src/pages/kebijakan-privasi.astro: versions the policy to 2.0 (24 December 2026); corrects its network disclosure to include trial request, verification resend, licence resend/status, one-time clock recovery, and manual update metadata/download; adds device/OS/HWID/evidence data which may be submitted for a refund review.
+- Refund description follows the owner-provided Child 05/Child 07 policy: a request within 7 days of purchase is considered only when the app does not run on the customer's phone; the customer provides phone model, Android version, HWID V2 and brief relevant photo/video evidence; owner review is required; no automatic or change-of-mind refund is promised. This does not remove mandatory consumer rights.
+- The download button on /harga remains hidden unless the two version manifests validate and refer to the same Production Signed APK. This branch does not publish or host an APK.
+
+## 5. Evidence classification
+
+| Dimension | Current finding | Evidence / limit |
+|---|---|---|
+| Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
+| Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
+| CI-tested | Website post-merge CI #603 / run 51569334460 succeeded on Website main SHA | Static site job 159383852052 SUCCESS |
+| Android CI-tested | Android CI #1194 / run 51553430586 succeeded for unit, lint, release-bundle and strict dependency verification on the previous main SHA | Current docs-only merge SHA 30fd4131605bafc625366ec36181fa0da35bd0a9 has no push run/check-run; do not attribute #1194 to it. PR #168 metadata refresh was SKIPPED by path filter |
+| TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
+| Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
+| Physical device | Not established here | D1–D5 remain NOT_PROVIDED absent newer owner-held evidence |
+| Android policy | Separate review | Prompt 11; do not create/pay/register a developer account or bypass platform controls |
+| External payment/email/Admin acceptance | Must remain separate from source and CI | Source tests/builds are not proof of live Midtrans, email inbox, Admin/TOTP/session, or Production acceptance |
+| Dependency alerts | Not fully visible through connected read surface | Dependabot alert details unavailable in Prompt 06 audit; do not claim zero alerts |
+
+## 6. Evidence-backed development roadmap
+
+| Workstream | Actual gap | Acceptance criteria | Required action |
+|---|---|---|---|
+| Commercial product definition | Earlier free-Basic promotional brief conflicts with current COMPLETE write gate | Owner-approved single statement defines download, free/trial behavior, paid entitlement, and whether any free write tier is intended; app/site wording and source must agree | Owner decision; no Production action |
+| Direct APK release | No owner-confirmed release history/next version, signed customer APK, final SHA-256, or canonical HTTPS customer URL in the current release ledger | Approved monotonic version ledger; signed non-debuggable APK with stable package/signer, checksum and release notes; official HTTPS URL and byte-identical valid version manifests; customer update path documented | Owner approval for version/release/signing/hosting; Production metadata approval; device and Prompt 11 gates remain separate |
+| Device acceptance | D1–D5 are not provided in the current evidence register | Device/version matrix records the exact approved scenarios, outcomes, APK SHA and signer; retain any existing owner-confirmed evidence without rerunning it | Owner/device action; do not repeat completed tests merely for links |
+| Worker, payment and email | Runtime acceptance cannot be inferred from source or mocks | Current authorized evidence for Worker runtime, Midtrans settlement/webhook, email delivery/inbox, order/refund/reversal and idempotency; use existing evidence if already completed | Owner/provider/Production action only where ledger says required; never repeat owner-confirmed tests |
+| Admin and monitoring | Source/CI checks do not establish live operator TOTP/session/alert receipt | Authorized owner verifies role/session controls and actual alert receipt; connect existing evidence before any re-execution | Owner/Production action; preserve previous PASS/completion status |
+| Dependency and CI security | Dependabot alert details were not readable in prior review | Review current alerts in GitHub's authorized security view; keep lockfile, full-SHA action pins, read-only permissions, audit and strict Gradle verification | Repository owner review; no dependency downgrade or workflow relaxation |
+| Documentation | Customer pages needed direct-APK/network/refund reconciliation | Website policy, terms, support and download guide remain Bahasa Indonesia and match current source; update only when source or owner-approved commercial policy changes | Documentation maintenance; no device/Production action |
+
+## 7. Release decision and non-actions
+
+Product source and documentation are **implemented/source-reviewed**, but this is not a customer release acceptance. Overall Product/Production readiness remains **NO-GO** until the independent direct-APK, owner commercial-definition, runtime/provider, platform-policy, and required device gates are satisfied.
+
+This Prompt 09 review and documentation change did **not**:
+- read or write Production D1, Worker secrets, keys, or traffic;
+- repeat Production backup/restore, RPO/RTO, key, staging, payment, email, or provider operations;
+- dispatch signing, build or publish a signed APK, set a release version, upload/host a customer binary, or install/test on a physical device;
+- merge a PR or change a Production deployment.
+
+**Next owner action:** review the commercial-model discrepancy—confirm whether a permanently free, write-enabled Basic POS tier is intended alongside the current COMPLETE licence gate—before approving any customer copy that claims it.
