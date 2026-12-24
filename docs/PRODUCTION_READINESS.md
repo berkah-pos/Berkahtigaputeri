@@ -1938,3 +1938,44 @@ These are build/integration check outcomes only. They do not independently prove
 - Successful Cloudflare Pages and Workers Builds checks do not prove an active Worker deployment change. Independent Admin, Resend, Midtrans, signed-artifact, direct-APK, release-manifest and physical-device gates retain their separately recorded status. Overall Production remains **NO-GO** until the applicable release acceptance criteria are evidenced.
 
 **Next owner action:** review the append-only readiness-ledger follow-up PR after its checks complete; no Production action is requested.
+
+
+## 44. PR #146 merge and post-merge verification — 24 December 2026
+
+This entry supersedes Section 43's final owner-action sentence, which asked for review of PR #146 while it was open. PR #146 subsequently merged; Section 43 remains unchanged as a historical record.
+
+### Merge confirmation
+
+Website PR [#146](https://github.com/berkah-pos/Berkahtigaputeri/pull/146), titled **docs(readiness): record PR #145 merge and post-merge checks**, is **MERGED** at 2026-12-24 08:08:35 UTC (15:08:35 WIB). Its merge commit `669b94cdf5bd118c0df3037914731757f36ff848` is the Website `main` SHA at this verification.
+
+PR #146 merged the append-only Section 43 update to `docs/PRODUCTION_READINESS.md`. It changed one Markdown file (+37/-0); no historical readiness section was rewritten.
+
+### Post-merge checks on Website main
+
+All three GitHub commit checks for merge commit `669b94cdf5bd118c0df3037914731757f36ff848` completed successfully:
+
+- Static website validation [job 159294425814](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51542457389/job/159294425814): **SUCCESS**.
+- Cloudflare Pages check / deployment record [c0189158-29c2-42da-9505-7b0ca9cb47ba](https://dash.cloudflare.com/?to=/151c6548f787c6ccb240876d2a747140/pages/view/berkahtigaputeri/c0189158-29c2-42da-9505-7b0ca9cb47ba): **SUCCESS**.
+- Cloudflare Workers Builds, `berkah-pos-licensing`, build [770b27e4-0e93-4b5d-843c-210937fb9ce0](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/770b27e4-0e93-4b5d-843c-210937fb9ce0): **SUCCESS**.
+
+Website CI [run 51542457389](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51542457389), triggered by the merge push, also completed **SUCCESS**. Its static validation job completed all observed steps successfully.
+
+These are build/integration and Pages check outcomes. The Workers Build result does not independently establish which Worker Version is active, whether a deployment was promoted, or whether traffic percentages changed. No active Worker deployment or traffic mutation is asserted here.
+
+### Current canonical repository snapshot
+
+- Website/Worker `main`: `669b94cdf5bd118c0df3037914731757f36ff848`.
+- Android `main`: `e68492ea9806bb4b7cd3f63d672b48a0e24f614f`.
+- At this verification, both canonical repositories had no open PRs.
+- PR #146 is merged and closed. No Android source/build change is included or inferred.
+
+### Gate status and operational impact
+
+- The four owner-confirmed completed workstreams retain the exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. No status was downgraded and no completed operational gate was repeated.
+- Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS** for its previously recorded migration/schema scope.
+- PR #146 and its Section 43 ledger change are documentation-only. No Production D1 operation, archive/restore, RPO/RTO drill, key operation, staging rerun, live payment/email test, signing dispatch, APK publication/hosting, physical-device test, or deliberate Worker traffic change was performed.
+- The merge triggered the repository's configured Cloudflare Pages and Workers Builds checks. Their success is not evidence of Worker promotion or overall Production release acceptance.
+- Independent Admin/TOTP, Resend, Midtrans, signed direct-APK, release-manifest, Android Developer Verification policy and physical-device gates retain their separately recorded status. Google Play publication/Play Console onboarding is not part of the owner-selected distribution route; the approved prompt pack specifies direct signed APK distribution through approved Indonesian social-commerce channels. This does not waive signing, package/update continuity or the separate Android Developer Verification policy review.
+- Overall Production remains **NO-GO** until the applicable direct-APK and other release-acceptance criteria are evidenced.
+
+**Next owner action:** review the append-only readiness-ledger follow-up PR after its required checks complete; no Production action is requested.
