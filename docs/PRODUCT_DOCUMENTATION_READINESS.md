@@ -8,7 +8,7 @@
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | de9347c55661366027d152dac3b6b2dd55d38f3c |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | b3464ff678021300ca4a17f4b104985d31d40c64 |
 | Android | berkah-pos/btp / main | a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
@@ -59,8 +59,8 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 |---|---|---|
 | Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
 | Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
-| CI-tested | Website post-merge CI #603 / run 51569334460 succeeded on Website main SHA | Static site job 159383852052 SUCCESS |
-| Android CI-tested | Android CI #1194 / run 51553430586 succeeded for unit, lint, release-bundle and strict dependency verification on the previous main SHA | Current docs-only merge SHA 30fd4131605bafc625366ec36181fa0da35bd0a9 has no push run/check-run; do not attribute #1194 to it. PR #168 metadata refresh was SKIPPED by path filter |
+| CI-tested | Website CI #621 / [run 51581148081](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51581148081) **SUCCESS** on Website main SHA b3464ff678021300ca4a17f4b104985d31d40c64 | Static site build/validation completed successfully |
+| Android CI-tested | Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) **SUCCESS** on exact current Android main SHA a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 | Post-merge source CI only; signed customer APK, hosting/publication, Prompt 11, and physical-device acceptance remain separate |
 | TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
 | Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
 | Physical device | Not established here | D1–D5 remain NOT_PROVIDED absent newer owner-held evidence |
@@ -82,7 +82,7 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 
 ## 7. Release decision and non-actions
 
-Product source and documentation are **implemented/source-reviewed**, but this is not a customer release acceptance. Overall Product/Production readiness remains **NO-GO** until the independent direct-APK, owner commercial-definition, runtime/provider, platform-policy, and required device gates are satisfied.
+Product source and documentation are **implemented/source-reviewed**, but this is not a customer release acceptance. Overall Product/Production readiness remains **NO-GO** until independent direct-APK release, runtime/provider, platform-policy, and required device gates are satisfied. The paid-only commercial model is already owner-confirmed and is not an open decision.
 
 This Prompt 09 review and documentation change did **not**:
 - read or write Production D1, Worker secrets, keys, or traffic;
@@ -90,4 +90,11 @@ This Prompt 09 review and documentation change did **not**:
 - dispatch signing, build or publish a signed APK, set a release version, upload/host a customer binary, or install/test on a physical device;
 - merge a PR or change a Production deployment.
 
-**Next owner action:** review the commercial-model discrepancy—confirm whether a permanently free, write-enabled Basic POS tier is intended alongside the current COMPLETE licence gate—before approving any customer copy that claims it.
+**Next development action:** use the Prompt 10 social-commerce/direct-APK blueprint to coordinate owner-approved social account/operating roles, finance/invoice procedure, release approval, and support/incident ownership. These are planning/owner-designation tasks only; do not create accounts, execute transactions, publish an APK, or change Production under the blueprint.
+
+## 8. Prompt 10 — social-commerce sales and direct APK delivery blueprint
+
+The source-grounded Indonesian operating blueprint is documented in [docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md](INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md). It maps the supported customer journey from social discovery/contact to official `/harga` and `/beli`, server-priced prepaid order, Midtrans webhook/status verification, signed licence, and conditional company-HTTPS APK download. It distinguishes source-supported flows from owner decisions still required for active social handles/operators, invoice/tax procedure, partner commissions, support/release RACI, and first customer APK release.
+
+The blueprint does not prove an active social-commerce account, live Midtrans Production readiness, customer invoice issuance, signed APK availability, or physical-device acceptance. It introduces no cloud POS, telemetry, remote AI, Google Play dependency, account registration, live transaction, or Production operation.
+
