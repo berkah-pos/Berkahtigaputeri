@@ -2117,3 +2117,38 @@ For commit `2a8874a71735f404299a799b7cce55db0279c74f`:
 - Overall Production remains **NO-GO** pending the independent owner-controlled acceptance gates. The direct signed-APK candidate was not built or published.
 
 **Next owner action:** no merge action is outstanding for PRs #149/#151/#166/#167. Review only the final status of Website CI run #51554799692 when GitHub reports completion; do not repeat any prior operational gate.
+
+
+## 48. PR #153 merge and final post-merge CI reconciliation — 24 December 2026
+
+This append-only entry supersedes Section 47's final owner-action sentence asking for review of PR #153 and corrects its earlier time-bounded observation of Website CI run #593. PR #153 is now merged, and run #593 subsequently completed successfully. Sections 1–47 remain unchanged.
+
+### PR #153 merge and canonical repository state
+
+- Website PR [#153](https://github.com/berkah-pos/Berkahtigaputeri/pull/153), `docs(readiness): record PR #151 merge and post-merge checks`, merged at 2026-12-24 09:27:05 UTC (16:27:05 WIB).
+- Merge commit / current Website `main`: `787b2240b87e3c8831ba648693b69e6c47fe63b6`.
+- Android `berkah-pos/btp` `main`: `c7a4201f7296134343edccfc70d7fc3ade21e76e`.
+- Both canonical repositories returned **zero open PRs** at this verification snapshot.
+- PR #153's change is documentation-only: append-only readiness ledger Section 47. No application source or operational configuration was changed.
+
+### Final Website CI and Cloudflare evidence
+
+On the final Website main commit `787b2240b87e3c8831ba648693b69e6c47fe63b6`:
+- Website CI [run #595 / 51555469178](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51555469178): **SUCCESS**.
+- Static website build [job 159337511817](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51555469178/job/159337511817): **SUCCESS**.
+- Cloudflare Pages [check 159337771787](https://github.com/berkah-pos/Berkahtigaputeri/runs/159337771787): **SUCCESS**; deployment/preview identifier `c0fffae1-0e04-475f-a4c1-97dea9b136ef`.
+- Cloudflare Workers Builds [check 159337691306](https://github.com/berkah-pos/Berkahtigaputeri/runs/159337691306): **SUCCESS**; Build ID `30355c35-23da-478b-b49d-0c24400a2247`; generated Version ID `8fe9d19e-1791-40c3-9ae5-3cdb39af75a4`.
+
+### Correction to Section 47's time-bounded CI observation
+
+Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51554799692), on prior Website main commit `2a8874a71735f404299a799b7cce55db0279c74f`, has since completed with conclusion **SUCCESS**. Section 47 accurately reflected its state at the time it was written; this Section 48 records the subsequent final outcome without rewriting history.
+
+### Preserved gate state and operational impact
+
+- Prompts 03 and 05 remain **NO CHANGE REQUIRED** for the reviewed source/test scope. Prompt 04's direct-APK handoff and QA version-ledger early guard fixes remain merged.
+- The four owner-confirmed completed workstreams retain exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS** within its recorded migration/schema scope.
+- No Production D1 write/migration, archive/restore, RPO/RTO drill, key/secret/signing operation, staging rerun, payment/email/provider operation, signed APK generation/publication/hosting, physical-device test, Worker upload/promotion or deliberate Production traffic change was performed.
+- Successful Workers Build and Pages checks do **not** establish that the generated Worker Version is active/promoted, prove Production traffic percentage, or satisfy separate release acceptance.
+- Overall Production remains **NO-GO** pending the previously recorded independent owner-controlled acceptance gates. Direct signed-APK publication was not performed.
+
+**Next owner action:** no PR merge action remains for the reviewed changes. Continue only with the separately approved outstanding release-evidence gates; do not repeat any previously completed operational gate.
