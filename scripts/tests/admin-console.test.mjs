@@ -97,5 +97,5 @@ test("missing persisted backup and Worker heartbeat events stay UNKNOWN in Admin
   assert.match(admin, /WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1/);
   assert.match(script, /const backupState = latestBackup \? \(backupFailed \? "FAILED" : "RECORDED"\) : "UNKNOWN"/);
   assert.match(script, /setStatus\(\$\("#health-status"\), "UNKNOWN", "neutral"\)/);
-  assert.match(script, /Belum ada health record khusus pada audit log/);
+  assert.match(script, /Tidak ada health record khusus pada audit log/);
 });
