@@ -102,6 +102,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - [Blueprint Penjualan Social-Commerce Indonesia dan Distribusi Direct APK](docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md)
 - [Kontrak route Worker terkini — 25 route source manifest](docs/licensing-api.md)
 - [Proses Release dan Distribusi Direct APK Android](https://github.com/berkah-pos/btp/blob/main/docs/RELEASE_PROCESS.md)
+- [Kajian Android Developer Verification Indonesia — Prompt 11](docs/ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md)
 - Kanal social-commerce digunakan untuk promosi, kontak, dan koordinasi; checkout/order resmi dan sumber binary kanonis tetap website/domain HTTPS perusahaan.
 - Model komersial owner-confirmed: BERKAH POS COMPLETE berbayar, prepaid, tanpa perpanjangan otomatis. Trial tujuh hari hanya evaluasi sementara setelah email verification dan explicit confirmation; tidak ada tier Basic permanen gratis.
 
