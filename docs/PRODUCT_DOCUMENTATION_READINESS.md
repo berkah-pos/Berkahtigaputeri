@@ -8,7 +8,7 @@
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | b3464ff678021300ca4a17f4b104985d31d40c64 |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 46a1b6b9c3baa0cba84e4260720af12dc9ba6915 |
 | Android | berkah-pos/btp / main | a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
@@ -59,7 +59,7 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 |---|---|---|
 | Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
 | Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
-| CI-tested | Website CI #621 / [run 51581148081](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51581148081) **SUCCESS** on Website main SHA b3464ff678021300ca4a17f4b104985d31d40c64 | Static site build/validation completed successfully |
+| CI-tested | Website CI #626 / [run 51585952115](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51585952115) **SUCCESS** on Website main SHA 46a1b6b9c3baa0cba84e4260720af12dc9ba6915 | Static site build/validation succeeded; Cloudflare Pages preview/deploy and Workers Build checks on the merged commit also reported SUCCESS |
 | Android CI-tested | Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) **SUCCESS** on exact current Android main SHA a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 | Post-merge source CI only; signed customer APK, hosting/publication, Prompt 11, and physical-device acceptance remain separate |
 | TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
 | Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
@@ -90,7 +90,7 @@ This Prompt 09 review and documentation change did **not**:
 - dispatch signing, build or publish a signed APK, set a release version, upload/host a customer binary, or install/test on a physical device;
 - merge a PR or change a Production deployment.
 
-**Next development action:** use the Prompt 10 social-commerce/direct-APK blueprint to coordinate owner-approved social account/operating roles, finance/invoice procedure, release approval, and support/incident ownership. These are planning/owner-designation tasks only; do not create accounts, execute transactions, publish an APK, or change Production under the blueprint.
+**Next owner-policy action:** decide whether the existing preference against a Google Console account refers only to Google Play Console or also to the separate Android Developer Console. The Prompt 11 policy assessment is documented in Section 9 and does not authorize account, identity, payment, or package-registration actions.
 
 ## 8. Prompt 10 — social-commerce sales and direct APK delivery blueprint
 
@@ -100,3 +100,19 @@ The older Child 3-only API note was reconciled to the current source-defined 25 
 
 The blueprint does not prove an active social-commerce account, live Midtrans Production readiness, customer invoice issuance, signed APK availability, or physical-device acceptance. It introduces no cloud POS, telemetry, remote AI, Google Play dependency, account registration, live transaction, or Production operation.
 
+## 9. Prompt 11 — Android Developer Verification for Indonesian direct APK distribution
+
+**Primary classification: OWNER_POLICY_DECISION_REQUIRED.**  
+**Current-channel finding: NO_IMMEDIATE_DIRECT_SIDELOAD_ENFORCEMENT_FOUND** for the specific flow of social-commerce links leading to direct APK download from the company HTTPS website, as of 24 December 2026.
+
+The full source-cited assessment is in [docs/ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md](ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md). It distinguishes Google Play Console from Android Developer Console; it does not add Play Store or Play Console as a project requirement.
+
+Official Google guidance says the 30 September 2026 initial enforcement applies to named participating app stores in Indonesia and selected countries. The FAQ explicitly says direct website sideloads are not yet covered by that initial phase. The primary Developer Verification guide, updated 30 November 2026, says the planned 2027 global extension covers all apps on certified Android devices without regard to download source. The FAQ currently states Android 8/API 26 or later for the certified-device verification scope. BERKAH POS source minSdk is API 24; minimum supported app API and platform verification scope are different dimensions.
+
+Google's documented non-Play route for organizations distributing to a broad audience is Android Developer Console full distribution: identity verification, package registration, and a one-time USD 25 fee. Organization verification requires business identity/website/D-U-N-S and supporting official documents. The free limited plan is for closed trusted groups up to 50 devices, not commercial public sales.
+
+The source audit confirms Application ID `id.co.berkahtigaputeri.btp`, namespace `id.berkahtigaputeri.basicpos`, update validation for package ID/checksum/version/non-debuggable status and signer-certificate continuity. However, release ledger still does not confirm first customer distribution, an approved next versionCode, final customer APK SHA-256, canonical APK URL, or developer/package registration status.
+
+The owner has explicitly chosen no Google Play/Play Console publication. The available decision record does not establish whether that preference also rejects the separate Android Developer Console. Therefore do not assume consent, open an account, pay, submit identity/business documents, register a package, or upload a proof APK. If the company declines every Android developer-console route, broad customer rollout has a material 2027 install/update availability risk and should remain on hold until the authorized company representative accepts a compliant path.
+
+No application/Worker/D1 source, commercial terms, release ledger, secrets/keys, account, identity, package registration, signing, APK publication, or Production setting was changed by this research task.
