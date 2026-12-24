@@ -601,8 +601,8 @@ for (const [relativePath, expectedText] of pages) {
 
 // Current legal-page version/date markers are validated separately from feature wording.
 const legalPageMetadata = [
-  ["kebijakan-privasi/index.html", /<strong>Versi:<\\/strong>\\s*\\d+\\.\\d+/, /<strong>Terakhir diperbarui:<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}/],
-  ["syarat-ketentuan/index.html", /<strong>Versi:<\\/strong>\\s*\\d+\\.\\d+/, /<strong>Tanggal berlaku:<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}/]
+  ["kebijakan-privasi/index.html", /<strong>Versi:<\/strong>\s*\d+\.\d+/, /<strong>Terakhir diperbarui:<\/strong>\s*\d{1,2} [A-Za-z]+ 20\d{2}/],
+  ["syarat-ketentuan/index.html", /<strong>Versi:<\/strong>\s*\d+\.\d+/, /<strong>Tanggal berlaku:<\/strong>\s*\d{1,2} [A-Za-z]+ 20\d{2}/]
 ];
 for (const [relativePath, versionPattern, datePattern] of legalPageMetadata) {
   try {
@@ -613,6 +613,7 @@ for (const [relativePath, versionPattern, datePattern] of legalPageMetadata) {
     failures.push(relativePath + ": gagal membaca versi/tanggal dokumen legal.");
   }
 }
+
 for (const [relativePath, markers] of requiredContent) {");
     const datePattern = new RegExp("<strong>" + escapedLabel + ":<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}");
     if (!datePattern.test(html)) failures.push(relativePath + ": tanggal berlaku/pembaruan tidak ditemukan.");
