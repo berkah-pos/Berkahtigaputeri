@@ -2228,3 +2228,18 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Production impact:** no signing, customer APK publication, device installation, Production D1/Worker change, key operation, staging rerun, backup/restore, RPO/RTO, payment/email/provider action, or traffic change.
 - **Next:** review the final exact-head results for Android PR #169; keep all current owner-complete statuses intact and do not merge without owner authorization.
 
+
+## 54. Prompt 09 — Android exact-head CI finalization — 24 December 2026
+
+- **Recorded:** Kamis, 24 Desember 2026 pukul 18.39.40 (Asia/Jakarta).
+- **Canonical repositories at this checkpoint:** Website/Worker `main` `436d31b4f6b06fd23933b7724bf941a19806664c`; Android `main` `30fd4131605bafc625366ec36181fa0da35bd0a9`. Website post-ledger CI #614 / [run 51576585495](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51576585495) **SUCCESS** on the Website SHA.
+- **Android PR #169:** remains OPEN, mergeable, and unmerged; current PR head `f0df50cd7e5e2a339fe454600162c6ca7a5bd2fa), base Android `main` `30fd4131605bafc625366ec36181fa0da35bd0a9`.
+- **Android CI #1198 / [run 51575015743](https://github.com/berkah-pos/btp/actions/runs/51575015743):** overall **SUCCESS** on exact PR head. Unit tests, lint, release-bundle checks [job 159402915717](https://github.com/berkah-pos/btp/actions/runs/51575015743/job/159402915717) **SUCCESS**; separate Clean strict dependency verification [job 159405950115](https://github.com/berkah-pos/btp/actions/runs/51575015743/job/159405950115) **SUCCESS**. The job also validated Room v5 KSP baseline export and unsigned release AAB/16 KB alignment.
+- **POS/Room instrumentation #923 / [run 51575015755](https://github.com/berkah-pos/btp/actions/runs/51575015755):** **SUCCESS** on API 36 emulator; log confirms 265/265 tests completed, 0 skipped, 0 failed, and `BUILD SUCCESSFUL`.
+- **Release gate jobs:** Signed direct-APK release candidate job [159409420816](https://github.com/berkah-pos/btp/actions/runs/51575015743/job/159409420816) **SKIPPED**; generated Room v3 schema baseline commit job [159409421605](https://github.com/berkah-pos/btp/actions/runs/51575015743/job/159409421605) **SKIPPED**; dependency metadata refresh #118 / [run 51575015739](https://github.com/berkah-pos/btp/actions/runs/51575015739) **SKIPPED** by path filter. Therefore CI success does not equal a signed APK, Room v3 baseline commit, customer publication, or physical-device acceptance.
+- The single Products/HPP assertion failure from earlier superseded instrumentation #920 remains disclosed in Section 52. Current-head #923 passed all 265 tests; the old run is not hidden or misattributed to Prompt 09.
+- PR description for #169 was updated with exact-head CI links and skip semantics; no source or build configuration was altered for this status update.
+- **Readiness:** Website Prompt 09 PR #158 is merged; Android Prompt 09 PR #169 has passing required CI at its current head but remains open pending owner review. Direct APK release/version/hash/URL, commercial model, Prompt 11 policy, and physical-device/other owner-evidence gates remain distinct. Overall customer Production readiness remains NO-GO.
+- **Production impact:** no Production D1/Worker change, promotion, key operation, backup/restore, RPO/RTO, staging, payment/email/provider operation, signing dispatch, APK hosting/publication, physical-device installation, or traffic change was performed. No PR was merged by this assistant.
+- **Next owner action:** confirm whether a permanently free, write-enabled Basic POS tier is intended alongside the current COMPLETE entitlement gate; then review and explicitly authorize or decline merge of Android PR #169.
+
