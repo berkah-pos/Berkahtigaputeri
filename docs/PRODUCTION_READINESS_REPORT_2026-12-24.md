@@ -629,3 +629,47 @@ From this report revision forward:
 The four workstreams above are no longer owner action items to execute again. They are owner-confirmed completed work awaiting evidence-reference reconciliation in the canonical GitHub record. The report must not instruct the owner to repeat them.
 
 The overall Production GO/NO-GO decision remains governed by the other independently tracked gates (including signed Android artifact/release metadata, Admin live acceptance, actual alert delivery, Midtrans Production acceptance, current Worker configuration and any required physical-device release matrix). Their status must be evaluated separately; completion of the four workstreams above is not erased or invalidated by missing links in this chat.
+
+
+---
+
+## 20. Owner-approved direct-APK distribution and Prompts 03–05 reconciliation — 24 December 2026
+
+This addendum supersedes only historical Google Play distribution assumptions and action instructions in Sections 1–19. The earlier observations remain immutable historical evidence; obsolete Play Store steps must not be executed.
+
+### Current distribution decision
+
+The owner-selected distribution model is **no Google Play publication**. Promotion, customer contact and order coordination use approved online social-commerce channels in Indonesia. The customer binary is a **Production Signed APK** delivered from company-controlled HTTPS hosting. Social-media attachments are not the canonical binary source.
+
+The following are not current product/release requirements: Google Play listing, Play Console account/payment, Play Billing, Play Store listing assets/screenshots, Play Console OTP onboarding, or AAB submission. AAB may remain an internal build intermediate only. Android Developer Verification is a separate policy gate owned by Prompt 11; this addendum does not authorize identity submission, account registration/payment or a bypass.
+
+### Android direct-APK version gate
+
+Android PR [#165](https://github.com/berkah-pos/btp/pull/165) merged at commit `6a3df3545f5dd14e80d07b7e32faa045a08a1603`. It introduced `release/version-ledger.properties` and a fail-closed validator for CI, Production and QA versionCode inputs. The checked-in ledger intentionally remains:
+- `distribution_history_confirmed=false`;
+- `next_approved_version_code` blank;
+- `ci_validation_version_code=1`, usable only for an unsigned CI quality candidate and never a customer release.
+
+Production/QA version assignment remains blocked until the owner confirms the historical direct-APK distribution record and approves the next monotonic code through a reviewed ledger change. Do not infer history or assign a number from a CI run, legacy internal AAB or Play Console.
+
+The main-commit Android CI [run 51550582722](https://github.com/berkah-pos/btp/actions/runs/51550582722) completed **SUCCESS** on commit `6a3df3545f5dd14e80d07b7e32faa045a08a1603`: unit tests/lint/release-bundle checks **SUCCESS** and clean strict dependency verification **SUCCESS**. The generated Room v3 schema-baseline write job and signed release/bootstrap candidate job were **SKIPPED**, not PASS. The separate Room checkout/migration instrumentation run [51550508281](https://github.com/berkah-pos/btp/actions/runs/51550508281) remained IN_PROGRESS on the PR source snapshot at this reconciliation; no instrumentation PASS is inferred.
+
+Two Android follow-up PRs remain open and unmerged:
+- [PR #166](https://github.com/berkah-pos/btp/pull/166) changes signed-candidate handoff to identify the signed universal APK as the direct-distribution candidate, keep AAB internal, and package the active release process instead of the archived Play checklist. Unit/lint/release-bundle check **SUCCESS**; CI Admission **SUCCESS**; strict dependency verification **IN_PROGRESS**; metadata refresh **SKIPPED**.
+- [PR #167](https://github.com/berkah-pos/btp/pull/167) moves QA ledger validation before JDK/SDK setup and before signing setup. CI Admission and Actions security policy **SUCCESS**; Android quality check **IN_PROGRESS**; metadata refresh **SKIPPED**.
+
+The legacy `docs/PLAY_STORE_CHECKLIST.md` is retained for audit history with an explicit ARCHIVED / SUPERSEDED notice. No historic content or artifact was deleted.
+
+### Prompts 03 and 05 implementation record
+
+Prompt 03's current-main Worker API/D1 source review resulted in **NO CHANGE REQUIRED** for the inspected route, migration 0001–0005, 12-table, fail-closed environment, webhook/idempotency, authoritative status, refund/reversal and dual version-manifest contracts. Historical Child 04 TEST runs [50815933678](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50815933678) and [50815924233](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/50815924233) belong to branch `test/worker-runtime-smoke-20261221`; source SHA `c958a2599e0f411c89f61c365ca2ed6b391c23bc` is diverged from current Website main (57 ahead / 12 behind). They remain branch-specific historical evidence, not current-main acceptance.
+
+Prompt 05's Admin monitoring fix merged through [Website PR #148](https://github.com/berkah-pos/Berkahtigaputeri/pull/148), commit `5c3015321a5cedbd96e4830b4fca5c9397a47017`. The handler now reads health status from `audit_log.new_value_json` (the actual immutable schema column), returns UNKNOWN for missing/malformed payload status and null when no health event exists. Synthetic D1 and static UI/security-header regression tests were added. Post-merge Website CI [51550467470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51550467470), Cloudflare Pages and Workers Builds checks succeeded. These checks do not constitute live Admin/TOTP/session or Production observability acceptance.
+
+### Scope and Production decision
+
+This source/docs/CI work does not change the offline-first Android POS boundary or authorize POS data synchronization. It performs no Production D1 write, backup/restore, RPO/RTO drill, key operation, staging deployment, payment/email call, signing dispatch, APK generation/publication/hosting, device installation/test, Worker upload/promotion or traffic change.
+
+The four owner-confirmed operational workstreams retain their exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains PASS for its recorded scope.
+
+Overall Production remains **NO-GO** pending direct-APK version-history approval, signed artifact and manifest/hosting acceptance, Android Developer Verification policy review, Admin runtime acceptance, Resend, Midtrans and the required physical-device matrix. No Play Store submission is required by the current business decision.
