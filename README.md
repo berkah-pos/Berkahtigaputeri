@@ -31,6 +31,7 @@ Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, 
 
 **Snapshot Android main yang diverifikasi pada 24 Desember 2026:**
 - Commit: [`a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`](https://github.com/berkah-pos/btp/commit/a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8).
+- Git tree: `ccab43faeef15fec58f34b1094b04abdf8d63d8c`.
 - Android CI #1199 selesai **SUCCESS** pada merge commit tersebut: [workflow run #1199](https://github.com/berkah-pos/btp/actions/runs/51577702691). Ini adalah hasil CI source Android, bukan bukti signed customer APK, hosting APK, atau acceptance perangkat fisik. Release candidate signing/publication tetap gate terpisah.
 - Source main memakai Room schema v8 dengan migrasi yang diuji pada workflow yang relevan.
 
