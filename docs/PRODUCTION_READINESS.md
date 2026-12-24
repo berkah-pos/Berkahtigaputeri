@@ -2165,3 +2165,17 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Device/policy/distribution:** D1–D5 remain NOT_PROVIDED; Android Developer Verification remains separate Prompt 11 review; Google Play/Play Console is not a product acceptance gate; direct signed APK technical acceptance is preserved.
 - **Operational impact:** no staging/Production rerun, database write, backup/restore, RPO/RTO drill, key operation, payment/email, signing dispatch, APK publication/install, Worker promotion or traffic change.
 - **Next action:** reconcile original owner-held archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging source/deployment/report references into their relevant matrix rows; do not repeat the operations.
+
+## 50. Prompt 06–08 — merge reconciliation — 24 December 2026
+
+- **Gate:** `PROMPT-06-08-MERGE-RECONCILIATION-2026-12-24`.
+- **Status:** `PASS` — all four previously reviewed documentation/source-audit PRs are merged; no duplicate work was created.
+- **Website/Worker `main`:** `2e331f521ce48f701c17477c78fcacaa297a72f9` (merge commit of PR #157).
+- **Android `main`:** `30fd4131605bafc625366ec36181fa0da35bd0a9` (merge commit of PR #168).
+- **Merged PRs:** Website [#155](https://github.com/berkah-pos/Berkahtigaputeri/pull/155) at `6386b529f2d1417ce4ea2268d218c12a767c9bb6`; Website [#156](https://github.com/berkah-pos/Berkahtigaputeri/pull/156) at `1bf1f8dd8af2327c342a5afe3ce3302bd685f854`; Website [#157](https://github.com/berkah-pos/Berkahtigaputeri/pull/157) at `2e331f521ce48f701c17477c78fcacaa297a72f9`; Android [#168](https://github.com/berkah-pos/btp/pull/168) at `30fd4131605bafc625366ec36181fa0da35bd0a9`.
+- **Website post-merge CI:** [run #603 / 51569334460](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51569334460) **SUCCESS** on the exact Website main SHA; static site build job `159383852052` **SUCCESS**.
+- **Android post-merge CI:** no `push` workflow or check-run was returned for the docs-only merge SHA. PR #168's dependency metadata refresh was **SKIPPED** by workflow path filter. Do not report this as Android CI PASS. The latest prior main Android CI #1194 / [run 51553430586](https://github.com/berkah-pos/btp/actions/runs/51553430586) remains SUCCESS for its recorded unit/lint/release-bundle/strict-dependency scope, on the prior Android main SHA.
+- Both repositories reported zero open PRs immediately after merge.
+- The four owner-confirmed operational workstreams retain their exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. Prompt 07 retains all 34 scenario IDs and its overall NO-GO; deployed staging E2E is not rerun. D1–D5 remain `NOT_PROVIDED` absent newer owner-held evidence.
+- **Production impact:** no Production D1 write, archive/restore, RPO/RTO drill, key/secret operation, staging deployment/rerun, live payment/email/provider operation, signing dispatch, APK build/publication/hosting, device installation, Worker promotion or traffic change was performed.
+- **Next:** Prompt 09 product documentation and continuous-readiness reconciliation; owner review remains required for commercial-model ambiguity and direct-release prerequisites.
