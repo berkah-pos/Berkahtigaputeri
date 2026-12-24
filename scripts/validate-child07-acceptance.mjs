@@ -12,8 +12,8 @@ let failed = false;
 const fail = message => { console.error("FAIL: " + message); failed = true; };
 const pass = message => console.log("PASS: " + message);
 
-if (matrix.schema !== "berkah-pos-child07-acceptance/v2") fail("Unexpected matrix schema.");
-else pass("Matrix schema is v2.");
+if (matrix.schema !== "berkah-pos-child07-acceptance/v3") fail("Unexpected matrix schema.");
+else pass("Matrix schema is v3 with explicit evidence dimensions.");
 
 if (!Array.isArray(matrix.scenarios) || matrix.scenarios.length !== 34) {
   fail("Expected exactly 34 scenario records.");
@@ -26,7 +26,7 @@ if (!Array.isArray(matrix.scenarios) || matrix.scenarios.length !== 34) {
 const requiredFields = [
   "requirement", "applicability", "repository_component", "steps",
   "data_or_test_vector", "expected_result", "evidence",
-  "code_status", "acceptance_status", "notes"
+  "code_status", "acceptance_status", "notes", "evidence_dimensions"
 ];
 for (const scenario of matrix.scenarios ?? []) {
   for (const field of requiredFields) {
@@ -40,6 +40,40 @@ for (const scenario of matrix.scenarios ?? []) {
   }
   if (!["PASS", "FAIL", "BLOCKED"].includes(scenario.acceptance_status)) {
     fail("Scenario " + scenario.id + " has an invalid acceptance_status.");
+  }
+}
+
+const dimensionFields = [
+  "source_implementation", "unit_ci", "isolated_test", "deployed_staging",
+  "staging_evidence_ref", "production", "signed_direct_apk",
+  "android_developer_verification", "physical_devices"
+];
+const allowedDimensionValues = {
+  source_implementation: ["PASS", "PARTIAL", "FAIL", "NOT_RUN"],
+  unit_ci: ["PASS", "PARTIAL", "FAIL", "NOT_RUN"],
+  isolated_test: ["PASS", "PARTIAL", "NOT_RUN", "NOT_EVIDENCED", "NOT_APPLICABLE"],
+  deployed_staging: ["OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY", "NOT_APPLICABLE"],
+  production: ["PASS", "BLOCKED", "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY", "NOT_APPLICABLE"],
+  signed_direct_apk: ["PASS", "BLOCKED", "NOT_APPLICABLE"],
+  android_developer_verification: ["NOT_ASSESSED_PROMPT_11", "NOT_APPLICABLE"],
+  physical_devices: ["NOT_PROVIDED", "NOT_APPLICABLE"]
+};
+for (const scenario of matrix.scenarios ?? []) {
+  const dimensions = scenario.evidence_dimensions;
+  if (!dimensions || dimensionFields.some(field => dimensions[field] == null || dimensions[field] === "")) {
+    fail("Scenario " + scenario.id + " is missing an evidence dimension.");
+    continue;
+  }
+  for (const [field, allowed] of Object.entries(allowedDimensionValues)) {
+    if (!allowed.includes(dimensions[field])) fail("Scenario " + scenario.id + " has invalid " + field + " dimension.");
+  }
+  const needsStaging = /staging/i.test(scenario.applicability);
+  if (needsStaging && (
+    dimensions.deployed_staging !== "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY" ||
+    !String(dimensions.staging_evidence_ref).startsWith("https://github.com/")
+  )) fail("Scenario " + scenario.id + " must preserve the owner-confirmed staging evidence reference.");
+  if (!needsStaging && dimensions.deployed_staging !== "NOT_APPLICABLE") {
+    fail("Scenario " + scenario.id + " must not inherit a staging status when staging is not applicable.");
   }
 }
 
