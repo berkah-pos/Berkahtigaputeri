@@ -8,7 +8,7 @@
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 46a1b6b9c3baa0cba84e4260720af12dc9ba6915 |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 3a4df60afaa3c0196ce72289c9cc5478385023b6 |
 | Android | berkah-pos/btp / main | a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
@@ -59,7 +59,7 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 |---|---|---|
 | Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
 | Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
-| CI-tested | Website CI #626 / [run 51585952115](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51585952115) **SUCCESS** on Website main SHA 46a1b6b9c3baa0cba84e4260720af12dc9ba6915 | Static site build/validation succeeded; Cloudflare Pages preview/deploy and Workers Build checks on the merged commit also reported SUCCESS |
+| CI-tested | Website CI #628 / [run 51589108394](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51589108394) **SUCCESS** on Website main SHA 3a4df60afaa3c0196ce72289c9cc5478385023b6 | Static site build/validation succeeded; Cloudflare Pages and Workers Builds checks on the merge commit also reported SUCCESS |
 | Android CI-tested | Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) **SUCCESS** on exact current Android main SHA a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 | Post-merge source CI only; signed customer APK, hosting/publication, Prompt 11, and physical-device acceptance remain separate |
 | TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
 | Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
@@ -116,3 +116,13 @@ The source audit confirms Application ID `id.co.berkahtigaputeri.btp`, namespace
 The owner has explicitly chosen no Google Play/Play Console publication. The available decision record does not establish whether that preference also rejects the separate Android Developer Console. Therefore do not assume consent, open an account, pay, submit identity/business documents, register a package, or upload a proof APK. If the company declines every Android developer-console route, broad customer rollout has a material 2027 install/update availability risk and should remain on hold until the authorized company representative accepts a compliant path.
 
 No application/Worker/D1 source, commercial terms, release ledger, secrets/keys, account, identity, package registration, signing, APK publication, or Production setting was changed by this research task.
+
+## 10. Prompt 11 merge reconciliation and post-merge evidence
+
+Website PR [#161](https://github.com/berkah-pos/Berkahtigaputeri/pull/161) was merged on 24 December 2026 at 12:53:26 UTC. Website/Worker main is now `3a4df60afaa3c0196ce72289c9cc5478385023b6`; Android main remains `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`.
+
+Post-merge Website CI #628 / [run 51589108394](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51589108394) succeeded on the exact Website merge SHA. Cloudflare Pages and Workers Builds checks on the merge commit also reported SUCCESS. The PR head checks #627 and #528 passed before merge. This documents the automated build/check status; it does not assert an independently verified active Worker version or traffic percentage.
+
+Prompt 11 policy assessment is documented in [docs/ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md](ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md). Classification is `OWNER_POLICY_DECISION_REQUIRED`; direct website sideload has no new enforcement in the initial Indonesia phase as of 24 December 2026, but Google plans a global 2027 expansion to apps on certified devices regardless of download source. The remaining owner choice is whether the no-Google-Play/Play-Console direction also rejects the separate Android Developer Console full-distribution route.
+
+No Android source, app identity, signer, version ledger, Worker/D1 configuration, secret, customer APK, account, identity document, or Production payment/provider flow was modified by Prompt 11. The policy gate remains separate from the direct-APK release and physical-device gates.
