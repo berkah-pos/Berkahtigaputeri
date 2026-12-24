@@ -1,6 +1,6 @@
 {
-  "schema": "berkah-pos-child07-acceptance/v2",
-  "reviewed_at_utc": "2026-12-23",
+  "schema": "berkah-pos-child07-acceptance/v3",
+  "reviewed_at_utc": "2026-12-24",
   "target_repositories": [
     "berkah-pos/btp",
     "berkah-pos/Berkahtigaputeri"
@@ -26,31 +26,24 @@
   "evidence_snapshot": {
     "android": {
       "repository": "berkah-pos/btp",
-      "main_sha": "43c5abea5070e21ffeaed8cf79a75490d08ff0da",
-      "workflow_run": 51191293419,
+      "main_sha": "c7a4201f7296134343edccfc70d7fc3ade21e76e",
+      "workflow_run": 51553430586,
       "result": "SUCCESS",
-      "url": "https://github.com/berkah-pos/btp/actions/runs/51191293419",
-      "scope": "Current main HEAD 43c5abe (PR #160 docs-only); CI #1177 succeeded on source SHA 490e017. Quality, release bundle and strict dependency jobs passed; signed AAB job SKIPPED on push.",
-      "ci_source_sha": "490e017b91de4236fe3ea8466a1f60a98e8b8b56"
+      "url": "https://github.com/berkah-pos/btp/actions/runs/51553430586",
+      "scope": "Current main. Unit tests/lint/release-bundle checks and clean strict dependency verification passed. Signed direct-APK candidate and Room schema-baseline write jobs were SKIPPED, not PASS.",
+      "ci_source_sha": "c7a4201f7296134343edccfc70d7fc3ade21e76e"
     },
     "worker": {
       "repository": "berkah-pos/Berkahtigaputeri",
-      "main_sha": "eb31866ca19d39f037470012dec2f002d00eb4d7",
-      "tree": "e54ead1f2dc7c166c9870805db00b3a726c64344",
-      "merged_pr": 93,
-      "latest_main_ci": 51350471344,
+      "main_sha": "36411c9ea0002f8ae8bceed5fd2b7f2578b5e72a",
+      "latest_main_ci": 51556319911,
       "latest_main_ci_result": "SUCCESS",
-      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344",
-      "last_green_pr_run": 51120395745,
-      "last_green_pr_run_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51120395745",
-      "last_green_run_scope": "Same merged source SHA fced5e34e76bfe8f8cb37634a430514861b11917; Worker 124/124 and updated endpoint bytes/SHA/headers test passed before merge.",
-      "code_snapshot_sha": "eb31866ca19d39f037470012dec2f002d00eb4d7",
-      "code_snapshot_note": "Current main includes no-R2 implementation PR #104, migration path guards PR #105, and readiness evidence PR #106. Implementation source 0d72b9a is parent of docs-only PR #106; current main HEAD is eb31866.",
-      "latest_main_ci_scope": "Website CI #471 succeeded on current main. Website CI #439 also succeeded. CI is not active Worker promotion or runtime acceptance.",
-      "prior_main_ci_439": 51202798297,
-      "prior_main_ci_439_result": "SUCCESS",
-      "prior_main_ci_439_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297",
-      "implementation_source_sha": "0d72b9aa6c32113b50b804acb429085ab22d8ae0"
+      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51556319911",
+      "static_job": 159340312874,
+      "static_job_result": "SUCCESS",
+      "code_snapshot_sha": "36411c9ea0002f8ae8bceed5fd2b7f2578b5e72a",
+      "code_snapshot_note": "Since the previous Child 07 snapshot, Worker runtime change in the compared range is the Admin monitoring read-path fix from PR #148 (new_value_json/created_at, UNKNOWN/null preserved); its regression tests are merged and current Website CI #597 passed. Other reviewed changes in the range are documentation/workflow/release records. Current Worker index.ts and the Child 04 payment/licensing source are unchanged in the compared range.",
+      "latest_main_ci_scope": "Website CI #597 passed Actions security policy, locked npm install, npm audit --audit-level=high, Astro build, site validation, acceptance tests and Worker tests. It does not prove Production promotion or customer release."
     },
     "child04_test": {
       "run": 50815933678,
@@ -142,20 +135,30 @@
       "id": "android-ci-1177",
       "status": "PASS",
       "evidence": "Run 51191293419 passed quality/dependency jobs on source SHA 490e017; Signed release AAB skipped on push."
+    },
+    {
+      "id": "website-ci-597",
+      "status": "PASS",
+      "evidence": "Current Website main 36411c9; run 51556319911 SUCCESS; static job 159340312874 SUCCESS including npm ci, npm audit, Astro build, site acceptance and Worker tests."
+    },
+    {
+      "id": "android-ci-1194",
+      "status": "PASS",
+      "evidence": "Current Android main c7a4201; run 51553430586 SUCCESS; unit/lint/release-bundle and clean strict dependency verification passed. Signed candidate and Room schema baseline write jobs SKIPPED."
     }
   ],
   "environments": [
     {
       "name": "Android main",
       "purpose": "Current Android source",
-      "status": "Current Android main HEAD 43c5abe; CI #1177 SUCCESS on source SHA 490e017; signed AAB SKIPPED; physical device/signing acceptance unverified.",
-      "identifier": "490e017b / CI #1177"
+      "status": "Current Android main HEAD c7a4201f7296134343edccfc70d7fc3ade21e76e; Android CI #1194 SUCCESS for unit/lint/release-bundle and strict dependency verification. Signed candidate job SKIPPED; physical-device and signed APK evidence remain separate.",
+      "identifier": "c7a4201 / CI #1194"
     },
     {
       "name": "Worker/website main",
       "purpose": "Current Worker and website source",
-      "status": "Current Website main HEAD eb31866; CI #439 and #471 SUCCESS; Pages and Workers Build checks on PR #106 succeeded; Worker active promotion/source mapping unverified.",
-      "identifier": "e106e199 / CI #439"
+      "status": "Current Website main HEAD 36411c9; Website CI #597 SUCCESS including npm audit, Astro build, site validation and Worker tests. Build/CI does not prove Production Worker promotion.",
+      "identifier": "36411c9 / CI #597"
     },
     {
       "name": "Worker TEST D1",
@@ -166,8 +169,8 @@
     {
       "name": "Worker staging",
       "purpose": "Deployed end-to-end acceptance",
-      "status": "BLOCKED; no deployed staging Worker/D1 + Midtrans Sandbox + email sandbox run.",
-      "identifier": "Not evidenced"
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY — owner confirms deployed staging E2E is complete; original source/deployment/report references still need linking. Do not redeploy or rerun.",
+      "identifier": "Owner-confirmed; original deployment/source/report IDs pending reconciliation"
     },
     {
       "name": "Worker Production D1",
@@ -291,9 +294,9 @@
     {
       "id": "staging",
       "name": "Separate deployed staging Worker, D1, Midtrans Sandbox and email sandbox",
-      "status": "BLOCKED",
-      "evidence": "TEST run #12 only read TEST D1 and ran local workerd health/config GETs. No deployed staging Worker/D1, Sandbox order or staging email delivery evidence.",
-      "required": "Owner provisions isolated staging resources/secrets and approves end-to-end backend scenarios."
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "evidence": "Owner's Prompt 07 correction confirms deployed staging E2E is complete. See Issue #134 comment 8029521563. Original deployment/source/report IDs remain to be linked; no staging rerun.",
+      "required": "Evidence reconciliation only: link original staging source/deployment IDs and acceptance report; do not redeploy/reprovision/rerun."
     },
     {
       "id": "public-key-match",
@@ -305,9 +308,9 @@
     {
       "id": "daily-backup",
       "name": "Daily encrypted Production D1 backup and staging restore drill",
-      "status": "BLOCKED",
-      "evidence": "Time Travel run #5 (51295413670) verifies Production identity/backend/bookmark only; migration #12 is separate schema evidence. No current-schema local 12-table age archive or approved TEST restore is evidenced. Run #4 is retired R2-era workflow, not current no-R2 status. Retention and measured RPO/RTO unknown.",
-      "required": "Owner confirms effective Time Travel retention, performs current-schema 12-table local age archive, then separately approves TEST-only restore and retains manifest/checksum, migrations, all 12 counts, FK and measured RPO/RTO."
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "evidence": "Owner confirms the current 12-table encrypted Production archive, authorized TEST restore, Time Travel retention/archive cadence and measured RPO/RTO were completed in prior project work. Original manifests/reports/run IDs remain to be reconciled; do not repeat any operation.",
+      "required": "Evidence reconciliation only: link original archive manifest/hash, TEST restore report/run, retention observation, cadence and measured RPO/RTO."
     },
     {
       "id": "worker-active-promotion",
@@ -322,6 +325,20 @@
       "status": "BLOCKED",
       "evidence": "HTTP 503 is historical; no fresh current status/body/header parity evidence.",
       "required": "Fresh read-only GET for both endpoints; HTTP 200 and matching raw body/SHA-256/required headers."
+    },
+    {
+      "id": "ed25519-v2",
+      "name": "Ed25519 V2 provisioning and validation",
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "evidence": "Owner confirms V2 provisioning/validation was completed in prior project work. Original public fingerprint, active-version evidence and shared-vector report need reconciliation; do not regenerate or rotate.",
+      "required": "Evidence reconciliation only; link original non-secret public evidence and validation report."
+    },
+    {
+      "id": "android-developer-verification",
+      "name": "Android Developer Verification policy applicability in Indonesia",
+      "status": "NOT_ASSESSED_PROMPT_11",
+      "evidence": "Not assessed by Prompt 08 source audit; source build/package identity is not a policy determination.",
+      "required": "Prompt 11 policy review and authorized adult company representative decision; no account creation, payment, registration or bypass in this task."
     }
   ],
   "scenarios": [
@@ -342,7 +359,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No sanitized per-device records for five physical Android 10–14 phones."
+      "notes": "No sanitized per-device records for five physical Android 10–14 phones.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 2,
@@ -361,7 +389,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No Production Signed APK artifact, signer fingerprint verification, live manifest fetch, or five-device installation evidence."
+      "notes": "No Production Signed APK artifact, signer fingerprint verification, live manifest fetch, or five-device installation evidence.",
+      "evidence_dimensions": {
+        "source_implementation": "NOT_RUN",
+        "unit_ci": "NOT_RUN",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "BLOCKED",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 3,
@@ -382,7 +421,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Code evidence: PASS. Acceptance remains BLOCKED: no fresh live Production GET or deployed staging parity. Historical HTTP 503 is not current status; both endpoints must freshly return HTTP 200 with exact body/header parity."
+      "notes": "Code evidence: PASS. Acceptance remains BLOCKED: no fresh live Production GET or deployed staging parity. Historical HTTP 503 is not current status; both endpoints must freshly return HTTP 200 with exact body/header parity. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 4,
@@ -400,7 +450,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No staged email delivery, link-prefetch test, confirmation request, or resulting Android activation evidence."
+      "notes": "No staged email delivery, link-prefetch test, confirmation request, or resulting Android activation evidence. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 5,
@@ -418,7 +479,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No Staging Worker request/response capture or integrated Android network trace."
+      "notes": "No Staging Worker request/response capture or integrated Android network trace. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 6,
@@ -436,7 +508,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No three staged conversion orders at the before/at/after expiry boundaries."
+      "notes": "No three staged conversion orders at the before/at/after expiry boundaries. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 7,
@@ -454,7 +537,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No five-device UI/functional test for all read-only routes, backup and export."
+      "notes": "No five-device UI/functional test for all read-only routes, backup and export.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 8,
@@ -472,7 +566,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No five-device acceptance evidence for all named statuses and cashier/product/stock entry points."
+      "notes": "No five-device acceptance evidence for all named statuses and cashier/product/stock entry points.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 9,
@@ -490,7 +595,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No five-device import/replace UX test using staging-issued licenses."
+      "notes": "No five-device import/replace UX test using staging-issued licenses.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 10,
@@ -508,7 +624,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No five-device archive visibility and persistence verification."
+      "notes": "No five-device archive visibility and persistence verification.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 11,
@@ -526,7 +653,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No five-device current-license and archive inspection."
+      "notes": "No five-device current-license and archive inspection.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 12,
@@ -544,7 +682,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No physical-device confirmation dialog, process-death, and persistence acceptance test."
+      "notes": "No physical-device confirmation dialog, process-death, and persistence acceptance test.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 13,
@@ -562,7 +711,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No sandbox checkout/session with resulting D1 order snapshot was executed in staging."
+      "notes": "No sandbox checkout/session with resulting D1 order snapshot was executed in staging. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 14,
@@ -580,7 +740,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No real Midtrans Sandbox delivery/retry/race run against a deployed Staging Worker."
+      "notes": "No real Midtrans Sandbox delivery/retry/race run against a deployed Staging Worker. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 15,
@@ -598,7 +769,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No staged secret provisioning or rotation-overlap exercise with Midtrans Sandbox."
+      "notes": "No staged secret provisioning or rotation-overlap exercise with Midtrans Sandbox. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 16,
@@ -616,7 +798,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No end-to-end staged notification and GET Status capture from Midtrans Sandbox."
+      "notes": "No end-to-end staged notification and GET Status capture from Midtrans Sandbox. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 17,
@@ -634,7 +827,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No staged payment lifecycle execution."
+      "notes": "No staged payment lifecycle execution. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 18,
@@ -652,7 +856,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No sandbox or staged accounting reconciliation for these payment transitions."
+      "notes": "No sandbox or staged accounting reconciliation for these payment transitions. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 19,
@@ -670,7 +885,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No deployed staging cron run or real sandbox email receipt/headers."
+      "notes": "No deployed staging cron run or real sandbox email receipt/headers. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 20,
@@ -693,7 +919,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Code evidence remains PARTIAL; acceptance remains BLOCKED. Original requirement says 'Daily encrypted D1 backup' while no-R2 design separates automatic Time Travel point-in-time recovery from manual owner-run local archive. Bookmark check is not archive or restore. Do not silently reinterpret cadence; owner must resolve local archive cadence and RPO/RTO in SSOT."
+      "notes": "Code evidence remains PARTIAL; acceptance remains BLOCKED. Original requirement says 'Daily encrypted D1 backup' while no-R2 design separates automatic Time Travel point-in-time recovery from manual owner-run local archive. Bookmark check is not archive or restore. Do not silently reinterpret cadence; owner must resolve local archive cadence and RPO/RTO in SSOT.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "PARTIAL",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 21,
@@ -711,7 +948,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No sandbox transactions, bank/merchant statement sample, or three-way reconciliation sign-off."
+      "notes": "No sandbox transactions, bank/merchant statement sample, or three-way reconciliation sign-off. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 22,
@@ -729,7 +977,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "PR #85 is not merged; no combined staging Worker checkout or Production URL/manifest check."
+      "notes": "PR #85 is not merged; no combined staging Worker checkout or Production URL/manifest check. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 23,
@@ -747,7 +1006,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No owner-operated staging change followed by verification of old and new order/license records."
+      "notes": "No owner-operated staging change followed by verification of old and new order/license records. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 24,
@@ -761,11 +1031,23 @@
       "expected_result": "Invalid config rejected; TOTP, lockout, CSRF, audit and owner alert enforced.",
       "code_status": "PASS",
       "evidence": [
-        "Child 06 tests cover first-enrolment closure, password+TOTP, 5/15-minute lockout, CSRF logout, sensitive config TOTP, audit and alert."
+        "Child 06 tests cover first-enrolment closure, password+TOTP, 5/15-minute lockout, CSRF logout, sensitive config TOTP, audit and alert.",
+        "Current Worker Admin monitoring read-path correction is merged in PR #148; current Website CI #597 passed the synthetic D1 regression tests. This is not live owner TOTP/session acceptance."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No actual owner TOTP enrolment or complete staging admin-session acceptance run."
+      "notes": "No actual owner TOTP enrolment or complete staging admin-session acceptance run. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 25,
@@ -784,7 +1066,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "These Android instrumentation tests were not run by Android CI #1177; no five-device reboot/clear-data/offline test logs. Cross-reboot offline tamper resistance is not absolute and must remain disclosed."
+      "notes": "These Android instrumentation tests were not run by Android CI #1177; no five-device reboot/clear-data/offline test logs. Cross-reboot offline tamper resistance is not absolute and must remain disclosed.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 26,
@@ -803,7 +1096,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No staged active-key rotation, deployed staging monitoring check, production-artifact fixture scan or environment-isolation drill."
+      "notes": "No staged active-key rotation, deployed staging monitoring check, production-artifact fixture scan or environment-isolation drill. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 27,
@@ -821,7 +1125,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No staged email prefetch/click and explicit confirm sequence with exactly-one trial row."
+      "notes": "No staged email prefetch/click and explicit confirm sequence with exactly-one trial row. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 28,
@@ -839,7 +1154,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No dedicated complete staging evidence for all three token states and no production-like email token lifecycle test."
+      "notes": "No dedicated complete staging evidence for all three token states and no production-like email token lifecycle test. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 29,
@@ -857,7 +1183,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No paired endpoint-level enumeration/rate-limit test and no staging email-provider delivery evidence for both resend paths."
+      "notes": "No paired endpoint-level enumeration/rate-limit test and no staging email-provider delivery evidence for both resend paths. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 30,
@@ -875,7 +1212,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No actual staging admin session run with the owner account."
+      "notes": "No actual staging admin session run with the owner account. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 31,
@@ -893,7 +1241,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Instrumentation suite is not recorded as executed; no device evidence after clear-data, restore and reboot sequence."
+      "notes": "Instrumentation suite is not recorded as executed; no device evidence after clear-data, restore and reboot sequence.",
+      "evidence_dimensions": {
+        "source_implementation": "PARTIAL",
+        "unit_ci": "PARTIAL",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "NOT_APPLICABLE",
+        "staging_evidence_ref": "NOT_APPLICABLE",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_PROVIDED"
+      }
     },
     {
       "id": 32,
@@ -911,7 +1270,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No integrated staging token issuance→redeem→Android sync proof."
+      "notes": "No integrated staging token issuance→redeem→Android sync proof. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 33,
@@ -929,7 +1299,18 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No staging owner-operated reset and post-reset license/trial verification."
+      "notes": "No staging owner-operated reset and post-reset license/trial verification. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "BLOCKED",
+        "android_developer_verification": "NOT_ASSESSED_PROMPT_11",
+        "physical_devices": "NOT_APPLICABLE"
+      }
     },
     {
       "id": 34,
@@ -948,7 +1329,40 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Code evidence: PASS. Acceptance remains BLOCKED without deployed staging order/settlement/retry and final active Worker route inventory evidence."
+      "notes": "Code evidence: PASS. Acceptance remains BLOCKED without deployed staging order/settlement/retry and final active Worker route inventory evidence. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "evidence_dimensions": {
+        "source_implementation": "PASS",
+        "unit_ci": "PASS",
+        "isolated_test": "NOT_EVIDENCED",
+        "deployed_staging": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "staging_evidence_ref": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563",
+        "production": "NOT_APPLICABLE",
+        "signed_direct_apk": "NOT_APPLICABLE",
+        "android_developer_verification": "NOT_APPLICABLE",
+        "physical_devices": "NOT_APPLICABLE"
+      }
+    }
+  ],
+  "owner_confirmed_workstreams": [
+    {
+      "gate_id": "CURRENT_12_TABLE_PRODUCTION_ENCRYPTED_ARCHIVE_AND_AUTHORIZED_TEST_RESTORE",
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "action": "Link original archive manifest/hash and authorized TEST restore report/run; do not export or restore again."
+    },
+    {
+      "gate_id": "D1_TIME_TRAVEL_RETENTION_ARCHIVE_CADENCE_AND_MEASURED_RPO_RTO",
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "action": "Link original retention observation, archive cadence and measured recovery report; do not repeat/configure/drill."
+    },
+    {
+      "gate_id": "ED25519_V2_PROVISIONING_AND_VALIDATION",
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "action": "Link original public fingerprint, active-version evidence and shared-vector report; never regenerate/rotate/reactivate."
+    },
+    {
+      "gate_id": "DEPLOYED_STAGING_END_TO_END_ACCEPTANCE",
+      "status": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+      "action": "Link original staging source/deployment IDs and acceptance report to applicable rows; do not redeploy/rerun."
     }
   ]
 }
