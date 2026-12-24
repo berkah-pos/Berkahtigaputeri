@@ -614,14 +614,6 @@ for (const [relativePath, versionPattern, datePattern] of legalPageMetadata) {
   }
 }
 
-for (const [relativePath, markers] of requiredContent) {");
-    const datePattern = new RegExp("<strong>" + escapedLabel + ":<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}");
-    if (!datePattern.test(html)) failures.push(relativePath + ": tanggal berlaku/pembaruan tidak ditemukan.");
-  } catch {
-    failures.push(relativePath + ": gagal membaca versi/tanggal dokumen legal.");
-  }
-}
-
 for (const [relativePath, markers] of requiredContent) {
   const target = await assertFile(relativePath);
   if (!target) continue;
