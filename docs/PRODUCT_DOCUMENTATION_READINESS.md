@@ -126,7 +126,7 @@ Website PR [#161](https://github.com/berkah-pos/Berkahtigaputeri/pull/161) was m
 
 Post-merge Website CI #628 / [run 51589108394](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51589108394) succeeded on the exact Website merge SHA. Cloudflare Pages and Workers Builds checks on the merge commit also reported SUCCESS. The PR head checks #627 and #528 passed before merge. This documents the automated build/check status; it does not assert an independently verified active Worker version or traffic percentage.
 
-Prompt 11 policy assessment is documented in [docs/ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md](ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md). Classification is `OWNER_POLICY_DECISION_REQUIRED`; direct website sideload has no new enforcement in the initial Indonesia phase as of 24 December 2026, but Google plans a global 2027 expansion to apps on certified devices regardless of download source. The remaining owner choice is whether the no-Google-Play/Play-Console direction also rejects the separate Android Developer Console full-distribution route.
+At the time of the PR #161 merge snapshot, the policy decision was still unresolved. That historical state was superseded by the owner's explicit 24 December 2026 acceptance recorded in Section 11 below. The current approved route is Android Developer Console Organization/full distribution; the no-Google-Play/Play-Console direction remains unchanged. Direct website sideload has no new enforcement in the initial Indonesia phase as of 24 December 2026, but Google's planned 2027 global expansion covers apps on certified devices regardless of download source.
 
 No Android source, app identity, signer, version ledger, Worker/D1 configuration, secret, customer APK, account, identity document, or Production payment/provider flow was modified by Prompt 11. The policy gate remains separate from the direct-APK release and physical-device gates.
 
@@ -145,3 +145,12 @@ Current state:
 
 Official requirements: [Get started](https://support.google.com/android-developer-console/answer/16604405?hl=en), [Organization account information](https://support.google.com/android-developer-console/answer/16640818), and [Identity verification](https://support.google.com/android-developer-console/answer/16641416). A successful account setup or package registration must be recorded from actual authorized completion evidence, not inferred from this approval.
 
+## 12. Current snapshot after PR #162 reconciliation and owner decision
+
+Website/Worker main is now `99e4a4253c31f81bccd3a23b53fa3bab58ae9692` after owner merge of PR #162. Website CI #630 / [run 51590448027](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51590448027) succeeded on that exact merge SHA. Cloudflare Pages and Workers Builds checks also reported SUCCESS; active Worker version and traffic percentage were not independently verified.
+
+Android main remains `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`; Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) remains SUCCESS on its exact main SHA.
+
+The owner has accepted Android Developer Console full distribution for PT BERKAH TIGA PUTERI. Current policy status is `OWNER_APPROVED_FULL_DISTRIBUTION`; account onboarding, organization identity verification, and package registration remain `NOT_STARTED`. Those processes must be handled through Google's official route by a company-authorized adult representative. This decision does not authorize Google Play publication or any action on Play Console.
+
+The detailed policy assessment and formal account-state separation remain in [Section 9](#9-prompt-11--android-developer-verification-for-indonesian-direct-apk-distribution), [Section 11](#11-owner-acceptance--android-developer-console-full-distribution), and the dedicated [policy report](ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md). The first direct customer APK, approved next versionCode, final APK SHA-256, canonical HTTPS URL, device acceptance, and live-provider readiness remain separate release/acceptance gates.
