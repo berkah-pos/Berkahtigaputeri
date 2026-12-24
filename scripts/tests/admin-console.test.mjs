@@ -6,6 +6,7 @@ const page = await readFile(new URL("../../src/pages/admin.astro", import.meta.u
 const script = await readFile(new URL("../../src/scripts/admin-console.js", import.meta.url), "utf8");
 const admin = await readFile(new URL("../../worker/src/admin.ts", import.meta.url), "utf8");
 const index = await readFile(new URL("../../worker/src/index.ts", import.meta.url), "utf8");
+const headers = await readFile(new URL("../../public/_headers", import.meta.url), "utf8");
 
 test("admin page is private, excluded from indexing, and separate from public navigation", () => {
   assert.match(page, /name="robots" content="noindex, nofollow, noarchive, nosnippet"/);
@@ -74,4 +75,27 @@ test("UI reauthentication forms match existing sensitive action contracts", () =
   assert.match(script, /body: \{ license_id: data\.license_id, new_hwid: data\.new_hwid, reason: data\.reason, totp: data\.totp \}/);
   assert.match(script, /body: \{ email: data\.email, hwid: data\.hwid, reason: data\.reason, totp: data\.totp \}/);
   assert.match(script, /price_monthly.*price_annual.*trial_days.*trial_enabled/);
+});
+
+
+test("Admin route headers enforce private no-store caching and a restrictive content security policy", () => {
+  for (const route of ["/admin", "/admin/*"]) {
+    const section = headers.split(route)[1]?.split(/\n\n/)[0] ?? "";
+    assert.match(section, /Cache-Control: no-store, private/);
+    assert.match(section, /X-Robots-Tag: noindex, nofollow, noarchive, nosnippet/);
+    assert.match(section, /X-Frame-Options: DENY/);
+    assert.match(section, /Content-Security-Policy: default-src 'none'/);
+    assert.match(section, /frame-ancestors 'none'/);
+  }
+  const apiSection = headers.split("/api/admin/*")[1] ?? "";
+  assert.match(apiSection, /Cache-Control: no-store, private/);
+  assert.match(apiSection, /X-Content-Type-Options: nosniff/);
+});
+
+test("missing persisted backup and Worker heartbeat events stay UNKNOWN in Admin monitoring", () => {
+  assert.match(admin, /WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10/);
+  assert.match(admin, /WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1/);
+  assert.match(script, /const backupState = latestBackup \? \(backupFailed \? "FAILED" : "RECORDED"\) : "UNKNOWN"/);
+  assert.match(script, /setStatus\(\$\("#health-status"\), "UNKNOWN", "neutral"\)/);
+  assert.match(script, /Tidak ada health record khusus pada audit log/);
 });
