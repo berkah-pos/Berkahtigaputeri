@@ -3,6 +3,7 @@
 **Review date:** 25 December 2026 (Asia/Jakarta)  
 **Gate:** PROMPT-09-PRODUCT-DOCS-CONTINUOUS-READINESS  
 **Review type:** source/CI/documentation reconciliation; no Production or physical-device operation.
+**Update note:** This revision refreshes canonical repository SHAs and CI references and adds the QA Preview workflow status in Section 14. The broader product, licensing, Worker and commercial analysis remains the 24 December source review; it was not re-audited end-to-end on 25 December.
 
 ## 1. Source snapshot
 
