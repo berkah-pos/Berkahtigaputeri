@@ -1,15 +1,16 @@
 # Product Documentation and Continuous Readiness — Prompt 09
 
-**Review date:** 24 December 2026 (Asia/Jakarta)  
+**Review date:** 25 December 2026 (Asia/Jakarta)  
 **Gate:** PROMPT-09-PRODUCT-DOCS-CONTINUOUS-READINESS  
-**Review type:** source/documentation reconciliation; no Production or device operation.
+**Review type:** source/CI/documentation reconciliation; no Production or physical-device operation.
+**Update note:** This revision refreshes canonical repository SHAs and CI references and adds the QA Preview workflow status in Section 14. The broader product, licensing, Worker and commercial analysis remains the 24 December source review; it was not re-audited end-to-end on 25 December.
 
 ## 1. Source snapshot
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 7094e86711740819baa0a5ce3c89491fe9a616d8 |
-| Android | berkah-pos/btp / main | a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | ba99ab419d98ec0dcaa1b225b458610b928fe231 |
+| Android | berkah-pos/btp / main | 9c7898308e6d681e7cda17442cb4a709adf5aa2c |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
 
@@ -59,8 +60,8 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 |---|---|---|
 | Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
 | Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
-| CI-tested | Website CI #632 / [run 51598719441](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51598719441) **SUCCESS** on exact merge SHA `7094e86711740819baa0a5ce3c89491fe9a616d8` | Static build/validation job `159481849268` SUCCESS; Cloudflare Pages and Workers Builds checks on the same merge commit also SUCCESS. Active Worker version/traffic was not independently queried. |
-| Android CI-tested | Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) **SUCCESS** on exact current Android main SHA a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 | Post-merge source CI only; signed customer APK, hosting/publication, Prompt 11, and physical-device acceptance remain separate |
+| CI-tested | Website CI #638 / [run 51676652145](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51676652145) **SUCCESS** on exact current Website main SHA `ba99ab419d98ec0dcaa1b225b458610b928fe231` | Current Website main CI passed after owner merge of readiness PR #165. Active Worker version/traffic was not independently queried. |
+| Android CI-tested | Android CI #1207 / [run 51676555354](https://github.com/berkah-pos/btp/actions/runs/51676555354) **SUCCESS** on exact current Android main SHA `9c7898308e6d681e7cda17442cb4a709adf5aa2c` | Unit/lint, release-bundle quality and strict dependency verification passed. Signed Production APK and QA clean-install artifact remain separate gates. |
 | TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
 | Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
 | Physical device | Not established here | D1–D5 remain NOT_PROVIDED absent newer owner-held evidence |
@@ -171,3 +172,27 @@ Owner approval state remains `OWNER_APPROVED_FULL_DISTRIBUTION`. Actual onboardi
 - First customer distribution, approved next versionCode, signed customer APK, final SHA-256 and canonical HTTPS URL: unconfirmed in the Android release ledger.
 
 PR #163 merged the owner decision into the policy/readiness records. It did not create or configure an account, pay the registration fee, submit identity/company documents, register a package/key, generate/sign/upload an APK, or change Android/Worker/D1/Production configuration. The next action is a separate owner-authorized onboarding process carried out by a company-authorized adult representative; each stage must be evidenced independently before its status can change from `NOT_STARTED`.
+
+## 14. Prompt 12 — QA Preview clean-install workflow fix and current artifact status
+
+**Owner-approved task:** generate a fresh QA Preview from current Android `main` so the owner can inspect current app behavior on a phone.
+
+### Implementation and merge
+
+- Android PR [#170](https://github.com/berkah-pos/btp/pull/170) implemented the clean-install-only QA channel, separate QA signer and QA-only version config.
+- QA workflow run #29 / [run 51649171768](https://github.com/berkah-pos/btp/actions/runs/51649171768) built and QA-signed the APK, verified its package/certificate/SHA-256, booted the API 29 emulator and successfully installed the APK. It then failed because the emulator test step referenced an unexported `QA_VERSION_CODE`; the first-launch assertion did not run and APK upload was skipped.
+- The exact two-line environment mapping fix was merged in Android PR [#171](https://github.com/berkah-pos/btp/pull/171). Android `main` is now `9c7898308e6d681e7cda17442cb4a709adf5aa2c`.
+- Android CI #1207 / [run 51676555354](https://github.com/berkah-pos/btp/actions/runs/51676555354) **SUCCESS** on that merge SHA. The normal signed direct-APK release candidate job was SKIPPED; the CI AAB candidate is not an installable QA APK.
+- Website readiness PR [#165](https://github.com/berkah-pos/Berkahtigaputeri/pull/165), containing Sections 66–68, was merged. Website `main` is `ba99ab419d98ec0dcaa1b225b458610b928fe231`; Website CI #638 / [run 51676652145](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51676652145) **SUCCESS**.
+
+### QA workflow status
+
+The corrected QA workflow is manual and uses protected GitHub Environment `android-qa`; it requires an explicit `clean_install_only=true` input. There is no workflow run #30 or later after the fix merge, and no new QA APK artifact is available yet. The previous run #29 provides evidence that the QA signing values were usable at that time, because key loading, signing, and public fingerprint verification succeeded.
+
+The GitHub connection available for this review does not expose an Actions `workflow_dispatch` write operation, and no authenticated GitHub CLI is installed in the working environment. Repository instructions prohibit browser automation. Therefore the dispatch was not attempted; it must be initiated by the owner through the workflow's Run workflow control.
+
+**Manual action:** open [BERKAH POS QA Clean-Install Preview](https://github.com/berkah-pos/btp/actions/workflows/qa-apk.yml), select branch `main`, set `clean_install_only=true`, and start the workflow. Download `berkah-pos-qa-clean-install-<run_number>` only when the run is fully successful. Verify `SHA256SUMS` and `BUILD-METADATA.txt` before installing. The APK must be installed only when no Production package is present; switching from QA back to Production requires uninstall/reinstall and deletes local QA test data.
+
+### Readiness boundary
+
+No current QA APK has passed emulator first-launch validation or been provided for physical-device preview. Source CI PASS does not substitute for that QA workflow. The Product/Production decision remains separate from this QA demonstration; no Production versionCode, signer, Worker/D1, payment, account, or customer distribution state was changed.
