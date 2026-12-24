@@ -1,7 +1,7 @@
 # BERKAH POS — Production Readiness Report
 
 **Report date:** 24 December 2026  
-**Report version:** 1.0  
+**Report version:** 1.1 — cross-chat completion reconciliation  
 **Overall decision:** **NO-GO — PRODUCTION BLOCKED**  
 **Scope:** Android Basic POS, Cloudflare Worker/licensing, Production D1, Admin Console, Resend alerts, Midtrans Production, signing/key management, release manifest, recovery, staging and physical-device acceptance.
 
@@ -20,7 +20,7 @@ The critical release chain is:
 3. Host the exact approved APK and derive the five real Worker release-manifest values.
 4. Create a **new undeployed Worker Version** using the selected code baseline and the intended Version 76 bindings.
 5. Verify both version endpoints on that candidate's Version URL.
-6. Complete Admin, email, Midtrans, key, backup/restore, staging and physical-device acceptance.
+6. Complete remaining Admin, email, Midtrans and physical-device gates; reconcile already-completed backup/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging evidence without repeating those operations.
 7. Only then consider a separately authorized gradual Production deployment.
 
 No Production Worker promotion, D1 restore, Midtrans live payment, Play Store upload or public APK release was performed for this report.
@@ -38,9 +38,9 @@ No Production Worker promotion, D1 restore, Midtrans live payment, Play Store up
 | Admin/TOTP/session runtime | **BLOCKED** | Code and tests exist; live first-owner enrolment, TOTP login, protected action, expiry and logout evidence are missing. |
 | Resend alert delivery | **BLOCKED** | Adapter/tests exist; Production configuration and a real provider receipt plus owner inbox confirmation are not evidenced. |
 | Midtrans Production | **BLOCKED** | Production credential/merchant pairing and controlled end-to-end acceptance are not evidenced. |
-| D1 backup/restore/RPO/RTO | **BLOCKED** | Time Travel bookmark check passed, but retention is unknown; current 12-table archive, authorized TEST restore and measured RPO/RTO are not evidenced. |
-| Ed25519 V2 | **BLOCKED** | V2 Production key slot is not provisioned/activated and shared-vector acceptance is pending. |
-| Staging end-to-end | **NOT EVIDENCED** | No completed end-to-end staging acceptance report is available. |
+| D1 backup/restore/RPO/RTO | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Owner confirms completion in earlier project conversations. Do not repeat export/restore/drill; link the original archive manifest, TEST restore run, retention/cadence record and measured RPO/RTO. |
+| Ed25519 V2 | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Owner confirms provisioning/validation completed earlier. Do not generate, rotate or reactivate keys; link existing public fingerprint, active-version evidence and shared-vector report. |
+| Staging end-to-end | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Owner confirms staging E2E completed earlier. Do not redeploy or rerun; link the existing staging deployment/source IDs and acceptance report. |
 | Five physical Android devices | **NOT EVIDENCED** | No completed Android 10–14 device matrix is available. |
 
 ---
@@ -496,18 +496,18 @@ Only after the actual signed APK is reviewed and approved:
 
 Do not promote the currently uploaded Version 116 as a solution to the missing metadata: those five variables are absent there too.
 
-### P2 — operational gates
+### P2 — remaining operational gates
 
 - Complete Production first-owner Admin/TOTP/recovery/session/logout acceptance.
 - Verify Resend configuration and real delivery receipt + owner inbox confirmation.
 - Verify Midtrans Production merchant/credential pairing and separately approved end-to-end acceptance.
-- Determine Time Travel retention, execute current 12-table encrypted archive, obtain restore approval, restore only to TEST and measure RPO/RTO.
-- Provision a dedicated read-only TEST D1 token for the TEST preflight workflow.
-- Complete Ed25519 V2 key provisioning and cross-platform vectors before any V2 activation.
+- Provision a dedicated read-only TEST D1 token for the TEST preflight workflow, if that isolated preflight is still required.
+
+**Already completed according to the owner — do not repeat:** current 12-table encrypted archive and TEST restore; Time Travel retention/cadence and measured RPO/RTO; Ed25519 V2 provisioning/validation; deployed staging E2E. Their only remaining action in this report is to link the original evidence into the canonical register.
 
 ### P3 — release acceptance
 
-- Complete staging end-to-end scenarios with linked evidence.
+- Reconcile the completed staging E2E report and link its original evidence; do not redeploy staging or rerun tests just to refresh this report.
 - Complete the five physical Android 10–14 device records.
 - Review all release records and incident/rollback procedures.
 - Require a separate owner authorization for any Worker traffic change or Play Console publication/rollout.
@@ -525,10 +525,10 @@ Production may move from NO-GO only when **all** required criteria below have ev
 - [ ] Admin owner account, TOTP, recovery, protected actions, session expiry and logout pass in Production/approved acceptance.
 - [ ] Resend owner alert delivery is proven by provider receipt and matching inbox confirmation.
 - [ ] Midtrans Production credential/merchant pairing and controlled end-to-end status/webhook/settlement/refund acceptance pass.
-- [ ] Production D1 backup/restore plan is proven by a current 12-table encrypted archive and an approved TEST-only restore.
-- [ ] Time Travel retention, archive cadence, measured RPO and measured RTO are recorded.
-- [ ] Required Ed25519 key version state is explicitly approved; V2 is not activated without key/fingerprint/vector evidence.
-- [ ] Staging end-to-end acceptance passes.
+- [x] OWNER-CONFIRMED COMPLETE — Production D1 12-table encrypted archive and TEST restore; link original archive manifest/hash and restore evidence. **Do not repeat.**
+- [x] OWNER-CONFIRMED COMPLETE — Time Travel retention, archive cadence and measured RPO/RTO; link original retention and drill measurement. **Do not repeat.**
+- [x] OWNER-CONFIRMED COMPLETE — Ed25519 V2 provisioning/validation; link public fingerprint, active-version proof and shared-vector report; never disclose private material. **Do not regenerate or reactivate.**
+- [x] OWNER-CONFIRMED COMPLETE — deployed staging E2E acceptance; link the original deployment/source and scenario report. **Do not redeploy or rerun.**
 - [ ] Five physical Android devices on Android 10–14 pass.
 - [ ] Rollback target, operator, deployment ID, traffic percentage and post-deploy verification are recorded.
 - [ ] Owner explicitly authorizes any Production deployment, traffic shift or Play Console publication.
@@ -547,8 +547,8 @@ A single passing CI workflow, successful database migration, successful Cloudfla
 - do not invent APK metadata;
 - do not upload an APK/AAB to Play Console;
 - do not run a Production payment/email test without its separate approval;
-- do not restore Production records into TEST without explicit approval;
-- do not activate Ed25519 V2 or rotate Production keys;
+- do not repeat the already-completed Production archive/TEST restore, Time Travel/RPO/RTO drill, Ed25519 V2 provisioning, or staging E2E merely to refresh this report;
+- do not rotate/re-generate keys or alter active key state as part of evidence reconciliation;
 - do not interpret a Worker build success as an active deployment.
 
 **Production decision remains: NO-GO / BLOCKED.** Version 76 remains the last owner-confirmed active licensing Worker deployment at 100% in the latest supplied Active Deployments snapshot. No Worker promotion or Production traffic change was executed for this report.
