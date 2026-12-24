@@ -1,0 +1,16 @@
+{
+  "name": "BERKAH-POS-CONTINUATION-PROMPTS",
+  "version": "1.0.0",
+  "release_date": "2026-12-24",
+  "release_type": "prompt_documentation",
+  "scope": "non-play source, deterministic tests, CI, isolated TEST fixtures and documentation",
+  "canonical_issue": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134",
+  "website_main_sha_at_release": "31dcf4c430766189604cc970e9842746fbfbe4af",
+  "android_main_sha_at_release": "cf4493cacb1bf98d5ef1a806456954c5a8e14f02",
+  "prompt_count": 10,
+  "prompt_range": "00-09",
+  "not_an_application_release": true,
+  "production_operations_authorized": false,
+  "google_play_console_required": false,
+  "superseded_by": "1.1.0"
+}

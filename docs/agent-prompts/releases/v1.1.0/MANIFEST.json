@@ -1,0 +1,20 @@
+{
+  "name": "BERKAH-POS-CONTINUATION-PROMPTS",
+  "version": "1.1.0",
+  "release_date": "2026-12-24",
+  "release_type": "prompt_documentation",
+  "distribution_decision": "no_google_play_direct_signed_apk_via_approved_indonesian_social_commerce_channels",
+  "google_play_console_required": false,
+  "android_developer_console_account_action_authorized": false,
+  "android_developer_verification_policy_review_required": true,
+  "direct_customer_artifact": "signed_apk",
+  "version_code_source": "internal_monotonic_release_ledger",
+  "canonical_issue": "https://github.com/berkah-pos/Berkahtigaputeri/issues/134",
+  "website_main_sha_at_release": "31dcf4c430766189604cc970e9842746fbfbe4af",
+  "android_main_sha_at_release": "cf4493cacb1bf98d5ef1a806456954c5a8e14f02",
+  "prompt_count": 12,
+  "prompt_range": "00-11",
+  "not_an_application_release": true,
+  "production_operations_authorized": false,
+  "supersedes": "1.0.0"
+}
