@@ -352,3 +352,23 @@ The tag/message pair is explicit retrievable provenance metadata, not a claim th
 ### Promotion boundary
 
 Version promotion is a separate Production-changing operation. A candidate uploaded from a pinned SHA must first pass the release gates and receive explicit owner authorization for the target Version ID and traffic percentage. Do not promote Version 115 or another existing upload without its source mapping and a separate acceptance decision. No promotion was executed in the work recorded above.
+
+## Active Version 76 confirmation after PR #132 Workers Build — 24 December 2026
+
+The owner supplied a refreshed Cloudflare Active Deployments table after PR #132 merged.
+
+For Worker `berkah-pos-licensing` it still reports:
+- Active deployment ID: `75236d40-9252-4dd0-bb82-e626b66ad8c7`.
+- Active Version ID: `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`.
+- Traffic: exactly `100%`.
+- Deployed at: 2026-12-21 13:58 UTC.
+
+PR #132's automatic Workers Build produced build ID `df8829fb-0e0f-4c56-bab1-9d68f234fde3` and new Version ID `e2976290-5200-4539-867e-a2f0c4ffd8d8`. The refreshed Active Deployments table still lists Version 76 at 100%, not the new `e2976290…` version. The build check is [159049625532](https://github.com/berkah-pos/Berkahtigaputeri/runs/159049625532), and the build details are [available in Cloudflare](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/df8829fb-0e0f-4c56-bab1-9d68f234fde3).
+
+Thus the PR #132 integration build completed and created an undeployed version, while Version 76 remained the active 100% deployment in the supplied point-in-time snapshot. A successful Workers Build check is not proof of promotion.
+
+The owner separately reports that the currently served `index.js` remains 179,146 bytes with SHA-256 `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`, matching the saved Version 76 content fingerprint. Cloudflare ETag `18570de…` is a separate value.
+
+The latest pasted version/ETag table displays rows 91–96, while an earlier owner inventory reported 115 total uploaded versions and Version 115 `0105d1b6-39df-4542-9196-820983660d19`. Treat the six displayed rows as an excerpt, not a complete version inventory. The Active Deployments panel's “Total riwayat: 6 deployment” is a deployment-history count, not a Worker Version count.
+
+**Promotion decision:** Version 76 remains active at 100% in the supplied current-state table. Do not promote `e2976290…`, Version 115, or any other candidate without a separate provenance/acceptance review and explicit owner authorization.
