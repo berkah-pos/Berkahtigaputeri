@@ -1,6 +1,6 @@
 # Kajian Android Developer Verification untuk Distribusi Direct APK di Indonesia
 
-**Versi dokumen:** 1.0  
+**Versi dokumen:** 1.1  
 **Tanggal bukti kebijakan:** 24 Desember 2026 (Asia/Jakarta)  
 **Gate:** PROMPT-11-ANDROID-DEVELOPER-VERIFICATION-POLICY  
 **Klasifikasi keputusan owner:** OWNER_APPROVED_FULL_DISTRIBUTION
@@ -228,3 +228,15 @@ Semua rujukan berikut diperiksa pada 24 Desember 2026. Halaman Developer Verific
 14. Prepare your app for release — https://developer.android.com/studio/publish/preparing
 15. Sign your app — https://developer.android.com/studio/publish/app-signing
 16. Configure the Android app module and Application ID — https://developer.android.com/build/configure-app-module
+
+## 9. Merge record and evidence — 24 December 2026
+
+The owner-approval amendment was merged in Website PR [#163](https://github.com/berkah-pos/Berkahtigaputeri/pull/163) at 13:52:21 UTC on 24 December 2026. Merge commit: `7094e86711740819baa0a5ce3c89491fe9a616d8`.
+
+- Website CI #632 / [run 51598719441](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51598719441): **SUCCESS** on the exact merge SHA; static validation job [159481849268](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51598719441/job/159481849268): **SUCCESS**.
+- Cloudflare Pages check: **SUCCESS** ([record](https://dash.cloudflare.com/?to=/151c6548f787c6ccb240876d2a747140/pages/view/berkahtigaputeri/d00841fd-2bcb-40ed-b2da-91b99fb23180)).
+- Cloudflare Workers Builds check: **SUCCESS** ([record](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/65a27906-bc8d-4f2f-b4ec-318e3e0ac40b)).
+- Android main remains `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`; Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691): **SUCCESS**.
+- The current owner decision is `OWNER_APPROVED_FULL_DISTRIBUTION`. Account onboarding, organization identity verification, D-U-N-S/payment-profile/document submission, package/public-certificate registration, first customer release, versionCode approval, customer APK and canonical download URL remain separate gates; they are not completed by the policy approval or PR merge.
+- The merge did not create/configure Android Developer Console, pay the fee, submit identity/company documentation, register the package/key, sign/upload an APK, or modify Android source, Worker/D1, secrets, Production configuration, or traffic. Cloudflare check success is not an independently verified active Worker version or traffic percentage.
+- Next action: the company-authorized adult representative coordinates official Organization/full-distribution onboarding and provides non-secret completion evidence for each separate gate. Do not upload identity documents or payment data to GitHub/Issue/chat.
