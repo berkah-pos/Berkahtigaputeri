@@ -422,9 +422,11 @@ The owner reports the following association for the candidate created after PR #
 
 The Version ID and Build UUID are separate identifiers. The ETag is a Cloudflare script fingerprint; it is not a Git source SHA or a local SHA-256.
 
-### Promote Version 116 (explicit Production change; not executed)
+### Version 116 promotion — BLOCKED by missing Android Production metadata
 
-Cloudflare documents `wrangler versions deploy` as the operation that creates a deployment and determines which Worker versions receive traffic. It supports percentage-based gradual deployments and a one-version 100% cutover. See [Wrangler versions deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/#versions-deploy).
+**Do not execute the Version 116 promotion commands for the currently uploaded version.** The owner preflight found all five `PRODUCTION_VERSION_*` / APK metadata variables absent from both Version 76 and Version 116. The existing handler returns `503 INVALID_CONFIG` from both `GET /api/version` and `GET /version.json` until those values are valid. Promoting the existing Version 116 does not add them and will not fix the 503.
+
+Cloudflare documents `wrangler versions deploy` as the operation that creates a deployment and determines which Worker versions receive traffic. It supports percentage-based gradual deployments and a one-version 100% cutover. See [Wrangler versions deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/#versions-deploy). Only a **new metadata-bearing candidate** may be considered after it passes the separate pre-promotion checks below.
 
 First perform read-only preflight from the repository root:
 
@@ -442,28 +444,40 @@ npx --yes wrangler@4.173.1 deployments list \
 
 Review Version 116's compatibility date/flags, Production D1 binding `DB` UUID `bb2eb170-a0e0-4efa-b29f-3b1ed61f029c`, required variables/secrets by name/type, routes and cron triggers against the existing Worker contract. Do not copy or share secret values. Check operational acceptance gates before making a traffic change.
 
-Safer staged promotion: send 10% to Version 116 while retaining 90% on Version 76:
+### Pre-promotion acceptance for a new metadata-bearing candidate
+
+A new candidate must be created first; Version 116 is not suitable as uploaded. Obtain the actual approved signed Production APK, then derive the five public values from that exact artifact:
+
+- `PRODUCTION_VERSION_CODE`: positive safe integer from the Android manifest.
+- `PRODUCTION_VERSION_NAME`: actual Production versionName, without `-qa` or `-debug`.
+- `PRODUCTION_APK_URL`: canonical HTTPS URL on `berkahtigaputeri.co.id` ending in `.apk`.
+- `PRODUCTION_APK_SHA256`: lowercase SHA-256 of the exact final signed APK bytes.
+- `PRODUCTION_RELEASE_NOTES`: non-empty approved release notes for the same APK.
+
+These five values are public, non-secret Worker variables. Prefer updating the source-of-truth `[vars]` section in `worker/wrangler.toml` through a reviewed commit once the real APK exists. Alternatively, Cloudflare documents `--var KEY:VALUE` and `--keep-vars` for `wrangler versions upload`; the upload command creates an undeployed candidate and does not change traffic. See [Wrangler versions upload](https://developers.cloudflare.com/workers/wrangler/commands/workers/).
+
+Do not use fake or placeholder APK metadata. After uploading the new candidate:
+1. Verify the immutable version's D1 binding, secrets, current variables, compatibility settings, routes and cron.
+2. Test its Cloudflare Version URL (if enabled) with `GET /api/version` and `GET /version.json`; both must return HTTP 200 and identical release-manifest bodies.
+3. Confirm versionCode/versionName match the signed APK manifest, APK URL resolves to that exact artifact, and the computed APK SHA-256 equals the response `sha256`.
+4. Keep Version 76 at 100% while these checks and other release acceptance gates run.
+
+### Gradual or full promotion — new candidate only
+
+Only after all pre-promotion checks and release acceptance gates pass may the owner explicitly authorize traffic movement. Replace `<NEW_METADATA_VERSION_ID>` and `<SOURCE_SHA>` with the exact newly uploaded candidate/version mapping. Never substitute Version 116's existing ID.
+
+Safer staged promotion: retain 90% on Version 76 and send 10% to the new candidate:
 
 ```bash
 npx --yes wrangler@4.173.1 versions deploy \
   d0d6c967-39ee-4806-a8aa-18a0a1eea7e7@90% \
-  e2976290-5200-4539-867e-a2f0c4ffd8d8@10% \
+  <NEW_METADATA_VERSION_ID>@10% \
   --config worker/wrangler.toml \
-  --message "Canary v116; source_sha=f58135f9063fc42132ebf8f4c404dea79842a02e; build_id=df8829fb-0e0f-4c56-bab1-9d68f234fde3" \
+  --message "Canary metadata-bearing candidate; source_sha=<SOURCE_SHA>" \
   --yes
 ```
 
-Only after the defined health and application acceptance checks pass should the owner decide whether to move to 100%.
-
-Direct full cutover (replaces the current 100% Version 76 routing):
-
-```bash
-npx --yes wrangler@4.173.1 versions deploy \
-  e2976290-5200-4539-867e-a2f0c4ffd8d8@100% \
-  --config worker/wrangler.toml \
-  --message "Promote v116; source_sha=f58135f9063fc42132ebf8f4c404dea79842a02e; build_id=df8829fb-0e0f-4c56-bab1-9d68f234fde3" \
-  --yes
-```
+Only after the canary's health and application acceptance checks pass should the owner consider a 100% cutover. No promotion command for the current Version 116 is authorized by this document.
 
 Rollback to the confirmed prior Version 76 if necessary:
 
@@ -493,3 +507,58 @@ Record the deployment ID, version IDs, percentages, timestamp, operator and depl
 - Version 116 active: **NO** in the latest supplied Active Deployments snapshot.
 - Version 116 promotion: **NOT EXECUTED**.
 - Version 76 remains the last confirmed Production deployment at 100% in the supplied snapshot.
+
+## Version 116 application metadata gate and Version 80 ETag review — 24 December 2026
+
+### Owner preflight: configuration is a drop-in, application metadata is not ready
+
+The owner reports that Version 116 matches Version 76 on the inspected D1 binding, two secrets, two plain-text vars, compatibility date `2026-12-17`, usage model `standard`, `fetch` / `scheduled` handlers and class route. Production D1 migrations 0001–0005 are present; migration `0005_child04_payload_hash_refund_timestamp.sql` was applied on 2026-12-23 at 13:42:52 UTC.
+
+The five Android Production metadata variables are absent from both versions:
+- `PRODUCTION_VERSION_CODE`
+- `PRODUCTION_VERSION_NAME`
+- `PRODUCTION_APK_URL`
+- `PRODUCTION_APK_SHA256`
+- `PRODUCTION_RELEASE_NOTES`
+
+### Confirmed application behavior
+
+The exact same `version(env)` handler is present in Version 76's source commit `ecdc55d3c2518facca717e5d54ebba4df049f277` and Version 116's source tree. Both `GET /api/version` and `GET /version.json` call that function. It returns HTTP 503 / `INVALID_CONFIG` / `Metadata versi Production belum tersedia.` if any of the five checks fail:
+
+- `PRODUCTION_VERSION_CODE` must be a positive safe integer.
+- `PRODUCTION_VERSION_NAME` must be non-empty and must not contain `-qa` or `-debug`.
+- `PRODUCTION_APK_URL` must match `https://berkahtigaputeri.co.id/<path>.apk`.
+- `PRODUCTION_APK_SHA256` must be 64 lowercase hexadecimal characters.
+- `PRODUCTION_RELEASE_NOTES` must be non-empty.
+
+This validation predates Version 76 and was already in that active source. Promoting the existing Version 116 without adding the five variables therefore leaves both endpoints at 503. The issue is an existing release-metadata gate, not a regression introduced by Version 116.
+
+The handler checks digest shape, not the actual APK bytes. Acceptance must separately calculate SHA-256 over the exact final signed APK and compare it with the configured value and returned body.
+
+### Runtime change between Version 76 and Version 116
+
+The Version 79 baseline commit `caef750536deaf8c77e7049beddfbc4aa6230626` changed only three Worker runtime source files relative to Version 76:
+- `worker/src/crypto.ts`: requires `LICENSE_PUBLIC_KEY_SHA256_V2` to be a 64-character lowercase SHA-256 fingerprint if `LICENSE_ACTIVE_KEY_VERSION=2`; V2 signing checks that the configured public key matches this fingerprint.
+- `worker/src/index.ts`: declares the fingerprint binding and maps `PUBLIC_KEY_FINGERPRINT_UNAVAILABLE` to HTTP 503.
+- `worker/src/payments.ts`: adds the V2 fingerprint field to the payments environment type.
+
+The V2 fingerprint requirement is conditional on selecting key version 2. `activeLicenseKeyVersion()` defaults to key version 1 when `LICENSE_ACTIVE_KEY_VERSION` is absent. Verify the actual active key setting before treating the V2 fingerprint as a current runtime blocker.
+
+The GitHub compare from `caef750…` through Version 116 source commit `f58135f9063fc42132ebf8f4c404dea79842a02e` found no subsequent changes to `worker/src/*` or `worker/wrangler.toml`. Version 116 therefore contains the Version 79 Worker runtime baseline, with later commits primarily changing website UI, tests, operational scripts, docs, dependencies and CI.
+
+### Version 80 identical ETag is expected
+
+Commit `3cd275851b5d0a2e4b251ab883d4d23cbe951e01` adds:
+- `src/pages/admin.astro`
+- `src/scripts/admin-console.js`
+- Admin documentation, headers, robots policy and tests.
+
+It does not modify `worker/src/*` or `worker/wrangler.toml`. The Worker backend `worker/src/admin.ts` already existed before this commit; the new Astro/browser UI calls the existing same-origin `/api/admin/*` routes.
+
+Commit `3cd2758…` is an ancestor of the active Pages production deployment source `cc85948f43e5bb0d31b582273b80838842e123f5`. The Admin UI is part of the separate Pages deployment, not the `berkah-pos-licensing` Worker script bundle. Therefore Version 80 having the same Worker ETag as Version 79 is expected, not evidence that the Admin UI failed to build.
+
+### Safe next step
+
+Do not promote Version 116 as it is currently uploaded. Wait for an approved signed Production APK and derive the five metadata values from it. Add those non-secret public values to the Worker `[vars]` source of truth (or use the documented `--var` option on an upload-only `wrangler versions upload` operation with `--keep-vars`). This creates a **new undeployed Worker Version**; it does not update Version 116 or change traffic.
+
+Test the new candidate's Version URL, require both version endpoints to return 200 with matching metadata and an APK digest that matches the actual signed artifact, then conduct the remaining release acceptance checks. Only a separately approved new candidate may proceed to a staged deployment.
