@@ -1,12 +1,13 @@
 # Peta Dependensi End-to-End BERKAH POS
 
-**Snapshot source:** 23 Desember 2026  
-**Website current main / source map:** berkah-pos/Berkahtigaputeri @ eb31866ca19d39f037470012dec2f002d00eb4d7 (current source includes PR #104 no-R2 recovery and PR #105 migration path guards; PR #106 adds readiness evidence documentation).  
-**Android current main HEAD:** berkah-pos/btp @ 43c5abea5070e21ffeaed8cf79a75490d08ff0da (PR #160 documentation-only).  
-**Android implementation/CI source SHA:** 490e017b91de4236fe3ea8466a1f60a98e8b8b56 (Android CI #1177).  
-**Status:** source dependency map refreshed to current main; Production archive/restore, active Worker identity, signed release, staging and five-device acceptance remain BLOCKED/UNVERIFIED.
+**Refresh current-main:** 24 Desember 2026 — Prompt 02.  
+**Website/Worker current main:** `berkah-pos/Berkahtigaputeri@31dcf4c430766189604cc970e9842746fbfbe4af`.  
+**Android current main:** `berkah-pos/btp@cf4493cacb1bf98d5ef1a806456954c5a8e14f02`.  
+**Route inventory:** 25 `WORKER_ROUTE_MANIFEST` entries; `GET /version.json` is an alias for `GET /api/version`, not a 26th route.  
+**D1 final schema:** 12 application tables after migrations `0001`–`0005` and the already-validated legacy finalizer.  
+**Decision:** source dependency map refreshed; direct APK/customer distribution and external Production acceptance remain separate evidence gates. This is not a release authorization.
 
-> Dokumen ini memetakan source dan test pada commit di atas. Ini bukan query live Production D1, bukti transaksi Midtrans sungguhan, bukti inbox email, bukti restore Production, signed release/Play Store, atau uji lima perangkat fisik. Alur yang membutuhkan bukti operasional ditandai BELUM DIVERIFIKASI.
+> **Versioning note:** Sections 1–12 retain the 23 December map and its source snapshot as historical context. Their stale source SHAs and time-bound operational conclusions are superseded for current decisions by Section 13. Do not rewrite old history or use those old SHAs as current-main evidence. The latest Issue #134 statuses and the current direct-APK ledger remain authoritative for readiness decisions.
 
 ## 1. Ringkasan arsitektur dan status
 
@@ -620,3 +621,250 @@ No Production D1 query/export/restore/migration, provider payment/email, secret/
 6. Dokumentasi ini tidak melakukan Production write, transaksi Midtrans, perubahan secret, deployment, atau D1 restore.
 
 **Kesimpulan:** peta source 25 route Worker, 12 tabel D1, caller website/Android/admin/provider/cron, state boundaries, sequence flows, Room-vs-D1 data boundary dan requirement-to-test traceability sudah didefinisikan. Source/test evidence cukup untuk navigasi dan audit kode; end-to-end operational/Production acceptance tetap terpisah dan belum dinyatakan lulus.
+
+
+## 13. Current-main refresh — Prompt 02 (24 December 2026)
+
+### 13.1 Exact source baseline and current source references
+
+This refresh was performed against the current `main` trees, not the 23 December snapshot above.
+
+| Component | Current source / file | Current blob SHA or evidence |
+|---|---|---|
+| Website / Worker main | [Repository](https://github.com/berkah-pos/Berkahtigaputeri/tree/main) | `31dcf4c430766189604cc970e9842746fbfbe4af` |
+| Android main | [Repository](https://github.com/berkah-pos/btp/tree/main) | `cf4493cacb1bf98d5ef1a806456954c5a8e14f02` |
+| Worker router + manifest | [worker/src/index.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/index.ts) | `54801f9f6e28835c886862a8e820b8b253932b36` |
+| Worker order/payment | [worker/src/payments.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/payments.ts) | `80c6fef73cf3e27e793cc71c8afb84b57a90063f` |
+| Midtrans provider | [worker/src/midtrans.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/midtrans.ts) | `ade9fa7dc9962a2c44a93b3e26e71fbdfcf4e121` |
+| Webhook event lifecycle | [worker/src/midtrans-events.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/midtrans-events.ts) | `af3e40134e09ec28bb81c1dce85bbb5563adaa65` |
+| Trial issuance | [worker/src/trial-issuance.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/trial-issuance.ts) | `9616ae59bb0784217962ba752a2cf6b2df5b27f2` |
+| Admin API | [worker/src/admin.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/admin.ts) | `de54e975db660721b9554515ed7c1366b5b6b879` |
+| Mail outbox | [worker/src/outbox.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/outbox.ts) | `a5cd5f892845adfdc5d7b7b845db75107ffeed73` |
+| Website checkout caller | [src/pages/beli.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/pages/beli.astro) | `547fb66f9ba0a2252b6822df0c10849c0f5caeba` |
+| Website prices + APK page | [src/pages/harga.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/pages/harga.astro) | `3193de69f5593686aba0eca44f78da03652ff6ca` |
+| Website checkout helpers | [src/scripts/sales-pages.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/scripts/sales-pages.js) | `2982300e45d513c73e0376a1724159cb7df55037` |
+| Website Admin caller | [src/scripts/admin-console.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/scripts/admin-console.js) | `647f4dfa7d6428f744d9f77d9ab8c2e3a9051909` |
+| Android activation API | [LicenseActivationApi.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseActivationApi.kt) | `447f1bda7cd96177097a4b4de89a82ee674553e5` |
+| Android clock/config API | [LicenseClockApi.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseClockApi.kt) | `bb92e362f482570a9ea90a9ad939046dddb6e8c3` |
+| Android state contracts | [LicenseModels.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/domain/licensing/LicenseModels.kt) | `b68176547b6d6782ad02e6ad1f7565fd278c8412` |
+| Android activation orchestration | [ActivationViewModel.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/ui/licensing/ActivationViewModel.kt) | `f5fa1c95ce75a76c44542597cd150f5317e28acb` |
+| Android release/update manager | [AppUpdateManager.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/data/update/AppUpdateManager.kt) | `755074a15c0116e32fef26d715d017029c8f693c` |
+| Android local POS boundary | [LicenseEnforcingPosRepository.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/data/repository/LicenseEnforcingPosRepository.kt) | `80f62c18fca51ea2b2b357d50071d126d318ced6` |
+| Android Room database | [BerkahPosDatabase.kt](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/data/local/BerkahPosDatabase.kt) | `9fad22931b5ee6974f82d26c67b6507825b95f03` |
+
+The current route manifest was read directly from `worker/src/index.ts` and compared to the existing 25-row contract table in Section 3. All 25 method/path entries still match; no new route or undocumented route was added. The router also handles `GET /version.json` by calling the same `version()` function as `GET /api/version`; that alias is deliberately excluded from the manifest count.
+
+### 13.2 Direct social-commerce sale and APK delivery — verified boundary
+
+The approved commercial route is Indonesian social-commerce promotion/contact/order coordination, with the canonical app binary intended to be served from company-controlled HTTPS. The inspected repository does **not** identify a specific social platform as a first-party integration, nor does the Worker expose a social-platform order/webhook endpoint. The social-commerce portion is therefore a manual customer-acquisition/contact handoff, not an automated API edge. No platform or payment method has been inferred.
+
+The existing website checkout is the only end-to-end paid licensing order flow found in current source:
+
+1. A customer reaches the company website's `/beli/` page (which can also be linked from an approved social-commerce conversation).
+2. The page loads public terms, prices and durations through `GET /api/config`. The displayed values are estimates when the response is not D1-backed; the Worker remains authoritative for price.
+3. For a paid monthly/annual license, the browser sends `POST /api/order` with email, HWID, term and an `Idempotency-Key`. It does not send a price. Worker validation rejects client-supplied amount/price fields, snapshots price/duration/config from D1 and creates an order in `PENDING`.
+4. Worker creates the Midtrans Snap transaction. Browser redirection to the provider is not proof of settlement.
+5. Midtrans posts `POST /api/midtrans-webhook`. The Worker verifies the notification signature and durably records a normalized, deduplicated event. The async dispatcher/cron later calls Midtrans GET Status server-to-server and validates provider status, amount, currency, merchant and transaction identifiers before a paid transition.
+6. After authoritative settlement, the Worker performs the payment/license transition and queues license and receipt email events in `email_outbox`. The website can read restricted order status using `POST /api/order/status` with the receipt token in `X-Receipt-Token`; the token is not accepted in the request body or query.
+7. The license is supplied as a signed `.btplic` through the mail/outbox flow and may be exposed in the same checkout browser session when the order-status response is eligible. Android validates/imports that file locally. There is no Worker license-import endpoint.
+8. The public app binary is a separate distribution dependency: `/harga/` fetches `/version.json` and `/api/version`, validates byte-for-byte response parity and the five-field Production manifest, then reveals the download button and QR only when valid. The APK URL itself comes from `apkUrl` in the Worker environment manifest.
+
+The direct social-commerce channel does **not** appear in the above flow as a payment provider or order API. The current paid website flow is specifically Midtrans Snap. No additional manual-transfer, QRIS-provider, social checkout, payment-reconciliation or commission route is present in the 25-route Worker manifest; do not treat the Android POS's local QRIS records as license-sale settlement.
+
+#### Direct sales and delivery sequence
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Customer
+  participant Social as Approved social-commerce channel (manual)
+  participant Site as berkahtigaputeri.co.id /beli
+  participant W as Licensing Worker
+  participant D as Licensing D1
+  participant M as Midtrans Snap / GET Status
+  participant E as Email outbox
+  participant Download as /harga + version manifest
+  participant APK as Company HTTPS APK URL
+  participant A as Android app
+
+  Customer->>Social: Inquiry / product discovery / contact
+  Social-->>Site: Manual handoff or website link (no social API)
+  Customer->>Site: Open /beli and submit email + HWID + term
+  Site->>W: GET /api/config
+  Site->>W: POST /api/order + Idempotency-Key
+  W->>D: Validate and persist customer/order PENDING + price snapshot
+  W->>M: Create Snap transaction
+  M-->>Site: Approved payment redirect
+  M->>W: POST /api/midtrans-webhook
+  W->>D: Verify signature; deduplicate/persist event
+  W->>M: GET transaction status (server-to-server)
+  M-->>W: Authoritative status and amount
+  W->>D: PAID transition + license + receipt/outbox rows
+  W->>E: Queue license and receipt
+  E-->>Customer: Signed .btplic / receipt delivery
+  Customer->>Download: Open /harga
+  Download->>W: GET /version.json + GET /api/version
+  W-->>Download: Identical five-field manifest or 503
+  Download->>APK: Customer follows manifest apkUrl when valid
+  APK-->>Customer: Signed APK bytes (availability not evidenced)
+  Customer->>A: User-confirmed installation/import
+  A->>A: Local entitlement/signature/device validation
+```
+
+#### Direct APK manifest contract and hosting evidence
+
+| Edge / artifact | Source contract | Current evidence decision |
+|---|---|---|
+| Website page | `src/pages/harga.astro:loadManifest()` fetches both manifest URLs with `cache: no-store`; requires successful responses, byte-identical body, and a valid manifest before showing download link/QR. | Source exists. This is not proof that the page currently exposes a valid manifest. |
+| QR helper | The pricing page passes only the encoded `apkUrl` to the external QR SVG service `api.qrserver.com`. | Optional QR-rendering dependency; not an order/payment API and not POS-data sync. |
+| Worker manifest | `GET /api/version` and alias `GET /version.json` return `versionCode`, `versionName`, `apkUrl`, `sha256`, `releaseNotes`. No D1 table is read or written. | Source contract confirmed. |
+| Required environment metadata | `PRODUCTION_VERSION_CODE`, `PRODUCTION_VERSION_NAME`, `PRODUCTION_APK_URL`, `PRODUCTION_APK_SHA256`, `PRODUCTION_RELEASE_NOTES`. | PR #133 / latest owner-supplied report records these five values absent on Versions 76 and 116 in that observed snapshot. No live endpoint call was performed for this map refresh. |
+| URL policy | Worker requires HTTPS `berkahtigaputeri.co.id` with an `.apk` path. Android additionally rejects another host, non-HTTPS, unapproved port, user-info and redirects. | Policy/source checks exist; this does not prove the target object exists or is under company storage control. |
+| Signed APK bytes | Android checks response length, SHA-256, package ID, versionCode, versionName, Production vs QA/debug metadata, and equality of downloaded signer certificate set with the installed Production app. | Client integrity contract exists; no signed candidate, final APK digest, live host artifact or physical install/update acceptance is claimed. |
+| Hosting | Canonical target is company-controlled HTTPS under the approved company domain. | Actual APK object/service/bucket/path and current availability are **NOT EVIDENCED** in inspected source/evidence. Domain restrictions in code are not hosting proof. |
+
+The `version()` handler fails closed with HTTP 503 when any of the five release metadata values is missing/invalid. This is the implemented source contract, not a newly performed live health check. The owner-supplied readiness record is the evidence for the current no-go snapshot; this task did not query Production, set variables, upload a Worker version, upload an APK or publish a download.
+
+### 13.3 Current API edges: route inventory and caller boundaries
+
+The full 25-row endpoint-level matrix remains in Section 3 and is still consistent with current `WORKER_ROUTE_MANIFEST`. This summary makes the current channel ownership explicit and avoids duplicating a second 25-row table.
+
+| Method/path family | Current caller | Auth/header/idempotency boundary | State/data boundary and tests |
+|---|---|---|---|
+| `GET /api/config` | Website `beli.astro`, `harga.astro`; Android `HttpLicenseClockApi.fetchConfig()` and public purchase-config provider | Public GET; no body or admin session | Reads D1 `licence_config` through Worker config cache; no POS data. Worker `index.test.mjs`, `child-3-config.test.mjs`; Android `PublicLicenseConfigTest.kt`. |
+| `POST /api/order` | Website `beli.astro` only; Android opens `/beli?email=...&hwid=...`, does not call this route directly | `Idempotency-Key` (16–128 permitted characters); normalized email, 64-hex HWID, MONTHLY/ANNUAL only; client price rejected | Reads config, writes `customers` and `orders` with price/config snapshot and hashed key/payload. Tests: `index.test.mjs`, `child-4-payments.test.mjs`. |
+| `POST /api/midtrans-webhook` + async provider GET Status | Midtrans notification → Worker route + dispatcher/cron | Provider signature verification; unique/dedup event identity and server-side provider credentials; never trust browser redirect | Writes `webhook_events`; later updates `orders`, creates `licenses`, and queues `email_outbox` after authoritative status/amount checks. Tests: `child-4-webhook-queue.test.mjs`, `child-4-payments.test.mjs`. |
+| `POST /api/order/status` | Website `beli.astro:readOrderStatus()` | Exact order ID body; receipt token only in `X-Receipt-Token`; no write | Read-only `orders`, `licenses`, `email_outbox` response; token hash/expiry validation. Test: `index.test.mjs`. |
+| `POST /api/license/trial-request`, `GET /api/license/verify`, `POST /api/license/verify/confirm` | Website `beli.astro` / emailed verification page; Android activation request calls only trial-request | Email/HWID validation, one-time hashed token, expiry and non-enumerating responses; confirmation is explicit POST, not GET | `customers`, `verification_tokens`, `licenses`, `email_outbox`, `reminders_log`, `audit_log`; GET verify is read-only. Tests: `index.test.mjs`, `child-4-resend.test.mjs`, trial issuance code and Worker crypto tests. |
+| `POST /api/license/verification/resend`, `/api/license/check`, `/api/license/resend` | Android `HttpLicenseActivationApi` / `ActivationViewModel` | Exact email/HWID payload; rate limiting/non-enumerating responses; no admin cookie | Check is read-only. Resends create or enqueue verification/license mail. Tests: Android `LicenseActivationApiEnvelopeTest.kt`; Worker `index.test.mjs`, `child-4-resend.test.mjs`, `outbox.test.mjs`. |
+| `POST /api/license/clock-recovery/redeem` | Android `HttpLicenseClockApi.redeemClockRecovery()` / `LicenseManager` | Exact token + email + HWID; hashed one-time token, expiry/replay guard | Reads and atomically consumes `clock_recovery_tokens`, writes audit; returns server time for encrypted local clock update. Tests: Worker `admin-console-contract.test.mjs`; Android `LicenseManagerTest.kt` and clock/API contract tests. |
+| `GET /api/version` and `GET /version.json` | Website `harga.astro`; Android `AppUpdateManager` | Public GET; no D1 auth | Environment-only five-field Android release manifest; no D1 writes. Tests: Worker `index.test.mjs`; Android `VersionManifestValidatorTest.kt`, `UpdateIntegrityTest.kt`. |
+| `/api/admin/*` routes (enroll/login/logout/licenses/resend/HWID reset/clock recovery/audit/monitoring/config) | Website `admin.astro` + `admin-console.js` only | Server-side admin session; CSRF on state-changing requests; password/TOTP reauthentication for protected actions; enrollment is one-time | Reads/writes commercial/admin tables only; no POS DB access. Tests: `admin-console-contract.test.mjs`, `child-3-admin.test.mjs`, `child-3-config.test.mjs`. |
+
+Other read-only/API semantics from the current router remain as recorded in Section 3: allowed CORS origin is not authentication; wrong method on a known path produces 405; unknown path produces 404; JSON body parsing is bounded and selected handlers enforce exact keys. No route accepts a POS products, inventory, sales, transaction, cashier activity or report payload.
+
+### 13.4 Android app runtime and local-only POS workflow
+
+Android runtime has three separate network-facing concerns and one local operational domain:
+
+| Concern | Caller and remote path | Local effect / state |
+|---|---|---|
+| Public license config and trusted server time | `HttpLicenseClockApi`: GET `/api/config`; Android public config provider also reads the same route | Config may be cached for display. Worker returns server time and public license parameters; it is not a remote POS-data store. |
+| License activation/status | `HttpLicenseActivationApi`: POST `/api/license/trial-request`, `/api/license/verification/resend`, `/api/license/resend`, `/api/license/check` | Sends only license-request identifiers (normalized email/HWID and flow payload). License content is received separately and imported locally. |
+| Clock recovery | `HttpLicenseClockApi`: POST `/api/license/clock-recovery/redeem` | One-time owner-authorized recovery result advances the encrypted local trusted clock; no POS rows are sent. |
+| App update | `AppUpdateManager`: GET `/version.json` and GET `/api/version`; then GET the validated manifest `apkUrl` | Download staged in app-private storage; digest, package, version and signer continuity checked before user-confirmed Android installer flow. |
+| POS operations | Room/SQLite `BerkahPosDatabase` through `PosRepository` / `LicenseEnforcingPosRepository` | Products, categories, store profile, purchases, stock/loss, checkout, sales/returns, expenses, local QRIS statements/reconciliation, reports and backup remain on device. No Worker/API path uploads or persists these records. |
+
+The Android app's `PurchaseViewModel` is a local stock-purchase workflow calling `PosRepository.recordPurchase()`; it is not a web license order or a call to `POST /api/order`. The repository wrapper checks local entitlement before selected writes and delegates the operation to local repositories. License access is evaluated from the imported signed license, Ed25519 verification, HWID and encrypted trusted clock; ordinary POS access does not require a Worker round trip. This preserves the offline-first/local-only product boundary.
+
+#### App runtime and local-data boundary sequence
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant UI as Android Compose UI
+  participant VM as ActivationViewModel
+  participant API as Worker API
+  participant LM as LicenseManager
+  participant Store as DataStore + Android Keystore
+  participant POS as PosRepository
+  participant Room as Room / SQLite
+
+  UI->>VM: Request trial / resend / check status
+  VM->>API: POST license route (email + HWID)
+  API-->>VM: Service envelope/status (no POS payload)
+  UI->>LM: Refresh/import signed .btplic
+  LM->>Store: Verify and persist local license + trusted clock
+  UI->>POS: Checkout / stock / expense / report
+  POS->>LM: requireAccess(feature) from local entitlement
+  POS->>Room: Local read/write
+  Note over POS,Room: POS operational data remains on device; no Worker sync
+```
+
+App update is independent of license activation: `AppUpdateManager` reads the manifest endpoints, refuses redirects/other hosts, requires `versionCode` greater than the installed version, verifies downloaded bytes and signer continuity, and launches Android's installer only after the user action. The source implementation is not physical-device acceptance.
+
+### 13.5 Distinct state domains — no cross-enum collapse
+
+| State domain | Canonical owner | States/meaning | What it does not mean |
+|---|---|---|---|
+| `LicenseState` | Android `LicenseModels.kt` / `LicenseManager` | `NOT_FOUND`, `TRIAL_ACTIVE`, `ACTIVE`, `EXPIRED_GRACE`, `EXPIRED`, `INVALID`, `CLOCK_TAMPERED`. | Not an order-payment state or a web checkout status. Compatibility aliases are not additional enum values. |
+| `ActivationFlowState` | Android `LicenseModels.kt` / `ActivationViewModel` | `PENDING_VERIFICATION`, `TRIAL_ALREADY_USED`. Flow progress / UI response categories only. | Not entitlement validity, device state, or payment settlement. |
+| `DeviceCondition` | Android `LicenseModels.kt` / `LicenseManager` | `HWID_UNAVAILABLE`. | Not an independent LicenseState or OrderPaymentState. |
+| `OrderPaymentState` | Worker D1 `orders.payment_state` | `PENDING`, `PAID`, `EXPIRED`, `CANCELLED`, `DENIED`, `REFUNDED`, `CHARGEBACK`, `PARTIAL_REFUND`, `PARTIAL_CHARGEBACK`, `NEEDS_MANUAL_REVIEW`. | No Kotlin enum with this name was found in current Android `main`; do not map it into `LicenseState`. Legacy `orders.payment_status` is a separate compatibility column. |
+| `DistributionReleaseState` | Documentation/evidence track only; source code does not define a runtime enum/class with this name | Track the independent direct-APK evidence gates from [Direct APK Distribution Readiness Ledger](https://github.com/berkah-pos/Berkahtigaputeri/blob/docs/direct-apk-readiness-ledger-20261224/docs/DIRECT_APK_DISTRIBUTION_READINESS.md) / [PR #137](https://github.com/berkah-pos/Berkahtigaputeri/pull/137): source-configured identity; internal version ledger; signing continuity; signed APK + digest; company HTTPS hosting; manifest; install/update; customer support; Prompt 11 policy; D1–D5 devices. | Not a production application enum, customer entitlement or Worker payment state. Overall direct distribution remains NO-GO in that open PR; it must not be marked published/ready from source code alone. |
+
+The direct-APK evidence statuses are carried from PR #137 without merging it or changing its gates. Current ledger records: Application ID source-configured; internal monotonic version ledger not established; signing identity specified but release-unverified; signed APK/SHA not evidenced; canonical APK hosting not evidenced; manifest not ready in the last owner snapshot; installation/update code exists but device acceptance not provided; customer handoff docs partial; Android Developer Verification is Prompt 11; D1–D5 not provided.
+
+### 13.6 D1 schema and persistence boundary — current migration chain
+
+The current committed migration chain remains `0001` through `0005`; migration 0005 only adds `orders.order_payload_hash`, `orders.refund_at` and its partial index. Migration 0004 renames legacy `trial_verifications` to `verification_tokens`, renames `reminders` to `reminders_log`, adds the final admin/payment/clock tables, and removes transient tables in the finalization flow. The final 12 application tables remain:
+
+1. `customers`
+2. `orders`
+3. `licenses`
+4. `verification_tokens`
+5. `reminders_log`
+6. `audit_log`
+7. `licence_config`
+8. `admin_auth`
+9. `webhook_events`
+10. `admin_sessions`
+11. `email_outbox`
+12. `clock_recovery_tokens`
+
+| SQL source | Purpose / count effect |
+|---|---|
+| [0001_initial.sql](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/migrations/0001_initial.sql) | Establishes the initial customer/order/license/verification/outbox/reminder/rate-limit schema. Contains legacy tables that are later renamed/removed. |
+| [0002_email_outbox_delivery_metadata.sql](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/migrations/0002_email_outbox_delivery_metadata.sql) | Adds verification/outbox metadata; no new table. |
+| [0003_midtrans_checkout.sql](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/migrations/0003_midtrans_checkout.sql) | Adds Snap/order/receipt fields and a temporary receipt_tokens table, subsequently removed in the final schema. |
+| [0004_child3_config_admin.sql](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/migrations/0004_child3_config_admin.sql) | Adds Admin/config/webhook/clock structures, renames verification/reminder tables and removes transient legacy tables per the migration/finalizer sequence. |
+| [0005_child04_payload_hash_refund_timestamp.sql](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/migrations/0005_child04_payload_hash_refund_timestamp.sql) | Adds order payload digest/refund timestamp; no new table. |
+
+Production migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains the preserved **PASS** for its documented scope (0001–0005, 12 application tables, valid config singleton, guarded finalizer and zero FK violations). This prompt did not run or repeat any migration, export, restore, Time Travel or recovery operation.
+
+### 13.7 Requirement → channel/caller → API → table/state → test matrix
+
+| Requirement / capability | Channel or caller | API / local action | Table/state affected | Source test evidence |
+|---|---|---|---|---|
+| Public pricing and trial terms | Website `harga.astro`, `beli.astro`; Android public config provider | GET `/api/config` | Read `licence_config`; no POS table | Worker `child-3-config.test.mjs`, `index.test.mjs`; Android `PublicLicenseConfigTest.kt` |
+| Trial request and verification | Website form / Android ActivationViewModel | POST `/api/license/trial-request`; GET `/api/license/verify`; POST `/api/license/verify/confirm` | `customers`, `verification_tokens`, `licenses`, `email_outbox`, `reminders_log`, `audit_log`; `ActivationFlowState` separate from resulting `LicenseState` | Worker `index.test.mjs`, `child-4-resend.test.mjs`, crypto/trial issuance tests; Android `LicenseActivationApiEnvelopeTest.kt`, `LicenseManagerTest.kt` |
+| Paid license order | Website `beli.astro`; social-commerce only as manual link/contact handoff | POST `/api/order` with `Idempotency-Key` → Midtrans Snap redirect | `customers`, `orders.payment_state=PENDING`; commercial order, not POS sale | Worker `child-4-payments.test.mjs`, `index.test.mjs` |
+| Confirm payment / create paid entitlement | Midtrans webhook + Worker async dispatcher | POST `/api/midtrans-webhook` then provider GET Status | `webhook_events`, `orders`, `licenses`, `email_outbox`; only verified status may set PAID | Worker `child-4-webhook-queue.test.mjs`, `child-4-payments.test.mjs` |
+| Customer receipt/order status | Website checkout tab | POST `/api/order/status` with `X-Receipt-Token` | Read `orders`, `licenses`, `email_outbox`; no transition | Worker `index.test.mjs` |
+| Signed APK discovery/download | Website `harga.astro`; Android `AppUpdateManager` | GET `/version.json` + GET `/api/version`; then HTTPS GET from manifest `apkUrl` | Worker environment metadata only; no D1 or POS state | Worker `index.test.mjs`; Android `VersionManifestValidatorTest.kt`, `UpdateIntegrityTest.kt` |
+| Android license-state determination | Android ActivationViewModel + LicenseManager | Import signed `.btplic` locally; optional Worker check/config/recovery APIs | DataStore/Keystore + local `LicenseState`; no POS upload | Android `LicenseManagerTest.kt`, `LicenseFeatureGateTest.kt`, `LicenseActivationApiEnvelopeTest.kt` |
+| App update | Android `AppUpdateManager` | Manifest compare → APK checksum/package/version/signer verification → user-confirmed installer | `DistributionReleaseState` documentation gates; installed app version only after user install | Android `VersionManifestValidatorTest.kt`, `UpdateIntegrityTest.kt` |
+| Owner administration | Website Admin Console | `/api/admin/*` session/CSRF/TOTP contracts | `admin_auth`, `admin_sessions`, `audit_log`, `licence_config`, `licenses`, `email_outbox`, `webhook_events`, `clock_recovery_tokens` as applicable | Worker `admin-console-contract.test.mjs`, `child-3-admin.test.mjs`, `child-3-config.test.mjs` |
+| POS sales, inventory, cashier and reports | Android Compose screens → PosRepository | Local repository/Room operations only; no Worker endpoint | Local Room schema and DataStore license gate; no D1 tables | Android Room/repository/domain tests and `LicenseFeatureGateTest.kt`; no remote POS API exists in current Worker route manifest |
+
+### 13.8 Current CI and evidence boundaries
+
+- Website current-main CI [51506964703](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51506964703) is recorded SUCCESS in Issue #134 and is consistent with this documentation-only map refresh.
+- Android main CI [51488817461](https://github.com/berkah-pos/btp/actions/runs/51488817461) is recorded SUCCESS for the quality/strict-dependency scope; the signed candidate job was **SKIPPED**, not PASS, and this is not a signed APK or device acceptance.
+- Website PR #133 (Production readiness report), #136 (prompt archive), and #137 (direct APK readiness ledger) remain distinct open evidence branches; Android PR #164 is the Android prompt-reference change. This map update does not modify or duplicate those PRs.
+- Historical dependency-map PRs/branches were inspected before editing. The map source already existed on Website `main`; no active dependency-map branch was found. This change updates that canonical document rather than creating a parallel map.
+- Open-PR evidence remains evidence even while unmerged. No PR was merged by this prompt.
+
+### 13.9 Corrected readiness interpretation and explicit non-actions
+
+The older 23 December status prose in Sections 10–12 must not be copied as the current gate decision. The current Issue #134 register and the 24 December readiness report take precedence:
+
+| Gate | Current preserved status |
+|---|---|
+| Production 12-table archive + authorized TEST restore | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` — link original evidence only; no rerun. |
+| D1 Time Travel retention/archive cadence/measured RPO/RTO | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` — no repeat configuration or drill. |
+| Ed25519 V2 provisioning/validation | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` — no key generation/rotation/activation. |
+| Deployed staging E2E acceptance | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` — no redeploy/retest. |
+| Production D1 migration | **PASS**, run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470), exact 0001–0005/12-table/config/finalizer/FK scope; no rerun. |
+| Direct APK / customer release | **NO-GO for broad rollout**; no signed APK/digest/canonical hosted APK/physical-device acceptance established in the current evidence. |
+| Worker Version 76 routing | Owner-supplied snapshot identifies Version 76 at 100%; retain provenance as an owner-supplied time-bound record, not a new live check. |
+| Version 116 promotion | **NO-GO** in the latest owner-supplied report because the five release manifest values were absent in that snapshot. No Worker upload/promotion or manifest mutation was performed. |
+| Admin/TOTP/Resend/Midtrans Production acceptance | Not evidenced in the inspected report; source/tests do not substitute for live acceptance. |
+| Physical devices D1–D5 | `NOT_PROVIDED`; no physical-device test was performed or inferred. |
+| Android Developer Verification | Separate **Prompt 11** research/policy dependency only; no registration/account/payment/identity submission or bypass was performed. |
+
+**Data and operational guardrails preserved:** the website/Worker D1 remains commercial/licensing/admin/ops metadata only. Android POS products, stock, sales, transactions, cashier activity, QRIS records/reconciliation, expenses and reports remain local-only. There is no POS data upload/sync route in the current Worker manifest or in the Android network callers inspected for this map.
+
+No Production request, D1 write/query/export/restore/migration, RPO/RTO operation, key operation, staging deployment/retest, live payment, email delivery, signing dispatch, APK publication/hosting, Worker upload/promotion, traffic change, physical-device action or merge was performed in this prompt.
+
+**Conclusion:** current-main source mapping is refreshed and the two business/application flows are explicitly separated. Source/test contracts are traceable; the manual social-commerce handoff and the actual signed-APK host/artifact remain evidence gaps, not guessed implementation. The next readiness actions are the separately scoped prompts and owner-controlled release gates, not a repeat of any completed Production work.
