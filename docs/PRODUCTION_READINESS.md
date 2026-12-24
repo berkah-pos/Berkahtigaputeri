@@ -1630,3 +1630,47 @@ These four statuses record the owner's explicit completion confirmation. Their o
 6. Revalidate only for an actual reason: changed schema, changed key, changed staging source, policy-defined retention expiry, new release candidate or a genuine incident.
 
 The consolidated [Production Readiness Report — 24 December 2026](PRODUCTION_READINESS_REPORT_2026-12-24.md) has been corrected to Version 1.1 and no longer lists these four completed workstreams as tasks to execute again. The overall GO/NO-GO decision remains controlled by the other release gates and the linked evidence review; this correction does not assert that unrelated Admin, email, Midtrans, signed APK, release-manifest or physical-device gates are complete.
+
+
+## 36. Prompt 02 dependency-map refresh and post-merge green checks — 24 December 2026
+
+The canonical end-to-end map was refreshed from both current `main` trees under Prompt 02. The change was reviewed through Website PR #138 and is now present on Website `main`.
+
+### Source and merged documentation evidence
+
+| Item | Verified value |
+|---|---|
+| Website/Worker current `main` after merges | `a4d2a972c73af2e600a80d0dcb44fde0a3c857bb` |
+| Android current `main` | `cf4493cacb1bf98d5ef1a806456954c5a8e14f02` |
+| Dependency map on Website `main` | [docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md](CHILD-07-END-TO-END-DEPENDENCY-MAP.md), blob `4dbf8cc03a3bc576ed98bcca9f31944ebe6052d6` |
+| Prompt 02 review | [Website PR #138](https://github.com/berkah-pos/Berkahtigaputeri/pull/138), merged 2026-12-24 07:34:34 UTC; merge commit `40fee294632b386a3924ff0e8f5d7b993dda353a` |
+| Direct APK companion ledger | [docs/DIRECT_APK_DISTRIBUTION_READINESS.md](DIRECT_APK_DISTRIBUTION_READINESS.md), blob `15d074fcec208ec271820b7a90cf46775115df35` |
+| Prompt 01 review | [Website PR #137](https://github.com/berkah-pos/Berkahtigaputeri/pull/137), merged 2026-12-24 07:34:56 UTC; merge commit `a1e0e95a6108a5cde7cf3d4d672f006bf9e14e7e` |
+| Production readiness report review | [Website PR #133](https://github.com/berkah-pos/Berkahtigaputeri/pull/133), merged 2026-12-24 07:35:24 UTC; merge commit equals Website main `a4d2a972c73af2e600a80d0dcb44fde0a3c857bb` |
+
+The Prompt 02 source map validates 25 method/path entries in `WORKER_ROUTE_MANIFEST`; `GET /version.json` is the alias of `GET /api/version`, not a 26th route. It retains 12 final D1 application tables and the committed migration chain 0001–0005. The social-commerce step is modeled as a manual promotion/contact handoff because no social-platform order API was identified in current source. The existing website/Midtrans flow remains the implemented paid licensing checkout. The map explicitly distinguishes manifest/source policy from actual APK hosting availability and preserves the Android local-only POS data boundary.
+
+### Post-merge checks on Website main
+
+The merge sequence completed with these current-main checks:
+
+- Website CI run [51537269197](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51537269197): **SUCCESS** on main SHA `a4d2a972c73af2e600a80d0dcb44fde0a3c857bb`.
+- Cloudflare Pages check [159277721952](https://github.com/berkah-pos/Berkahtigaputeri/runs/159277721952): **SUCCESS**.
+- Cloudflare Workers Builds check [159277700434](https://github.com/berkah-pos/Berkahtigaputeri/runs/159277700434): **SUCCESS**.
+- PR #138 checks: Website CI [51536416404](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51536416404) **SUCCESS**; PR validation [51536416429](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51536416429) **SUCCESS**; Pages [159274753027](https://github.com/berkah-pos/Berkahtigaputeri/runs/159274753027) **SUCCESS**.
+- PR #137 and #136 checks were also fetched: PR #136 has Website CI, PR validation and Pages **SUCCESS**. Android PR #164's only dependency-refresh job is **SKIPPED**, not PASS; it is a docs-only PR and no Android build/device result is claimed.
+
+The successful Cloudflare Pages and Workers Builds checks are build/integration check evidence only. They do not, by themselves, establish which Worker Version is active or its percentage routing. Preserve the current active-Version evidence only from its own deployment record; do not infer a traffic or runtime change from a green build check.
+
+### Open documentation PRs remaining
+
+- [Website PR #136](https://github.com/berkah-pos/Berkahtigaputeri/pull/136): OPEN / UNMERGED; checks are SUCCESS; merge remains an owner decision.
+- [Android PR #164](https://github.com/berkah-pos/btp/pull/164): OPEN / UNMERGED; docs-only check SKIPPED; not represented as a build PASS.
+
+### Gate and operational impact
+
+The four workstreams in Section 35 remain unchanged at `OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY` (the Issue #134 canonical vocabulary is `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`). Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains PASS for its exact migration/schema scope.
+
+This documentation refresh and the observed merges did not execute a Production D1 read/write, backup/restore, RPO/RTO operation, key operation, staging acceptance rerun, live payment/email test, signing dispatch, APK publication/hosting, or physical-device test. No new claim is made about APK hosting, signed artifact readiness, Admin/Resend/Midtrans Production acceptance, or D1–D5 device evidence. Direct APK distribution remains NO-GO for broad customer rollout until those independent gates are evidenced.
+
+**Next owner action:** decide separately whether to merge the remaining open Website PR #136 and Android PR #164; neither is merged by this update.
