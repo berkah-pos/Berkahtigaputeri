@@ -1490,3 +1490,80 @@ For the new candidate, inspect immutable bindings and use its Version URL to tes
 - Promotion of Version 116 or any replacement: **NOT AUTHORIZED / NOT EXECUTED**.
 
 No variables were changed, no Worker version was uploaded, and no Production traffic was changed in this checkpoint.
+
+## 33. Android release metadata source check and bootstrap deadlock — 24 December 2026
+
+### Cross-repository source check
+
+The owner reports the five `PRODUCTION_*` values are absent from the Worker account and D1. The canonical Android repository `berkah-pos/btp` was also checked at main commit `af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8`.
+
+Findings:
+- `app/build.gradle.kts` currently declares `versionName = "0.1.0"`, but Production `versionCode` is an explicit Gradle property `btpVersionCode`.
+- A Production release task fails closed if `btpVersionCode` is absent; the generic local fallback `versionCode = 1` must **not** be used as a Production version code.
+- `docs/RELEASE_PROCESS.md` requires the next unused positive versionCode to be checked against Google Play Console history. Do not guess it or substitute a CI run number.
+- The latest signed release evidence in `docs/ANDROID_SIGNED_RELEASE_READINESS.md` says Android CI #1177 produced an **unsigned AAB candidate**; the signed release job was not executed. No signed Production AAB/APK, final APK SHA-256, or hosted final APK URL is established by this source evidence.
+- `docs/RELEASE_PROCESS.md` requires the final signed APK to be hosted at the approved HTTPS URL before setting Worker metadata. Release notes must be approved for that exact artifact.
+
+Therefore the source's current `0.1.0` is a Gradle configuration value, not proof of a final signed Production artifact's versionName. The exact Production versionCode, APK URL and APK SHA-256 are not derivable from D1 licence settings or Worker bindings. The SHA-256 can only be computed after the final signed APK bytes exist; the URL can only be final after that APK is hosted.
+
+References:
+- [Android main commit af18dae](https://github.com/berkah-pos/btp/commit/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8)
+- [Android Gradle version inputs](https://github.com/berkah-pos/btp/blob/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8/app/build.gradle.kts)
+- [Android release process](https://github.com/berkah-pos/btp/blob/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8/docs/RELEASE_PROCESS.md)
+- [Signed release readiness](https://github.com/berkah-pos/btp/blob/af18daeeb59b46aeb91eb94bfd06ac10f02ad5b8/docs/ANDROID_SIGNED_RELEASE_READINESS.md)
+
+### Existing Android workflow has a bootstrap dependency cycle
+
+The current `.github/workflows/android-ci.yml` signed release job runs a live Worker manifest preflight before the `Configure upload keystore` and `Build signed AAB` steps:
+- It requires `GET /api/version` and `GET /version.json` to both return HTTP 200, byte-identical bodies and matching required headers.
+- Only after that preflight does it access the `android-release` environment signing material and build the signed AAB.
+- After the signed AAB/APK exists, the release process expects the owner to host the APK and then populate the five Worker `PRODUCTION_*` vars.
+
+When the Worker manifest currently returns 503 because those five values are missing, the workflow cannot reach the step that creates the signed artifact needed to provide those values. This is a bootstrap deadlock, not merely an owner data-entry gap.
+
+### Required Android release workflow separation
+
+Refactor the Android release process into two explicitly separate owner-controlled stages:
+
+**Stage A — bootstrap signed candidate only**
+- Manual dispatch on Android `main`, exact full source SHA, owner-supplied next unused Production versionCode from Play Console, and required reviewer approval for Environment `android-release`.
+- Use the existing signing identity only after environment approval.
+- Build/sign AAB and universal APK; validate application ID, manifest versionCode/name, signing certificate, 16 KB alignment, non-debuggable state, Bundletool checks and APK/AAB SHA-256.
+- This bootstrap-only path may omit the live Worker-manifest HTTP 200 precondition because it is producing the artifact required to populate that manifest.
+- It must **not** upload to Play Console, publish/host the APK, change Worker vars, upload a Worker version, create a Cloudflare deployment, or change traffic.
+- Store the signed candidate and evidence in owner-controlled restricted release storage. Do not place signing secrets or private keys in artifacts/logs.
+
+**Stage B — publish metadata and validate**
+- Owner reviews/approves the signed artifact and release notes.
+- Host the exact APK at the approved canonical HTTPS URL.
+- Derive the SHA-256 from the final hosted APK bytes and compare it with the archived local signed APK.
+- Set the five public Worker metadata vars from the approved artifact.
+- Create a **new undeployed Worker Version** based on the selected code baseline and exact Version 76 bindings; verify both endpoints through a Version URL before any Production deployment.
+- Keep Version 76 at 100% until all metadata checks and separate release acceptance gates pass.
+- Only a later, separately approved step may deploy the candidate.
+
+The normal final-release workflow must retain strict live manifest parity checks before any Play Console publication/distribution action. The bootstrap exception is narrowly scoped to signed candidate creation and must not become a general bypass for release or publishing.
+
+### Dashboard vs upload-only candidate behavior
+
+Cloudflare's Environment Variables dashboard instructions say to add values under Settings → Variables and Secrets and select **Deploy** to implement them. Treat that dashboard action as a potentially Production-impacting deployment; do not use it for an upload-only candidate while Version 76 must remain active. See [Environment variables](https://developers.cloudflare.com/workers/configuration/environment-variables/).
+
+Cloudflare's version/deployment model distinguishes immutable version creation from traffic deployment. For an undeployed candidate, prefer `wrangler versions upload` or the current GA Create Worker Version API, and do not request `deploy=true`. See [Versions & deployments](https://developers.cloudflare.com/workers/versions-and-deployments/) and [Create Worker Version API](https://developers.cloudflare.com/api/workers/versions/methods/create/).
+
+The previously proposed legacy API path `POST /accounts/{account_id}/workers/scripts/{script_name}/versions` is marked **Deprecated**. Do not build a new workflow around it. Use the GA Worker Version API:
+`POST /accounts/{account_id}/workers/workers/{worker_id}/versions`.
+
+The GA API's `inherit` binding supports a specific `version_id`. If the selected code baseline is Version 76, inherit its existing secrets/bindings from `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, rather than defaulting to `latest` (which may refer to a later uploaded candidate). This avoids accidentally copying bindings from a newer undeployed version. See [Create Worker Version API](https://developers.cloudflare.com/api/workers/versions/methods/create/) and [multipart binding inheritance rules](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/).
+
+### Current decision
+
+- Five Worker metadata values: **NOT AVAILABLE AS VERIFIED FINAL RELEASE DATA**.
+- Gradle `versionName=0.1.0`: **SOURCE DEFAULT ONLY; NOT A SIGNED RELEASE RECORD**.
+- Production `versionCode`: **OWNER INPUT REQUIRED FROM PLAY CONSOLE HISTORY**.
+- Signed Production APK/AAB: **NOT ESTABLISHED; current cited CI evidence is unsigned candidate only**.
+- APK URL / final APK SHA-256: **CANNOT BE FINALIZED BEFORE SIGNED APK EXISTS AND IS HOSTED**.
+- Existing signed-release preflight: **BOOTSTRAP DEADLOCK IDENTIFIED**.
+- Dashboard Deploy as upload-only mechanism: **NOT APPROPRIATE**.
+- Legacy script-version API: **DEPRECATED**.
+- New GA Worker Version API / upload-only path: **DOCUMENTED FOR FUTURE CANDIDATE CREATION**.
+- No metadata values have been invented or added; no Worker version was uploaded and no Production traffic was changed.
