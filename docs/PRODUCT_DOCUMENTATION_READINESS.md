@@ -8,8 +8,8 @@
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 2e331f521ce48f701c17477c78fcacaa297a72f9 |
-| Android | berkah-pos/btp / main | 30fd4131605bafc625366ec36181fa0da35bd0a9 |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | de9347c55661366027d152dac3b6b2dd55d38f3c |
+| Android | berkah-pos/btp / main | a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
 
@@ -24,11 +24,15 @@ Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, 
 - Worker source defaults are 7 trial days, 30 monthly days, 365 annual days, 3 grace days, Rp99.900 monthly, and Rp999.000 annual. The active configuration can be changed in D1; the public price page reads /api/config and warns that fallback defaults are estimates. This source review did **not** read or mutate live Production D1, so those defaults must not be presented as independently verified active Production prices.
 - When a licence expires, the source keeps read/view/export/backup/restore available while write operations remain locked from the first expired date; the 3-day grace value is informational and does not enable POS writes.
 
-### Business-model reconciliation still requires owner decision
+### Owner-confirmed commercial model — paid product, no permanent free tier
 
-Earlier owner-facing project direction described Basic POS as a free offline promotional app leading to paid web services. The current merged app source instead implements the COMPLETE entitlement model above and does not show a separate unrestricted free write tier or a POS cloud-sync SaaS product.
+The owner explicitly confirmed on 24 December 2026: **BERKAH POS is not free**. There is no permanently free Basic POS product/tier and no free write-enabled POS tier. Customer-facing documentation must not describe BERKAH POS as a free app or free promotional POS product.
 
-**Do not change the licence gate, prices, or public commercial model in this documentation PR.** Until the owner explicitly reconciles the product brief with current source, do not advertise a separate free/unrestricted Basic tier, do not advertise cloud POS sync, and do not characterize the licensing service as a cloud POS backend. The supported current statement is that POS data and daily analytics remain local while licensing, purchase, and release metadata are separate online services.
+The existing seven-day free trial is a time-limited evaluation entitlement only, subject to email verification and explicit confirmation. It is not a free product, a permanent free tier, or an indefinite right to continue writing POS transactions without a paid licence.
+
+The current source contract is **BERKAH POS COMPLETE / COMPLETE**. Paid licences are prepaid and customer-initiated, with no automatic renewal. Final price and duration are established by server configuration and saved as an order snapshot; this report does not assert live Production D1 price values. POS data and daily analytics remain local while licence, order/payment metadata, and release metadata are separate online services. No POS cloud-sync SaaS product is evidenced.
+
+This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do not change licence gates, trial issuance, prices, Worker/D1 values, or Production configuration based on this wording correction alone.
 
 ## 3. Offline boundary, permissions, and supported Android
 
@@ -68,7 +72,7 @@ Earlier owner-facing project direction described Basic POS as a free offline pro
 
 | Workstream | Actual gap | Acceptance criteria | Required action |
 |---|---|---|---|
-| Commercial product definition | Earlier free-Basic promotional brief conflicts with current COMPLETE write gate | Owner-approved single statement defines download, free/trial behavior, paid entitlement, and whether any free write tier is intended; app/site wording and source must agree | Owner decision; no Production action |
+| Commercial product definition | Owner decision confirmed: BERKAH POS is paid; no permanent free tier | Customer copy identifies COMPLETE as paid/prepaid/no-auto-renewal; seven-day trial is explicitly time-limited evaluation only; no permanent free Basic/write-enabled tier is advertised | Owner decision resolved; preserve current entitlement/trial/source behavior; no Production action |
 | Direct APK release | No owner-confirmed release history/next version, signed customer APK, final SHA-256, or canonical HTTPS customer URL in the current release ledger | Approved monotonic version ledger; signed non-debuggable APK with stable package/signer, checksum and release notes; official HTTPS URL and byte-identical valid version manifests; customer update path documented | Owner approval for version/release/signing/hosting; Production metadata approval; device and Prompt 11 gates remain separate |
 | Device acceptance | D1–D5 are not provided in the current evidence register | Device/version matrix records the exact approved scenarios, outcomes, APK SHA and signer; retain any existing owner-confirmed evidence without rerunning it | Owner/device action; do not repeat completed tests merely for links |
 | Worker, payment and email | Runtime acceptance cannot be inferred from source or mocks | Current authorized evidence for Worker runtime, Midtrans settlement/webhook, email delivery/inbox, order/refund/reversal and idempotency; use existing evidence if already completed | Owner/provider/Production action only where ledger says required; never repeat owner-confirmed tests |
