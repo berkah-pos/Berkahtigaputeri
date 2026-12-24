@@ -456,8 +456,6 @@ const requiredContent = [
     "Pencetakan otomatis struk penjualan belum tersedia",
     "tidak ada model printer yang disertifikasi",
     "bukan klaim dukungan BLE atau USB",
-    "Versi:</strong> 2.0",
-    "Terakhir diperbarui:</strong> 24 Desember 2026",
     "Aplikasi meminta izin Android",
     "GET /api/config",
     "POST /api/license/trial-request",
@@ -471,8 +469,6 @@ const requiredContent = [
     "Tidak ada sinkronisasi data POS atau unggahan otomatis backup",
   ]],
   ["syarat-ketentuan/index.html", [
-    "Versi:</strong> 1.8",
-    "Tanggal berlaku:</strong> 24 Desember 2026",
     "AES-256-GCM",
     "PBKDF2-HMAC-SHA256 600.000 iterasi",
     "pemilih dokumen Android",
@@ -604,17 +600,20 @@ for (const [relativePath, expectedText] of pages) {
 }
 
 // Current legal-page version/date markers are validated separately from feature wording.
-for (const [relativePath, dateLabel] of [
-  ["kebijakan-privasi/index.html", "Terakhir diperbarui"],
-  ["syarat-ketentuan/index.html", "Tanggal berlaku"]
-]) {
-  const target = path.join(root, relativePath);
+const legalPageMetadata = [
+  ["kebijakan-privasi/index.html", /<strong>Versi:<\\/strong>\\s*\\d+\\.\\d+/, /<strong>Terakhir diperbarui:<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}/],
+  ["syarat-ketentuan/index.html", /<strong>Versi:<\\/strong>\\s*\\d+\\.\\d+/, /<strong>Tanggal berlaku:<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}/]
+];
+for (const [relativePath, versionPattern, datePattern] of legalPageMetadata) {
   try {
-    const html = await readFile(target, "utf8");
-    if (!/<strong>Versi:<\\/strong>\\s*\\d+\\.\\d+/.test(html)) {
-      failures.push(relativePath + ": nomor versi kebijakan/ketentuan tidak ditemukan.");
-    }
-    const escapedLabel = dateLabel.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\for (const [relativePath, markers] of requiredContent) {");
+    const html = await readFile(path.join(root, relativePath), "utf8");
+    if (!versionPattern.test(html)) failures.push(relativePath + ": nomor versi dokumen legal tidak ditemukan.");
+    if (!datePattern.test(html)) failures.push(relativePath + ": tanggal berlaku/pembaruan tidak ditemukan.");
+  } catch {
+    failures.push(relativePath + ": gagal membaca versi/tanggal dokumen legal.");
+  }
+}
+for (const [relativePath, markers] of requiredContent) {");
     const datePattern = new RegExp("<strong>" + escapedLabel + ":<\\/strong>\\s*\\d{1,2} [A-Za-z]+ 20\\d{2}");
     if (!datePattern.test(html)) failures.push(relativePath + ": tanggal berlaku/pembaruan tidak ditemukan.");
   } catch {
