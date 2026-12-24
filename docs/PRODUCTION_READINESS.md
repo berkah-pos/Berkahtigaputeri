@@ -2086,3 +2086,34 @@ The POS checkout and Room v1–v8 instrumentation run [51550508281](https://gith
 - Overall Production remains **NO-GO** pending the independent direct-APK, Admin runtime, Resend, Midtrans, Android Developer Verification policy and required physical-device acceptance gates.
 
 **Next owner action:** confirm the historical direct-APK distribution record (or explicitly confirm that none exists) so the internal version ledger can be updated through a reviewed PR; do not guess or derive a release code from CI.
+
+
+## 47. PR #151 merge and post-merge verification — 24 December 2026
+
+This append-only entry supersedes Section 46's final owner-action sentence asking for review/merge of PR #151. PR #151 subsequently merged. Sections 1–46 remain unchanged.
+
+### Merge and repository state
+
+- Website PR [#151](https://github.com/berkah-pos/Berkahtigaputeri/pull/151), `docs(readiness): record final Prompts 03–05 merge outcomes`, merged at 2026-12-24 09:23:06 UTC (16:23:06 WIB).
+- Merge commit / current Website `main`: `2a8874a71735f404299a799b7cce55db0279c74f`.
+- PR #151 included append-only readiness ledger Section 46 and readiness-report Section 21 (numbering clarification); earlier sections were retained.
+- Android `berkah-pos/btp` `main` remains `c7a4201f7296134343edccfc70d7fc3ade21e76e`.
+- Duplicate follow-up PR [#152](https://github.com/berkah-pos/Berkahtigaputeri/pull/152) was closed **without merge** after detecting its overlap with the earlier, broader PR #151. Its issue/PR comments explain the deduplication. No duplicate Section 46 was merged.
+
+### Post-merge checks on Website main
+
+For commit `2a8874a71735f404299a799b7cce55db0279c74f`:
+- Static website build [job 159335274711](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51554799692/job/159335274711): **SUCCESS**.
+- Cloudflare Pages [check 159335454343](https://github.com/berkah-pos/Berkahtigaputeri/runs/159335454343): **SUCCESS**. The check reports a preview deployment at `https://7d566fa2.berkahtigaputeri.pages.dev`.
+- Cloudflare Workers Builds [check 159335801988](https://github.com/berkah-pos/Berkahtigaputeri/runs/159335801988): **SUCCESS**, Build ID `61a3f0c1-512c-4c01-8173-169f2e95f719`.
+- Website CI [run 51554799692](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51554799692) was still reported **IN_PROGRESS** at the final workflow-run snapshot, although its listed static website job completed SUCCESS. Do not mark the overall workflow run SUCCESS until GitHub reports its final conclusion.
+- Pages preview and Workers Build success do not establish Worker Version promotion, active-version identity, Production traffic percentage or Production release acceptance.
+
+### Gate preservation and operational impact
+
+- Prompts 03 and 05 remain **NO CHANGE REQUIRED** for the reviewed source/test scope; Prompt 04's focused direct-APK handoff and early QA version-ledger guard fixes remain merged.
+- The four owner-confirmed completed workstreams retain exact status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS** for its recorded migration/schema scope.
+- No Production D1 write/migration, backup/restore, RPO/RTO drill, key/secret/signing operation, staging rerun, payment/email/provider operation, signed APK generation/publication/hosting, physical-device test, Worker promotion or traffic change was performed.
+- Overall Production remains **NO-GO** pending the independent owner-controlled acceptance gates. The direct signed-APK candidate was not built or published.
+
+**Next owner action:** no merge action is outstanding for PRs #149/#151/#166/#167. Review only the final status of Website CI run #51554799692 when GitHub reports completion; do not repeat any prior operational gate.
