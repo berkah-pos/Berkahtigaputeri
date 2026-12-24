@@ -1115,3 +1115,60 @@ The current workflow does **not** claim that the tag/message fields are the nati
 - Promotion of Version 115 or any other candidate: **NOT PERFORMED / REQUIRES SEPARATE OWNER APPROVAL**.
 
 No production deployment or traffic change was executed during this documentation update.
+
+## 28. Active Deployments snapshot after PR #132 Workers Build — 24 December 2026
+
+### Owner-supplied Active Deployments table
+
+The owner supplied a refreshed Cloudflare Active Deployments table after the automatic Workers Build generated Version `e2976290-5200-4539-867e-a2f0c4ffd8d8`.
+
+| Resource | Type | Active deployment | Active Version / Commit | Traffic / status | Deployed at |
+|---|---|---|---|---|---|
+| `berkah-pos-licensing` | Worker | `75236d40` | `d0d6c967` | **100% / Active** | 2026-12-21 13:58 UTC |
+| `berkah-pos-qris-integration` | Worker | `541c43ff` | `2bbc13b3` | **100% / Active** | 2026-12-02 13:08 UTC |
+| `berkahtigaputeri` | Pages production | `06c2d7fd` | `cc85948` (`main`) | Success | 2026-12-23 09:01 UTC |
+| `mitra-btp` | Pages production | `d68dfa1d` | `83511c0` (`main`) | Success | 2026-12-21 16:50 UTC |
+
+For `berkah-pos-licensing`, the active deployment remains `75236d40-9252-4dd0-bb82-e626b66ad8c7`, and the only active Version remains `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` at **100%**. The earlier uncertainty introduced by the post-PR #132 Workers Build is now resolved for this owner-supplied observation.
+
+### Reconcile PR #132 automatic Workers Build
+
+The Cloudflare Workers Builds check triggered by merge commit `f58135f9063fc42132ebf8f4c404dea79842a02e` produced:
+
+- Build ID: `df8829fb-0e0f-4c56-bab1-9d68f234fde3`.
+- Newly generated Worker Version ID: `e2976290-5200-4539-867e-a2f0c4ffd8d8`.
+- Build check: **SUCCESS** — [Cloudflare check details](https://github.com/berkah-pos/Berkahtigaputeri/runs/159049625532).
+- Direct Cloudflare build page: [Build df8829fb-0e0f-4c56-bab1-9d68f234fde3](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/df8829fb-0e0f-4c56-bab1-9d68f234fde3).
+
+The refreshed Active Deployments table does **not** list Version `e2976290…` as active. It continues to list Version 76 `d0d6c967…` at 100%. Therefore the PR #132 Workers Build generated an additional version but did not replace the active deployment in the supplied snapshot. Do not equate a successful Workers Build check with Production promotion.
+
+The Cloudflare build check associates this build with GitHub merge commit `f58135f9063fc42132ebf8f4c404dea79842a02e`; this is a source/build association for the new build, not historical source provenance for Version 76.
+
+### Version inventory excerpt versus deployment history count
+
+The owner also supplied a Worker Version/ETag table showing rows 91–96, including Version 96 `5611cf44-1d2f-41d4-85d2-129c8571b071` with ETag `5ea518ca…5711d1` and Version 76 with ETag `18570de…`. This is a displayed excerpt of version rows, not evidence that the Worker has only 96 total versions. The owner previously reported 115 total versions and Version 115 `0105d1b6-39df-4542-9196-820983660d19` uploaded on 2026-12-23 at 23:36 UTC. Keep that prior count as owner-reported inventory until a fresh exhaustive version-list API response is captured.
+
+The Active Deployments panel's `Total riwayat: 6 deployment` is a deployment-history count shown for the resource. It is **not** the number of uploaded Worker Versions. Do not conflate deployment records with version inventory.
+
+### Runtime content corroboration
+
+The owner continues to report the content currently served by Cloudflare as:
+
+- `index.js`: 179,146 bytes.
+- SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+- Same as the owner's saved Version 76 content fingerprint.
+- ETag `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` remains separate from this SHA-256.
+
+Combined with the refreshed deployment table showing Version 76 at 100%, this provides two owner-supplied, independent forms of current-state evidence: routing configuration and served script bytes. Refresh both after the next deployment.
+
+### Final status for this checkpoint
+
+- Current `berkah-pos-licensing` active deployment: **Version 76 / 100%** — owner-supplied Active Deployments evidence.
+- PR #132-generated Version `e2976290…`: **BUILD SUCCESS / NOT ACTIVE IN THE SUPPLIED SNAPSHOT**.
+- Versions 77–115: **reported uploaded candidates; not active according to supplied deployment record**. Version inventory count remains owner-reported pending exhaustive listing.
+- Version 76 served content: **179,146-byte SHA-256 owner evidence corroborates Version 76**.
+- `/version.json`: **Android APK release manifest only**, not Worker identity.
+- Exact historical source SHA for Version 76: **UNRECOVERABLE FROM RETAINED PLATFORM EVIDENCE**.
+- Production promotion during this checkpoint: **NOT PERFORMED**.
+
+This checkpoint resolves the active-routing question for the supplied snapshot. No additional Worker upload, deploy, promotion, D1 operation, secret mutation, or route change was executed.
