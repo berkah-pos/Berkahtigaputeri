@@ -1674,3 +1674,45 @@ The four workstreams in Section 35 remain unchanged at `OWNER-CONFIRMED COMPLETE
 This documentation refresh and the observed merges did not execute a Production D1 read/write, backup/restore, RPO/RTO operation, key operation, staging acceptance rerun, live payment/email test, signing dispatch, APK publication/hosting, or physical-device test. No new claim is made about APK hosting, signed artifact readiness, Admin/Resend/Midtrans Production acceptance, or D1–D5 device evidence. Direct APK distribution remains NO-GO for broad customer rollout until those independent gates are evidenced.
 
 **Next owner action:** decide separately whether to merge the remaining open Website PR #136 and Android PR #164; neither is merged by this update.
+
+
+## 37. Prompt release archive and cross-repository reference merges — 24 December 2026
+
+This entry supersedes the **open-PR status snapshot only** in Section 36. Section 36 remains an immutable record of what was true at its earlier observation time; its statements that PR #136 and PR #164 were open are no longer current.
+
+### Merged documentation changes
+
+| Item | Verified result |
+|---|---|
+| Readiness ledger synchronization | Website PR [#139](https://github.com/berkah-pos/Berkahtigaputeri/pull/139) **MERGED** at 2026-12-24 07:38:50 UTC; merge commit `e8241cd2483dbbc337f7f3eadea7891e54bf7c79`. |
+| Prompt release archive | Website PR [#136](https://github.com/berkah-pos/Berkahtigaputeri/pull/136) **MERGED** at 2026-12-24 07:40:03 UTC; merge commit `4010d1cad2ab798db135138ccf7737d5ec1183a6`. |
+| Android prompt archive pointer | Android PR [#164](https://github.com/berkah-pos/btp/pull/164) **MERGED** at 2026-12-24 07:40:45 UTC; merge commit `e68492ea9806bb4b7cd3f63d672b48a0e24f614f`. |
+
+Website PR #136 adds the canonical `docs/agent-prompts/` release registry and versioned archives for **v1.0.0** and **v1.1.0**, including each release's `COMBINED.md`, `MANIFEST.json`, `README.md`, `RELEASE-NOTES.md` and `SHA256SUMS.txt`. The merged change contains 11 added files (763 additions, no deletions). Android PR #164 adds `docs/AGENT_PROMPT_RELEASES.md`, pointing Android agents to the canonical Website archive and identifying v1.1.0 as current.
+
+### Post-merge verification
+
+**Website/Worker repository**
+- Current Website `main`: `4010d1cad2ab798db135138ccf7737d5ec1183a6`.
+- Website CI run [51537981030](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51537981030): **SUCCESS**.
+- Cloudflare Pages check [159279980438](https://github.com/berkah-pos/Berkahtigaputeri/runs/159279980438): **SUCCESS**.
+- Cloudflare Workers Builds check [159279905232](https://github.com/berkah-pos/Berkahtigaputeri/runs/159279905232): **SUCCESS**.
+- PR #139's post-merge Website CI [51537794209](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51537794209), Pages [159279358482](https://github.com/berkah-pos/Berkahtigaputeri/runs/159279358482) and Workers Builds [159279313844](https://github.com/berkah-pos/Berkahtigaputeri/runs/159279313844): all **SUCCESS**.
+
+The Pages and Workers Builds checks establish successful build/integration checks only. They do **not** establish the active Worker Version, routing percentage, or Production release acceptance. No active-version or traffic change is inferred from these checks.
+
+**Android repository**
+- Current Android `main`: `e68492ea9806bb4b7cd3f63d672b48a0e24f614f`.
+- PR #164 was documentation-only. Its sole review-only metadata job [51532407519](https://github.com/berkah-pos/btp/actions/runs/51532407519) was **SKIPPED**; no Android app build, signed artifact, or physical-device acceptance is claimed from this merge.
+
+**Open pull requests**
+- At the time of this update, GitHub reports no open PRs in either `berkah-pos/Berkahtigaputeri` or `berkah-pos/btp`.
+
+### Gate status and operational impact
+
+- The four owner-confirmed completed workstreams remain exactly `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; no gate was downgraded and none was rerun.
+- Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS** for its previously documented migration/schema scope.
+- These merges were documentation and prompt-reference changes. No Production D1 operation, archive/restore, RPO/RTO drill, key operation, staging rerun, live payment/email test, signing dispatch, APK publication/hosting, physical-device test, or deliberate Production traffic change was performed as part of this reconciliation.
+- Direct APK rollout and the separate Admin, Resend, Midtrans, signed-artifact, manifest, and device acceptance gates retain their independently recorded status. These documentation merges do not change the overall Production NO-GO decision.
+
+**Next owner action:** review the follow-up readiness-ledger synchronization PR for this Section 37 entry and decide whether to merge it; no Production action is requested.
