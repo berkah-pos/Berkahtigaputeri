@@ -20,13 +20,13 @@ Dua produk Google harus dibedakan:
 
 Alur yang dinilai adalah: tautan promosi di social-commerce → halaman perusahaan pada HTTPS → pelanggan mengunduh APK dari website perusahaan → Android memasang APK secara langsung. Tidak ada marketplace/aplikasi store yang menjadi perantara distribusi file.
 
-FAQ resmi Google menyatakan bahwa fase awal 30 September 2026 hanya berlaku untuk toko aplikasi yang secara khusus berpartisipasi. Ketika pengguna melakukan sideload langsung dari website, kewajiban verifikasi baru tersebut belum diterapkan pada fase awal; Google tetap menyarankan developer menyiapkan verifikasi sebelum perluasan global pada 2027. FAQ itu mencantumkan pembaruan terakhir 15 Juli 2026.
+FAQ resmi Google menyatakan bahwa fase awal 30 September 2026 hanya berlaku untuk toko aplikasi yang secara khusus berpartisipasi. Ketika pengguna melakukan sideload langsung dari website, kewajiban verifikasi baru tersebut belum diterapkan pada fase awal; Google tetap menyarankan developer menyiapkan verifikasi sebelum perluasan global pada 2027. FAQ yang ditinjau terakhir diperbarui 15 Juli 2026 untuk jawaban tersebut; halaman FAQ kini menunjukkan keseluruhan dokumen terakhir diperbarui 3 Desember 2026. Panduan utama Android Developer Verification diperbarui 30 November 2026.
 
 Karena itu, pada tanggal bukti 24 Desember 2026, untuk kanal direct-download perusahaan yang dijelaskan di atas:
 
 **NO_IMMEDIATE_DIRECT_SIDELOAD_ENFORCEMENT_FOUND** — tidak ditemukan kewajiban enforcement fase awal yang memblokir direct sideload dari website pada perangkat di Indonesia.
 
-Temuan tersebut bukan jaminan bahwa direct APK akan tetap bebas dari persyaratan verifikasi pada 2027. Google menyatakan perluasan perlindungan secara global ke aplikasi pada perangkat Android bersertifikasi akan berlangsung pada 2027. Tanggal efektif global yang pasti dan detail enforcement untuk setiap kanal sideload belum dipastikan dalam dokumen resmi yang ditinjau pada tanggal laporan.
+Temuan tersebut bukan jaminan bahwa direct APK akan tetap bebas dari persyaratan verifikasi pada 2027. Google menyatakan perluasan perlindungan secara global ke aplikasi pada perangkat Android bersertifikasi akan berlangsung pada 2027. Tanggal efektif global dan urutan rollout per negara belum diumumkan secara spesifik. Panduan utama yang diperbarui 30 November 2026 menyatakan verifikasi berlaku pada perangkat Android bersertifikasi terlepas dari sumber unduhan setelah cakupan diperluas.
 
 ### Status keputusan bisnis
 
@@ -52,7 +52,7 @@ FAQ menyebut persyaratan September 2026 tidak berlaku pada fase awal apabila dev
 
 Jika aplikasi yang sama kemudian didistribusikan melalui salah satu toko yang berpartisipasi, scope penilaiannya berubah. Package yang tidak terdaftar oleh developer terverifikasi dapat menjadi tidak tersedia untuk instalasi baru pada perangkat bersertifikasi di wilayah yang tercakup.
 
-FAQ Google menyatakan cakupan perangkat untuk enforcement verifikasi pada perangkat bersertifikasi yang menjalankan Android 7 atau lebih baru. Enforcement tetap bergantung pada status sertifikasi perangkat dan jalur distribusi; tidak tepat menyatakan bahwa setiap ponsel Android di Indonesia terkena kondisi yang sama.
+FAQ Google yang diperbarui 10 November 2026 menyatakan enforcement verifikasi berlaku pada perangkat Android bersertifikasi yang menjalankan Android 8 (API level 26) atau lebih baru. Source Android BERKAH POS memakai minSdk 24 (Android 7.0), sehingga minimum Android aplikasi tidak sama dengan cakupan enforcement verifikasi. Perangkat API 24–25 berada di bawah ambang yang disebut FAQ saat ini. Cakupan aktual tetap bergantung pada sertifikasi perangkat dan rollout platform.
 
 ### Pengalaman pengguna saat ini
 
@@ -62,7 +62,7 @@ Jika aplikasi didistribusikan melalui participating app store pada fase awal dan
 
 ## 3. Perubahan yang diumumkan untuk 2027
 
-Google menyatakan akan memperluas perlindungan verifikasi secara global untuk semua aplikasi pada perangkat Android bersertifikasi selama 2027. FAQ saat ini menyarankan developer yang mendistribusikan melalui sideload langsung menyelesaikan persiapan sebelum global rollout dimulai.
+Google menyatakan akan memperluas perlindungan verifikasi secara global untuk semua aplikasi pada perangkat Android bersertifikasi selama 2027. Panduan utama menyebut cakupan perangkat bersertifikasi berlaku tanpa bergantung pada sumber unduhan. FAQ menyarankan developer yang mendistribusikan melalui sideload langsung menyelesaikan persiapan sebelum global rollout dimulai; tanggal global spesifik belum diumumkan.
 
 Implikasi bagi BERKAH POS:
 
@@ -86,11 +86,9 @@ Akun ini merupakan jalur yang paling sesuai untuk distribusi direct APK komersia
 
 Google menggambarkan limited distribution untuk siswa, penghobi, pembelajaran, dan kelompok koneksi tepercaya yang tertutup. Akun tersebut tidak berbiaya, tetapi bukan model distribusi komersial publik.
 
-Ada ketidakkonsistenan jumlah perangkat dalam dokumentasi resmi yang ditinjau:
-- Halaman bantuan Android Developer Console yang lebih baru menyebut hingga 50 perangkat.
-- Tabel pada panduan Android Developers masih menyebut hingga 20 perangkat.
+Panduan Android Developers dan halaman bantuan Console yang ditinjau saat ini menyebut limited distribution tanpa biaya hingga 50 perangkat tertentu/tepercaya. Jenis ini ditujukan untuk siswa, penghobi, pengujian, penggunaan pribadi, dan kelompok tertutup; bukan model distribusi komersial publik dan bukan pengganti full distribution untuk organisasi yang menjual aplikasi secara luas.
 
-Perbedaan tersebut harus dikonfirmasi pada dokumentasi Console yang berlaku sebelum penggunaan apa pun. Namun perbedaan angka tidak mengubah kesimpulan: limited distribution ditujukan untuk kelompok tertutup, bukan penjualan berbayar massal melalui media sosial. Jangan menggunakannya sebagai workaround untuk bisnis BERKAH POS.
+Jangan gunakan limited distribution sebagai workaround untuk BERKAH POS, dan jangan memecah basis pelanggan massal menjadi kelompok kecil untuk menghindari persyaratan verifikasi.
 
 ### Jenis akun organisasi
 
@@ -206,20 +204,21 @@ Status ini adalah hasil riset kebijakan dan bukan persetujuan distribusi pelangg
 
 ## 8. Sumber resmi Google/Android
 
-Semua rujukan berikut diperiksa untuk laporan bertanggal 24 Desember 2026. Kebijakan rollout dapat berubah; revalidasi sebelum keputusan release/customer rollout apabila Google menerbitkan jadwal 2027 yang lebih spesifik.
+Semua rujukan berikut diperiksa pada 24 Desember 2026. Halaman Developer Verification utama menunjukkan pembaruan 30 November 2026; FAQ secara keseluruhan menunjukkan pembaruan 3 Desember 2026 dan mencatat tanggal pembaruan per jawaban. Kebijakan rollout dapat berubah; lakukan revalidasi sebelum keputusan release/customer rollout jika Google menerbitkan jadwal 2027 yang lebih spesifik.
 
 1. Android Developer Verification overview — https://developer.android.com/developer-verification
 2. Android Developer Verification guides and scope — https://developer.android.com/developer-verification/guides
 3. Android Developer Verification FAQ — https://developer.android.com/developer-verification/guides/faq
-4. Understanding Android developer verification — https://support.google.com/android-developer-console/answer/16561738
-5. Choose a distribution — https://support.google.com/android-developer-console/answer/16640817
-6. Get started with Android Developer Console — https://support.google.com/android-developer-console/answer/16604405
-7. Choose a developer account type — https://support.google.com/android-developer-console/answer/16641046
-8. Required information for Android Developer Console account — https://support.google.com/android-developer-console/answer/16640818
-9. Verify Android developer identity information — https://support.google.com/android-developer-console/answer/16641416
-10. Registering Android package names — https://support.google.com/android-developer-console/answer/16640821
-11. Full distribution guide — https://developer.android.com/developer-verification/guides/full-distribution
-12. Alternative distribution options — https://developer.android.com/distribute/marketing-tools/alternative-distribution
-13. Prepare your app for release — https://developer.android.com/studio/publish/preparing
-14. Sign your app — https://developer.android.com/studio/publish/app-signing
-15. Configure the Android app module and Application ID — https://developer.android.com/build/configure-app-module
+4. Register on Android Developer Console — https://developer.android.com/developer-verification/guides/android-developer-console
+5. Full distribution guide — https://developer.android.com/developer-verification/guides/full-distribution
+6. Limited distribution guide — https://developer.android.com/developer-verification/guides/limited-distribution
+7. Understanding Android developer verification — https://support.google.com/android-developer-console/answer/16561738
+8. Get started with Android Developer Console — https://support.google.com/android-developer-console/answer/16604405
+9. Choose a developer account type — https://support.google.com/android-developer-console/answer/16641046
+10. Required information for Android Developer Console account — https://support.google.com/android-developer-console/answer/16640818
+11. Verify Android developer identity information — https://support.google.com/android-developer-console/answer/16641416
+12. Registering Android package names — https://support.google.com/android-developer-console/answer/16640821
+13. Alternative distribution options — https://developer.android.com/distribute/marketing-tools/alternative-distribution
+14. Prepare your app for release — https://developer.android.com/studio/publish/preparing
+15. Sign your app — https://developer.android.com/studio/publish/app-signing
+16. Configure the Android app module and Application ID — https://developer.android.com/build/configure-app-module
