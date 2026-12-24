@@ -8,7 +8,7 @@
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 99e4a4253c31f81bccd3a23b53fa3bab58ae9692 |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 7094e86711740819baa0a5ce3c89491fe9a616d8 |
 | Android | berkah-pos/btp / main | a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
@@ -59,7 +59,7 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 |---|---|---|
 | Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
 | Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
-| CI-tested | Website CI #630 / [run 51590448027](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51590448027) **SUCCESS** on exact merge SHA `99e4a4253c31f81bccd3a23b53fa3bab58ae9692` | Cloudflare Pages and Workers Builds checks on the same merge commit also reported SUCCESS; active Worker version/traffic was not separately verified |
+| CI-tested | Website CI #632 / [run 51598719441](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51598719441) **SUCCESS** on exact merge SHA `7094e86711740819baa0a5ce3c89491fe9a616d8` | Static build/validation job `159481849268` SUCCESS; Cloudflare Pages and Workers Builds checks on the same merge commit also SUCCESS. Active Worker version/traffic was not independently queried. |
 | Android CI-tested | Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) **SUCCESS** on exact current Android main SHA a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8 | Post-merge source CI only; signed customer APK, hosting/publication, Prompt 11, and physical-device acceptance remain separate |
 | TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
 | Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
@@ -154,3 +154,20 @@ Android main remains `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`; Android CI #119
 The owner has accepted Android Developer Console full distribution for PT BERKAH TIGA PUTERI. Current policy status is `OWNER_APPROVED_FULL_DISTRIBUTION`; account onboarding, organization identity verification, and package registration remain `NOT_STARTED`. Those processes must be handled through Google's official route by a company-authorized adult representative. This decision does not authorize Google Play publication or any action on Play Console.
 
 The detailed policy assessment and formal account-state separation remain in [Section 9](#9-prompt-11--android-developer-verification-for-indonesian-direct-apk-distribution), [Section 11](#11-owner-acceptance--android-developer-console-full-distribution), and the dedicated [policy report](ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md). The first direct customer APK, approved next versionCode, final APK SHA-256, canonical HTTPS URL, device acceptance, and live-provider readiness remain separate release/acceptance gates.
+
+## 13. Prompt 11 — owner merge of full-distribution approval record
+
+Website/Worker PR [#163](https://github.com/berkah-pos/Berkahtigaputeri/pull/163) was merged by the owner on 24 December 2026 at 13:52:21 UTC. Merge commit and current Website/Worker `main`: `7094e86711740819baa0a5ce3c89491fe9a616d8`.
+
+Post-merge Website CI #632 / [run 51598719441](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51598719441) **SUCCESS** on the exact merge SHA; static build/validation job [159481849268](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51598719441/job/159481849268) **SUCCESS**. Cloudflare Pages check [SUCCESS](https://dash.cloudflare.com/?to=/151c6548f787c6ccb240876d2a747140/pages/view/berkahtigaputeri/d00841fd-2bcb-40ed-b2da-91b99fb23180) and Workers Builds check [SUCCESS](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/65a27906-bc8d-4f2f-b4ec-318e3e0ac40b) on the same commit. These confirm automated build/check results; active Worker version and live traffic percentage are not independently claimed.
+
+Android `main` remains `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`; Android CI #1199 / [run 51577702691](https://github.com/berkah-pos/btp/actions/runs/51577702691) remains **SUCCESS** on that SHA. No Android repository source change was included in PR #163.
+
+Owner approval state remains `OWNER_APPROVED_FULL_DISTRIBUTION`. Actual onboarding states remain distinct and uncompleted:
+- Android Developer Console Organization account: `NOT_STARTED`.
+- Organization identity verification: `NOT_STARTED`.
+- D-U-N-S / Google payments profile / company document submission: not confirmed or submitted.
+- Application ID `id.co.berkahtigaputeri.btp` and public signing-certificate package registration: `NOT_STARTED`.
+- First customer distribution, approved next versionCode, signed customer APK, final SHA-256 and canonical HTTPS URL: unconfirmed in the Android release ledger.
+
+PR #163 merged the owner decision into the policy/readiness records. It did not create or configure an account, pay the registration fee, submit identity/company documents, register a package/key, generate/sign/upload an APK, or change Android/Worker/D1/Production configuration. The next action is a separate owner-authorized onboarding process carried out by a company-authorized adult representative; each stage must be evidenced independently before its status can change from `NOT_STARTED`.
