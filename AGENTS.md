@@ -205,3 +205,77 @@ The exact currently approved Actions are maintained in .github/allowed-actions.t
 - The approval gate affects execution of external fork PR workflows only; it does not disable normal workflow runs for internal branches, pushes to main, or owner-authorized workflow_dispatch events. External PR checks can remain pending until a maintainer approves the run.
 - Keep the repositories public to retain free, unlimited standard GitHub-hosted runner usage. Private-repository standard hosted-runner usage draws from the account's included compute allowance and may incur additional charges.
 - Official references: https://docs.github.com/en/pull-requests/reference/forks ; https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-forking-policy-for-your-repository ; https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository ; https://docs.github.com/en/actions/concepts/billing-and-usage .
+
+## 14. Mandatory cross-chat progress and evidence protocol — every agent
+
+**Canonical persistent progress register:** [BERKAH POS Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134). This issue is shared across the Android and website/Worker repositories and across separate chats/agents. It is append-only for material progress: add comments; do not erase or rewrite historical completion evidence.
+
+### Mandatory startup sequence — before planning or changing anything
+
+1. Read this entire `AGENTS.md`, the repository README, and relevant architecture/workflow documents.
+2. Open [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134). Read its description and the latest comments. Treat it as the cross-chat progress/evidence handoff.
+3. Read the latest canonical readiness ledger:
+   - [Website/Worker readiness ledger](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/docs/PRODUCTION_READINESS.md).
+   - [Current detailed readiness report](https://github.com/berkah-pos/Berkahtigaputeri/blob/docs/confirm-worker76-remains-active-post-build/docs/PRODUCTION_READINESS_REPORT_2026-12-24.md), or a newer report explicitly linked from Issue #134.
+4. Inspect both canonical repositories, not only the repository where the current task is located:
+   - [Website/Worker repository](https://github.com/berkah-pos/Berkahtigaputeri).
+   - [Android repository](https://github.com/berkah-pos/btp).
+5. Inspect current `main` SHAs, open PRs, relevant branches, latest successful/failed workflow runs, build/deployment records and existing evidence artifacts. An unmerged PR/branch/run is still real project work and must not be ignored.
+6. When Project conversation/Library search is available, search relevant earlier completion evidence. When it is unavailable, say so explicitly; do not claim that prior chats were searched. Issue #134 is the durable fallback that must carry forward owner-confirmed work.
+7. Build a short gate/evidence delta before execution: what is already complete, what is genuinely missing, what is stale/expired, and what the requested task will change.
+
+### Status preservation — never reset completed work
+
+Use the status vocabulary in Issue #134. In particular:
+
+- `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` means the owner confirms the work was completed earlier but its original reference still needs linking. It is **not** an instruction to rerun it.
+- Do not change a prior `PASS` or owner-confirmed completion to `BLOCKED` merely because the current chat, `main`, or one searched folder does not contain the original attachment.
+- Older audit snapshots are historical. A newer completion record supersedes them.
+- A new report date does not expire a result. Revalidate only when a defined expiry/freshness rule, material source/config/schema/key change, release candidate change, or incident requires it.
+- Never repeat Production archive/export, TEST restore, cryptographic key generation/rotation/activation, staging deployment, live payment/email, or Worker traffic operations solely to create a fresh evidence link.
+
+### During execution — keep the register current
+
+For every material milestone, append a comment to [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134), including:
+- Gate ID and before/after status.
+- What operation was actually performed; explicitly state when an operation was **not** repeated.
+- Completion timestamp and timezone.
+- Repository, full source SHA, PR/branch, workflow/run/build/deployment/Worker Version IDs as applicable.
+- Exact result and measurable assertions (tests, counts, HTTP status, checksum, traffic percentage).
+- Direct evidence links and artifact/hash references.
+- Production impact: whether D1, secrets, keys, payment, email, APK publication, Worker upload/deployment or traffic were touched.
+- Remaining owner action and next responsible party.
+- Revalidation/expiry condition, only when one actually exists.
+
+Do not put passwords, API tokens, private keys, TOTP seeds, recovery codes, signing keystores or customer data in GitHub comments or artifacts.
+
+### Before completing a task or opening a PR
+
+1. Update the relevant repository readiness document/report, or explicitly link the existing evidence without re-executing completed work.
+2. Include Issue #134 and the relevant gate ID in the PR body.
+3. Use the repository PR template and fill every evidence/impact field. If a field does not apply, write `N/A` and explain why; do not leave it blank.
+4. Record the actual CI result. A skipped job is not a pass. A successful build is not proof of deployment/promotion. A source test is not proof of live provider/device operation.
+5. If the PR is intentionally not merged, leave it open and record the reason. Do not merge merely to make work visible, especially when merge triggers Cloudflare Workers Builds or another side effect.
+6. In the final response, give direct links to the PR/report/Issue/run, state exactly what was verified and what was not, and provide only the next owner action that is genuinely required.
+
+### Mandatory first message for agents that do not auto-load repository instructions
+
+The operator must paste this bootstrap prompt when starting a session in an AI tool that does not automatically load `AGENTS.md` / its platform adapter:
+
+> You are working on BERKAH POS. Before answering or changing anything, read the root AGENTS.md in the repository and the complete description/latest comments of https://github.com/berkah-pos/Berkahtigaputeri/issues/134. Inspect both canonical repositories, current main SHAs, open PRs/branches and relevant workflow/evidence records. Reconcile earlier Project chats/Library evidence if your tools allow it; otherwise say what you cannot access. Never treat missing context in this chat as proof that work is incomplete. Preserve owner-confirmed completed gates and do not rerun Production backup/restore, RPO/RTO drills, cryptographic key operations, staging, payment/email or traffic changes just to create a new report. Append material progress and exact evidence links to Issue #134, update the canonical readiness record, and report links plus the single next owner action. Follow all owner-approved constraints in AGENTS.md.
+
+### Platform coverage and honest limitation
+
+Repository instruction adapters already exist:
+- `AGENTS.md`: primary project protocol; Codex reads it automatically, and GitHub Copilot supports it in supported agent experiences.
+- `CLAUDE.md`: points Claude Code to the full `AGENTS.md`.
+- `GEMINI.md`: points Gemini CLI to the full `AGENTS.md`.
+- `.github/copilot-instructions.md`: repository-wide Copilot instructions point to the full `AGENTS.md`.
+
+Official guidance:
+- Codex AGENTS.md: https://learn.chatgpt.com/docs/agent-configuration/agents-md
+- GitHub Copilot repository instructions: https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions
+- Claude Code project memory/instructions: https://code.claude.com/docs/en/memory
+- Gemini CLI GEMINI.md: https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
+
+**No repository file can force every arbitrary third-party AI service to read it.** An agent with no repository/GitHub access or no support for these instruction adapters must be given the bootstrap prompt and links by its operator. If it cannot access the register, it must stop before making changes and report that limitation. The durable GitHub register, not an individual AI's private chat memory, is the shared source of project continuity.
