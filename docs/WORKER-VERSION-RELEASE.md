@@ -372,3 +372,124 @@ The owner separately reports that the currently served `index.js` remains 179,14
 The latest pasted version/ETag table displays rows 91–96, while an earlier owner inventory reported 115 total uploaded versions and Version 115 `0105d1b6-39df-4542-9196-820983660d19`. Treat the six displayed rows as an excerpt, not a complete version inventory. The Active Deployments panel's “Total riwayat: 6 deployment” is a deployment-history count, not a Worker Version count.
 
 **Promotion decision:** Version 76 remains active at 100% in the supplied current-state table. Do not promote `e2976290…`, Version 115, or any other candidate without a separate provenance/acceptance review and explicit owner authorization.
+
+## Version 76 historical source SHA recovered through Cloudflare Builds API — 24 December 2026
+
+The earlier conclusion that Version 76's exact source SHA was unrecoverable is superseded by the owner's version-scoped Cloudflare Builds API lookup.
+
+Cloudflare's documented method is:
+1. Read the active deployment's `versions[].version_id` and traffic percentage.
+2. Query `GET /accounts/{account_id}/builds/builds?version_ids={version_id}`.
+3. Read `build_uuid` and `build_trigger_metadata.commit_hash` from the response object keyed by that exact Version ID.
+
+Official documentation:
+- [Get builds by Worker version API](https://developers.cloudflare.com/api/builds/versions/methods/get/)
+- [Builds API reference — find the commit for a deployed version](https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/#find-the-commit-for-a-deployed-version)
+
+### Recovered Version 76 mapping (owner-supplied API record)
+
+| Field | Value |
+|---|---|
+| Worker Version ID | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` |
+| Cloudflare Build UUID | `7f66c054-cbfa-4a96-b0fd-257c84deef4c` |
+| Exact Git source SHA | `ecdc55d3c2518facca717e5d54ebba4df049f277` |
+| Repository / root | `berkah-pos/Berkahtigaputeri` / `/` |
+| Branch / trigger | `main` / `push_event` |
+| Author | `andisatriawancoderdev` |
+| Commit message | `fix: bind Child 04 TEST acceptance to main and require D1 migration 0005 (#89)` |
+| Build command | `npm ci --no-audit --no-fund` |
+| Deploy command | `npx --yes wrangler@4.173.1 deploy --config worker/wrangler.toml` |
+| Build window | 2026-12-21 13:58:22–13:58:51 UTC |
+
+GitHub independently confirms that commit exists and records its timestamp as 2026-12-21 13:58:20 UTC:
+[Commit ecdc55d3c2518facca717e5d54ebba4df049f277](https://github.com/berkah-pos/Berkahtigaputeri/commit/ecdc55d3c2518facca717e5d54ebba4df049f277).
+
+Because the Cloudflare Build API result is keyed by the exact Version 76 ID, this is direct build-to-version provenance, not a timestamp guess. The previous "unrecoverable" statement is superseded. The raw Cloudflare JSON was owner-supplied and was not independently fetched by this assistant session; retain the export in the project evidence archive.
+
+### Why the five-version dry-run did not match
+
+The previous dry-run matrix generated the same 178,675-byte output across Wrangler 4.173.1–4.176.1, while the owner-supplied `content/v2` representation for Version 76 was 179,146 bytes. That mismatch remains a real observation about the tested build output, but it does not override the version-scoped Build API's source SHA mapping. The matrix used a `--dry-run --outdir` output path; Cloudflare's historical record contains the actual deploy command. Keep the prior result classified as no byte match under the tested dry-run representation, not as disproving source provenance.
+
+### Version 116 candidate mapping
+
+The owner reports the following association for the candidate created after PR #132:
+
+- Version ID: `e2976290-5200-4539-867e-a2f0c4ffd8d8`.
+- Cloudflare Build UUID: `df8829fb-0e0f-4c56-bab1-9d68f234fde3`.
+- Git commit: `f58135f9063fc42132ebf8f4c404dea79842a02e`.
+- ETag group: `5ea518ca…5711d1`, reported equal to Version 115 and earlier 79–116 versions.
+- The latest supplied Active Deployments table continued to show Version 76 at 100%; Version 116 was not active in that snapshot.
+
+The Version ID and Build UUID are separate identifiers. The ETag is a Cloudflare script fingerprint; it is not a Git source SHA or a local SHA-256.
+
+### Promote Version 116 (explicit Production change; not executed)
+
+Cloudflare documents `wrangler versions deploy` as the operation that creates a deployment and determines which Worker versions receive traffic. It supports percentage-based gradual deployments and a one-version 100% cutover. See [Wrangler versions deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/#versions-deploy).
+
+First perform read-only preflight from the repository root:
+
+```bash
+cd "$HOME/Berkahtigaputeri"
+
+npx --yes wrangler@4.173.1 versions view \
+  e2976290-5200-4539-867e-a2f0c4ffd8d8 \
+  --config worker/wrangler.toml --json
+
+npx --yes wrangler@4.173.1 deployments list \
+  --name berkah-pos-licensing \
+  --config worker/wrangler.toml --json
+```
+
+Review Version 116's compatibility date/flags, Production D1 binding `DB` UUID `bb2eb170-a0e0-4efa-b29f-3b1ed61f029c`, required variables/secrets by name/type, routes and cron triggers against the existing Worker contract. Do not copy or share secret values. Check operational acceptance gates before making a traffic change.
+
+Safer staged promotion: send 10% to Version 116 while retaining 90% on Version 76:
+
+```bash
+npx --yes wrangler@4.173.1 versions deploy \
+  d0d6c967-39ee-4806-a8aa-18a0a1eea7e7@90% \
+  e2976290-5200-4539-867e-a2f0c4ffd8d8@10% \
+  --config worker/wrangler.toml \
+  --message "Canary v116; source_sha=f58135f9063fc42132ebf8f4c404dea79842a02e; build_id=df8829fb-0e0f-4c56-bab1-9d68f234fde3" \
+  --yes
+```
+
+Only after the defined health and application acceptance checks pass should the owner decide whether to move to 100%.
+
+Direct full cutover (replaces the current 100% Version 76 routing):
+
+```bash
+npx --yes wrangler@4.173.1 versions deploy \
+  e2976290-5200-4539-867e-a2f0c4ffd8d8@100% \
+  --config worker/wrangler.toml \
+  --message "Promote v116; source_sha=f58135f9063fc42132ebf8f4c404dea79842a02e; build_id=df8829fb-0e0f-4c56-bab1-9d68f234fde3" \
+  --yes
+```
+
+Rollback to the confirmed prior Version 76 if necessary:
+
+```bash
+npx --yes wrangler@4.173.1 versions deploy \
+  d0d6c967-39ee-4806-a8aa-18a0a1eea7e7@100% \
+  --config worker/wrangler.toml \
+  --message "Rollback to confirmed prior Version 76" \
+  --yes
+```
+
+After any traffic change, verify the result:
+
+```bash
+npx --yes wrangler@4.173.1 deployments list \
+  --name berkah-pos-licensing \
+  --config worker/wrangler.toml --json
+```
+
+Record the deployment ID, version IDs, percentages, timestamp, operator and deployment message in the release evidence. Promotion is not part of the pinned candidate upload workflow and requires separate explicit owner authorization.
+
+### Current gate status
+
+- Version 76 exact source SHA: **RECOVERED** by version-scoped Builds API mapping.
+- Version 76 Build UUID: **RECOVERED**.
+- Version 116 Build/Version/source mapping: **OWNER-SUPPLIED / RECORDED**.
+- Version 116 active: **NO** in the latest supplied Active Deployments snapshot.
+- Version 116 promotion: **NOT EXECUTED**.
+- Version 76 remains the last confirmed Production deployment at 100% in the supplied snapshot.
