@@ -3,7 +3,9 @@
 **Versi dokumen:** 1.0  
 **Tanggal bukti kebijakan:** 24 Desember 2026 (Asia/Jakarta)  
 **Gate:** PROMPT-11-ANDROID-DEVELOPER-VERIFICATION-POLICY  
-**Klasifikasi utama:** OWNER_POLICY_DECISION_REQUIRED  
+**Klasifikasi keputusan owner:** OWNER_APPROVED_FULL_DISTRIBUTION
+**Status onboarding akun:** NOT_STARTED
+**Status registrasi package:** NOT_STARTED  
 **Temuan kanal saat ini:** NO_IMMEDIATE_DIRECT_SIDELOAD_ENFORCEMENT_FOUND  
 **Jenis pekerjaan:** riset kebijakan resmi dan rekonsiliasi readiness; bukan pendaftaran atau tindakan identitas.
 
@@ -30,9 +32,13 @@ Temuan tersebut bukan jaminan bahwa direct APK akan tetap bebas dari persyaratan
 
 ### Status keputusan bisnis
 
-**OWNER_POLICY_DECISION_REQUIRED.** Owner telah memilih tanpa Google Play dan tanpa kebutuhan Google Play Console. Bukti keputusan yang tersedia belum menyatakan secara eksplisit apakah perusahaan juga menolak produk yang berbeda, yaitu Android Developer Console. Keputusan itu tidak boleh diasumsikan oleh engineer atau agen.
+**OWNER_APPROVED_FULL_DISTRIBUTION — keputusan owner diterima pada 24 Desember 2026.** PT BERKAH TIGA PUTERI menerima Android Developer Console full distribution sebagai jalur verifikasi developer untuk distribusi komersial luas melalui direct APK. Google Play, Google Play Console, Play Billing, listing Play Store, dan submission Play tetap tidak termasuk strategi distribusi.
 
-Untuk distribusi komersial luas di masa depan, jalur yang didokumentasikan Google adalah akun Android Developer Console bertipe full distribution, verifikasi identitas organisasi, dan registrasi package name. Jika perusahaan menolak semua akun developer-console, risiko ketersediaan instalasi/update normal pada perluasan global 2027 harus diterima secara eksplisit oleh owner. Broad customer rollout sebaiknya ditahan sampai keputusan patuh tersebut dibuat oleh perwakilan perusahaan yang berwenang.
+Keputusan ini menyetujui **jalur dan jenis akun**, bukan menyatakan bahwa akun sudah dibuat atau identitas/package sudah terverifikasi. Status onboarding akun tetap `NOT_STARTED`; status registrasi package tetap `NOT_STARTED`. Tidak ada pembayaran, penyerahan dokumen, pembuatan akun, atau registrasi yang dilakukan oleh dokumentasi ini.
+
+Menurut panduan Google, full distribution membutuhkan pembayaran satu kali USD 25, Organization account untuk perusahaan, verifikasi identitas organisasi, dan registrasi package name. Account onboarding dan pengiriman dokumen harus ditangani perwakilan perusahaan dewasa yang secara hukum berwenang. Persyaratan organisasi mencakup D-U-N-S, Google payments profile dengan nama/alamat organisasi yang sesuai, website perusahaan, serta dokumen perusahaan dan identitas resmi perwakilan yang berwenang. Pastikan entitas D-U-N-S yang dipilih benar-benar milik PT BERKAH TIGA PUTERI; keberadaan/validitas D-U-N-S perusahaan belum diverifikasi dalam pekerjaan ini. Lihat sumber resmi: [Get started](https://support.google.com/android-developer-console/answer/16604405?hl=en), [required organization information](https://support.google.com/android-developer-console/answer/16640818), dan [identity verification](https://support.google.com/android-developer-console/answer/16641416).
+
+Setelah onboarding selesai, perwakilan perusahaan/authorized release owner perlu mengoordinasikan registrasi Application ID `id.co.berkahtigaputeri.btp` dan public signing certificate yang tepat melalui jalur resmi. Jangan membuat key baru atau mengganti signer; jangan menebak apakah package masuk kategori baru atau existing sebelum proses resmi memeriksa riwayat instalasi dan kepemilikan signing key. Broad rollout tetap menunggu penyelesaian onboarding/registrasi, release ledger, customer APK, dan acceptance terpisah.
 
 ## 2. Lingkup enforcement yang diumumkan Google
 
@@ -155,21 +161,24 @@ Karena release history belum dikonfirmasi, laporan ini tidak mengasumsikan apaka
 
 ### Keputusan owner
 
-Tentukan secara tertulis apakah preferensi “tanpa Google Console” berarti:
-- hanya tidak menggunakan Google Play Console/Play Store; atau
-- juga menolak Android Developer Console full distribution.
+Keputusan tersebut sudah diberikan owner pada 24 Desember 2026: PT BERKAH TIGA PUTERI menerima Android Developer Console full distribution untuk distribusi komersial luas. Keputusan itu tetap tidak memerlukan Google Play/Play Console.
 
-Dua keputusan tersebut memiliki dampak berbeda. Tidak ada alasan teknis untuk membuka Play Store hanya demi Android Developer Verification: Android Developer Console adalah jalur terpisah bagi distribusi non-Play.
+Langkah organisasi berikutnya harus dikoordinasikan oleh perwakilan perusahaan dewasa yang berwenang. Google mensyaratkan Organization account, D-U-N-S, website, data organisasi yang konsisten pada Google payments profile, contact yang dapat diverifikasi, dan dokumen resmi organisasi/perwakilan. Full distribution memiliki biaya registrasi satu kali USD 25. Pekerjaan ini tidak memeriksa/mengirim dokumen atau memproses pembayaran.
 
-### Jika owner menerima registrasi yang compliant
+### Keputusan sudah disetujui; onboarding masih belum dimulai
 
-Perwakilan perusahaan yang berwenang dapat menilai full-distribution Organization account, kesiapan data legal perusahaan, D-U-N-S, website, official documents, dan biaya satu kali. Setelah itu, package name dan public signing certificate yang sudah dipilih dapat dinilai/diurus melalui proses registrasi resmi. Keputusan ini harus dipisahkan dari signing dispatch, APK publication, dan perubahan Production yang masing-masing memerlukan approval tersendiri.
+Owner menerima Android Developer Console full distribution untuk PT BERKAH TIGA PUTERI pada 24 Desember 2026. Ini menghapus ketidakpastian kebijakan tentang jenis jalur yang dipilih, tetapi bukan bukti bahwa akun, pembayaran, identitas, atau registrasi package telah selesai.
 
-### Jika owner menolak semua akun Google developer-console
+Status tindak lanjut:
+- Owner policy decision: `OWNER_APPROVED_FULL_DISTRIBUTION`.
+- Android Developer Console Organization/full-distribution account: `NOT_STARTED`.
+- Organization identity verification: `NOT_STARTED`.
+- Package-name/public-signing-key registration: `NOT_STARTED`.
+- Release readiness dan customer APK publication: tetap gate terpisah dan belum disahkan oleh keputusan ini.
 
-Direct sideload tidak menemukan enforcement baru pada fase awal Indonesia per 24 Desember 2026, sehingga keputusan tersebut tidak menghentikan development atau CI saat ini. Namun untuk penjualan massal jangka panjang, terdapat risiko bahwa setelah global rollout 2027 menjangkau direct sideload, pelanggan pada perangkat bersertifikasi akan mengalami friction atau tidak dapat melakukan instalasi/update normal pada package yang tidak terdaftar.
+Perwakilan perusahaan dewasa yang berwenang dapat mengoordinasikan onboarding Organization/full distribution dan bukti penyelesaiannya. Google menyatakan biaya pendaftaran satu kali USD 25; D-U-N-S dapat diminta tanpa biaya dari Dun & Bradstreet. Gunakan dokumen organisasi dan identitas perwakilan yang disyaratkan Google; jangan mengirimkannya ke repository/Issue publik. Setelah akun diverifikasi, lakukan registrasi package dan public signing certificate melalui alur resmi. Package yang dipakai source tetap `id.co.berkahtigaputeri.btp`; Kotlin namespace bukan package registration key.
 
-Jika perusahaan menolak semua jalur registrasi, rekomendasi readiness adalah **menahan broad customer rollout** sampai ada keputusan compliant yang disetujui perwakilan perusahaan dewasa yang berwenang. Jangan mengganti keputusan tersebut dengan akun limited distribution, akun pribadi yang tidak mewakili PT, atau alur instalasi khusus pelanggan.
+Tidak ada akun atau pembayaran yang dibuat dalam task ini. Tidak ada data D-U-N-S/Google payments profile yang diambil atau dipublikasikan.
 
 ### Yang dapat dilanjutkan tanpa keputusan akun
 
@@ -181,14 +190,11 @@ Jangan melakukan signing, package registration, upload verification APK, custome
 
 ## 7. Status Prompt 11 dan tindakan yang tidak dilakukan
 
-**Klasifikasi Prompt 11: OWNER_POLICY_DECISION_REQUIRED.**
+**Klasifikasi Prompt 11: OWNER_APPROVED_FULL_DISTRIBUTION.**
 
-Alasan:
-- Kanal yang dipilih saat ini adalah direct website sideload, bukan participating app store.
-- FAQ resmi menyatakan direct sideload belum masuk enforcement fase awal 30 September 2026.
-- Global expansion diumumkan untuk 2027, tetapi tanggal dan enforcement detail sideload belum ditentukan.
-- Full-distribution Android Developer Console adalah jalur Google yang didokumentasikan untuk developer organisasi/profesional dengan audiens luas.
-- Owner belum memberikan keputusan eksplisit bahwa Android Developer Console berbeda ini diterima atau ditolak.
+Keputusan owner pada 24 Desember 2026 menerima Android Developer Console full distribution untuk distribusi komersial luas, tanpa mengubah keputusan no-Play. Status akun Organization, verifikasi identitas, dan registrasi package masih `NOT_STARTED`; keputusan ini belum merupakan bukti bahwa onboarding selesai.
+
+Temuan kanal direct website sideload untuk fase awal Indonesia tetap `NO_IMMEDIATE_DIRECT_SIDELOAD_ENFORCEMENT_FOUND`. Risiko perluasan global 2027 menjadi alasan memproses jalur full distribution melalui perwakilan perusahaan yang berwenang.
 
 Dalam kajian ini tidak dilakukan:
 - pembuatan/login/konfigurasi akun Android Developer Console atau Google Play Console;
@@ -200,7 +206,7 @@ Dalam kajian ini tidak dilakukan:
 - perubahan Android source, Application ID, signing configuration, version ledger, Worker, D1, deployment, traffic, atau Production;
 - instalasi atau pengujian pada perangkat fisik.
 
-Status ini adalah hasil riset kebijakan dan bukan persetujuan distribusi pelanggan. Tidak ada gate teknis PASS yang diubah, dan tidak ada pekerjaan operasional owner-confirmed yang diulang.
+Keputusan jalur distribusi telah disetujui owner, tetapi status ini bukan persetujuan bahwa pelanggan sudah dapat mengunduh APK. Onboarding akun, identitas, registrasi package, release ledger, signed APK, URL hosting, dan device acceptance tetap gate tersendiri. Tidak ada gate teknis PASS yang diubah dan tidak ada pekerjaan operasional owner-confirmed yang diulang.
 
 ## 8. Sumber resmi Google/Android
 
