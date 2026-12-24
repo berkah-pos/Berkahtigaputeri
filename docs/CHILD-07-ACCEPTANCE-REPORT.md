@@ -145,3 +145,50 @@ Reassess only after:
 6. Production signing, V2 key, TOTP, email/provider and Play Console gates have independent owner approval.
 
 Do not change assertions, bypass CI, use TEST fixture private keys in Production, perform real transactions, or mark any scenario PASS without the required evidence.
+
+
+---
+
+## 8. Current-main and owner-confirmed evidence reconciliation — 24 December 2026
+
+This addendum supersedes only stale snapshot statements in Sections 1–7. The original 34 requirement IDs, requirement wording, and overall acceptance semantics are retained. Earlier entries remain historical and are not rewritten.
+
+### Discrepancy log
+
+| Earlier snapshot statement | Current reconciliation |
+|---|---|
+| Worker/website main `eb31866…` and Android main `43c5abe…` | Current main SHAs are Website/Worker `36411c9` and Android `c7a4201`. |
+| Website CI #471 and Android CI #1177 are the latest evidence | Current Website CI #597 and Android CI #1194 are SUCCESS on current main. |
+| Deployed staging E2E is BLOCKED / not evidenced | Owner confirms deployed staging E2E is complete. Status is `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; original source/deployment/report IDs still need linking. Do not redeploy or rerun. |
+| 12-table archive/TEST restore, Time Travel retention/RPO/RTO and Ed25519 V2 appear as missing or blocked | Owner confirms all three workstreams complete. Preserve `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; reconcile original evidence only. |
+| Child 07 matrix had no independent stage columns | Matrix schema v3 now separates source implementation, unit/CI, isolated TEST, deployed staging, Production, signed direct APK, Android Developer Verification, and physical devices. |
+
+### Revalidated source and CI snapshot
+
+- Website/Worker main: `36411c9ea0002f8ae8bceed5fd2b7f2578b5e72a`.
+- Website CI [#597 / run 51556319911](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51556319911): **SUCCESS**; static website job [159340312874](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51556319911/job/159340312874): **SUCCESS**, including locked npm install, npm audit, Astro build, site/acceptance validation and Worker tests.
+- Android main: `c7a4201f7296134343edccfc70d7fc3ade21e76e`.
+- Android CI [#1194 / run 51553430586](https://github.com/berkah-pos/btp/actions/runs/51553430586): **SUCCESS** for unit tests, lint, release-bundle quality and clean strict dependency verification. Signed direct-APK candidate and Room schema-baseline write jobs were **SKIPPED**, not PASS.
+- Source-range review: Website changes since the previous matrix snapshot include the Admin monitoring read-path fix PR #148 (uses `new_value_json` / `created_at`, preserves UNKNOWN/null) and its synthetic D1 regression tests; current CI #597 passed. Android changes since the previous snapshot affect release Gradle configuration, ledger and CI/docs; no `app/src/main` or app test source changes occurred in that compared range. Existing per-scenario source/test classifications were retained after this review; they are not device or deployed-environment acceptance.
+- The current 34-scenario acceptance result remains **NO-GO / BLOCKED**. The source/code classifications remain separate from the evidence dimensions and are not coverage percentages.
+
+### Owner-confirmed gates — evidence reconciliation only
+
+1. **Current 12-table encrypted Production archive + authorized TEST restore:** `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+2. **D1 Time Travel retention, archive cadence and measured RPO/RTO:** `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+3. **Ed25519 V2 provisioning and validation:** `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+4. **Deployed staging end-to-end acceptance:** `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+
+Owner correction is recorded in [Issue #134 comment 8029521563](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8029521563). The original evidence references still need to be mapped into the relevant matrix rows. No backup/export/restore, Time Travel configuration/drill, key operation, staging deployment, payment or email operation was repeated.
+
+### Distribution and device gates remain separate
+
+- Google Play submission, Play Console account/payment and Play listing are **not** product acceptance requirements.
+- Customer delivery remains a signed direct APK with stable Application ID, company signing continuity, APK digest/manifest, canonical company HTTPS download, install/update behavior and truthful customer instructions.
+- Android Developer Verification remains a separate policy gate owned by Prompt 11; this report does not mark it passed.
+- Physical-device records D1–D5 remain **NOT_PROVIDED** absent newer owner evidence. CI/emulator results do not substitute for five distinct physical-device records.
+- Production Worker promotion/traffic, owner Admin/TOTP live acceptance, Resend/Midtrans provider acceptance and APK signing/hosting remain separate gates. No Production release is authorized by this reconciliation.
+
+### Operational impact
+
+No staging or Production deployment, D1 write, backup/restore, RPO/RTO drill, key/secret operation, payment/email/provider call, signed APK build/publication/hosting, physical-device install, Worker promotion or traffic change was performed. The next action is to reconcile original owner-held evidence references, not repeat completed operations.
