@@ -509,7 +509,7 @@ const requiredContent = [
     "minimum konfigurasi Android API 24",
     "SHA-256 yang ditampilkan harus cocok",
     "7 hari sejak pembelian",
-    "refund tidak otomatis",
+    "permintaan tidak otomatis disetujui",
     "salinan lisensi offline dapat tetap berlaku",
   ]]
 ];
