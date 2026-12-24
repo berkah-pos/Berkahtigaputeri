@@ -578,3 +578,54 @@ A single passing CI workflow, successful database migration, successful Cloudfla
 ### Evidence preservation rule
 
 Preserve original Cloudflare API JSON responses, screenshots, GitHub run URLs, artifact checksums, archive manifests, provider receipts and device test records in owner-controlled evidence storage. Redact credentials and personal/customer information. When new evidence arrives, update this report and the canonical readiness ledger; do not silently change a BLOCKED gate to PASS.
+
+---
+
+## 20. Correction: cross-chat completion reconciliation — 24 December 2026
+
+### Why the previous report repeated completed work
+
+The initial version of this report was assembled primarily from the 23 December audit snapshot, the then-current canonical readiness ledger and the Child 07 acceptance report. Those records explicitly said that the current-schema 12-table archive/TEST restore, Time Travel retention/RPO/RTO, V2 provisioning and deployed staging E2E had not yet been evidenced **as of their snapshot date**.
+
+The owner has now explicitly confirmed that these four workstreams were already completed in earlier project conversations. The earlier report incorrectly carried the 23 December state forward as a current unfinished task without first reconciling the newer completion evidence from those other conversations.
+
+This is a reporting/control-process error. It does not mean the owner must repeat the operations.
+
+### Corrected status as of this report revision
+
+| Workstream | Owner's current statement | Correct status in this report | Required handling |
+|---|---|---|---|
+| Current 12-table Production backup + TEST restore | Completed in earlier project conversations | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not run another Production export or TEST restore. Locate/relink the completed archive manifest/hash and restore run/report. |
+| D1 Time Travel retention + archive cadence + measured RPO/RTO | Completed in earlier project conversations | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not reconfigure retention or repeat the drill. Relink the plan/retention evidence, cadence record and measured RPO/RTO result. |
+| Ed25519 V2 provisioning/validation | Completed in earlier project conversations | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not generate/rotate another key or activate a key again. Reconcile the existing public fingerprint, active key-version evidence, owner-controlled secret-presence confirmation and shared-vector report. Never copy private key material into this report. |
+| Deployed staging end-to-end acceptance | Completed in earlier project conversations | **OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY** | Do not redeploy staging or rerun the suite. Relink the completed scenario report, staging deployment/source identifiers and test evidence. |
+
+These states record the owner's explicit completion confirmation. They are **not downgraded to BLOCKED merely because the previous chat's artifact link or run identifier is not present in this session's search results**. For audit-grade, independently reviewable PASS, the evidence references must be linked into the canonical project ledger. That reconciliation is documentation work, not an instruction to repeat the operation.
+
+### Evidence reconciliation register
+
+For each of the four completed workstreams, preserve the original evidence and add its reference to the table below. Do not create a new archive, overwrite a recovery target, re-import Production rows, regenerate a key, or rerun staging solely to make a new report.
+
+| Evidence item to reference | Original evidence should contain | Re-execution allowed? |
+|---|---|---|
+| Production archive/TEST restore | Original encrypted archive and manifest SHA-256; 12 table names/counts; source migration history; TEST restore workflow/run ID; post-restore counts/FK result; explicit authorization record. Do not copy the encrypted archive or passphrase to GitHub. | **NO — reference original result only.** |
+| Time Travel/RPO/RTO | Cloudflare plan/retention observation and timestamp; archive cadence record; exact recovery point; restore start/end timestamps; measured RPO and RTO; owner-approved targets. | **NO — reference original result only.** |
+| Ed25519 V2 | Public SPKI/fingerprint; active key-version state; Worker public configuration/secret-presence evidence without values; Android/Worker shared-vector test report and source/run SHAs; key custody confirmation without private material. | **NO — reference original result only.** |
+| Staging E2E | Staging Worker/D1 deployment and source SHA; provider sandbox identifiers (redacted); test suite/scenario IDs; expected/actual results; webhook/GET Status and email evidence where applicable; DB assertions; final report/run ID. | **NO — reference original result only.** |
+
+### New rule preventing recurring false blockers
+
+From this report revision forward:
+
+1. **A newer owner-confirmed completion supersedes an older snapshot.** Older reports remain immutable historical evidence; they must not be reused as current status without checking for later completion.
+2. **Missing evidence in the currently opened chat is not evidence that work was not performed.** Use `OWNER-CONFIRMED COMPLETE — EVIDENCE RECONCILIATION ONLY` until the original artifact/run can be linked.
+3. **Never repeat an operational action merely to create a fresh link.** This is especially important for Production exports, TEST restores, cryptographic key generation/activation, payment/email tests and staging deployments.
+4. **Each gate must have one durable evidence record** with gate ID, status, completion timestamp, source SHA/deployment/run ID, result artifact/reference, evidence hash where applicable, owner and any freshness/expiry condition.
+5. **Reports must be generated from the latest evidence register**, not by copying old checklists or marking every missing link as a new pending task.
+6. **Only genuine time-bound conditions may trigger revalidation.** A new report date alone does not expire a passed backup, restore, key-vector or staging result. Revalidate only when the defined policy says so (for example, a new release candidate, changed key, changed schema, expired retention window or changed staging source).
+
+### Corrected decision impact
+
+The four workstreams above are no longer owner action items to execute again. They are owner-confirmed completed work awaiting evidence-reference reconciliation in the canonical GitHub record. The report must not instruct the owner to repeat them.
+
+The overall Production GO/NO-GO decision remains governed by the other independently tracked gates (including signed Android artifact/release metadata, Admin live acceptance, actual alert delivery, Midtrans Production acceptance, current Worker configuration and any required physical-device release matrix). Their status must be evaluated separately; completion of the four workstreams above is not erased or invalidated by missing links in this chat.
