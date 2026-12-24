@@ -1,29 +1,105 @@
-# BERKAH POS licensing API v1 — Child 3
+# BERKAH POS Worker API — current source contract
 
-Base origin: \`https://berkahtigaputeri.co.id\`. Production routes are not deployed until Cloudflare D1, Worker secrets and route bindings are provisioned.
+**Review date:** 24 December 2026  
+**Canonical source repository:** `berkah-pos/Berkahtigaputeri`, branch `main`  
+**Source SHA reviewed:** `b3464ff678021300ca4a17f4b104985d31d40c64`  
+**Implementation source:** `worker/src/index.ts`, `worker/src/payments.ts`, `worker/src/midtrans-events.ts`, `worker/src/config.ts`, and `worker/src/admin.ts`.
 
-| Method | Path | Child 3 behavior |
+This document describes the **merged source route contract**, not a claim that every endpoint is currently configured or available in Production. Live availability depends on the deployed Worker version, D1 binding/schema, route binding, and protected secrets/configuration. No live configuration or endpoint was read or changed for this documentation refresh.
+
+Canonical website origin for CORS and same-origin browser flows: `https://berkahtigaputeri.co.id`.
+
+## 1. Current source route manifest
+
+The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts`. The Worker source currently declares the following 25 route entries, plus the alias `GET /version.json`:
+
+| Method | Path | Source-backed purpose |
 |---|---|---|
-| POST | /api/order | Validate commercial order and server-derived fixed price; create PENDING order only |
-| POST | /api/license/trial-request | Create PENDING_VERIFICATION only; no entitlement yet |
-| GET | /api/license/verify | Read-only confirmation page; opening link does not start trial |
-| POST | /api/license/verify | Explicit code/token confirmation; one trial claim and signed licence |
-| GET | /api/license/check | Read-only status; never returns licence content |
-| POST | /api/license/resend | Non-enumerating acknowledgement |
-| GET | /api/version | Production-only manifest |
-| GET | /version.json | Same Worker handler and byte-identical manifest |
+| GET | `/api/config` | Public licence configuration, source indicator, and trusted server time. Default fallback values are estimates, not proof of active Production values. |
+| GET | `/api/health` | Worker/D1/configuration health response; does not prove every provider or email flow is ready. |
+| POST | `/api/order` | Paid order creation. Accepts email, HWID, and `MONTHLY`/`ANNUAL` term plus an idempotency header; rejects browser-supplied amount/price. Server loads config, calculates price/term snapshots, and creates the Midtrans Snap checkout flow. |
+| POST | `/api/midtrans-webhook` | Receives payment-provider notification; verifies signature and normalized fields, persists a secret-free event durably, and acknowledges only after persistence. Processing is asynchronous/retryable. |
+| POST | `/api/order/status` | Receipt-authorized order status. Requires `order_id` in JSON and `X-Receipt-Token` header; token is time-limited. May expose a licence token only when payment and active licence conditions are satisfied. |
+| POST | `/api/license/trial-request` | Creates or refreshes a pending trial verification request; it does not issue or activate entitlement. |
+| GET | `/api/license/verify` | Read-only verification landing page. Opening a link by itself does not activate a trial. |
+| POST | `/api/license/verify/confirm` | Explicit token confirmation, one-time HWID trial claim, and signed trial licence issuance when checks pass. |
+| POST | `/api/license/verification/resend` | Non-enumerating, rate-limited resend acknowledgement for an eligible pending verification. |
+| POST | `/api/license/check` | Read-only licence/entitlement status for email and HWID; does not generate a licence. |
+| POST | `/api/license/resend` | Non-enumerating acknowledgement for licence resend requests. |
+| POST | `/api/license/clock-recovery/redeem` | One-time recovery-token redemption for trusted clock recovery. |
+| GET | `/api/version` | Production update manifest only when the five required Production metadata fields validate. |
+| GET | `/version.json` | Alias to the same manifest handler; Android and website require byte-identical response bodies. |
+| POST | `/api/admin/enroll/start` | Owner-admin enrolment start; protected by admin flow and enrollment policy. |
+| POST | `/api/admin/enroll/confirm` | Owner-admin enrolment confirmation. |
+| POST | `/api/admin/login` | Admin authentication. |
+| POST | `/api/admin/logout` | Admin session termination. |
+| GET | `/api/admin/licenses` | Authorized admin licence listing. |
+| POST | `/api/admin/resend` | Authorized admin resend action. |
+| POST | `/api/admin/hwid-reset` | Authorized admin HWID reset action, subject to cooldown/audit policy. |
+| POST | `/api/admin/clock-recovery` | Authorized admin clock-recovery operation. |
+| GET | `/api/admin/audit` | Authorized admin audit view. |
+| GET | `/api/admin/monitoring` | Authorized admin monitoring view. |
+| GET | `/api/admin/config` | Authorized admin view of licence configuration. |
+| PUT | `/api/admin/config` | Authorized admin configuration update with validation/audit controls. |
 
-The other seven route pairs from the locked 15-route inventory are reserved for Child 4 (Midtrans webhook and receipt-authorized order status) and Child 6 (owner admin). They return 404 until those children. There is no public \`/api/license/generate\` route.
+The source also recognizes `OPTIONS` for permitted same-origin CORS preflight; it is not an application business route. Unknown route/method combinations fail closed.
 
-Trial verification uses a 32-byte random link token and 8-digit code; only SHA-256(token) and HMAC-SHA-256(code) are stored. The code HMAC pepper and AES-256-GCM outbox key are separate 32-byte Worker Secrets. Outbox delivery-only content is encrypted with a unique 12-byte nonce and idempotency key as AAD. No email provider is configured in Child 3, so delivery remains pending and API responses never disclose tokens/codes.
+## 2. Paid order and payment sequence
 
-The Worker stores only commercial/licensing metadata. It does not store POS operational data. Licence status uses exclusive \`exp\`; \`activeThrough = exp - 1 UTC day\`. The three-day post-expiry state is informational and never unlocks writes.
+1. Customer opens the official website `/harga/` and `/beli/`. The price page reads `GET /api/config`; fallback values must remain visibly labelled as estimates.
+2. The purchase form collects the customer's email, HWID V2, selected term, and explicit acceptance of Terms/Privacy. It does not submit an amount.
+3. Browser submits `POST /api/order` with exact fields `email`, `hwid`, `term` and an `Idempotency-Key`. The server rejects amount/price fields, validates the term, loads valid licence configuration, and snapshots the server-derived price and duration into the order.
+4. The server creates a Midtrans Snap checkout transaction from the price snapshot. A redirect URL is only a route to the provider checkout; returning from the provider is not proof of payment.
+5. Midtrans posts a notification to `POST /api/midtrans-webhook`. The Worker verifies signature, merchant identity, currency, amount, transaction identity, and allowed status fields. It persists a normalized webhook event before acknowledging receipt.
+6. Durable event processing performs provider status verification and reconciles the event with the stored order snapshot. Duplicate events are idempotently handled. Inconsistent events can enter `NEEDS_MANUAL_REVIEW`; a redirect or screenshot is never authoritative evidence.
+7. Only an authoritative, verified paid state can lead to paid licence issuance and an email outbox event. Email delivery is a separate state from payment settlement and licence existence.
+8. Customer can check order status via `POST /api/order/status`, using order ID and receipt token. The website keeps this token in the browser session for a limited period; it must not be posted to social channels or shared with third parties.
+9. The status payload includes payment state, checkout state, provider status, email delivery status, term/price snapshot, and (only when the server allows) a signed licence token. The website can offer copy/download of `.btplic` only when the paid order and active licence conditions are satisfied.
 
+**Important:** order status/receipt access is not automatically a tax invoice or proof that an email reached the customer's inbox. Tax invoice/receipt issuance, accounting, and archive procedures require a separate owner/finance decision and review.
 
-## Status, input, and abuse controls
+## 3. Trial and licensing sequence
 
-- Trial request accepts exactly email and HWID and allows at most three accepted sends in any rolling 60-minute period for the normalized pair. Further requests return 429 RATE_LIMITED.
-- Resend accepts exactly email and HWID, is limited to three requests per rolling 60-minute period, and returns the same 202 ACCEPTED acknowledgement for a match, no match, or a throttled request.
-- Verification-link POST requires the exact website Origin, Sec-Fetch-Site: same-origin, and a token-bound CSRF nonce. URL-encoded form bodies are limited to 8 KiB and exactly two fields. Android code confirmation retains the Child 2 email, HWID, code JSON contract.
-- Check returns PENDING_VERIFICATION and TRIAL_ALREADY_USED when applicable. For Android compatibility, the post-expiry grace state is represented as status EXPIRED, renewalState EXPIRED_GRACE, writesLocked true.
-- Each confirmation atomically consumes the pending request and writes one HWID claim, trial licence, welcome outbox event, and linked reminder. A unique consumption ID, unique HWID claim, and partial unique trial-per-customer index guard replay.
+- `POST /api/license/trial-request` accepts the email and HWID and creates a pending verification state. It does not activate trial entitlement.
+- Trial verification uses a time-limited token/code flow. `GET /api/license/verify` displays the confirmation page but is read-only. `POST /api/license/verify/confirm` explicitly consumes the token, checks eligibility/one-time HWID claim, and issues a signed `TRIAL` licence with `COMPLETE` module entitlement.
+- Trial duration follows validated service configuration. The current owner-approved customer terms describe a seven-day evaluation period. Do not describe it as a permanently free product or an unrestricted free tier.
+- `POST /api/license/check` is read-only. `POST /api/license/resend` and `POST /api/license/verification/resend` return non-enumerating acknowledgement and apply rate controls.
+- Android verifies imported licence signature, HWID, dates, payload and key version locally before storing entitlement. POS operational data remains on the Android device; this Worker stores commercial/licensing metadata, not catalogue, stock, sales transactions, cashier activity, POS reports, or backup files.
+- `POST /api/license/clock-recovery/redeem` is a separate one-time recovery flow; it is not a general POS sync endpoint.
+
+## 4. Email delivery and customer support
+
+The Worker uses an encrypted outbox for transactional events such as trial verification, trial welcome, paid licence, licence resend, payment receipt, and reminders. Dispatch requires the configured email-provider settings. Source code and test success do not prove that a Production provider is configured or that a customer received a message. The website/status flow must distinguish queued/pending/failed/sent delivery from paid status.
+
+Customer-facing refund requests are handled through the official support/Terms process. The source tracks refund/chargeback provider states and manual review; it does not expose a general public endpoint that guarantees immediate customer-initiated refund payment. Do not advertise automatic refunds or immediate revocation of an already imported offline licence.
+
+## 5. Public release metadata
+
+`GET /api/version` and `GET /version.json` return the same five-field manifest only if all required Production values validate:
+
+- `versionCode`
+- `versionName`
+- `apkUrl`
+- `sha256`
+- `releaseNotes`
+
+The APK URL must be HTTPS under `berkahtigaputeri.co.id`, the SHA-256 must be 64 lowercase hexadecimal characters, and QA/debug versions are rejected. Android additionally validates byte identity of both endpoints, checksum, Application ID, version, and signing-certificate continuity before opening Android's installer.
+
+The internal Android release ledger currently does not confirm first customer distribution, an approved next versionCode, a customer APK checksum, or canonical customer APK URL. A source route existing is not proof that these five values are configured in Production or that a customer APK is downloadable.
+
+## 6. Security and operating boundaries
+
+- Browser-facing CORS origin is limited to the canonical website origin. Order payloads are exact-field validated and capped; the browser cannot select the amount.
+- Order creation requires a 16–128 character idempotency key. Reuse with a different payload is rejected.
+- Receipt tokens are sent in `X-Receipt-Token`, not as URL query values. Tokens are hashed before persistence and have a limited validity window.
+- Midtrans signatures are verified; webhook events are normalized and durably persisted before acknowledgement. Provider status and order snapshot are reconciled before a paid entitlement is accepted.
+- Email outbox payloads containing delivery-only secrets are encrypted. Provider delivery status remains independently observable.
+- The Worker is not a cloud POS backend. Do not add sync/upload of POS catalogue, stock, sales, cashier activity, reports, analytics, or backups as part of social-commerce or licensing.
+- Admin routes are protected owner operations; they must not be described as customer-facing public routes.
+- Do not publish Worker secrets, private keys, signing material, payment credentials, receipt tokens, verification tokens, or customer data.
+- Source/CI documentation work does not authorize Production D1 changes, Worker deploy/promotion, secret/key changes, live checkout, live email, staging, or traffic changes.
+
+## 7. Historical Child 3 API snapshot
+
+This file previously contained a Child 3-only route table and a statement that order status, webhook, and Admin routes were reserved/returned 404. That statement is **historical and superseded** by the current source route manifest in Section 1. It is retained here as a correction note so future agents do not treat the early Child 3 implementation boundary as the current Worker contract.
+

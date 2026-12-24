@@ -29,10 +29,11 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-**Snapshot Android main yang diverifikasi pada 20 Desember 2026:**
-- Commit: [`186d6d85327beedf94aa74fd7c073e598ab2f00a`](https://github.com/berkah-pos/btp/commit/186d6d85327beedf94aa74fd7c073e598ab2f00a).
-- Git tree: `2f858e7a010b106dcc619a21cd2e974826ff5145`.
-- Android CI #1171 selesai **success** pada commit dan tree yang sama: [workflow run #1171](https://github.com/berkah-pos/btp/actions/runs/50610310525). Run ini menjalankan unit tests, lint, strict dependency verification, dan pemeriksaan unsigned release AAB. Job Signed release AAB dilewati; run ini tidak membuktikan Production signing, APK pelanggan, atau pengujian lima HP fisik. Source main memakai Room schema v8 dengan migrasi 1→8.
+**Snapshot Android main yang diverifikasi pada 24 Desember 2026:**
+- Commit: [`a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`](https://github.com/berkah-pos/btp/commit/a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8).
+- Git tree: `ccab43faeef15fec58f34b1094b04abdf8d63d8c`.
+- Android CI #1199 selesai **SUCCESS** pada merge commit tersebut: [workflow run #1199](https://github.com/berkah-pos/btp/actions/runs/51577702691). Ini adalah hasil CI source Android, bukan bukti signed customer APK, hosting APK, atau acceptance perangkat fisik. Release candidate signing/publication tetap gate terpisah.
+- Source main memakai Room schema v8 dengan migrasi yang diuji pada workflow yang relevan.
 
 Source Android pada snapshot tersebut mencakup:
 
@@ -68,7 +69,7 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 - **Android CI #1171** berhasil pada source tree `2f858e7a010b106dcc619a21cd2e974826ff5145`: [workflow Android CI #1171](https://github.com/berkah-pos/btp/actions/runs/50610310525). Workflow selesai sukses pada commit main yang dipin di atas, tetapi signed release job dilewati.
 - **POS/Room Instrumentation #832** dan **Android CI #1059** adalah bukti historis untuk tree sebelumnya; referensinya dipertahankan dalam riwayat proyek tetapi tidak dianggap sebagai acceptance evidence untuk tree saat ini.
 - Signed release AAB/APK, keamanan keystore Production, publikasi aplikasi, dan uji pada lima perangkat fisik tidak dibuktikan oleh Android CI #1171.
-- **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Jangan menambahkan tautan Google Play, harga, integrasi, fitur online, multi-tenant SaaS, atau klaim AI generatif sebelum benar-benar tersedia dan dapat dibuktikan pada distribusi resmi.
+- **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Distribusi yang dipilih adalah direct Production Signed APK melalui HTTPS perusahaan; Google Play/Play Console/Play Billing bukan bagian dari jalur ini. Social-commerce adalah kanal penemuan, komunikasi, dan koordinasi order, bukan host binary. Jangan menampilkan tautan unduhan sebelum release ledger, APK final, checksum, dan dua manifest versi tervalidasi.
 
 ## Peta dependensi dan traceability end-to-end
 
@@ -96,13 +97,21 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 - Validasi hasil build: `npm run check:site`.
 - Preview: `npm run preview`.
 
+## Penjualan social-commerce Indonesia dan distribusi direct APK
+
+- [Blueprint Penjualan Social-Commerce Indonesia dan Distribusi Direct APK](docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md)
+- [Kontrak route Worker terkini — 25 route source manifest](docs/licensing-api.md)
+- [Proses Release dan Distribusi Direct APK Android](https://github.com/berkah-pos/btp/blob/main/docs/RELEASE_PROCESS.md)
+- Kanal social-commerce digunakan untuk promosi, kontak, dan koordinasi; checkout/order resmi dan sumber binary kanonis tetap website/domain HTTPS perusahaan.
+- Model komersial owner-confirmed: BERKAH POS COMPLETE berbayar, prepaid, tanpa perpanjangan otomatis. Trial tujuh hari hanya evaluasi sementara setelah email verification dan explicit confirmation; tidak ada tier Basic permanen gratis.
+
 ## Kualitas dan batasan konten
 - Tidak ada email, nomor telepon, alamat kantor, harga, statistik, atau tautan unduhan yang dikarang.
 - Visual dashboard pada beranda adalah ilustrasi konsep, bukan tangkapan layar aplikasi produksi.
 - Website membedakan fitur yang telah merged ke Android `main` dari fitur yang masih dalam review atau pengembangan.
 - Kebijakan Privasi menjelaskan penyimpanan POS lokal, analitik deskriptif dan prediktif di perangkat, penyerahan konten melalui Sharesheet yang dimulai pengguna, retensi PDF sementara, serta backup baru terenkripsi dan kompatibilitas restore JSON legacy yang tetap plaintext.
 - Penerimaan website menggunakan Node built-in tests serta pemeriksaan hasil build statis. Tidak ada browser automation; pengujian ini tidak mengklaim validasi rendering visual atau sertifikasi aksesibilitas manual.
-- Tautan Google Play baru ditambahkan setelah listing publik resmi dapat diverifikasi.
+- Tautan unduhan pelanggan hanya boleh diarahkan ke APK Production Signed pada HTTPS perusahaan setelah source SHA/versionCode disetujui, APK final dan signer/checksum diverifikasi, URL kanonis tersedia, serta `/version.json` dan `/api/version` mengembalikan manifest byte-identik. Tidak ada tautan Google Play atau file APK sebagai lampiran social-commerce.
 - Fitur sinkronisasi POS, akun pelanggan umum, pemrosesan transaksi POS di server, atau layanan AI eksternal belum tersedia; perubahan yang mengirim data POS memerlukan peninjauan arsitektur, keamanan, dan kebijakan privasi tersendiri.
 
 ## Keamanan repository publik
