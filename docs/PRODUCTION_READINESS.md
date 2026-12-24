@@ -2213,3 +2213,18 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Production impact:** no Production D1 read/write, Worker configuration/secret/traffic change, promotion, backup/restore, RPO/RTO drill, key operation, staging rerun, payment/email/provider call, signing dispatch, APK publication/hosting, or owner physical-device operation was performed. Website documentation merge does not alter these gates.
 - **Next owner action:** decide whether a separate permanently free write-enabled Basic POS tier is intended alongside the current COMPLETE entitlement gate; then review Android PR #169 after its current-head CI and review, without treating the emulator workflow as physical-device acceptance.
 
+
+## 53. Prompt 09 — Android current-head CI progress — 24 December 2026
+
+- **Recorded:** Kamis, 24 Desember 2026 pukul 18.35.16 (Asia/Jakarta).
+- **Website main:** `f844ec0171977e64d92b6ab0936df1d2ce3a404a`; post-merge CI [#613 / run 51575918356](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51575918356) **SUCCESS** on this ledger commit.
+- **Android PR #169 head:** `f0df50cd7e5e2a339fe454600162c6ca7a5bd2fa), based on Android `main` `30fd4131605bafc625366ec36181fa0da35bd0a9`; remains OPEN and unmerged.
+- **Android CI #1198 / [run 51575015743](https://github.com/berkah-pos/btp/actions/runs/51575015743):** primary job `Unit tests, lint, and release-bundle checks` [job 159402915717](https://github.com/berkah-pos/btp/actions/runs/51575015743/job/159402915717) **SUCCESS**. Its recorded completed steps include the release fail-closed check, strict quality gates, Unit/Lint, Room v5 historical-baseline KSP schema generation/upload, release manifest/runtime dependency inventory, and unsigned release AAB validation / 16 KB alignment. The workflow's separate `Clean strict dependency verification` job 159405950115 remained **IN_PROGRESS**, therefore the overall Android CI run had not yet completed.
+- The CI's **unsigned AAB candidate upload** step was **SKIPPED**. This does not establish a signed APK, customer APK publication, or Play submission.
+- **Room instrumentation #923 / [run 51575015755](https://github.com/berkah-pos/btp/actions/runs/51575015755):** API 36 emulator test job 159402894950 remained **IN_PROGRESS**. It is a CI emulator workflow, not owner physical-device evidence.
+- Dependency Verification Metadata Refresh #118 / [run 51575015739](https://github.com/berkah-pos/btp/actions/runs/51575015739): **SKIPPED** by path filter because the PR does not change dependency metadata. This is expected and not a dependency verification PASS.
+- The earlier Room #920 failure on superseded head is retained in Section 52. It was a single Products/HPP UI assertion failure among 265 tests; do not silently erase that result, attribute it to Prompt 09 documentation, or treat the newer in-progress #923 as a PASS.
+- **Readiness:** Website Prompt 09 documentation is merged and build-validated. Android Prompt 09 docs remain under PR #169 pending exact-head Android CI completion and owner review. Overall Production/customer-release gate remains NO-GO; the direct APK release/version/hash/URL, commercial-model decision, Prompt 11 policy review, and outstanding owner/device evidence are separate.
+- **Production impact:** no signing, customer APK publication, device installation, Production D1/Worker change, key operation, staging rerun, backup/restore, RPO/RTO, payment/email/provider action, or traffic change.
+- **Next:** review the final exact-head results for Android PR #169; keep all current owner-complete statuses intact and do not merge without owner authorization.
+
