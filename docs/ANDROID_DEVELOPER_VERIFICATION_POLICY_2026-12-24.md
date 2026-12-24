@@ -155,9 +155,9 @@ Release ledger Android saat ini masih mencatat:
 - next_approved_version_code kosong;
 - belum ada source release record yang memverifikasi APK pelanggan, SHA-256 final, signer certificate fingerprint, dan URL download kanonis.
 
-Karena release history belum dikonfirmasi, laporan ini tidak mengasumsikan apakah Google akan mengklasifikasikan nama paket tersebut sebagai package baru atau package existing. Klasifikasi itu harus ditentukan pada proses resmi oleh perwakilan perusahaan jika owner kelak menyetujui registrasi. Tidak ada key, certificate fingerprint privat, atau signing material yang dibaca atau diungkapkan dalam kajian ini.
+Karena release history belum dikonfirmasi, laporan ini tidak mengasumsikan apakah Google akan mengklasifikasikan nama paket tersebut sebagai package baru atau package existing. Status itu harus ditentukan melalui proses resmi oleh perwakilan perusahaan yang berwenang setelah onboarding Organization/full distribution diterima. Tidak ada key, certificate fingerprint privat, atau signing material yang dibaca atau diungkapkan dalam kajian ini.
 
-## 6. Keputusan yang diperlukan dan rekomendasi
+## 6. Keputusan owner dan tindak lanjut onboarding
 
 ### Keputusan owner
 
