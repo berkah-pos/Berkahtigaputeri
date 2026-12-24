@@ -17,7 +17,7 @@ Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, 
 
 ### Product and licensing facts supported by current source
 
-- Customer application artifact is a **Production Signed APK** delivered from company-controlled HTTPS hosting. Social-commerce channels in Indonesia are for promotion, contact, and order coordination—not canonical APK hosting or file attachments.
+- Owner-selected customer distribution model is a **Production Signed APK** served from company-controlled HTTPS hosting. Social-commerce channels in Indonesia are for promotion, contact, and order coordination—not canonical APK hosting or file attachments. The internal release ledger still does not confirm a first customer release, final APK SHA-256, or canonical APK URL; do not claim a customer binary has already been published or can currently be downloaded.
 - Google Play, Play Store listing, Play Billing, Google Play Console onboarding, and AAB submission are not part of the owner-selected distribution path. Android Developer Verification is separate and remains under Prompt 11.
 - The current licence contract/source specifies one product: **BERKAH POS COMPLETE**, plan COMPLETE, module COMPLETE. The Android source allows read-only features when no valid entitlement is present, but gates write operations behind an active/trial entitlement and a trusted online clock check. The code does not evidence a separate, permanently free, write-enabled “Basic POS” tier.
 - Trial is free and is issued once per eligible HWID only after email verification and explicit confirmation. Paid terms are prepaid, customer-initiated, and do not automatically renew.
