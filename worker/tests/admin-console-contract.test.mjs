@@ -291,7 +291,7 @@ test("invalid D1 config fails closed and monitoring backend errors are sanitised
 });
 
 
-test("monitoring reports absent backup and Worker heartbeat evidence as empty/unknown, not synthetic success", async () => {
+test("monitoring returns 200 with empty backup evidence and UNKNOWN when no Worker heartbeat exists", async () => {
   const DB = new D1();
   try {
     const { env, secret, password } = await createOwner(DB);
@@ -316,6 +316,28 @@ test("monitoring reports absent backup and Worker heartbeat evidence as empty/un
       DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action='WORKER_HEALTH'").get().count,
       0
     );
+  } finally {
+    DB.close();
+  }
+});
+
+test("monitoring reads Worker health status from the audit payload, not a nonexistent audit_log.status column", async () => {
+  const DB = new D1();
+  try {
+    const { env, secret, password } = await createOwner(DB);
+    const login = await loginOwner(env, secret, password);
+    const createdAt = "2026-12-24T08:00:00.000Z";
+    DB.sqlite.prepare(
+      "INSERT INTO audit_log(id,actor_type,action,new_value_json,created_at) VALUES(?,?,?,?,?)"
+    ).run("worker-health-test", "SYSTEM", "WORKER_HEALTH", JSON.stringify({ status: "OK" }), createdAt);
+
+    const response = await handleAdminRoute(
+      request("/api/admin/monitoring", "GET", undefined, { Cookie: login.cookie }),
+      env, "/api/admin/monitoring", "GET"
+    );
+    assert.equal(response.status, 200);
+    const monitoring = (await response.json()).data;
+    assert.deepEqual(monitoring.latest_health_record, { status: "OK", created_at: createdAt });
   } finally {
     DB.close();
   }
