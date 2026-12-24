@@ -1439,3 +1439,54 @@ This also explains why the Worker Builds integration may create a new uploaded W
 - Version 116 as currently uploaded: **NO-GO** because the five Android Production metadata vars are missing and version endpoints return 503.
 - New candidate after real APK metadata is supplied: **REQUIRED**.
 - Production promotion: **NOT AUTHORIZED / NOT EXECUTED**.
+
+## 32. Version 116 preflight decision and safe metadata remediation — 24 December 2026
+
+This section consolidates the owner-provided Version 116 preflight with the source review in Sections 30–31. It supersedes any earlier implication that promoting the existing Version 116 would make the Android release metadata endpoints healthy.
+
+### Preflight outcome
+
+The owner reports Version 116 matches Version 76 for the inspected Production D1 binding, two existing secrets, two existing plain-text variables, compatibility date `2026-12-17`, usage model `standard`, and `fetch` / `scheduled` / class-route handler shape. Production D1 migrations 0001–0005 are present, with `0005_child04_payload_hash_refund_timestamp.sql` applied on 2026-12-23 at 13:42:52 UTC.
+
+The five Android Production metadata variables are absent from **both** Version 76 and Version 116. The exact source handler already existed in Version 76 and returns HTTP 503 / `INVALID_CONFIG` until all five are valid. Therefore Version 116 is not a functional fix for `/api/version` or `/version.json`.
+
+### What actually changes in Version 116
+
+The source comparison from Version 76 SHA `ecdc55d3c2518facca717e5d54ebba4df049f277` to Version 79 SHA `caef750536deaf8c77e7049beddfbc4aa6230626` shows three Worker runtime source files changed. The only functional runtime gate in that commit is the Ed25519 V2 public-key fingerprint requirement:
+- If `LICENSE_ACTIVE_KEY_VERSION=2`, `LICENSE_PUBLIC_KEY_SHA256_V2` must be present as a 64-character lowercase SHA-256 fingerprint.
+- V2 license signing compares the configured public SPKI fingerprint with the configured expected fingerprint and fails closed if missing/mismatched.
+- The check is conditional: `activeLicenseKeyVersion()` defaults to V1 if `LICENSE_ACTIVE_KEY_VERSION` is absent.
+
+The compare from `caef750…` through Version 116 source commit `f58135f9063fc42132ebf8f4c404dea79842a02e` contains no changes to `worker/src/*` or `worker/wrangler.toml`. Version 116 therefore has the same Worker runtime baseline introduced at Version 79; later history changes the website/Admin UI, tests, operational scripts, documentation, packages and CI.
+
+### Version 80 ETag review
+
+The same ETag on Versions 79 and 80 is explained by commit `3cd275851b5d0a2e4b251ab883d4d23cbe951e01` changing the Astro Admin page and browser JavaScript only. The commit changes no Worker runtime source or Wrangler Worker config; the Worker `admin.ts` backend already existed. The Admin UI is part of the Pages app, and commit 3cd is an ancestor of active Pages deployment source `cc85948f43e5bb0d31b582273b80838842e123f5`. The equal Worker ETag is expected and is not evidence that Admin UI code failed to appear in the Pages site.
+
+### Safe resolution for the five missing variables
+
+Do not use placeholder values. Obtain one approved, signed Production APK and derive:
+- Positive safe integer `PRODUCTION_VERSION_CODE` from its Android manifest.
+- Non-QA/non-debug `PRODUCTION_VERSION_NAME` from its manifest.
+- Canonical HTTPS `PRODUCTION_APK_URL` on `berkahtigaputeri.co.id` ending in `.apk`.
+- Lowercase 64-hex `PRODUCTION_APK_SHA256` calculated from the exact signed APK bytes.
+- Non-empty `PRODUCTION_RELEASE_NOTES` approved for that same artifact.
+
+The five values are public application release metadata, not secrets. Prefer committing them in the Worker `[vars]` source of truth in `worker/wrangler.toml` after the signed artifact exists. Then create a new Worker Version using the pinned upload-only release workflow. Cloudflare's `wrangler versions upload` also supports `--var KEY:VALUE` and `--keep-vars`, and creates a candidate without deploying it; see [Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/). Do not use the dashboard's immediate Deploy action as a substitute for this upload-only step.
+
+For the new candidate, inspect immutable bindings and use its Version URL to test both `GET /api/version` and `GET /version.json`. Require HTTP 200, identical JSON bodies, the correct APK version metadata, and a returned SHA-256 that matches the exact signed APK file. Keep Version 76 at 100% until all these checks and the remaining release acceptance gates pass.
+
+### Final decision
+
+- Version 76 exact source SHA and Build UUID: **RECOVERED** by the version-scoped Cloudflare Builds API.
+- Active routing in the latest owner-supplied snapshot: **Version 76 at 100%**.
+- Version 116 source/build provenance: **RECORDED**.
+- Version 116 inspected Worker binding/compatibility preflight: **OWNER-REPORTED PASS**.
+- Version 116 application metadata: **FAIL — five required `PRODUCTION_*` vars absent**.
+- `/api/version` and `/version.json` on current versions: **503 INVALID_CONFIG while values are absent**.
+- Version 116 as currently uploaded: **NO-GO; promotion will not fix the missing vars**.
+- Version 80 same ETag: **EXPLAINED / EXPECTED; the commit changes Pages UI, not Worker source**.
+- New APK-metadata-bearing Worker Version: **REQUIRED AFTER AN APPROVED SIGNED PRODUCTION APK EXISTS**.
+- Promotion of Version 116 or any replacement: **NOT AUTHORIZED / NOT EXECUTED**.
+
+No variables were changed, no Worker version was uploaded, and no Production traffic was changed in this checkpoint.
