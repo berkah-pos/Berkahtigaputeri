@@ -128,7 +128,7 @@ test("policy UI keeps TOTP transient and renders policy data with text nodes und
   assert.match(script, /cache:\s*"no-store"/);
   assert.match(script, /headers\.set\("X-CSRF-Token", state\.csrf\)/);
   assert.match(script, /\$\("#policy-totp"\)\.value = ""/);
-  assert.match(script, /body\.totp/);
+  assert.match(script, /const totp = \$\("#policy-totp"\)\.value\.trim\(\)/);
   assert.doesNotMatch(script, /\b(?:localStorage|sessionStorage|indexedDB)\b/);
   assert.doesNotMatch(script, /\.innerHTML\s*=/);
   assert.doesNotMatch(page, /\sstyle=/);
