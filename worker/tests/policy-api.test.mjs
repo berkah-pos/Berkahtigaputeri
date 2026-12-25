@@ -595,7 +595,7 @@ test("late cron activates a due policy using server time and records lateness", 
   const ctx = await setup();
   try {
     const active = await applyBaseline(ctx, 14);
-    const effectiveAt = new Date(Date.now() + 60_000).toISOString();
+    const effectiveAt = new Date(Date.now() + 120_000).toISOString();
     const scheduled = await ctx.call("/api/admin/policies/schedule", "POST", {
       changes: { trial_days: 21 },
       expected_revision: active.revision_number,
