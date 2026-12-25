@@ -171,6 +171,7 @@ function archiveCounts() {
   const overrides = {
     customers: 1,
     orders: 1,
+    audit_log: 1,
     policy_revisions: 2,
     policy_revision_events: 3,
     policy_active_revisions: 1
