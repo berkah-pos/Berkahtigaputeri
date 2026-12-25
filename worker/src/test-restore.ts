@@ -107,7 +107,7 @@ export async function handleTestRestore(request: Request, env: Env): Promise<Res
   const confirmation = typeof body.confirmation === "string" ? body.confirmation : "";
   try {
     // Validate before preparing statements or touching the TEST D1 binding.
-    validateTestD1RestorePlan(body.plan, confirmation);
+    await validateTestD1RestorePlan(body.plan, confirmation);
   } catch {
     return response({ ok: false, error: { code: "RESTORE_PLAN_REJECTED" } }, 422);
   }
