@@ -163,6 +163,7 @@ test("readiness source recognizes dual-generation backup validation and delibera
   const byId = new Map(results.map(result => [result.id, result]));
   assert.equal(byId.get("dual-generation-backup-validation")?.status, "SOURCE-VERIFIED");
   assert.equal(byId.get("policy-archive-restore-fail-closed")?.status, "SOURCE-VERIFIED");
+  assert.equal(byId.get("dual-generation-test-backup-source")?.status, "SOURCE-VERIFIED");
 
   // Runtime TEST readiness remains bound to the currently established legacy
   // 12-table / 0001-0005 environment until migration 0006 is separately applied.
