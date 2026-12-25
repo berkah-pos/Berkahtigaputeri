@@ -3103,3 +3103,57 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 Prompt 18 may proceed after Prompt 17 is owner-reviewed/merged, using isolated/in-memory tests until separately authorized TEST acceptance. Prompt 19 full TEST lifecycle and Prompt 20 one-time Trial remain deferred behind their own gates.
 
 **Single owner action:** review PR #198 and approve merge only after owner review; do not activate migration 0006 or schedule a Production policy under this PR.
+
+
+---
+
+## 102. PROMPT-17 — PR #198 owner merge and post-merge reconciliation — 25 December 2026
+
+**Gate:** **PASS — Prompt 17 source accepted by owner and merged; post-merge Website CI, Pages deployment and Workers Build succeeded.** This does not establish a new active Worker Version or traffic allocation.
+
+- Owner merged [PR #198](https://github.com/berkah-pos/Berkahtigaputeri/pull/198) at `2026-12-25T12:14:42Z` (19:14:42 WIB).
+- Merge commit / Website-Worker `main`: [`1a122e8b5fa36ee2ce608f5033896751b92ac7db`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1a122e8b5fa36ee2ce608f5033896751b92ac7db).
+- PR head: `923f76b8a73a2e753cf3488f976b7169fbb8c2df`; Section 101 is included on main by this merge.
+- Post-merge Website CI [run 51783410040](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51783410040) **SUCCESS** on exact merge SHA: 33/33 site acceptance and 200/200 Worker tests passed, zero failures.
+- Cloudflare Pages main deployment [check 160088045748](https://github.com/berkah-pos/Berkahtigaputeri/runs/160088045748) **SUCCESS**, deployment `ac133745-4510-437b-a65b-0c5f3ecebdcb`.
+- Cloudflare Workers Build [check 160088010426](https://github.com/berkah-pos/Berkahtigaputeri/runs/160088010426) **SUCCESS**, build `8f264a45-3fc1-4b16-9d22-15448d9d9950`. Build success is not proof of runtime promotion, active Worker version, or traffic allocation; these were not reverified.
+- Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; this merge did not change Android.
+- The earlier Section 101 statement that PR #198 remained open/unmerged is historical and superseded by this append-only section. No previous PASS or `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gate is reset.
+
+**Impact:** owner merge triggered normal Git-integrated Pages deployment and Workers Build checks. No manual Worker upload/promotion/rollback/traffic change, D1 query/write/migration, Admin operation, email, payment, Trial/license, key/secret, backup/restore, APK/signing/device or staging operation was performed.
+
+---
+
+## 103. PROMPT-18 — historical policy rollback and resilience acceptance — owner merge and post-merge verification — 25 December 2026
+
+**Gate:** **PASS — source rollback contract, in-memory SQLite resilience matrix, owner runbook, exact-head CI, Pages PR preview and post-merge CI/deployment/build.** This is not real TEST D1 or Production runtime acceptance.
+
+### Source and merge
+- Owner merged [PR #199](https://github.com/berkah-pos/Berkahtigaputeri/pull/199) at `2026-12-25T12:29:25Z` (19:29:25 WIB).
+- Merge commit / Website-Worker `main`: [`247da77f1c74709b959c04fa76b368ea0a8f73f1`](https://github.com/berkah-pos/Berkahtigaputeri/commit/247da77f1c74709b959c04fa76b368ea0a8f73f1).
+- PR source head: `e06d59ffe0b5f0ddc9197db58efbb6e5a2098170`; base: `1a122e8b5fa36ee2ce608f5033896751b92ac7db`.
+- Changes: `worker/src/admin.ts`, `src/scripts/admin-console.js`, `worker/tests/policy-api.test.mjs`, `docs/DYNAMIC_CONTROL_PLANE_ARCHITECTURE.md`, and new `docs/POLICY-ROLLBACK-AND-RESILIENCE-RUNBOOK.md`.
+- The Admin UI carries the exact historical `rollback_from_revision_id` through preview, apply and idempotent retry. Worker verifies the source is prior, validates snapshot shape and SHA-256, and requires the proposed full snapshot to match the selected history record.
+- Rollback creates a new higher-numbered immutable revision and `ROLLBACK_CREATED` event with source revision/checksum provenance; it advances the active pointer and updates the compatibility view atomically. Old revisions/events remain immutable. Existing CSRF/session, expected-revision CAS, idempotency, TOTP, owner-alert and pending-schedule controls remain required.
+- Eight additional in-memory SQLite tests cover historical rollback and preservation of synthetic order/license/pending-verification snapshots, interrupted atomic batch, corrupt checksum, unsupported schema version, malformed config/schema unavailable, expired Admin session, isolate-local cache freshness, and provider alert failure.
+
+### Pre-merge exact-head verification
+- Website CI [run 51785091597](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51785091597) **SUCCESS** on head `e06d59ffe0b5f0ddc9197db58efbb6e5a2098170`: 33/33 site and 208/208 Worker tests passed, zero failures.
+- PR validation [run 51785091593](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51785091593) **SUCCESS** on the same head: 33/33 site and 208/208 Worker tests, zero failures.
+- Cloudflare Pages PR preview [check 160093048060](https://github.com/berkah-pos/Berkahtigaputeri/runs/160093048060) **SUCCESS**, preview only.
+
+### Post-merge verification
+- Website CI [run 51785212717](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51785212717) **SUCCESS** on exact merge SHA `247da77f1c74709b959c04fa76b368ea0a8f73f1`: 33/33 site and 208/208 Worker tests, zero failures.
+- Cloudflare Pages main deployment [check 160093903381](https://github.com/berkah-pos/Berkahtigaputeri/runs/160093903381) **SUCCESS**, deployment `7ff3263a-5b5d-4945-9b49-804c4f94223b`.
+- Cloudflare Workers Build [check 160093794174](https://github.com/berkah-pos/Berkahtigaputeri/runs/160093794174) **SUCCESS**, build `ece15e72-29e1-4fed-901a-28149fa1e21f`. This is build evidence only; active Worker Version/traffic was not independently verified.
+
+### Operational impact / preserved gates
+- All resilience tests use disposable in-memory SQLite, synthetic Admin/TOTP fixtures and injected fetch adapters; no real provider email was sent.
+- Migration 0006 remains staged in `worker/staged-migrations/`; active migrations remain 0001–0005.
+- No TEST/Production D1 query/write/migration/backfill/schedule/rollback/reset/restore, live Admin login/config write, alert/email, Trial/license, payment, key/secret, Worker upload/promotion/rollback/traffic, backup/restore, APK/signing/publication or device action occurred.
+- The cache test models the per-isolate 60-second bound and local invalidation; it does not measure real Cloudflare isolate propagation.
+- Prompt 19 still requires a separately authorized TEST D1 lifecycle before TEST release acceptance. CI and Pages deployment do not satisfy that operational gate.
+- Prompt 12 owner Admin acceptance and Prompt 20 one-time Trial remain owner-only; the previously approved one-time Trial request was not submitted by this checkpoint.
+- All earlier PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain preserved.
+
+**Single owner action:** review this documentation-only ledger PR and merge only after owner approval; no TEST or Production operation is authorized by this record.
