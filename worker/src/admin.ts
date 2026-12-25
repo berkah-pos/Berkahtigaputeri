@@ -1182,7 +1182,7 @@ async function policyHistory(request: Request, env: AdminEnvironment): Promise<R
   ).bind(...(before === null ? [limit] : [Number(before), limit])).all<PolicyRevisionRow>();
   const events = await env.DB.prepare(
     "SELECT e.id,e.revision_id,e.sequence_number,e.event_type,e.actor_type,e.actor_id,e.reason," +
-    "e.idempotency_key,e.request_sha256,e.created_at FROM policy_revision_events e " +
+    "e.event_payload_json,e.idempotency_key,e.request_sha256,e.created_at FROM policy_revision_events e " +
     "JOIN policy_revisions r ON r.id=e.revision_id " +
     (before === null ? "" : "WHERE r.revision_number<? ") +
     "ORDER BY r.revision_number DESC,e.sequence_number DESC LIMIT ?"
@@ -1627,7 +1627,10 @@ async function policyCancelSchedule(
   now: string
 ): Promise<Response> {
   const body = await requestJson(request);
-  if (!exactKeys(body, ["schedule_revision_id", "expected_revision", "idempotency_key", "reason"], ["totp"]) ||
+  const cancelRequired = ["schedule_revision_id", "expected_revision", "idempotency_key", "reason"];
+  const cancelAllowed = [...cancelRequired, "totp"];
+  if (Object.keys(body).some(key => !cancelAllowed.includes(key)) ||
+      cancelRequired.some(key => !Object.hasOwn(body, key)) ||
       typeof body.schedule_revision_id !== "string" ||
       !Number.isSafeInteger(body.expected_revision) || Number(body.expected_revision) < 1 ||
       typeof body.idempotency_key !== "string" || !/^[A-Za-z0-9._:-]{16,200}$/.test(body.idempotency_key) ||
@@ -1880,6 +1883,9 @@ export async function handleAdminRoute(
     if (method === "POST" && path === "/api/admin/policies/validate") return await policyValidate(request,env);
     if (method === "POST" && path === "/api/admin/policies/preview") return await policyPreview(request,env);
     if (method === "POST" && path === "/api/admin/policies/apply") return await policyApply(request,env,session,now);
+    if (method === "POST" && path === "/api/admin/policies/schedule") return await policySchedule(request,env,session,now);
+    if (method === "POST" && path === "/api/admin/policies/schedule/cancel") return await policyCancelSchedule(request,env,session,now);
+    if (method === "GET" && path === "/api/admin/policies/feature-flags") return await policyFeatureFlags();
     if (method === "GET" && path === "/api/admin/licenses") return await readAdminLicenses(request,env);
     if (method === "GET" && path === "/api/admin/audit") return await readAdminAudit(request,env);
     if (method === "GET" && path === "/api/admin/monitoring") return await readMonitoring(env);
