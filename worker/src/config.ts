@@ -238,12 +238,57 @@ export function adminLicenseConfig(config: LicenseConfig) {
     classifications: {
       snapshot: [
         "price_monthly", "price_annual", "monthly_days", "annual_days",
-        "trial_days_at_verification", "verification_expiry_minutes_at_issue"
+        "trial_days_at_verification", "verification_expiry_minutes_at_issue",
+        "trial_days_at_request_acceptance", "verification_expiry_minutes_at_request_acceptance"
       ],
       live: [
         "grace_days", "reminder_paid_days", "reminder_trial_days",
         "trial_enabled", "hwid_reset_cooldown_days", "verification_expiry_minutes"
-      ]
+      ],
+      boundaries: {
+        paid_order_acceptance: {
+          mode: "SNAPSHOT",
+          event: "POST /api/order acceptance",
+          values: ["price_snapshot", "term_days_snapshot"],
+          trace_only: ["grace_days_snapshot"],
+          note: "Later price or term edits do not mutate an accepted order. The grace snapshot is retained for historical traceability; license status labeling continues to use LIVE grace_days."
+        },
+        trial_request_acceptance: {
+          mode: "LIVE_GATE_THEN_SNAPSHOT",
+          event: "POST /api/license/trial-request acceptance",
+          live_gate: ["trial_enabled"],
+          snapshot: ["trial_days_snapshot", "verification_expiry_minutes_snapshot"],
+          note: "A later trial_enabled=false blocks new requests but does not revoke an already accepted pending request."
+        },
+        verification_resend: {
+          mode: "PRESERVE_SNAPSHOT",
+          event: "POST /api/license/verification/resend",
+          values: ["trial_days_snapshot", "verification_expiry_minutes_snapshot"],
+          note: "Resend rotates the token while retaining the original accepted offer."
+        },
+        trial_confirmation: {
+          mode: "SNAPSHOT",
+          event: "POST /api/license/verify/confirm",
+          values: ["trial_days_snapshot", "verification_expiry_minutes_snapshot"],
+          note: "License exp is calculated from the accepted trial_days_snapshot; grace_days remains a LIVE status-label policy."
+        },
+        license_status_evaluation: {
+          mode: "LIVE",
+          event: "POST /api/license/check",
+          values: ["grace_days"],
+          note: "Grace changes affect status labeling only. They never change exp or unlock writes after exp."
+        },
+        reminder_scheduling: {
+          mode: "LIVE",
+          event: "scheduled reminder evaluation",
+          values: ["reminder_paid_days", "reminder_trial_days"]
+        },
+        hwid_reset_acceptance: {
+          mode: "LIVE",
+          event: "POST /api/admin/hwid-reset",
+          values: ["hwid_reset_cooldown_days"]
+        }
+      }
     }
   };
 }
