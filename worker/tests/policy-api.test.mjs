@@ -1,0 +1,354 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { handleAdminRoute } from "../src/admin.ts";
+
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+
+class Statement {
+  constructor(db, sql) { this.db = db; this.sql = sql; this.values = []; }
+  bind(...values) { this.values = values; return this; }
+  async first() { return this.db.sqlite.prepare(this.sql).get(...this.values) ?? null; }
+  async all() { return { results: this.db.sqlite.prepare(this.sql).all(...this.values) }; }
+  async run() {
+    const result = this.db.sqlite.prepare(this.sql).run(...this.values);
+    return { meta: { changes: Number(result.changes) } };
+  }
+}
+class D1 {
+  constructor(withPolicySchema = true) {
+    this.sqlite = new DatabaseSync(":memory:");
+    this.sqlite.exec("PRAGMA foreign_keys=ON");
+    for (const migration of [
+      "0001_initial.sql",
+      "0002_email_outbox_delivery_metadata.sql",
+      "0003_midtrans_checkout.sql",
+      "0004_child3_config_admin.sql",
+      "0005_child04_payload_hash_refund_timestamp.sql"
+    ]) this.sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
+    if (withPolicySchema) {
+      this.sqlite.exec(readFileSync(new URL("../staged-migrations/0006_immutable_policy_revisions.sql", import.meta.url), "utf8"));
+    }
+  }
+  prepare(sql) { return new Statement(this, sql); }
+  async batch(statements) {
+    this.sqlite.exec("BEGIN IMMEDIATE");
+    try {
+      const results = statements.map(statement => {
+        const result = this.sqlite.prepare(statement.sql).run(...statement.values);
+        return { meta: { changes: Number(result.changes) } };
+      });
+      this.sqlite.exec("COMMIT");
+      return results;
+    } catch (error) {
+      this.lastBatchError = String(error);
+      this.sqlite.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  close() { this.sqlite.close(); }
+}
+const base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(value) {
+  let buffer = 0, bits = 0;
+  const out = [];
+  for (const ch of value) {
+    buffer = (buffer << 5) | base32Alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) { out.push((buffer >> (bits - 8)) & 255); bits -= 8; }
+  }
+  return Buffer.from(out);
+}
+function totp(secret, now = Date.now()) {
+  const counter = BigInt(Math.floor(now / 30000));
+  const message = Buffer.alloc(8);
+  let current = counter;
+  for (let i = 7; i >= 0; i--) { message[i] = Number(current & 255n); current >>= 8n; }
+  const mac = createHmac("sha1", base32Decode(secret)).update(message).digest();
+  const offset = mac[mac.length - 1] & 15;
+  const binary = ((mac[offset] & 127) << 24) | ((mac[offset + 1] & 255) << 16) |
+    ((mac[offset + 2] & 255) << 8) | (mac[offset + 3] & 255);
+  return String(binary % 1_000_000).padStart(6, "0");
+}
+const secrets = {
+  ADMIN_ENROLLMENT_SETUP_TOKEN: "test-only-enrollment-token",
+  ADMIN_TOTP_ENCRYPTION_KEY: Buffer.alloc(32, 11).toString("base64"),
+  ADMIN_RECOVERY_PEPPER: Buffer.alloc(32, 12).toString("base64"),
+  OWNER_ALERT_EMAIL: "owner@example.test",
+  RESEND_API_KEY: "test-only-provider-key",
+  RESEND_FROM_ADDRESS: "Berkah POS <test@example.test>"
+};
+const request = (path, method, body, headers = {}) => new Request(
+  "https://berkahtigaputeri.co.id" + path,
+  {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...headers
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  }
+);
+async function setup({ withPolicySchema = true, alerts = true } = {}) {
+  const DB = new D1(withPolicySchema);
+  const env = { DB, ...secrets };
+  if (!alerts) {
+    delete env.OWNER_ALERT_EMAIL;
+    delete env.RESEND_API_KEY;
+    delete env.RESEND_FROM_ADDRESS;
+  }
+  const start = await handleAdminRoute(
+    request("/api/admin/enroll/start", "POST", { setup_token: secrets.ADMIN_ENROLLMENT_SETUP_TOKEN }),
+    env, "/api/admin/enroll/start", "POST"
+  );
+  assert.equal(start.status, 200);
+  const started = await start.json();
+  const totpSecret = new URL(started.data.otpauth_uri).searchParams.get("secret");
+  const password = "Strong!Password123456";
+  const confirm = await handleAdminRoute(
+    request("/api/admin/enroll/confirm", "POST", {
+      setup_token: secrets.ADMIN_ENROLLMENT_SETUP_TOKEN,
+      enrollment_id: started.data.enrollment_id,
+      password,
+      totp: totp(totpSecret)
+    }),
+    env, "/api/admin/enroll/confirm", "POST"
+  );
+  assert.equal(confirm.status, 200);
+  const login = await handleAdminRoute(
+    request("/api/admin/login", "POST", { password, totp: totp(totpSecret) }),
+    env, "/api/admin/login", "POST"
+  );
+  assert.equal(login.status, 200);
+  const loginBody = await login.json();
+  const cookie = login.headers.get("Set-Cookie").split(";")[0];
+  const csrf = loginBody.data.csrf_token;
+  const call = (path, method = "GET", body) => handleAdminRoute(
+    request(path, method, body, {
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(csrf ? { "X-CSRF-Token": csrf } : {})
+    }),
+    env, path, method
+  );
+  return { DB, env, call, totpSecret, cookie, csrf, close: () => DB.close() };
+}
+
+test("policy validate and preview are authenticated, typed, read-only, and return a deterministic diff", async () => {
+  const ctx = await setup();
+  try {
+    const before = {
+      revisions: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count,
+      events: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revision_events").get().count,
+      audit: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action LIKE 'POLICY_%'").get().count
+    };
+    const invalid = await ctx.call("/api/admin/policies/validate", "POST", { changes: { trial_days: 99 } });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).error.code, "INVALID_CONFIG");
+
+    const valid = await ctx.call("/api/admin/policies/validate", "POST", { changes: { trial_days: 14 } });
+    assert.equal(valid.status, 200);
+    assert.equal((await valid.json()).data.normalized_changes.trial_days, 14);
+
+    const preview = await ctx.call("/api/admin/policies/preview", "POST", { changes: { trial_days: 14 } });
+    assert.equal(preview.status, 200);
+    const result = (await preview.json()).data;
+    assert.equal(result.side_effects, false);
+    assert.equal(result.expected_revision, 0);
+    assert.deepEqual(result.diff, [{ key: "trial_days", before: 7, after: 14 }]);
+
+    const after = {
+      revisions: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count,
+      events: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revision_events").get().count,
+      audit: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action LIKE 'POLICY_%'").get().count
+    };
+    assert.deepEqual(after, before);
+  } finally { ctx.close(); }
+});
+
+test("policy apply bootstraps revision 1 and atomically commits revision 2, compatibility config, event and alert audit", async () => {
+  const ctx = await setup();
+  try {
+    const body = {
+      changes: { trial_days: 14 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-trial-days-0001",
+      reason: "Owner approved trial duration update",
+      totp: totp(ctx.totpSecret)
+    };
+    const response = await ctx.call("/api/admin/policies/apply", "POST", body);
+    assert.equal(response.status, 200, JSON.stringify({
+      response: await response.clone().json(),
+      batchError: ctx.DB.lastBatchError ?? null
+    }));
+    const result = (await response.json()).data;
+    assert.equal(result.revision_number, 2);
+    assert.equal(result.replayed, false);
+
+    const revisions = ctx.DB.sqlite.prepare(
+      "SELECT revision_number,actor_type,reason FROM policy_revisions ORDER BY revision_number"
+    ).all();
+    assert.deepEqual(revisions.map(row => row.revision_number), [1, 2]);
+    assert.equal(revisions[0].actor_type, "SYSTEM");
+    assert.equal(revisions[1].actor_type, "ADMIN");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
+    assert.equal(ctx.DB.sqlite.prepare(
+      "SELECT revision_number FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+    ).get().revision_number, 2);
+
+    const event = ctx.DB.sqlite.prepare(
+      "SELECT idempotency_key,request_sha256,event_type FROM policy_revision_events WHERE idempotency_key=?"
+    ).get(body.idempotency_key);
+    assert.equal(event.event_type, "ACTIVATED");
+    assert.match(event.request_sha256, /^[0-9a-f]{64}$/);
+
+    const audit = ctx.DB.sqlite.prepare(
+      "SELECT action,alert_status,alert_payload_json FROM audit_log WHERE action='POLICY_REVISION_APPLIED'"
+    ).get();
+    assert.equal(audit.alert_status, "PENDING");
+    assert.equal(JSON.parse(audit.alert_payload_json).revision_number, 2);
+  } finally { ctx.close(); }
+});
+
+test("policy apply replays the same idempotency request and rejects key reuse with a different request", async () => {
+  const ctx = await setup();
+  try {
+    const body = {
+      changes: { trial_days: 14 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-trial-days-0002",
+      reason: "Owner approved trial duration update",
+      totp: totp(ctx.totpSecret)
+    };
+    const first = await ctx.call("/api/admin/policies/apply", "POST", body);
+    assert.equal(first.status, 200);
+    const second = await ctx.call("/api/admin/policies/apply", "POST", body);
+    assert.equal(second.status, 200);
+    assert.equal((await second.json()).data.replayed, true);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 2);
+
+    const conflict = await ctx.call("/api/admin/policies/apply", "POST", {
+      ...body,
+      changes: { trial_days: 21 }
+    });
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json()).error.code, "IDEMPOTENCY_CONFLICT");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 2);
+  } finally { ctx.close(); }
+});
+
+test("policy apply rejects stale revisions without partial config, revision or audit changes", async () => {
+  const ctx = await setup();
+  try {
+    const first = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-stale-test-0001",
+      reason: "Owner approved first revision",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(first.status, 200);
+    const before = {
+      revisionCount: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count,
+      eventCount: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revision_events").get().count,
+      auditCount: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action='POLICY_REVISION_APPLIED'").get().count,
+      trialDays: ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days
+    };
+    const stale = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: 1,
+      idempotency_key: "policy-apply-stale-test-0002",
+      reason: "Attempt stale policy revision",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).error.code, "REVISION_CONFLICT");
+    const after = {
+      revisionCount: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count,
+      eventCount: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revision_events").get().count,
+      auditCount: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action='POLICY_REVISION_APPLIED'").get().count,
+      trialDays: ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days
+    };
+    assert.deepEqual(after, before);
+  } finally { ctx.close(); }
+});
+
+test("policy apply requires owner alert readiness and TOTP for sensitive changes", async () => {
+  const noAlert = await setup({ alerts: false });
+  try {
+    const response = await noAlert.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-no-alert-0001",
+      reason: "Owner approved trial duration",
+      totp: totp(noAlert.totpSecret)
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "OWNER_ALERT_UNAVAILABLE");
+    assert.equal(noAlert.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
+  } finally { noAlert.close(); }
+
+  const ctx = await setup();
+  try {
+    const response = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-no-totp-0001",
+      reason: "Owner approved trial duration"
+    });
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, "UNAUTHORIZED");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
+  } finally { ctx.close(); }
+});
+
+test("policy API fails closed when migration 0006 is not active and history returns immutable rows", async () => {
+  const missing = await setup({ withPolicySchema: false });
+  try {
+    const response = await missing.call("/api/admin/policies", "GET");
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "POLICY_SCHEMA_UNAVAILABLE");
+  } finally { missing.close(); }
+
+  const ctx = await setup();
+  try {
+    const apply = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-history-0001",
+      reason: "Owner approved trial duration",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(apply.status, 200);
+    const history = await ctx.call("/api/admin/policies/history", "GET");
+    assert.equal(history.status, 200);
+    const body = (await history.json()).data;
+    assert.deepEqual(body.revisions.map(row => row.revision_number), [2, 1]);
+    assert.equal(body.events.length, 2);
+    assert.equal(body.events[0].idempotency_key, "policy-apply-history-0001");
+  } finally { ctx.close(); }
+});
+
+test("policy API requires CSRF and blocks legacy direct config writes after the policy schema exists", async () => {
+  const ctx = await setup();
+  try {
+    const noCsrf = await handleAdminRoute(
+      request("/api/admin/policies/preview", "POST", { changes: { trial_days: 12 } }, {
+        Cookie: ctx.cookie
+      }),
+      ctx.env, "/api/admin/policies/preview", "POST"
+    );
+    assert.equal(noCsrf.status, 401);
+
+    const before = ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days;
+    const legacyWrite = await ctx.call("/api/admin/config", "PUT", {
+      changes: { trial_days: 12 },
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(legacyWrite.status, 409);
+    assert.equal((await legacyWrite.json()).error.code, "POLICY_API_REQUIRED");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, before);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
+  } finally { ctx.close(); }
+});
