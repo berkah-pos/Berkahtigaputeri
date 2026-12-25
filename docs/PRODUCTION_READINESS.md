@@ -3358,3 +3358,32 @@ No Trial request POST, pending-row query, resend, email, confirmation, signed li
 - Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain preserved.
 
 **Single owner action:** review the focused Prompt 19 atomic TEST restore source PR after its exact-head CI passes; do not dispatch TEST migration/restore or start a remote TEST runtime from this source checkpoint.
+
+
+---
+
+## 110. PROMPT-19 / PROMPT-21 — PR #207 owner merge and post-merge CI/deployment reconciliation — 26 December 2026
+
+**Gate:** **PASS — policy-15 TEST restore source/in-memory implementation merged and exact merge-SHA Website CI/Pages/Workers Build succeeded. Live TEST D1 migration, restore and remote runtime acceptance remain NOT EXECUTED.**
+
+### Owner merge and source evidence
+- Owner merged [PR #207](https://github.com/berkah-pos/Berkahtigaputeri/pull/207) at `2026-12-25T18:55:59Z` (**26 December 2026, 01:55:59 WIB**), `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`3ca5b3362a802f92ac6a059d9fb667d04602f8cd`](https://github.com/berkah-pos/Berkahtigaputeri/commit/3ca5b3362a802f92ac6a059d9fb667d04602f8cd).
+- PR source head `f4d665bd8df2d20cc719f14a167fdbc6e70ef55e`; base at merge `c67b4ef691e1b3c6091f214100b8c42492923769`.
+- Twelve changed files (+1,803 / -104) include the dedicated TEST-only Worker entrypoint, TEST-only `RESTORE_DB` Wrangler config, fixed restore contract, typed archive decoder/planner/batch executor, encrypted local runner, regression tests, .gitignore protection and readiness/release-gate documentation.
+- The pre-existing main CI missing-module failure on `c67b4ef` is corrected by the merged runner module; the exact merge-SHA CI below is green.
+
+### Exact merge-SHA verification
+- Post-merge Website CI [run 51832602318](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51832602318) **SUCCESS** on exact merge SHA: **33/33 site tests** and **228/228 Worker tests**, zero failures. Actions security-policy validation, Node/npm, locked install, high-severity dependency audit, Astro build and static production-output validation all passed.
+- Cloudflare Pages main deployment [check 160244803155](https://github.com/berkah-pos/Berkahtigaputeri/runs/160244803155) **SUCCESS**, deployment record `a6043b31-40ab-4292-985d-7944dbf8180b`.
+- Cloudflare Workers Build [check 160244795800](https://github.com/berkah-pos/Berkahtigaputeri/runs/160244795800) **SUCCESS**, build ID `bf9d2b3a-393c-4e41-aee0-4e75e28f4098`. Build success is not evidence of active Worker promotion, source/version mapping or traffic; none was inspected or changed.
+
+### Preserved operational boundaries
+- The merged endpoint is isolated in `worker/src/test-restore.ts` with separate `worker/wrangler.test-restore.toml`; it is not added to Production `worker/src/index.ts`, Production Wrangler config or route manifest.
+- Migration 0006 remains staged. Production migrator/config and D1 data were not changed.
+- No TEST migration workflow dispatch, TEST/Production D1 query/write/migration/backup/restore/reset, remote `wrangler dev --remote` session, local restore token generation, Admin/Trial/email/payment, key/secret, Worker manual upload/promotion/rollback/traffic, APK/signing/publication or device operation occurred.
+- `worker/scripts/restore-test-d1.sh` remains fail-closed for policy-15 archives pending owner-authorized execution and live TEST-only runtime acceptance. The source/in-memory PASS does not substitute for the Prompt 19 TEST lifecycle.
+- Website/Worker `main` is now `3ca5b3362a802f92ac6a059d9fb667d04602f8cd`; Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) remains SUCCESS for that unchanged Android SHA.
+- Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
+
+**Single owner action:** review the documentation-only PR that appends this Section 110; do not dispatch TEST migration/restore or start the remote TEST runtime as part of this reconciliation.
