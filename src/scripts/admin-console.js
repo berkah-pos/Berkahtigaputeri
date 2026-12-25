@@ -618,11 +618,22 @@ function renderPolicyHistory(history) {
       row.append(statusCell);
       row.append(makeElement("td", String(revision.actor_type || "UNKNOWN") + " · " + shortIdentifier(revision.actor_id)));
       row.append(makeElement("td", formatTime(revision.created_at)));
+      row.append(makeElement("td", revision.effective_at ? formatTime(revision.effective_at) : "Immediate after apply"));
       row.append(makeElement("td", revision.reason || "—"));
       row.append(makeElement("td", shortIdentifier(revision.snapshot_sha256)));
-      row.append(makeElement("td", revision.effective_at ? formatTime(revision.effective_at) : "Immediate after apply"));
       const action = makeElement("td");
-      if (revision.id !== currentId && revision.snapshot?.policy) {
+      if (status.label === "SCHEDULED") {
+        const cancel = makeElement("button", "Cancel", "admin-button admin-button--quiet");
+        cancel.type = "button";
+        cancel.dataset.action = "policy-cancel-schedule";
+        cancel.dataset.revisionId = revision.id;
+        action.append(cancel);
+        const reschedule = makeElement("button", "Reschedule", "admin-button admin-button--secondary");
+        reschedule.type = "button";
+        reschedule.dataset.action = "policy-reschedule";
+        reschedule.dataset.revisionId = revision.id;
+        action.append(reschedule);
+      } else if (revision.id !== currentId && revision.snapshot?.policy) {
         const button = makeElement("button", "Preview rollback", "admin-button admin-button--secondary");
         button.type = "button";
         button.dataset.action = "policy-rollback";
@@ -645,7 +656,9 @@ function renderPolicyHistory(history) {
     for (const event of events) {
       const row = makeElement("div", undefined, "admin-event");
       const copy = makeElement("div");
-      copy.append(makeElement("strong", String(event.event_type || "UNKNOWN") + " · revision " + shortIdentifier(event.revision_id)));
+      let eventAction = "";
+      try { eventAction = JSON.parse(event.event_payload_json || "{}").action || ""; } catch {}
+      copy.append(makeElement("strong", String(event.event_type || "UNKNOWN") + (eventAction ? " · " + eventAction : "") + " · revision " + shortIdentifier(event.revision_id)));
       copy.append(makeElement("small", formatTime(event.created_at) + " · " + String(event.actor_type || "SYSTEM") + " · " + String(event.reason || "—")));
       row.append(copy);
       eventList.append(row);
@@ -654,6 +667,25 @@ function renderPolicyHistory(history) {
   $("#policy-event-count").textContent = events.length + " event";
 }
 
+function renderPolicyFeatureFlags(data) {
+  const registry = Array.isArray(data?.registry) ? data.registry : [];
+  state.policyFeatureFlags = registry;
+  const target = $("#policy-feature-flags");
+  target.replaceChildren();
+  if (!registry.length) {
+    target.append(makeElement("p", "Belum ada code-owned Worker feature flag yang memenuhi syarat. trial_enabled tetap merupakan policy lisensi; perilaku POS Android tidak dapat diubah secara remote.", "admin-empty"));
+  } else {
+    for (const flag of registry) {
+      const row = makeElement("div", undefined, "admin-event");
+      const copy = makeElement("div");
+      copy.append(makeElement("strong", flag.key));
+      copy.append(makeElement("small", "Default " + String(flag.default_value) + " · " + flag.risk_class + " · " + flag.scope + " · " + flag.effective_rule + " · " + flag.enforcement_point));
+      row.append(copy);
+      target.append(row);
+    }
+  }
+  $("#policy-feature-flag-count").textContent = registry.length + " registered";
+}
 async function loadPolicyLifecycle() {
   try {
     const [current, history] = await Promise.all([
