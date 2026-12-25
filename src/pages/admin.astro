@@ -101,7 +101,8 @@ import "../styles/global.css";
           <nav class="admin-tabs" aria-label="Bagian console">
             <button type="button" class="is-active" data-view="overview">Monitoring</button>
             <button type="button" data-view="licenses">Lisensi &amp; tindakan</button>
-            <button type="button" data-view="config">Konfigurasi</button>
+            <button type="button" data-view="config">Draft konfigurasi</button>
+            <button type="button" data-view="policies">Kebijakan &amp; revisi</button>
             <button type="button" data-view="audit">Audit</button>
           </nav>
 
@@ -187,15 +188,52 @@ import "../styles/global.css";
           </section>
 
           <section class="admin-view" id="view-config" aria-labelledby="config-title" hidden>
-            <div class="admin-view-heading"><div><p class="admin-eyebrow">LIVE CONFIGURATION</p><h2 id="config-title">Konfigurasi lisensi</h2></div><span id="config-state" class="admin-status admin-status--neutral">UNKNOWN</span></div>
-            <div class="admin-callout admin-callout--warning"><strong>Perhatian</strong><p>Worker memvalidasi seluruh range di server. Harga, trial days, dan trial enabled memerlukan TOTP ulang. Perubahan tidak diterapkan bila konfigurasi, alert owner, atau validasi backend gagal.</p></div>
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">POLICY DRAFT</p><h2 id="config-title">Draft konfigurasi lisensi</h2></div><span id="config-state" class="admin-status admin-status--neutral">UNKNOWN</span></div>
+            <div class="admin-callout admin-callout--warning"><strong>Draft saja — belum diterapkan</strong><p>Perubahan hanya divalidasi dan dipreview di server. Apply dan rollback sebagai revision baru dilakukan dari tab Kebijakan &amp; revisi. Harga dan perubahan trial sensitif memerlukan TOTP ulang saat apply.</p></div>
             <form id="config-form" class="admin-panel admin-form">
               <div id="config-fields" class="admin-config-grid"><p class="admin-empty">Konfigurasi belum dimuat.</p></div>
               <label id="config-totp-field" hidden>TOTP ulang untuk perubahan sensitif<input id="config-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" /></label>
-              <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Simpan perubahan</button></div>
+              <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Validasi &amp; pratinjau</button></div>
             </form>
             <p class="admin-footnote">Konfigurasi invalid tidak diganti otomatis dengan default. Dalam kondisi tersebut, perubahan dinonaktifkan sampai owner memperbaiki sumber konfigurasi D1 melalui prosedur terotorisasi.</p>
             <div id="config-message" class="admin-inline-message" role="status" aria-live="polite"></div>
+          </section>
+
+          <section class="admin-view" id="view-policies" aria-labelledby="policies-title" hidden>
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">IMMUTABLE POLICY LIFECYCLE</p><h2 id="policies-title">Kebijakan &amp; revision history</h2></div><button class="admin-button admin-button--quiet" id="policy-refresh-button" type="button">Muat ulang</button></div>
+            <div class="admin-metric-grid">
+              <div class="admin-metric"><span>Active revision</span><strong id="policy-active-revision">UNKNOWN</strong><small id="policy-active-time">Waktu belum tersedia</small></div>
+              <div class="admin-metric"><span>Snapshot checksum</span><strong id="policy-active-checksum">—</strong><small>SHA-256 · verified by Worker</small></div>
+              <div class="admin-metric"><span>Policy schema</span><strong id="policy-schema-state">UNKNOWN</strong><small id="policy-schema-detail">Menunggu pemeriksaan</small></div>
+              <div class="admin-metric"><span>Pending draft</span><strong id="policy-draft-state">NONE</strong><small id="policy-effective-time">Belum ada preview</small></div>
+            </div>
+            <div class="admin-callout admin-callout--warning"><strong>Preview tidak mengubah konfigurasi.</strong><p>Apply membuat revision baru dengan compare-and-swap. Rollback memilih snapshot lama tetapi selalu menghasilkan revision baru; riwayat lama tidak dihapus atau ditulis ulang.</p></div>
+            <div class="admin-two-column">
+              <article class="admin-panel">
+                <div class="admin-section-heading"><h3>Server-generated preview</h3><span id="policy-risk-status" class="admin-status admin-status--neutral">NO PREVIEW</span></div>
+                <p class="admin-muted" id="policy-preview-empty">Buat draft dari tab Draft konfigurasi atau pilih revision lama untuk preview rollback.</p>
+                <div id="policy-preview-details" class="admin-event-list"></div>
+                <form id="policy-apply-form" class="admin-form">
+                  <label>Alasan perubahan (wajib)<textarea id="policy-reason" name="reason" minlength="8" maxlength="500" rows="3" required></textarea></label>
+                  <label id="policy-totp-field" hidden>Kode TOTP ulang untuk perubahan sensitif<input id="policy-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" /></label>
+                  <p class="admin-footnote" id="policy-risk-note">Tingkat risiko akan dihitung dari perubahan yang divalidasi Worker.</p>
+                  <p class="admin-footnote">Waktu efektif: langsung setelah transaksi apply berhasil. Penjadwalan waktu efektif ditangani checkpoint kebijakan terjadwal terpisah.</p>
+                  <button class="admin-button admin-button--primary" id="policy-apply-button" type="submit" disabled>Terapkan revision baru</button>
+                </form>
+                <div id="policy-apply-message" class="admin-inline-message" role="status" aria-live="polite"></div>
+              </article>
+              <article class="admin-panel">
+                <div class="admin-section-heading"><h3>Revision history</h3><span id="policy-history-count" class="admin-muted">—</span></div>
+                <div class="admin-table-wrap">
+                  <table class="admin-table"><thead><tr><th>Revision</th><th>Status</th><th>Aktor</th><th>Waktu</th><th>Alasan</th><th>Checksum</th><th>Aksi</th></tr></thead><tbody id="policy-history-rows"><tr><td colspan="7" class="admin-empty">Riwayat belum dimuat.</td></tr></tbody></table>
+                </div>
+                <p class="admin-footnote">Pilih “Preview rollback” untuk membandingkan snapshot historis dengan revision aktif. Tidak ada perubahan sebelum owner menekan Apply.</p>
+              </article>
+            </div>
+            <article class="admin-panel" style="margin-top:16px">
+              <div class="admin-section-heading"><h3>Lifecycle events</h3><span id="policy-event-count" class="admin-muted">—</span></div>
+              <div id="policy-event-rows" class="admin-event-list"><p class="admin-empty">Event belum dimuat.</p></div>
+            </article>
           </section>
 
           <section class="admin-view" id="view-audit" aria-labelledby="audit-title" hidden>
