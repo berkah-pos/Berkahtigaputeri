@@ -109,6 +109,28 @@ test("receipt token is stored only as a hash on the order and is not a separate 
   assert.doesNotMatch(final, /CREATE TABLE receipt_tokens/);
 });
 
+test("TEST restore runner uses loopback-only preflight, encrypted local decode and explicit one-time confirmation", async () => {
+  const endpoint = await read("../src/test-restore.ts");
+  const config = await read("../wrangler.test-restore.toml");
+  const runner = await read("../scripts/restore-test-d1-policy-v2.mjs");
+  const contract = await read("../scripts/test-d1-restore-contract.mjs");
+  assert.match(endpoint, /__test\\/restore\\/v2\\/preflight/);
+  assert.match(endpoint, /async function readOnlyPreflight/);
+  assert.match(endpoint, /RESTORE_PREFLIGHT_UNAVAILABLE/);
+  assert.match(config, /binding = "RESTORE_DB"/);
+  assert.match(config, /workers_dev = false/);
+  assert.match(runner, /TEST_RESTORE_TOKEN/);
+  assert.match(runner, /validateLoopbackRestoreUrl/);
+  assert.match(runner, /age/);
+  assert.match(runner, /mkdtemp/);
+  assert.match(runner, /finally/);
+  assert.match(runner, /--confirm-initial-import/);
+  assert.match(runner, /RESTORE_POSTCHECK_UNCONFIRMED/);
+  assert.doesNotMatch(runner, /wrangler.*deploy/i);
+  assert.match(contract, /LEGACY_RESTORE_COLUMNS/);
+  assert.match(contract, /maxRequestBodyBytes: 16 \* 1024 \* 1024/);
+});
+
 test("Production Time Travel and local encrypted archive support the two approved schema generations", async () => {
   const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
   const localBackup = await read("../scripts/local-production-d1-backup.mjs");
