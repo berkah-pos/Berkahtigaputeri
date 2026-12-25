@@ -38,7 +38,8 @@ const POLICY_HISTORY_ORDERED_SELECT = Object.freeze({
     "FROM policy_revisions ORDER BY revision_number ASC",
   policy_revision_events:
     "SELECT e.id,e.revision_id,e.sequence_number,e.event_type,e.actor_type,e.actor_id," +
-    "e.reason,e.event_payload_json,e.created_at FROM policy_revision_events AS e " +
+    "e.reason,e.event_payload_json,e.idempotency_key,e.request_sha256,e.created_at " +
+    "FROM policy_revision_events AS e " +
     "JOIN policy_revisions AS r ON r.id=e.revision_id " +
     "ORDER BY r.revision_number ASC,e.sequence_number ASC",
   policy_active_revisions:
