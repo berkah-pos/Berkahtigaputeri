@@ -155,7 +155,7 @@ test("accepted trial snapshots survive policy changes and trial disablement befo
     assert.equal(response.status, 200);
     const body = await readJson(response);
     const issuedDate = new Date().toISOString().slice(0, 10);
-    assert.equal(body.exp, addUtcDays(issuedDate, 7));
+    assert.equal(body.data.exp, addUtcDays(issuedDate, 7));
 
     const storedPending = db.sqlite.prepare("SELECT status,trial_days_snapshot FROM verification_tokens WHERE id=?")
       .get(pending.id);
