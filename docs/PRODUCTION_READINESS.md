@@ -3530,7 +3530,7 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 
 ### Owner merge and source
 - Owner merged [PR #216](https://github.com/berkah-pos/Berkahtigaputeri/pull/216) at `2026-12-25T19:40:12Z` = **26 December 2026, 02:40:12 WIB**, `merged_by=Andisatriawan`.
-- Merge commit / Website-Worker `main`: [`2c26c5e1aeec49c0ed447be6b1e2f1bc0f9e75f9`](https://github.com/berkah-pos/Berkahtigaputeri/commit/2c26c5e1aeec49c0ed447be6b1e2f1bc0f9f9).
+- Merge commit / Website-Worker `main`: [`2c26c5e1aeec49c0ed447be6b1e2f1bc0f9e75f9`](https://github.com/berkah-pos/Berkahtigaputeri/commit/2c26c5e1aeec49c0ed447be6b1e2f1bc0f9e75f9).
 - PR source head `aa0717513595102172dd082580dbadc038bce1ef`; base `6dfbaf23d35bbc42c4db7894be853ff890a7465e`.
 - Three files changed (+75 / -2): `worker/scripts/test-d1-restore-plan.mjs`, `worker/tests/test-d1-restore-plan.test.mjs`, and `docs/POLICY-CONTROL-PLANE-RELEASE-GATES.md`.
 - Initial restore now rejects any prior receipt that cannot be verified as the exact archive receipt. A same-archive `ALREADY_IMPORTED` result requires exact archive SHA, target, schema generation, revision/event row counts and all-table count reconciliation. Regression tests cover a different-archive receipt, malformed or reused receipt identity, and tampered policy counts while preserving a valid same-archive no-write retry.
