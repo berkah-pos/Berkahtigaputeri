@@ -3441,3 +3441,34 @@ No Trial request POST, pending-row query, resend, email, confirmation, signed li
 - Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain unchanged.
 
 **Single owner action:** review the next focused Prompt 19 source/test checkpoint PR when presented; do not dispatch TEST migration/restore or start remote TEST runtime from this documentation reconciliation.
+
+
+---
+
+## 113. PROMPT-19 / PROMPT-21 — PR #211 owner merge and post-merge reconciliation — 26 December 2026
+
+**Gate:** **PASS — policy-event idempotency-preserving restore source and integrity tests are merged into Website/Worker `main`; exact merge-SHA CI, Pages deployment and Workers Build succeeded.** Live TEST restore remains a separate unexecuted owner-authorized gate.
+
+### Owner merge and source
+- Owner merged [PR #211](https://github.com/berkah-pos/Berkahtigaputeri/pull/211) at `2026-12-25T19:19:53Z` = **26 December 2026, 02:19:53 WIB**, `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`33d574f081b2a70c99efcf582261e3b14b92be3a`](https://github.com/berkah-pos/Berkahtigaputeri/commit/33d574f081b2a70c99efcf582261e3b14b92be3a).
+- PR source head `a033f6d4ff65ed483850b3bf9c532c36689b26d5`; base `01a974b9ca9c0df43a173b209ed1a23d95ab3aee`.
+- Five files changed: policy release-gate documentation; immutable restore contract; archive decoder; batch integrity validator; restore regression tests. Sections 108–112 and earlier readiness history are preserved.
+- Policy revision-event `idempotency_key` and `request_sha256` now survive archive decode and parameterized restore. The validator rejects incomplete key/hash pairs and invalid request digests before batch execution, verifies the Admin-supported snapshot schema version 1, migration-defined field lengths and at least one lifecycle event per immutable revision. Scheduled policy ancestry remains valid without imposing a false immediate-predecessor constraint.
+
+### Exact merge-SHA verification
+- Post-merge Website CI [run 51835500270](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51835500270) **SUCCESS**: **33/33 site** and **232/232 Worker tests**, zero failures.
+- Cloudflare Pages main deployment [check 160254520810](https://github.com/berkah-pos/Berkahtigaputeri/runs/160254520810) **SUCCESS**, deployment record `2b90300e-1b42-4b5e-8698-cb3a66656ba4`, latest commit `33d574f`.
+- Cloudflare Workers Build [check 160254057633](https://github.com/berkah-pos/Berkahtigaputeri/runs/160254057633) **SUCCESS**, build ID `87001534-e09a-4624-a0d3-71abe5632bba`, build Version ID `ea5477dd-54ae-4bd9-b419-f6dad407b177`. This is build evidence only; active Worker source/version mapping and traffic were not inspected or changed.
+
+### Repository and open work
+- Website/Worker `main`: `33d574f081b2a70c99efcf582261e3b14b92be3a`.
+- Android `main`: `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; Android source/CI not changed by PR #211.
+- [PR #212](https://github.com/berkah-pos/Berkahtigaputeri/pull/212) is the only open Website PR at this checkpoint. Its first exact-head CI run found one stale test assertion that prohibited the newly required `TEST_RESTORE_TOKEN` declaration. A follow-up branch commit corrected the assertion to allow only the explicit `[secrets].required = ["TEST_RESTORE_TOKEN"]` contract; exact-head checks are running on the updated head. Do not infer PASS until the terminal results are inspected.
+
+### Preserved operational boundaries
+- PR #211 was source/test/documentation only. No TEST/Production D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST Worker runtime, local token generation, Admin/Trial/email/payment, key/secret, Worker manual upload/promotion/rollback/traffic, APK/signing/publication or device operation occurred.
+- Migration 0006 remains staged. Production Worker entrypoint/config/migrator/route manifest are unchanged. `restore-test-d1.sh` remains fail-closed for policy-15 until the separately reviewed orchestration and remote TEST lifecycle are owner-authorized and accepted.
+- Prompt 19 source/in-memory PASS is preserved; real TEST migration/restore/runtime acceptance remains unexecuted. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
+
+**Single owner action:** review [PR #212](https://github.com/berkah-pos/Berkahtigaputeri/pull/212) after its updated exact-head checks complete; do not start remote TEST runtime or invoke TEST restore under this reconciliation.
