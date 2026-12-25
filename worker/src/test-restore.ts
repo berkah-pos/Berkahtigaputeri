@@ -57,6 +57,45 @@ function exactKeys(value: unknown, keys: string[]): value is Record<string, unkn
   return actual.length === keys.length && keys.every(key => Object.hasOwn(value, key));
 }
 
+export async function readLimitedRequestBody(
+  request: Request,
+  maxBytes = MAX_BODY_BYTES
+): Promise<string> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || !request.body) {
+    if (!request.body) return "";
+    throw new Error("INVALID_BODY_LIMIT");
+  }
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch { /* cancellation is best-effort */ }
+        throw new Error("PAYLOAD_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("INVALID_BODY_ENCODING");
+  }
+}
+
 async function readOnlyPreflight(db: D1RestoreBinding) {
   const all = async <T = Record<string, unknown>>(sql: string): Promise<T[]> => {
     const result = await db.prepare(sql).all<T>();
@@ -166,19 +205,21 @@ export async function handleTestRestore(request: Request, env: Env): Promise<Res
   }
 
   const declaredLength = request.headers.get("Content-Length");
-  if (declaredLength !== null &&
-      (!/^[0-9]+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) {
-    return response({ ok: false, error: { code: "PAYLOAD_TOO_LARGE" } }, 413);
+  if (declaredLength !== null) {
+    const parsedLength = /^[0-9]+$/.test(declaredLength) ? Number(declaredLength) : NaN;
+    if (!Number.isSafeInteger(parsedLength) || parsedLength > MAX_BODY_BYTES) {
+      return response({ ok: false, error: { code: "PAYLOAD_TOO_LARGE" } }, 413);
+    }
   }
 
   let raw: string;
   try {
-    raw = await request.text();
-  } catch {
-    return response({ ok: false, error: { code: "INVALID_BODY" } }, 400);
-  }
-  if (encoder.encode(raw).length > MAX_BODY_BYTES) {
-    return response({ ok: false, error: { code: "PAYLOAD_TOO_LARGE" } }, 413);
+    raw = await readLimitedRequestBody(request);
+  } catch (error) {
+    const code = error instanceof Error && error.message === "PAYLOAD_TOO_LARGE"
+      ? "PAYLOAD_TOO_LARGE"
+      : "INVALID_BODY";
+    return response({ ok: false, error: { code } }, code === "PAYLOAD_TOO_LARGE" ? 413 : 400);
   }
 
   let body: unknown;
