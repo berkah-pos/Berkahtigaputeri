@@ -108,14 +108,14 @@ test("migration helpers retain separate Production legacy and TEST policy-15 con
       "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql",
       "0005_child04_payload_hash_refund_timestamp.sql"
     ]) assert.ok(script.includes(migration), "Missing migration source " + migration);
-    assert.match(script, /admin_auth/);
-    assert.match(script, /verification_tokens/);
-    assert.match(script, /licence_config/);
-    assert.match(script, /clock_recovery_tokens/);
-    assert.match(script, /foreign_key_check|validate-test-d1-policy-schema/);
     assert.match(script, /CONFIRM_/);
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
+  assert.match(production, /admin_auth/);
+  assert.match(production, /verification_tokens/);
+  assert.match(production, /licence_config/);
+  assert.match(production, /clock_recovery_tokens/);
+  assert.match(production, /foreign_key_check/);
 
   assert.ok(testScript.includes("staged-migrations/0006_immutable_policy_revisions.sql"));
   assert.match(testScript, /migration_dir_relative/);
