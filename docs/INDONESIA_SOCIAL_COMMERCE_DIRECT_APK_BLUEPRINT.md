@@ -1,12 +1,12 @@
 # Blueprint Penjualan Social-Commerce Indonesia dan Distribusi Direct APK — BERKAH POS
 
-**Versi dokumen:** 1.0  
-**Tanggal review:** 24 Desember 2026 (Asia/Jakarta)  
+**Versi dokumen:** 1.1  
+**Review awal:** 24 Desember 2026 (Asia/Jakarta)  
+**Addendum current-main:** 26 Desember 2026 (Asia/Jakarta)  
 **Gate:** PROMPT-10-SOCIAL-COMMERCE-DIRECT-APK  
 **Klasifikasi:** Blueprint internal; bukan bukti kanal jual aktif, transaksi, lisensi pelanggan, atau rilis APK.  
 **Repositori:** `berkah-pos/Berkahtigaputeri`  
-**Source Website/Worker main yang ditinjau:** `b3464ff678021300ca4a17f4b104985d31d40c64`  
-**Source Android main yang ditinjau:** `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`
+**Source snapshot awal (24 Desember; historis):** Website/Worker `b3464ff678021300ca4a17f4b104985d31d40c64`; Android `a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`. Baseline current-main terbaru ada pada Section 12.
 
 ## 1. Keputusan bisnis yang menjadi dasar
 
@@ -228,3 +228,52 @@ Blueprint ini adalah **dokumentasi saja**. Dalam pekerjaan ini tidak dilakukan:
 - uji ulang backup/restore, RPO/RTO, keys, staging, pembayaran/email, atau perangkat fisik.
 
 **Kesimpulan:** jalur source yang sudah ada mendukung penemuan melalui social-commerce, informasi dan order pada website, order prepaid server-priced, Midtrans Snap/webhook verification, signed licence, dan distribusi APK langsung melalui HTTPS ketika release metadata valid. Aktivasi akun/kanal media sosial, finance/invoice, partner commission, payment-provider runtime, signed APK pertama, release URL, serta Android Developer Verification tetap memerlukan penanggung jawab dan bukti yang terpisah. Tidak ada tugas operasional yang perlu diulang hanya untuk menyelesaikan blueprint.
+
+## 12. Addendum current-main dan status operasional — 26 Desember 2026
+
+Addendum ini menyegarkan bukti source/CI dan status owner yang dapat diverifikasi pada 26 Desember 2026. Sections 1–11 tetap dipertahankan sebagai blueprint dan analisis awal; tidak ada keputusan harga, refund, komisi, kebijakan trial, metode pembayaran, maupun distribusi yang diubah oleh addendum ini.
+
+### 12.1 Baseline source dan CI
+
+| Repositori / bukti | Current source / run | Hasil dan batas bukti |
+|---|---|---|
+| Website + Worker | `berkah-pos/Berkahtigaputeri` main [`39f3fc585950067f561a30603635d811f77b8796`](https://github.com/berkah-pos/Berkahtigaputeri/commit/39f3fc585950067f561a30603635d811f77b8796) | Website CI [run 51848985853](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51848985853) **SUCCESS**; Cloudflare Pages [check 160282566595](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282566595) and Workers Build [check 160282435770](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282435770) **SUCCESS**. Workers Build does not prove active version, Production promotion, traffic allocation, or live provider acceptance. |
+| Android | `berkah-pos/btp` main [`d2a84b4dbf2f7a03c7ba5f3004c500add8844318`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318) | Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) **SUCCESS** for unit/lint/release-bundle quality and strict dependency verification. Signed customer release candidate was **SKIPPED**, not PASS. |
+| Worker source contract | [Current route manifest](https://github.com/berkah-pos/Berkahtigaputeri/blob/39f3fc585950067f561a30603635d811f77b8796/worker/src/index.ts) and [route regression test](https://github.com/berkah-pos/Berkahtigaputeri/blob/39f3fc585950067f561a30603635d811f77b8796/worker/tests/index.test.mjs) | 33 unique method/path entries; `/version.json` is an alias for `/api/version`, not route 34. Eight policy lifecycle/feature-flag endpoints are source-present. Active D1 remains migrations 0001–0005 / 12 tables; migration 0006 remains staged, so source route presence is not remote TEST/Production schema acceptance. |
+
+### 12.2 Distribusi, order dan pembayaran — source versus live operation
+
+- Direct customer artifact remains **Production Signed APK** delivered from a company-controlled HTTPS URL. Social-commerce is for discovery, customer questions and coordination; it is not the canonical APK host, licence authority, or a substitute for the server-side order/receipt path.
+- Website `/harga/#download-aplikasi` displays the download control only after `/version.json` and `/api/version` pass byte-parity and Production manifest validation. The five manifest values are `versionCode`, `versionName`, `apkUrl`, `sha256`, and `releaseNotes`; APK URL must use the company-approved HTTPS host.
+- Android release ledger at current main still records `distribution_history_confirmed=false`, `first_release_confirmed=false`, and blank `next_approved_version_code`, `last_distributed_apk_sha256`, signer fingerprint and canonical download URL. No customer Production Signed APK / release URL / artifact hash is evidenced by this refresh. Therefore no public APK availability is claimed.
+- Build configuration sets the stable Application ID `id.co.berkahtigaputeri.btp` and minimum API 24; this is a build configuration value, not a certification or guarantee for every Android device.
+- Website pricing source has display defaults/fallbacks, but explicitly labels them estimated if server configuration cannot be loaded. The server-derived price and term snapshot at order creation remains authoritative; do not turn fallback figures into an unconditional live offer.
+- The current website paid order path is `/beli/` → Worker `POST /api/order` → Midtrans Snap and verified provider status processing. No direct bank-transfer/QR/DM collection path is approved by this blueprint. Production merchant credentials, live settlement and provider delivery are not established by source/CI evidence.
+- Customer checkout must not be declared PAID from a social-commerce conversation, screenshot, browser redirect, or chat evidence. The Worker order status/receipt path and provider-verified final status remain the system of record.
+
+### 12.3 Customer-facing policy and support snapshot
+
+- The website currently publishes trial, prepaid monthly/yearly offer descriptions and the conditional seven-day refund-request wording. Trial remains one-time per HWID after email verification and explicit confirmation; there is no automatic billing/renewal. Prices/durations can change only through approved server configuration; this blueprint does not edit them.
+- Current Terms state refund requests may be considered within seven days only in the stated case where the application cannot run on the customer's device, subject to administrator review and relevant evidence. The statement does not remove mandatory consumer rights under applicable law. The source does not show a public self-service automatic refund payout; do not promise instant or unconditional refunds.
+- `/dukungan/` publishes `admin@berkahtigaputeri.co.id` and `+6288298980621`. This verifies that contact details are present in website source, not that an operator is staffed, response hours are guaranteed, or a support SLA is approved. The named support owner, operating hours, response target and escalation coverage still need owner confirmation.
+- Do not request POS database, full backup, customer sales history, merchant passwords, OTPs, receipt tokens, verification tokens, or signing material through social-commerce messages. Collect only the minimum information required by the published Terms and support procedure.
+
+### 12.4 Owner decisions and open assumptions — unchanged
+
+| Item | Current evidence | Required owner action before wider marketing/release |
+|---|---|---|
+| Social-commerce platform, official handles and operators | The owner-selected channel category is local Indonesian social-commerce; current source/blueprint does not establish a specific approved handle or staffed account. | Record the official platform(s), verified handle(s), account owner, authorized operator, service hours and escalation contact. Do not invent or create accounts in this task. |
+| Support/RACI staffing | Website contact details and generic RACI roles exist; individual role assignments and service levels are not evidenced. | Appoint named/authorized support, finance, release and incident contacts; approve service coverage and response targets. |
+| Invoice, tax and bookkeeping | Order-status/receipt flow exists; the blueprint/source does not establish a tax invoice policy or accountant-approved reconciliation procedure. | Owner/finance/accountant approves receipt versus tax invoice, issuer identity, numbering, tax treatment and retention before promising it to customers. |
+| Referral/partner commission | Marketing target/commission examples remain internal plans; no active Worker referral ledger/API is evidenced by this source snapshot. | Do not advertise rates until eligibility, attribution, payable event, refund/chargeback clawback, tax and dispute policy are approved and implemented. |
+| Midtrans Production readiness | Checkout and webhook source/tests exist; CI does not prove live merchant account, Production credential, successful live settlement or refund handling. | Use existing owner/provider evidence and separate authorized acceptance. Do not create a payment to generate evidence. |
+| APK first release and hosting | Release ledger unconfirmed; no approved first distribution version, signed APK digest, signer continuity evidence or canonical company HTTPS object recorded. | Owner/release approver supplies historical release reference, approves monotonic versionCode/source SHA and separately authorizes signed build/hosting/publication. No Play Console requirement. |
+| Android Developer Verification | Separate Prompt 11 policy review; no console identity/package registration operation is claimed. | Follow the owner-approved organization/full-distribution decision and current official policy. Account, identity and package registration remain a separate owner-controlled gate; no account/payment/identity action in this blueprint. |
+
+### 12.5 Acceptance boundary and operational impact
+
+- This addendum is source/documentation reconciliation only. It does not establish that an account, platform handle, operator, provider merchant, invoice process, referral program, customer APK, HTTPS file object, or live Production checkout is active.
+- No social-commerce post/DM/customer contact, account creation, payment, refund, email, APK build/signing/publication/hosting, Worker deployment/promotion/traffic, Production/TEST D1 operation, backup/restore, RPO/RTO drill, key operation, staging operation, or physical-device action was performed.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Do not repeat owner-confirmed Production archive/restore, Time Travel/RPO/RTO, Ed25519 V2 or staging E2E.
+
+**Kesimpulan:** Prompt 10's operating blueprint already covers the end-to-end customer journey, payment/receipt/refund boundaries, data minimization, RACI, funnel measurement, APK release checklist and incident response. This 26 December addendum refreshes the source baseline and separates verified website contact details/source code from actual owner approval and live operations. Overall Production remains **NO-GO / BLOCKED**.

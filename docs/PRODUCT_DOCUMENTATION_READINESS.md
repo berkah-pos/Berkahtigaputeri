@@ -1,16 +1,16 @@
 # Product Documentation and Continuous Readiness — Prompt 09
 
-**Review date:** 25 December 2026 (Asia/Jakarta)  
+**Review date:** 26 December 2026 (Asia/Jakarta)  
 **Gate:** PROMPT-09-PRODUCT-DOCS-CONTINUOUS-READINESS  
 **Review type:** source/CI/documentation reconciliation; no Production or physical-device operation.
-**Update note:** This revision refreshes canonical repository SHAs and CI references and adds the QA Preview workflow status in Section 14. The broader product, licensing, Worker and commercial analysis remains the 24 December source review; it was not re-audited end-to-end on 25 December.
+**Update note:** The historical product analysis remains preserved. This 26 December targeted current-main refresh updates repository/CI snapshots and the Worker route contract; it does not imply a full re-audit of all product, operational or Production gates.
 
 ## 1. Source snapshot
 
 | Surface | Repository / branch | Source SHA |
 |---|---|---|
-| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | ba99ab419d98ec0dcaa1b225b458610b928fe231 |
-| Android | berkah-pos/btp / main | 9c7898308e6d681e7cda17442cb4a709adf5aa2c |
+| Website + licensing Worker | berkah-pos/Berkahtigaputeri / main | 39f3fc585950067f561a30603635d811f77b8796 |
+| Android | berkah-pos/btp / main | d2a84b4dbf2f7a03c7ba5f3004c500add8844318 |
 
 Relevant source reviewed: website /harga, /beli, /dukungan, /kebijakan-privasi, and /syarat-ketentuan; Worker worker/src/config.ts and worker/src/index.ts; Android app/build.gradle.kts, AndroidManifest.xml, LicenseActivationApi.kt, LicenseClockApi.kt, LicenseFeatureGate.kt, LicenseModels.kt, release/version-ledger.properties, and direct-APK docs/RELEASE_PROCESS.md.
 
@@ -60,8 +60,8 @@ This owner decision resolves the former free-Basic-versus-COMPLETE ambiguity. Do
 |---|---|---|
 | Source implemented | Local POS, offline Room/SQLite, analytics, licensing API client and feature gate, manual update validator, encrypted new backup | Current Android main source SHA above; source inspection only |
 | Website/source validation | Price page uses public config; license Worker defaults and routes are source-backed | Current Website/Worker main SHA above; no live D1 read |
-| CI-tested | Website CI #638 / [run 51676652145](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51676652145) **SUCCESS** on exact current Website main SHA `ba99ab419d98ec0dcaa1b225b458610b928fe231` | Current Website main CI passed after owner merge of readiness PR #165. Active Worker version/traffic was not independently queried. |
-| Android CI-tested | Android CI #1207 / [run 51676555354](https://github.com/berkah-pos/btp/actions/runs/51676555354) **SUCCESS** on exact current Android main SHA `9c7898308e6d681e7cda17442cb4a709adf5aa2c` | Unit/lint, release-bundle quality and strict dependency verification passed. Signed Production APK and QA clean-install artifact remain separate gates. |
+| CI-tested | Website CI [run 51848985853](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51848985853) **SUCCESS** on exact current Website main SHA `39f3fc585950067f561a30603635d811f77b8796` | Current Website/Worker main CI passed; active Worker version/traffic is not inferred from build status. |
+| Android CI-tested | Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) **SUCCESS** on exact current Android main SHA `d2a84b4dbf2f7a03c7ba5f3004c500add8844318` | Unit/lint, release-bundle quality and strict dependency verification passed. Signed candidate job was SKIPPED, not PASS. |
 | TEST / staging / Production | Preserve the existing ledger and Issue #134 evidence; do not infer new acceptance from this source review | Four owner-confirmed workstreams keep exact status OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; deployed staging E2E is not rerun. Production D1 migration run 51346723470 remains PASS for its recorded migration/schema scope |
 | Signed APK / distribution | Not established by this review | release/version-ledger.properties: distribution history unconfirmed; first release unconfirmed; next_approved_version_code blank. No customer APK SHA-256 or canonical HTTPS APK URL verified |
 | Physical device | Not established here | D1–D5 remain NOT_PROVIDED absent newer owner-held evidence |
@@ -97,7 +97,7 @@ This Prompt 09 review and documentation change did **not**:
 
 The source-grounded Indonesian operating blueprint is documented in [docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md](INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md). It maps the supported customer journey from social discovery/contact to official `/harga` and `/beli`, server-priced prepaid order, Midtrans webhook/status verification, signed licence, and conditional company-HTTPS APK download. It distinguishes source-supported flows from owner decisions still required for active social handles/operators, invoice/tax procedure, partner commissions, support/release RACI, and first customer APK release.
 
-The older Child 3-only API note was reconciled to the current source-defined 25 route manifest in [docs/licensing-api.md](licensing-api.md). This describes the merged Worker source contract and explicitly separates declared source routes from Production runtime/bindings/secrets readiness.
+The Worker API source contract in [docs/licensing-api.md](licensing-api.md) is reconciled to the current 33-route manifest, including the eight versioned Admin policy lifecycle endpoints. This describes the merged Worker source contract and explicitly separates declared source routes from Production runtime/bindings/secrets readiness.
 
 The blueprint does not prove an active social-commerce account, live Midtrans Production readiness, customer invoice issuance, signed APK availability, or physical-device acceptance. It introduces no cloud POS, telemetry, remote AI, Google Play dependency, account registration, live transaction, or Production operation.
 
@@ -302,3 +302,20 @@ Replacement [Website PR #172](https://github.com/berkah-pos/Berkahtigaputeri/pul
 Original PR #171 remains closed/unmerged; replacement PR #172 is merged. Canonical Section 77 / Section 14.6 remain intact, with Section 78 / Section 14.7 recording the conflict reconciliation. Both repositories had no open PRs at verification time. Android `main` and QA run #37 are unchanged.
 
 Physical-device Demo Mode dashboard remains PASS with synthetic KPIs as previously recorded. Sales Growth Level 1 and Predictive Level 2 device screenshots remain pending; Cashier remains license-gated. No Android runtime, license, Production, Worker/D1, payment, backup/restore, RPO/RTO, release, deployment or traffic operation occurred.
+
+## 15. Current-main source and API contract refresh — 26 December 2026
+
+| Surface | Canonical current-main SHA | Exact CI / boundary |
+|---|---|---|
+| Website + licensing Worker | `39f3fc585950067f561a30603635d811f77b8796` | Website CI [51848985853](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51848985853) **SUCCESS**. Cloudflare Pages and Workers Build checks on the same commit completed SUCCESS; this does not establish active Worker version or traffic. |
+| Android | `d2a84b4dbf2f7a03c7ba5f3004c500add8844318` | Android CI [51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) **SUCCESS** for unit/lint/release-bundle quality and strict dependency verification. Signed Production release candidate job was SKIPPED, not PASS. |
+
+The current Worker manifest contains **33 unique method/path entries**, not 25. `worker/tests/index.test.mjs` asserts count 33, uniqueness, all eight policy endpoints and exclusion of `GET /version.json` as a separate manifest entry. README, the current API contract and Child 07 map use the same count.
+
+The eight additional endpoints provide read-only current policy/history, validate, preview, apply, schedule, cancellation and a feature-flag registry. Policy lifecycle tests are in-memory. Migration 0006 remains staged; the active D1 chain remains 12 tables through migration 0005. No remote TEST/Production policy-15 lifecycle is claimed.
+
+**Prompt 11 policy:** official Android Developer Verification requirements were rechecked on 26 December 2026. The existing report remains materially aligned: owner-approved Organization/full-distribution route; Google Play/Play Console remains out of scope; Console account, identity verification and package registration remain NOT_STARTED. No account/payment/identity/package operation occurred.
+
+**Android Demo Mode disclosure:** [Android PR #174](https://github.com/berkah-pos/btp/pull/174) separately addresses a Settings description that overstated unlicensed Cashier access. It remains OPEN / UNMERGED at this checkpoint; its changes are not in Android `main` and must not be described as merged or released.
+
+**Limits:** source/CI evidence is not live Worker deployment/traffic, remote TEST schema, live Admin/TOTP/email/payment, signed customer APK, company HTTPS APK publication, or D1–D5 physical-device acceptance. Direct signed APK via Indonesian social-commerce handoff and company HTTPS remains the selected distribution model; Google Play/Play Console is not required. Overall Production remains NO-GO / BLOCKED.

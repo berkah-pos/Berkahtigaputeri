@@ -539,8 +539,8 @@ const forbiddenContent = [
 const ANDROID_MAIN_SOURCE = {
   repository: "berkah-pos/btp",
   branch: "main",
-  commit: "a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8",
-  tree: "ccab43faeef15fec58f34b1094b04abdf8d63d8c"
+  commit: "d2a84b4dbf2f7a03c7ba5f3004c500add8844318",
+  tree: "1a8582914c775bab7a6f7346f23d2d41c6d28dbf"
 };
 
 const failures = [];
@@ -857,7 +857,7 @@ try {
     "`berkah-pos/btp`, branch `main`",
     ANDROID_MAIN_SOURCE.commit,
     ANDROID_MAIN_SOURCE.tree,
-    "Android CI #1199",
+    "Android CI run `51701682544`",
     "POS/Room Instrumentation #832",
     "Retur penjualan",
     "QRIS Statis provider-neutral dan rekonsiliasi offline",
@@ -895,8 +895,8 @@ try {
   if (!readme.includes(`https://github.com/${ANDROID_MAIN_SOURCE.repository}/commit/${ANDROID_MAIN_SOURCE.commit}`)) {
     failures.push("README.md: tautan commit Android main tidak sesuai dengan pin validator.");
   }
-  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/51577702691")) {
-    failures.push("README.md: tautan Android CI #1199 pada source tree saat ini tidak ditemukan.");
+  if (!readme.includes("https://github.com/berkah-pos/btp/actions/runs/51701682544")) {
+    failures.push("README.md: tautan Android CI 51701682544 pada source tree saat ini tidak ditemukan.");
   }
   if (!readme.includes("POS/Room Instrumentation #832")) {
     failures.push("README.md: bukti POS/Room historis tidak diberi konteks.");
