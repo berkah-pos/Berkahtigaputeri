@@ -2891,3 +2891,40 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Status preservation:** all previously recorded `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. No high-impact operation was repeated to refresh evidence.
 
 **Recorded:** 25 Dec 2026, 17:00 WIB (Asia/Jakarta). **Next owner action:** review the documentation-only follow-up PR #188; no TEST restore, migration 0006 activation or Worker traffic change is requested.
+
+
+---
+
+## 95. PROMPT-16 — trial policy snapshot semantics implemented and source CI passed — 25 December 2026
+
+**Gate status:** **PASS — source implementation and automated CI on PR #189 head.** This does not constitute live Trial/email acceptance, D1 migration, Worker runtime deployment, or Production release acceptance.
+
+### Source implementation
+- **Prompt pack:** BERKAH POS Continuation Prompt Pack v1.2.0, Prompt 16 — Policy Snapshot Semantics.
+- **Repository:** `berkah-pos/Berkahtigaputeri`.
+- **Main/base SHA:** `79fe12589589842a6a705a3fa1b8a56b6c57fc65`.
+- **Implementation branch:** `fix/prompt16-trial-policy-snapshots-20261225`.
+- **[PR #189](https://github.com/berkah-pos/Berkahtigaputeri/pull/189)** remains **OPEN / UNMERGED**; exact head SHA: `69406a439de70576a45bf0ece474c577167a9530`.
+- **Changed scope:** `worker/src/index.ts`, `worker/src/config.ts`, `worker/src/trial-issuance.ts`, `worker/tests/child-3-config.test.mjs`, `worker/tests/trial-snapshot.test.mjs`, and `docs/DYNAMIC_CONTROL_PLANE_ARCHITECTURE.md`.
+- **Request-time snapshot:** the existing `verification_tokens.trial_days_snapshot` column is now populated at initial acceptance together with `verification_expiry_minutes_snapshot`. No migration was added.
+- **Confirmation:** validates and uses the accepted request's persisted values; it no longer replaces the duration with current `trial_days`.
+- **Resend:** rotates the one-time token but preserves the accepted duration and verification-expiry snapshots.
+- **Legacy pending rows:** NULL/invalid snapshots are superseded, still-queued verification payload ciphertext/nonce are cleared, and a PII-minimized audit event records the decision with an HWID hash only. Current policy is never substituted for a missing historical offer.
+- **SNAPSHOT/LIVE semantics:** paid-order price/term remain snapshots; `trial_enabled` is a live admission gate; accepted trial terms are snapshots; `grace_days` remains live for status labels only and does not modify `exp`.
+- **Adjacent defect discovered by regression test:** the prior trial-license INSERT had 18 target columns but 17 SELECT expressions. The missing placeholder was corrected in `worker/src/trial-issuance.ts`; the in-memory end-to-end suite now exercises the actual issuance path.
+
+### Exact-head automated verification
+- **[Website CI run 51770602318](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51770602318)** — **SUCCESS** on exact PR head `69406a439de70576a45bf0ece474c577167a9530`; job `160046820403`. Logs show **31 site acceptance tests passed / 0 failed** and **182 Worker tests passed / 0 failed**. Security-policy validation, locked dependency install, dependency audit, Astro build and static output validation passed.
+- **[PR validation run 51770602267](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51770602267)** — **SUCCESS** on the same exact head; job `160046819637`. Logs show **31 site acceptance tests passed / 0 failed** and **182 Worker tests passed / 0 failed**. Security-policy validation, locked dependency install, dependency audit, Astro build and static output validation passed.
+- The 182 Worker tests include the eight newly added trial snapshot lifecycle scenarios. They execute against local in-memory SQLite and test-only Ed25519 vectors. These test results do not prove live email delivery or a live Worker runtime path.
+
+### Operational and release boundaries
+- No Production or TEST D1 query, write, migration, backup, export, restore or reset was performed. Migration 0006 remains staged; active Wrangler migrations remain 0001–0005.
+- No real Trial request, customer email, license delivery, payment/order, key/secret operation, Admin operation or provider call was performed.
+- No Worker upload, deployment, promotion, rollback or traffic change was performed.
+- No APK/AAB signing, publication/hosting, Android build, device test or Android source change was performed.
+- No backup/restore, RPO/RTO, staging, key, or other previously completed PASS / `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gate was repeated or downgraded.
+- Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; this checkpoint changes only Website/Worker source/tests/docs on an unmerged PR.
+
+### Review / next action
+**Owner action:** review [PR #189](https://github.com/berkah-pos/Berkahtigaputeri/pull/189). Do not merge until the owner has reviewed the diff and explicitly approves the merge. This Section 95 is included on the PR branch; it is not yet part of `main`.

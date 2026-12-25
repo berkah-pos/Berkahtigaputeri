@@ -56,7 +56,7 @@ export async function persistTrialIssuance(
     ).bind(now,now,pending.customer_id,pending.id,ids.licenseId),
     env.DB.prepare(
       "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status,entitlement_type,created_at,hwid,plan_term,key_version,config_snapshot_json,term_days_snapshot,trial_days_snapshot) " +
-      "SELECT ?,?,NULL,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?,?,?,?,?,? " +
+      "SELECT ?,?,NULL,?,?,'COMPLETE',?,?,?,'ACTIVE','TRIAL',?,?,?,?,?,?,? " +
       "WHERE EXISTS(SELECT 1 FROM verification_tokens WHERE id=? AND status='CONSUMED' AND consumption_id=?) " +
       "AND EXISTS(SELECT 1 FROM customers WHERE id=? AND trial_issued_at IS NOT NULL) " +
       "AND NOT EXISTS(SELECT 1 FROM licenses WHERE hwid=? AND plan_term='TRIAL') " +

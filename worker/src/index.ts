@@ -322,11 +322,11 @@ async function createVerificationAttempt(
   statements.push(
     env.DB.prepare(
       "INSERT INTO verification_tokens(id,customer_id,email,hwid,token_hash,code_hmac,token_generation,status,created_at," +
-      "expires_at,token_expires_at,send_attempts,failed_code_attempts,delivery_state,verification_expiry_minutes_snapshot) " +
-      "SELECT ?,?,?,?,?,?,?, 'PENDING',?,?,?,?,0,'QUEUED',? " +
+      "expires_at,token_expires_at,send_attempts,failed_code_attempts,delivery_state,verification_expiry_minutes_snapshot,trial_days_snapshot) " +
+      "SELECT ?,?,?,?,?,?,?, 'PENDING',?,?,?,?,0,'QUEUED',?,? " +
       "WHERE NOT EXISTS(SELECT 1 FROM licenses WHERE hwid=? AND plan_term='TRIAL')"
     ).bind(pendingId,customer.id,email,hwid,tokenHash,codePlaceholder,generation,now,expires,expires,1,
-      configSnapshot.verificationExpiryMinutes,hwid),
+      configSnapshot.verificationExpiryMinutes,configSnapshot.trialDays,hwid),
     env.DB.prepare(
       "INSERT INTO email_outbox(id,idempotency_key,event_type,customer_id,trial_verification_id,template_variables_json," +
       "recipient_email,sensitive_payload_ciphertext,sensitive_payload_nonce,encryption_key_version,status,attempt_count,created_at,updated_at) " +
@@ -337,6 +337,46 @@ async function createVerificationAttempt(
   const result=await env.DB.batch(statements);
   const insertIndex=statements.length-2;
   return ((result[insertIndex] as {meta?:{changes?:number}})?.meta?.changes??0)===1;
+}
+function isValidTrialDaysSnapshot(value:unknown):value is number {
+  return typeof value==="number"&&Number.isSafeInteger(value)&&value>=1&&value<=30;
+}
+function isValidVerificationExpirySnapshot(value:unknown):value is number {
+  return typeof value==="number"&&Number.isSafeInteger(value)&&value>=5&&value<=1440;
+}
+async function supersedeUnverifiablePendingTrialSnapshot(
+  env:Env,pendingId:string,hwid:string,reason:string
+):Promise<boolean> {
+  const now=new Date().toISOString();
+  const auditId="TRIAL-POLICY-SNAPSHOT:"+base64Url(randomBytes(18));
+  const hwidHash=await sha256(hwid);
+  const decision=JSON.stringify({
+    decision:"SUPERSEDED",
+    reason,
+    retry_requires_new_trial_request:true
+  });
+  const results=await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE verification_tokens SET status='SUPERSEDED' " +
+      "WHERE id=? AND status='PENDING' AND (" +
+      "trial_days_snapshot IS NULL OR trial_days_snapshot NOT BETWEEN 1 AND 30 OR " +
+      "verification_expiry_minutes_snapshot IS NULL OR verification_expiry_minutes_snapshot NOT BETWEEN 5 AND 1440)"
+    ).bind(pendingId),
+    env.DB.prepare(
+      "UPDATE email_outbox SET status='FAILED',safe_error_code='TRIAL_POLICY_SNAPSHOT_UNAVAILABLE'," +
+      "sensitive_payload_ciphertext=NULL,sensitive_payload_nonce=NULL,lease_until=NULL,updated_at=? " +
+      "WHERE event_type='TRIAL_VERIFICATION' AND trial_verification_id=? AND status IN ('PENDING','FAILED') " +
+      "AND EXISTS(SELECT 1 FROM verification_tokens WHERE id=? AND status='SUPERSEDED')"
+    ).bind(now,pendingId,pendingId),
+    env.DB.prepare(
+      "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,subject_hwid_hash,created_at) " +
+      "SELECT ?,'SYSTEM','SYSTEM','TRIAL_POLICY_SNAPSHOT_REJECTED','VERIFICATION',?,?,?,? " +
+      "WHERE EXISTS(SELECT 1 FROM verification_tokens WHERE id=? AND status='SUPERSEDED') " +
+      "AND NOT EXISTS(SELECT 1 FROM audit_log WHERE action='TRIAL_POLICY_SNAPSHOT_REJECTED' " +
+      "AND target_type='VERIFICATION' AND target_id=?)"
+    ).bind(auditId,pendingId,decision,hwidHash,now,pendingId,pendingId)
+  ]) as Array<{meta?:{changes?:number}}>;
+  return (results[0]?.meta?.changes??0)===1;
 }
 async function trialRequest(request:Request,env:Env):Promise<Response> {
   const body=await bodyJson(request);
@@ -402,13 +442,31 @@ async function verifyConfirm(request:Request,env:Env):Promise<Response> {
      typeof row.token_expires_at!=="string"||row.token_expires_at<=now) {
     return error("TOKEN_EXPIRED","Token verifikasi sudah kedaluwarsa.",410);
   }
+  const trialDaysSnapshot=row.trial_days_snapshot;
+  const verificationExpirySnapshot=row.verification_expiry_minutes_snapshot;
+  if(!isValidTrialDaysSnapshot(trialDaysSnapshot)||
+     !isValidVerificationExpirySnapshot(verificationExpirySnapshot)) {
+    const missing=trialDaysSnapshot===null||trialDaysSnapshot===undefined;
+    const superseded=await supersedeUnverifiablePendingTrialSnapshot(
+      env,String(row.id),String(row.hwid),
+      missing?"MISSING_TRIAL_DAYS_SNAPSHOT":"INVALID_REQUEST_TIME_POLICY_SNAPSHOT"
+    );
+    if(!superseded) return error("TOKEN_ALREADY_USED","Token verifikasi sudah digunakan atau tidak lagi pending.",409);
+    return error(
+      missing?"TRIAL_POLICY_SNAPSHOT_MISSING":"TRIAL_POLICY_SNAPSHOT_INVALID",
+      "Permintaan verifikasi ini tidak memiliki snapshot kebijakan yang valid saat diajukan dan tidak dapat diterbitkan otomatis. Ajukan permintaan Trial baru jika Trial tersedia.",
+      409
+    );
+  }
   const loaded=await loadLicenseConfig(env,Date.now(),true);
   if(!loaded.valid) return error("INVALID_CONFIG","Konfigurasi lisensi tidak valid.",400);
   const email=String(row.email),hwid=String(row.hwid);
   if(await hwidTrialAlreadyUsed(env,hwid)) return error("TRIAL_ALREADY_USED","Trial untuk perangkat ini sudah pernah digunakan.",403);
   const issued=new Date().toISOString().slice(0,10);
   const keyVersion=activeLicenseKeyVersion(env);
-  const exp=addUtcDays(issued,loaded.config.trial_days);
+  const trialDays=trialDaysSnapshot;
+  const verificationExpiryMinutes=verificationExpirySnapshot;
+  const exp=addUtcDays(issued,trialDays);
   const signed=await signLicense(env,{
     v:keyVersion,email,hwid,plan:"TRIAL",modules:["COMPLETE"],issued,exp
   });
@@ -419,9 +477,9 @@ async function verifyConfirm(request:Request,env:Env):Promise<Response> {
     outboxId:base64Url(randomBytes(18)),
     reminderId:base64Url(randomBytes(18))
   },issued,{
-    trialDays:loaded.config.trial_days,
+    trialDays,
     graceDays:loaded.config.grace_days,
-    verificationExpiryMinutes:Number(row.verification_expiry_minutes_snapshot??loaded.config.verification_expiry_minutes)
+    verificationExpiryMinutes
   },new Date().toISOString());
   if(!created) return error("TOKEN_ALREADY_USED","Token verifikasi sudah digunakan atau trial telah dipakai.",409);
   return json({
@@ -443,14 +501,25 @@ async function verificationResend(request:Request,env:Env):Promise<Response> {
   const loaded=await loadLicenseConfig(env,Date.now(),true);
   if(!loaded.valid) return error("INVALID_CONFIG","Konfigurasi lisensi tidak valid.",400);
   const pending=await env.DB.prepare(
-    "SELECT id FROM verification_tokens WHERE email=? AND hwid=? AND status='PENDING' AND expires_at>? " +
-    "AND token_expires_at>? ORDER BY created_at DESC LIMIT 1"
-  ).bind(email,body.hwid,new Date().toISOString(),new Date().toISOString()).first();
+    "SELECT id,trial_days_snapshot,verification_expiry_minutes_snapshot FROM verification_tokens " +
+    "WHERE email=? AND hwid=? AND status='PENDING' AND expires_at>? AND token_expires_at>? " +
+    "ORDER BY created_at DESC LIMIT 1"
+  ).bind(email,body.hwid,new Date().toISOString(),new Date().toISOString())
+    .first<{id:string;trial_days_snapshot:number|null;verification_expiry_minutes_snapshot:number|null}>();
   if(!pending) return accepted();
+  if(!isValidTrialDaysSnapshot(pending.trial_days_snapshot)||
+     !isValidVerificationExpirySnapshot(pending.verification_expiry_minutes_snapshot)) {
+    await supersedeUnverifiablePendingTrialSnapshot(
+      env,pending.id,body.hwid,
+      pending.trial_days_snapshot===null?"MISSING_TRIAL_DAYS_SNAPSHOT":"INVALID_REQUEST_TIME_POLICY_SNAPSHOT"
+    );
+    return accepted();
+  }
+  // A resend is delivery of an accepted offer, not a new policy acceptance.
   const created=await createVerificationAttempt(env,email,body.hwid,{
-    trialDays:loaded.config.trial_days,
+    trialDays:pending.trial_days_snapshot,
     graceDays:loaded.config.grace_days,
-    verificationExpiryMinutes:loaded.config.verification_expiry_minutes
+    verificationExpiryMinutes:pending.verification_expiry_minutes_snapshot
   },true);
   return created?accepted():accepted();
 }
