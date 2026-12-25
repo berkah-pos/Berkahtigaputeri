@@ -2,8 +2,7 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join, resolve } from "node:path";
 import { TEST_D1, PRODUCTION_D1, QRIS_D1_ID, resolveD1SchemaGeneration } from "./production-d1-backup.mjs";
 import { buildTestD1BackupPlan, buildTestD1TableCountSql, createTestD1BackupManifest } from "./test-d1-backup-plan.mjs";
 import { validateRestoreSql } from "./d1-rest-test.mjs";
@@ -44,7 +43,7 @@ function parseArgs(argv) {
   if (args["--confirm-test-export"] !== "EXPORT_TEST_BACKUP") {
     throw new Error("Explicit TEST backup confirmation is required.");
   }
-  if (!/^\\d{1,30}$/.test(args["--run-id"])) {
+  if (!/^[0-9]{1,30}$/.test(args["--run-id"])) {
     throw new Error("GitHub run ID must contain only decimal digits.");
   }
   return args;
