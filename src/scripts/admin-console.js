@@ -555,11 +555,12 @@ function renderPolicyCurrent(data) {
   }
 }
 
-function renderPolicyPreview(preview, changes, rollbackFromRevision = null) {
+function renderPolicyPreview(preview, changes, rollbackFromRevision = null, rollbackFromRevisionId = null) {
   state.policyDraft = {
     changes,
     expectedRevision: Number(preview.expected_revision),
-    rollbackFromRevision
+    rollbackFromRevision,
+    rollbackFromRevisionId
   };
   $("#policy-preview-details").replaceChildren();
   const rows = Array.isArray(preview.diff) ? preview.diff : [];
@@ -724,7 +725,7 @@ function switchAdminView(view) {
   $(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
 }
 
-async function createPolicyPreview(changes, rollbackFromRevision = null) {
+async function createPolicyPreview(changes, rollbackFromRevision = null, rollbackFromRevisionId = null) {
   if (state.policyPendingApply) {
     throw new AdminApiError("Ada apply dengan hasil belum terkonfirmasi. Rekonsiliasi atau retry dengan idempotency key yang sama terlebih dahulu.", 409, "POLICY_APPLY_PENDING");
   }
@@ -735,7 +736,7 @@ async function createPolicyPreview(changes, rollbackFromRevision = null) {
   const preview = await apiRequest("/api/admin/policies/preview", {
     method: "POST", csrf: true, body: { changes: validated.normalized_changes }
   });
-  renderPolicyPreview(preview, validated.normalized_changes, rollbackFromRevision);
+  renderPolicyPreview(preview, validated.normalized_changes, rollbackFromRevision, rollbackFromRevisionId);
   if (!rollbackFromRevision) $("#policy-reason").value = "";
   $("#policy-apply-button").disabled = $("#policy-reason").value.trim().length < 8;
   switchAdminView("policies");
@@ -1062,12 +1063,14 @@ $("#policy-apply-form").addEventListener("submit", async event => {
       idempotencyKey: newPolicyIdempotencyKey(),
       expectedRevision: state.policyDraft.expectedRevision,
       changes: state.policyDraft.changes,
-      reason
+      reason,
+      rollbackFromRevisionId: state.policyDraft.rollbackFromRevisionId ?? null
     };
   } else if (
     state.policyPendingApply.expectedRevision !== state.policyDraft.expectedRevision ||
     !policyValuesEqual(state.policyPendingApply.changes, state.policyDraft.changes) ||
-    state.policyPendingApply.reason !== reason
+    state.policyPendingApply.reason !== reason ||
+    state.policyPendingApply.rollbackFromRevisionId !== (state.policyDraft.rollbackFromRevisionId ?? null)
   ) {
     showMessage("#policy-apply-message", "Hasil percobaan sebelumnya belum diketahui. Gunakan draft dan alasan yang sama untuk retry dengan idempotency key yang sama.", "error");
     return;
@@ -1086,6 +1089,7 @@ $("#policy-apply-form").addEventListener("submit", async event => {
     expected_revision: pending.expectedRevision,
     idempotency_key: pending.idempotencyKey,
     reason: pending.reason,
+    ...(pending.rollbackFromRevisionId ? { rollback_from_revision_id: pending.rollbackFromRevisionId } : {}),
     ...(sensitive ? { totp } : {})
   };
   $("#policy-totp").value = "";
@@ -1156,7 +1160,7 @@ $("#policy-history-rows").addEventListener("click", async event => {
     return;
   }
   try {
-    await createPolicyPreview(changes, selected.revision_number);
+    await createPolicyPreview(changes, selected.revision_number, selected.id);
     $("#policy-reason").value = "Rollback as new revision from #" + selected.revision_number;
     $("#policy-apply-button").disabled = false;
     showMessage("#policy-apply-message", "Rollback hanya dipreview. Apply akan membuat revision baru dan mempertahankan seluruh history lama.", "success");
