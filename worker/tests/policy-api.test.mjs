@@ -131,7 +131,7 @@ async function setup({ withPolicySchema = true, alerts = true } = {}) {
     }),
     env, path, method
   );
-  return { DB, env, call, totpSecret, close: () => DB.close() };
+  return { DB, env, call, totpSecret, cookie, csrf, close: () => DB.close() };
 }
 
 test("policy validate and preview are authenticated, typed, read-only, and return a deterministic diff", async () => {
@@ -323,5 +323,28 @@ test("policy API fails closed when migration 0006 is not active and history retu
     assert.deepEqual(body.revisions.map(row => row.revision_number), [2, 1]);
     assert.equal(body.events.length, 2);
     assert.equal(body.events[0].idempotency_key, "policy-apply-history-0001");
+  } finally { ctx.close(); }
+});
+
+test("policy API requires CSRF and blocks legacy direct config writes after the policy schema exists", async () => {
+  const ctx = await setup();
+  try {
+    const noCsrf = await handleAdminRoute(
+      request("/api/admin/policies/preview", "POST", { changes: { trial_days: 12 } }, {
+        Cookie: ctx.cookie
+      }),
+      ctx.env, "/api/admin/policies/preview", "POST"
+    );
+    assert.equal(noCsrf.status, 401);
+
+    const before = ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days;
+    const legacyWrite = await ctx.call("/api/admin/config", "PUT", {
+      changes: { trial_days: 12 },
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(legacyWrite.status, 409);
+    assert.equal((await legacyWrite.json()).error.code, "POLICY_API_REQUIRED");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, before);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
   } finally { ctx.close(); }
 });
