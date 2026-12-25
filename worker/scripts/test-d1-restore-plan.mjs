@@ -325,13 +325,10 @@ export function buildTestD1RestorePlan({
       !exactSortedSet(Object.keys(targetCounts), POLICY_HISTORY_TABLES)) {
     throw new Error("TEST restore target policy-history counts are incomplete.");
   }
-  for (const table of POLICY_HISTORY_TABLES) {
-    if (Number(targetCounts[table]) !== 0) {
-      throw new Error("Refusing v2 restore: " + table +
-        " must be empty. Immutable policy history is never deleted, replaced or ignored.");
-    }
+  const receipts = target.restore_receipts;
+  if (!Array.isArray(receipts)) {
+    throw new Error("TEST restore-receipt preflight is required before planning a v2 import.");
   }
-
   if (!archive || typeof archive !== "object") {
     throw new Error("Decoded policy archive data is missing.");
   }
@@ -349,7 +346,71 @@ export function buildTestD1RestorePlan({
     }
   }
 
+  const receiptId = "TEST-RESTORE-V2:" + encryptedSha256;
+  if ((archive.legacy_insert_sql ?? "").includes(receiptId)) {
+    throw new Error("V2 archive already contains its own future restore receipt ID.");
+  }
+
+  if (receipts.length > 0) {
+    const matching = receipts.filter(row => {
+      if (row?.action !== "TEST_POLICY_ARCHIVE_INITIAL_IMPORT" ||
+          row?.target_type !== "D1_DATABASE" ||
+          row?.target_id !== TEST_D1.id ||
+          row?.actor_type !== "SYSTEM" ||
+          typeof row?.new_value_json !== "string") return false;
+      try {
+        return JSON.parse(row.new_value_json).encrypted_sha256 === encryptedSha256;
+      } catch {
+        return false;
+      }
+    });
+    if (receipts.length !== 1 || matching.length !== 1 || matching[0].id !== receiptId) {
+      throw new Error("TEST target already has a different or unverifiable v2 restore receipt; use a separately approved clean TEST target.");
+    }
+    const expectedFinalCounts = {
+      ...manifest.tables,
+      audit_log: Number(manifest.tables.audit_log) + 1
+    };
+    countMapMatches(target.table_counts, expectedFinalCounts, "Already-imported TEST target");
+    for (const table of POLICY_HISTORY_TABLES) {
+      if (Number(targetCounts[table]) !== Number(manifest.tables[table])) {
+        throw new Error("Matching restore receipt exists but immutable policy row counts differ; refuse automatic retry.");
+      }
+    }
+    return Object.freeze({
+      mode: "ALREADY_IMPORTED",
+      target_database_name: TEST_D1.name,
+      target_database_id: TEST_D1.id,
+      schema_generation: "policy-15-table",
+      archive_sha256: encryptedSha256,
+      statement_count: 0,
+      total_bound_values: 0,
+      statements: [],
+      atomic_transport: "TEST_RESTORE_DB.batch",
+      requires_explicit_owner_confirmation: false,
+      repeatable_on_same_target: true,
+      rollback_or_trigger_bypass: false
+    });
+  }
+
+  for (const table of POLICY_HISTORY_TABLES) {
+    if (Number(targetCounts[table]) !== 0) {
+      throw new Error("Refusing v2 restore: " + table +
+        " must be empty. Immutable policy history is never deleted, replaced or ignored.");
+    }
+  }
+
   const legacyInserts = validateLegacyInsertSql(archive.legacy_insert_sql ?? "");
+  const receiptPayload = JSON.stringify({
+    encrypted_sha256: encryptedSha256,
+    schema_generation: "policy-15-table",
+    policy_revision_count: revisions.rows.length,
+    policy_event_count: events.length
+  });
+  const restoreTimestamp = archive.restore_timestamp_utc;
+  if (typeof restoreTimestamp !== "string" || !restoreTimestamp.trim()) {
+    throw new Error("A restore execution timestamp is required for the append-only audit receipt.");
+  }
   const statements = [
     { kind: "pragma", sql: "PRAGMA defer_foreign_keys = ON", params: [] },
     ...LEGACY_RESTORE_DELETE_ORDER.map(table => ({
@@ -361,7 +422,22 @@ export function buildTestD1RestorePlan({
     ...legacyInserts.map(sql => ({ kind: "legacy-insert", sql, params: [] })),
     ...revisions.rows.map(row => makePolicyInsert("policy_revisions", row)),
     ...events.map(row => makePolicyInsert("policy_revision_events", row)),
-    ...active.map(row => makePolicyInsert("policy_active_revisions", row))
+    ...active.map(row => makePolicyInsert("policy_active_revisions", row)),
+    {
+      kind: "restore-receipt",
+      table: "audit_log",
+      sql: "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,created_at) VALUES(?,?,?,?,?,?,?,?)",
+      params: [
+        receiptId,
+        "SYSTEM",
+        "TEST_RESTORE",
+        "TEST_POLICY_ARCHIVE_INITIAL_IMPORT",
+        "D1_DATABASE",
+        TEST_D1.id,
+        receiptPayload,
+        restoreTimestamp
+      ]
+    }
   ];
 
   let totalBoundValues = 0;
@@ -386,6 +462,8 @@ export function buildTestD1RestorePlan({
 
   return Object.freeze({
     mode: "EMPTY_POLICY_HISTORY_INITIAL_IMPORT",
+    archive_sha256: encryptedSha256,
+    receipt_id: receiptId,
     target_database_name: TEST_D1.name,
     target_database_id: TEST_D1.id,
     schema_generation: "policy-15-table",
@@ -399,30 +477,9 @@ export function buildTestD1RestorePlan({
     statements,
     atomic_transport: "TEST_RESTORE_DB.batch",
     requires_explicit_owner_confirmation: true,
-    repeatable_on_same_target: false,
-    uncertain_outcome: "READ_ONLY_RECONCILIATION_BEFORE_ANY_RETRY",
+    repeatable_on_same_target: "SAME_ARCHIVE_RECEIPT_RETURNS_NOOP",
+    uncertain_outcome: "READ_ONLY_RECEIPT_AND_COUNT_RECONCILIATION_BEFORE_ANY_RETRY",
     rollback_or_trigger_bypass: false
   });
 }
 
-/**
- * Execute exactly one D1Database.batch call. The caller must be an isolated
- * TEST-only Worker whose RESTORE_DB binding is configured to TEST_D1.id.
- * This helper deliberately has no REST API fallback.
- */
-export async function executeTestD1RestoreBatch({ db, bindingName, configuredDatabaseId, plan }) {
-  if (bindingName !== "RESTORE_DB" ||
-      configuredDatabaseId !== TEST_D1.id ||
-      !db || typeof db.prepare !== "function" || typeof db.batch !== "function" ||
-      plan?.target_database_id !== TEST_D1.id ||
-      plan?.atomic_transport !== "TEST_RESTORE_DB.batch") {
-    throw new Error("Refusing restore: only the isolated TEST_RESTORE_DB binding may execute this plan.");
-  }
-  const prepared = plan.statements.map(statement => {
-    const preparedStatement = db.prepare(statement.sql);
-    return statement.params.length > 0
-      ? preparedStatement.bind(...statement.params)
-      : preparedStatement;
-  });
-  return db.batch(prepared);
-}
