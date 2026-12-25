@@ -268,3 +268,15 @@ The deterministic seed has 24 products, six categories, more than 500 synthetic 
 **Next physical-device test:** Pengaturan → `Mulai demonstrasi AI Insight`; verify the demo banner, seeded product/history data, Sales Growth, seven-day forecast, stock coverage and anomaly candidates. Then use `Keluar demo` and confirm the merchant view remains unchanged. QRIS real payment must not be attempted in Demo Mode. Reset demo only after recording results; it resets demo data, not merchant data.
 
 No license has been issued/activated and no Production data, signing, Worker/D1, payment, backup/restore, RPO/RTO, publication, deployment or traffic was changed as part of this source review.
+
+### 14.6. 25 December 2026 — owner started Demo Mode on physical device
+
+Owner supplied screenshot `Screenshot_20261225-101759.png` showing the persistent `MODE DEMO • DATA SINTETIS` banner and `Keluar demo` action. This confirms physical-device Demo Mode entry and an initial populated dashboard.
+
+Observed synthetic dashboard values: total confirmed transaction value Rp259.000; 3 confirmed transactions today; 24 products; 8 low-stock products. These are synthetic Demo Mode figures only, not real merchant/Production performance. The 24-product count matches the deterministic demo seed; the 3 current-day transactions match its documented partial-day seed. The 8 low-stock count is this screenshot's dashboard result, not a fixed seed invariant.
+
+Android `DashboardScreen.kt` uses a vertically scrolling `LazyColumn`. Below the summary it renders `SalesGrowthSection` (`Analisis Pertumbuhan Penjualan`) then `PredictiveIntelligenceSection` (`Prediksi & Pemantauan`). Therefore the next physical-device screenshots should show (1) Sales Growth candle chart, selected period and Insight Penjualan/Rekomendasi, then (2) forecast seven-day result/history coverage, stock-coverage rows and anomaly candidates.
+
+**Current status:** Demo Mode entry/banner and initial populated dashboard PASS. The screenshot does not yet prove Level 1 Sales Growth, Level 2 predictive panels, demo exit, or reset. Those remain pending physical evidence. Cashier and other licensed writes remain gated by a legitimate active/trial entitlement and trusted clock; Demo Mode does not bypass licensing.
+
+Website PR #169 containing Sections 75–76 was merged by owner at `0ff074efc1093b316ec66b51515ab5bea473a376`; post-merge Website CI #652 [run 51715585246](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51715585246) SUCCESS. No Production data, license issuance, Worker/D1, payment, signing, publication or traffic action occurred.
