@@ -125,6 +125,20 @@ Initial recommended semantics:
 
 This removes ambiguity between a value displayed when a user requests a trial and the value eventually issued.
 
+### Prompt 16 implementation — operation-time policy boundaries
+
+| Boundary | Classification | Enforcement |
+|---|---|---|
+| Paid order acceptance | SNAPSHOT | Price and plan term are resolved at `POST /api/order`; later settlement consumes the stored order snapshots. `grace_days_snapshot` is retained as historical trace data. |
+| New trial request acceptance | LIVE gate, then SNAPSHOT | `trial_enabled` is checked live. On acceptance, `trial_days_snapshot` and `verification_expiry_minutes_snapshot` are persisted on the pending verification row. |
+| Verification resend | PRESERVE SNAPSHOT | Resending an accepted request rotates its one-time token but carries forward the original trial-duration and verification-expiry snapshots. |
+| Trial confirmation and issuance | SNAPSHOT | The signed license expiry is computed from `trial_days_snapshot`; the consumed verification row and issued license retain the same duration. |
+| License status evaluation | LIVE | Current `grace_days` controls status labels only. It does not alter `exp`, extend access, or unlock writes after expiry. |
+| Reminder scheduling | LIVE | `reminder_paid_days` and `reminder_trial_days` are evaluated during each scheduled reminder pass. |
+| HWID reset acceptance | LIVE | `hwid_reset_cooldown_days` is evaluated when the owner submits the reset request. |
+
+**Legacy pending verification rule:** a pending row with a NULL or invalid request-time policy snapshot is never issued using current configuration. Confirmation supersedes the row, cancels any still-queued verification payload, and appends a PII-minimized audit event. A fresh request is required when Trial is enabled. Resend preserves valid snapshots and cannot turn a legacy row without a known offer into a newly accepted offer.
+
 ## 6. Cache and consistency contract
 
 Current config cache TTL is 60 seconds. Invalidation in one Worker isolate is not a global cross-isolate invalidation mechanism.
