@@ -515,7 +515,7 @@ function renderPolicyCurrent(data) {
   $("#policy-schema-detail").textContent = data?.initialized
     ? "Immutable revision aktif"
     : "Baseline dibuat secara atomik saat apply pertama";
-  if (state.policyPendingApply && active && active.revision_number > state.policyPendingApply.expected_revision) {
+  if (state.policyPendingApply && active && active.revision_number > state.policyPendingApply.expectedRevision) {
     const committed = state.policyHistory.some(event => event.idempotency_key === state.policyPendingApply.idempotency_key);
     if (committed) {
       state.policyPendingApply = null;
