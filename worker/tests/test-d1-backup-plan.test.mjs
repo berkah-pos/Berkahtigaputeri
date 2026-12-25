@@ -204,7 +204,8 @@ test("manual TEST backup workflow remains confirmation-gated, TEST-only and age-
   assert.match(workflow, /age 1\.4\.0/);
   assert.match(workflow, /retention-days: 7/);
   assert.doesNotMatch(workflow, /schedule:|push:|pull_request:/);
-  assert.doesNotMatch(workflow, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c.*d1 export/s);
+  assert.ok(workflow.includes('PRODUCTION_D1_DATABASE_ID: bb2eb170-a0e0-4efa-b29f-3b1ed61f029c'));
+  assert.doesNotMatch(workflow, /database_name: berkah-pos-licensing-prod/);
   assert.match(script, /EXPORT_TEST_BACKUP/);
   assert.match(script, /TEST_D1\.id/);
   assert.match(script, /PRODUCTION_D1\.id/);
