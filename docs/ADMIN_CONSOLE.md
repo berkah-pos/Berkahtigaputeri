@@ -86,3 +86,25 @@ Monitoring endpoint bersifat read-only dan tidak menambahkan route atau mengubah
 - \`npm run check:site\`
 
 Static/contract tests tidak menjalankan browser sungguhan. Uji operasional Production memerlukan provisioning dan persetujuan owner terpisah.
+
+
+
+## Policy lifecycle — Prompt 15
+
+Tab **Draft konfigurasi** hanya mengumpulkan nilai draft. Tombol **Validasi & pratinjau** memanggil Worker `POST /api/admin/policies/validate` dan `POST /api/admin/policies/preview`; tidak ada perubahan D1, audit apply, atau owner alert pada tahap preview.
+
+Tab **Kebijakan & revisi** menampilkan:
+- Revision aktif, waktu aktivasi, checksum SHA-256 dan status ketersediaan schema.
+- Diff sebelum/sesudah yang dikembalikan server, status risiko, dan persyaratan TOTP step-up.
+- Revision history dengan actor type/identifier tersingkat, waktu dibuat, waktu efektif, alasan, checksum, dan state `ACTIVE`, `SCHEDULED`, `SUPERSEDED`, atau `REJECTED`.
+- Lifecycle event tanpa menampilkan idempotency key, request digest, session cookie, TOTP, payload audit atau secret.
+
+**Apply** memerlukan alasan 8–500 karakter, expected revision dan idempotency key yang dibuat di memori halaman. TOTP dibaca langsung dari field, dikirim sekali, lalu segera dikosongkan; TOTP tidak dimasukkan ke state, storage browser, log atau query string. Bila respons jaringan tidak pasti, tombol retry memakai idempotency key dan body perubahan yang sama. UI tidak mengirim ulang otomatis. Setelah stale revision atau idempotency conflict, draft dibatalkan dan status terbaru dimuat ulang.
+
+**Rollback** adalah preview atas snapshot historis. UI menghitung field yang berbeda terhadap snapshot aktif, lalu meminta Worker memvalidasi dan menghasilkan diff. Apply rollback membuat revision baru; revision historis tidak dihapus, dipindah mundur, atau ditulis ulang.
+
+Waktu efektif saat ini ditampilkan sebagai **langsung setelah apply berhasil**. Penjadwalan dan aktivasi pada waktu mendatang adalah bagian Prompt 17 dan tidak disimulasikan oleh UI Prompt 15.
+
+Jika migration 0006 belum aktif, policy UI menampilkan `NOT ACTIVE` dan tidak melakukan fallback write ke `PUT /api/admin/config`. Session expiry mengembalikan layar login; provider alert yang belum siap menolak apply; stale tab menampilkan conflict dan memuat ulang history. Seluruh request tetap same-origin, `credentials: same-origin`, `cache: no-store`, CSRF untuk POST, dan rendering memakai text nodes.
+
+Pengujian UI/contract bersifat static dan in-memory. Agent tidak login ke Admin, tidak melakukan live config write, tidak mengirim email, dan tidak menjalankan migration atau rollback di TEST/Production.
