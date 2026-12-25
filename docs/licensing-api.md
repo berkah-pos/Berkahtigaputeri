@@ -1,8 +1,8 @@
 # BERKAH POS Worker API — current source contract
 
-**Review date:** 24 December 2026  
+**Review date:** 26 December 2026  
 **Canonical source repository:** `berkah-pos/Berkahtigaputeri`, branch `main`  
-**Source SHA reviewed:** `b3464ff678021300ca4a17f4b104985d31d40c64`  
+**Source SHA reviewed:** `39f3fc585950067f561a30603635d811f77b8796`  
 **Implementation source:** `worker/src/index.ts`, `worker/src/payments.ts`, `worker/src/midtrans-events.ts`, `worker/src/config.ts`, and `worker/src/admin.ts`.
 
 This document describes the **merged source route contract**, not a claim that every endpoint is currently configured or available in Production. Live availability depends on the deployed Worker version, D1 binding/schema, route binding, and protected secrets/configuration. No live configuration or endpoint was read or changed for this documentation refresh.
@@ -11,7 +11,7 @@ Canonical website origin for CORS and same-origin browser flows: `https://berkah
 
 ## 1. Current source route manifest
 
-The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts`. The Worker source currently declares the following 25 route entries, plus the alias `GET /version.json`:
+The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts`. The Worker source currently declares the following 33 unique route entries. `GET /version.json` is an alias of `GET /api/version` and is not a manifest entry:
 
 | Method | Path | Source-backed purpose |
 |---|---|---|
@@ -41,8 +41,24 @@ The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts
 | GET | `/api/admin/monitoring` | Authorized admin monitoring view. |
 | GET | `/api/admin/config` | Authorized admin view of licence configuration. |
 | PUT | `/api/admin/config` | Authorized admin configuration update with validation/audit controls. |
+| GET | `/api/admin/policies` | Read-only current licensing-policy revision, active snapshot and compatibility configuration. Requires an Admin session. Fails closed when the staged policy schema is unavailable or the active snapshot/configuration is inconsistent. |
+| GET | `/api/admin/policies/history` | Read-only, bounded immutable revision and lifecycle-event history. Requires an Admin session; revision snapshots and SHA-256 checksums are validated before being returned. |
+| POST | `/api/admin/policies/validate` | Validates and normalizes typed/range-limited licensing policy changes. Requires Admin session and CSRF. Does not persist a revision or change configuration. |
+| POST | `/api/admin/policies/preview` | Computes the proposed policy snapshot and deterministic diff against the current revision. Requires Admin session and CSRF; returns `side_effects=false`; does not write policy/configuration/audit rows. Fails closed on schema/config drift. |
+| POST | `/api/admin/policies/apply` | Applies a new immutable policy revision using expected-revision compare-and-swap and an idempotency key. Requires Admin session/CSRF, reason and the required password/TOTP step-up for sensitive price/trial fields. Atomically writes the revision/event, compatibility `licence_config`, active pointer and audit. Rollback creates a new revision; history is not erased. |
+| POST | `/api/admin/policies/schedule` | Creates or reschedules an immutable future policy revision. Requires Admin session/CSRF, expected revision, canonical UTC effective time, idempotency key and reason; sensitive fields require password/TOTP step-up. The active revision/config remain unchanged until the Worker UTC scheduled handler activates it. |
+| POST | `/api/admin/policies/schedule/cancel` | Cancels a pending scheduled revision by appending a `SUPERSEDED` lifecycle event with cancellation payload and audit record. Requires Admin session/CSRF and expected active revision; does not change the currently active configuration. |
+| GET | `/api/admin/policies/feature-flags` | Read-only, code-owned Worker feature-flag registry. Requires an Admin session. Registry is currently empty; unknown flags fail closed. This does not expose a remote switch for Android POS features. |
 
-The source also recognizes `OPTIONS` for permitted same-origin CORS preflight; it is not an application business route. Unknown route/method combinations fail closed.
+The source also recognizes `OPTIONS` for permitted same-origin CORS preflight; it is not an application business route. Unknown route/method combinations fail closed. The current `worker/tests/index.test.mjs` regression test asserts exactly 33 unique manifest entries and verifies all eight policy endpoints; it explicitly excludes the `/version.json` alias.
+
+## 1.1 Versioned policy schema and source/remote boundary
+
+The eight policy routes above are present in the Worker source and are covered by policy API/schema regression tests. They require the Admin session; state-changing POST routes also require CSRF. Sensitive price/trial changes require the existing password/TOTP step-up.
+
+The active D1 migration chain remains `0001`–`0005` with 12 application tables. The immutable policy-history migration `worker/staged-migrations/0006_immutable_policy_revisions.sql` adds three tables (`policy_revisions`, `policy_revision_events`, `policy_active_revisions`) as a 15-table target, but remains staged and outside the active migration chain. Policy lifecycle tests use in-memory SQLite; they do not prove that migration 0006 is installed in remote TEST or Production. Until the separately approved schema release is performed, policy handlers return a fail-closed schema-unavailable response rather than silently falling back to mutable legacy configuration.
+
+The current code-owned feature-flag registry is intentionally empty; `trial_enabled` is a versioned licensing policy and must not be confused with a generic feature flag. Android POS behavior remains local and cannot be remotely toggled by this registry.
 
 ## 2. Paid order and payment sequence
 
