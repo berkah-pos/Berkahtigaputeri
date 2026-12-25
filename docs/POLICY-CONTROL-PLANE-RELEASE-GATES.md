@@ -1,0 +1,90 @@
+# Dynamic Control Plane — integrated test and release gates
+
+**Status:** source-level integrated lifecycle is implemented and awaits exact-head CI. The real TEST D1 lifecycle remains a separately authorized operational gate; it is not satisfied by in-memory tests, a green CI run, a Pages deployment, or a Workers Build.
+
+## 1. Scope and immutable dependencies
+
+This gate integrates the owner-merged policy implementation:
+- Prompt 13 immutable policy schema and compatibility contract.
+- Prompt 14 authenticated validate/preview/apply/history API with expected-revision CAS and idempotency.
+- Prompt 15 Admin policy preview/history/rollback UI.
+- Prompt 16 deterministic snapshot semantics for accepted orders and pending trial verifications.
+- Prompt 17 UTC scheduled activation, cancellation/reschedule, Cron and fail-closed typed feature flags.
+- Prompt 18 historical rollback as a new forward-only revision plus resilience matrix and owner runbook.
+
+Current Website/Worker `main` at this plan's preparation: `896b60d5b549ed88a0a6ab851fc1edf012014a9c`. Android `main`: `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`.
+
+Canonical runtime values in `licence_config` are commercial/licensing metadata only. POS transactions, catalogue, stock and Room data remain local-first on Android. Existing supported values (trial duration, term, prices, grace, reminders, reset cooldown, verification expiry) should be changed through the D1 policy control plane without a Worker source deployment; new capability/schema/evaluator/security support remains a controlled code release.
+
+## 2. Integrated automated lifecycle
+
+The integration test in `worker/tests/policy-api.test.mjs` calls the real Worker route function against disposable in-memory SQLite built from migrations 0001–0005 plus the staged 0006 policy schema. It uses synthetic test-only Admin/TOTP and customer fixtures; no external D1 or provider is called.
+
+| Step | Expected result | Evidence asserted in the integrated test |
+|---|---|---|
+| Read baseline | Active revision N and public runtime config are consistent | `GET /api/admin/policies` and Worker `GET /api/config` show the baseline |
+| Preview supported value change | Diff is server-generated; no writes | `side_effects=false`; config, revision, event and audit counts unchanged |
+| Apply N+1 | One atomic immutable revision, event, audit, config compatibility and active pointer | revision increments exactly once; history/checksum consistent |
+| Runtime resolve N+1 | Existing public config route reads the new supported value from D1 | `GET /api/config` returns the new `trial_days` with `config_source=D1` |
+| Historical rollback N+2 | New higher revision with `ROLLBACK_CREATED`, referencing exact older snapshot/checksum | source revision immutable; new checksum matches selected historical snapshot |
+| Runtime resolves restored value | Config route returns the restored value without any source-code change in the test | `GET /api/config` and current-policy endpoint agree with the new active snapshot |
+| History remains immutable | N, N+1 and N+2 remain available and checksummed | history exposes all revisions/events; old snapshot values and checksum unchanged |
+
+The same suite covers preview/read no-writes, idempotent replay/conflict, stale CAS, pending schedule exclusion, scheduled activation/cancel/reschedule, duplicate/concurrent/late Cron, fail-closed corrupt/missing schema/config, interrupted atomic batch, expired session, local cache invalidation/60-second expiry and owner-alert provider failure.
+
+This is source/contract evidence. It does not constitute a real D1 TEST operation, real Admin owner login, provider delivery, cross-isolate Cloudflare observation, Production readiness, or Worker traffic promotion.
+
+## 3. Repository CI acceptance
+
+The canonical `npm run check:site` currently executes:
+1. `node scripts/validate-site.mjs`;
+2. `node scripts/check-text-contrast.mjs`;
+3. `npm run test:acceptance`;
+4. `npm run test:worker`.
+
+The main Website CI and PR validation workflows both run GitHub Actions security-policy validation, supported Node/npm checks against `.nvmrc`, locked `npm ci`, `npm audit --audit-level=high`, Astro build and `npm run check:site`. Verify final-head and post-merge runs separately. A successful PR workflow is not a post-merge deployment; a Pages deployment is not a Worker deployment; a Workers Build is not proof of active Worker Version/traffic.
+
+Do not claim a dedicated axe/Lighthouse accessibility run unless a workflow step and run explicitly show it. Current checked-in `check:site` has a contrast validator and acceptance tests; no standalone accessibility workflow was found in the inspected workflow inventory.
+
+## 4. TEST D1 lifecycle — operational prerequisite not yet satisfied
+
+### Current guarded workflow facts
+
+- `.github/workflows/licensing-d1-test-migration.yml` is a manual `workflow_dispatch` workflow. It requires the typed input `APPLY_TEST_MIGRATION`, the `main` ref, the protected `licensing-d1-test-migration` environment, and owner-provisioned Cloudflare credentials.
+- Target TEST database is `berkah-pos-licensing-test`, UUID `c482177c-fcbf-4082-abcc-f8e868a4347b`. The workflow/script check that this differs from Production UUID `bb2eb170-a0e0-4efa-b29f-3b1ed61f029c` and QRIS UUID `3ec94ad0-ed54-413c-82a8-3bc274e68b81`.
+- The current `worker/scripts/migrate-test-d1.sh` applies and validates migrations **0001–0005 only** and asserts exactly the legacy 12-table schema, including the 0005 payload-hash/refund columns. It does not apply staged 0006 or validate the policy-15 schema.
+- `worker/staged-migrations/0006_immutable_policy_revisions.sql` remains staged and unapplied. It adds three policy tables and 14 required policy schema objects; active Wrangler migrations remain 0001–0005.
+- The generation-aware backup source can validate the legacy-12 and policy-15 manifests/schema objects. However, `worker/scripts/restore-test-d1.sh` expressly refuses policy-15 archives until a separate TEST-only immutable-policy reset contract is implemented and accepted.
+- The normal `worker/wrangler.toml` has a single D1 binding named `DB` pointing to **Production**. It is not a TEST runtime binding and must never be used to run an integration lifecycle against Production by mistake.
+
+### Required sequence before a real TEST PASS can be claimed
+
+1. **Design and review TEST policy migration/reset contract.** Preserve exact TEST identity checks and Production/QRIS refusal. Define the expected 15 application tables, migrations 0001–0006, all 14 policy schema objects, FK/row-count/config-finalizer checks, migration receipt and deterministic fail-closed behavior.
+2. **Prepare migration source as a dedicated reviewed PR.** Move 0006 into active `worker/migrations/` only with its versioned release PR. Update the TEST migration workflow/helper to apply and verify exactly 0001–0006 and the 15-table policy generation. Do not dispatch during this source change.
+3. **Complete policy-generation TEST backup and reset/restore support.** Validate manifest generation, all tables/row counts, migration history, immutable schema objects, snapshots/checksums, lifecycle events, active pointer and foreign keys. The existing 12-table restore refusal must remain fail-closed until the new policy-15 TEST reset contract is reviewed and tested. Never relax Production/QRIS identity guards.
+4. **Provide an isolated TEST runtime path.** The current Production Worker binding is not a TEST runtime. Use a separately reviewed TEST-only Worker configuration or test harness bound only to the pinned TEST UUID, with no Production route/binding/credentials. Do not point the Production Worker at TEST or alter Production traffic.
+5. **Owner approval before any TEST D1 write/reset.** The owner must explicitly approve the exact TEST migration, backup precondition, reset/restore (if required), runtime harness/target, expected data impact and workflow dispatch. The workflow's typed confirmation and environment protection remain mandatory.
+6. **Run exactly one authorized TEST lifecycle** in this order: verify TEST binding and baseline → no-write preview → apply N+1 → read public runtime config from the isolated TEST Worker → rollback historical policy as N+2 → read restored runtime value → re-read history/checksums/immutability/FKs/migration state → retain sanitized workflow/run/evidence IDs.
+7. **Stop after TEST acceptance.** Do not migrate Production, write live config, send customer email, request Trial, process payment, publish APK, promote Worker version or change traffic. Those have separate approvals.
+
+Until these prerequisites are implemented and the owner authorizes the guarded TEST workflow, status is **PARTIAL — source/in-memory integration evidence; TEST D1 lifecycle not executed**. This is not a failure of the source tests and must not downgrade completed gates.
+
+## 5. Production rollout plan — not authorized by this document
+
+A future Production policy-schema release must be a distinct owner-reviewed operation:
+1. Confirm TEST lifecycle PASS on immutable source/main and all checks. Preserve the already owner-confirmed historical Production backup/RPO/RTO evidence; do not repeat it just for documentation. Any new backup required immediately before an actual schema-changing Production operation is a separate owner-approved action.
+2. Confirm the 12→15 generation compatibility across backup manifests, read/export validators, restore planning, immutable object validation, row counts, FK checks and finalizer/config invariants.
+3. Identify exact source commit, migration 0006 SHA, Worker source/build/version mapping, build artifact, Pages deployment, release manifest and target Worker service. Current Workers Build results alone do not establish which version is active.
+4. Owner independently verifies the current active Worker Version and traffic at execution time. Historical Version 76 screenshot is point-in-time evidence only; later CI/Workers Builds do not prove promotion.
+5. Present exact Production target/database identity, schema diff, compatibility impact, backup preconditions, planned migration, validation, rollback strategy, customer effect and downtime/error budget. Obtain operation-specific owner approval before any D1 write.
+6. Migration, Worker upload/build, version promotion/traffic, runtime acceptance and rollback are separate gates with separate evidence. Never merge a PR as a substitute for release authorization.
+7. After an approved rollout, verify source-to-version mapping, active version/traffic, Worker health/config reads, immutable history/compatibility agreement and audit/owner alert. Do not infer success from build status alone.
+
+No Production migration, policy write, Worker deployment/promotion/rollback, traffic shift, backup/restore, email, payment, Trial/license, key or APK operation is included here.
+
+## 6. Owner-only gates and current exclusions
+
+- Prompt 12 Admin operational acceptance requires the owner to operate `/admin/` using private credentials; no secrets or TOTP material are shared with agents.
+- Prompt 20 is restricted to the one previously approved 7-day Trial request and its own prerequisite/evidence sequence. This Prompt19 source work did not submit it.
+- Android remains offline-first; no remote POS data, cloud sync, feature toggles to Android, Play Console, app signing or APK distribution changes.
+- Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states are preserved.
