@@ -278,6 +278,24 @@ function d1Adapter(db, { failBeforeCommit = false } = {}) {
   };
 }
 
+function d1ReadOnlyAdapter(db) {
+  let batchCalls = 0;
+  return {
+    get calls() { return batchCalls; },
+    prepare(statementSql) {
+      let params = [];
+      return {
+        bind(...values) { params = values; return this; },
+        async all() { return { results: db.prepare(statementSql).all(...params) }; }
+      };
+    },
+    async batch() {
+      batchCalls += 1;
+      throw new Error("Preflight must never execute a batch.");
+    }
+  };
+}
+
 test("local shadow decoder extracts and deterministically orders unsorted policy archive rows", () => {
   const db = openDatabase();
   try {
@@ -846,6 +864,81 @@ test("RESTORE_DB TEST Worker endpoint rejects altered legacy columns before db.b
       }
     );
     assert.equal(response.status, 422);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB preflight reads exact TEST schema and counts without invoking batch", async () => {
+  const db = openDatabase();
+  try {
+    const adapter = d1ReadOnlyAdapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const response = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2/preflight", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token }
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(response.status, 200);
+    const data = (await response.json()).data;
+    assert.equal(data.database_name, TEST_D1.name);
+    assert.equal(data.database_id, TEST_D1.id);
+    assert.deepEqual(data.schema_tables, [...POLICY_APPLICATION_TABLES].sort());
+    assert.deepEqual(data.migrations, [...POLICY_REQUIRED_MIGRATIONS]);
+    assert.deepEqual(data.foreign_key_violations, []);
+    assert.equal(data.legacy_claims_table_present, false);
+    assert.equal(data.policy_schema_objects.length, 14);
+    assert.equal(data.table_counts.policy_revisions, 0);
+    assert.deepEqual(data.policy_table_counts, {
+      policy_revisions: 0,
+      policy_revision_events: 0,
+      policy_active_revisions: 0
+    });
+    assert.deepEqual(data.restore_receipts, []);
+    assert.equal(adapter.calls, 0);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB preflight returns no target details to unauthenticated or misconfigured requests", async () => {
+  const db = openDatabase();
+  try {
+    const adapter = d1ReadOnlyAdapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const wrongToken = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2/preflight", {
+        method: "GET",
+        headers: { Authorization: "Bearer wrong-token" }
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(wrongToken.status, 404);
+
+    const wrongDatabase = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2/preflight", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token }
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: PRODUCTION_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(wrongDatabase.status, 503);
     assert.equal(adapter.calls, 0);
   } finally {
     db.close();
