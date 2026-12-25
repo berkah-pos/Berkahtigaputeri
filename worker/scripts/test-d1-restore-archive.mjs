@@ -8,6 +8,21 @@ import {
 } from "./production-d1-backup.mjs";
 import { splitSqlStatements } from "./d1-rest-test.mjs";
 
+const LEGACY_RESTORE_INSERT_ORDER = Object.freeze([
+  "customers",
+  "orders",
+  "licenses",
+  "verification_tokens",
+  "email_outbox",
+  "reminders_log",
+  "audit_log",
+  "admin_auth",
+  "webhook_events",
+  "admin_sessions",
+  "clock_recovery_tokens",
+  "licence_config"
+]);
+
 const MIGRATIONS = Object.freeze([
   "0001_initial.sql",
   "0002_email_outbox_delivery_metadata.sql",
@@ -58,6 +73,10 @@ function collectCounts(db) {
 }
 
 export function decodePolicyV2ArchiveSql(sql, options = {}) {
+  if (typeof options.encryptedSha256 !== "string" ||
+      !/^[0-9a-f]{64}$/.test(options.encryptedSha256)) {
+    throw new Error("Encrypted archive SHA-256 is required before decoding a v2 archive.");
+  }
   if (typeof sql !== "string" || !sql.trim()) {
     throw new Error("V2 archive SQL is empty.");
   }
@@ -65,7 +84,7 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
   if (!statements.length) throw new Error("V2 archive contains no data statements.");
 
   let deferForeignKeys = false;
-  const legacyStatements = [];
+  const legacyStatementsByTable = new Map(LEGACY_RESTORE_INSERT_ORDER.map(table => [table, []]));
   const policyStatements = [];
   const allowed = new Set(POLICY_APPLICATION_TABLES);
 
@@ -82,8 +101,11 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
     if (/^INSERT\s+OR\s+/i.test(statement)) {
       throw new Error("V2 archive refuses conflict-suppressing INSERT statements.");
     }
-    if (LEGACY_APPLICATION_TABLES.includes(table)) legacyStatements.push(statement);
-    else policyStatements.push(statement);
+    if (LEGACY_APPLICATION_TABLES.includes(table)) {
+      legacyStatementsByTable.get(table).push(statement);
+    } else {
+      policyStatements.push(statement);
+    }
   }
 
   const db = new DatabaseSync(":memory:");
@@ -140,6 +162,9 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
       throw new Error("V2 archive shadow import contains foreign-key violations.");
     }
 
+    const legacyStatements = LEGACY_RESTORE_INSERT_ORDER.flatMap(table =>
+      legacyStatementsByTable.get(table)
+    );
     const policyHistory = {
       revisions: allRows(db, POLICY_HISTORY_ORDERED_SELECT.policy_revisions),
       events: allRows(db, POLICY_HISTORY_ORDERED_SELECT.policy_revision_events),
@@ -152,6 +177,8 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
     }
 
     return Object.freeze({
+      encrypted_sha256: options.encryptedSha256,
+      legacy_insert_order: [...LEGACY_RESTORE_INSERT_ORDER],
       legacy_insert_sql: legacyStatements.join(";\n"),
       policy_history: policyHistory,
       table_counts: tableCounts,
