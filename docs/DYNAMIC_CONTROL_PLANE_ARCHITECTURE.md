@@ -338,3 +338,44 @@ The legacy 12-table / migrations 0001–0005 generation and its historical manif
 - The 12-table `licence_config` compatibility view and existing values are untouched.
 - Migration 0006 remains in `worker/staged-migrations/`; active migrations remain 0001–0005.
 - TEST/Production D1 migration, backfill, config write, Worker deploy/promotion and traffic change are NOT RUN.
+
+
+## 15. Prompt 14 — authenticated policy APIs, preview, CAS apply and history
+
+These routes are implemented behind the existing server-side Admin session. All POST routes require the session's CSRF token. The versioned policy API is fail-closed until migration 0006 exists; adding routes to source does not activate the staged schema or authorize D1 writes.
+
+### 15.1 Route contract
+
+| Method and route | Contract |
+|---|---|
+| `GET /api/admin/policies` | Read active revision identity and the compatibility configuration; reports `initialized=false` / revision 0 before a baseline exists. |
+| `GET /api/admin/policies/history` | Read immutable revisions and their lifecycle events; supports bounded `limit` and `before_revision`. |
+| `POST /api/admin/policies/validate` | Validate typed, allowlisted changes and return normalized values; no writes. |
+| `POST /api/admin/policies/preview` | Return the current snapshot, proposed snapshot, field-level diff and expected revision; no writes or audit mutation. |
+| `POST /api/admin/policies/apply` | Apply an owner-approved revision with expected-revision CAS, idempotency key, request digest, reason, TOTP step-up for sensitive fields and queued owner alert. |
+
+All responses use the Admin JSON envelope and `Cache-Control: no-store`. Unknown fields are rejected. The API never accepts caller-supplied revision numbers for the new revision, snapshot hashes, actor identity or active pointer values.
+
+### 15.2 Apply request and idempotency
+
+The apply body requires `changes`, `expected_revision`, `idempotency_key` and `reason`; `totp` is required for price, trial-duration or trial-enable changes. Idempotency keys are bounded opaque strings; request SHA-256 is calculated server-side from canonical JSON containing expected revision, normalized changes and reason.
+
+- Same key + same request digest returns the previously committed revision without another write.
+- Same key + different request digest returns `409 IDEMPOTENCY_CONFLICT`.
+- Stale expected revision returns `409 REVISION_CONFLICT` before any policy write.
+- Apply is one D1 `batch()` transaction. The immutable revision, lifecycle event, compatibility `licence_config` update, forward-only active pointer and PII-minimized audit/owner-alert record are committed together.
+- Revision insertion is guarded by both the expected active pointer and the exact compatibility-row values read for the preview/apply. This prevents a concurrent legacy config edit from creating an untracked revision.
+- Once the policy schema exists, legacy `PUT /api/admin/config` is blocked with `409 POLICY_API_REQUIRED`; all changes must pass through versioned apply. The old endpoint remains available while migration 0006 is not active so the existing Admin console is not prematurely broken.
+
+### 15.3 First-use baseline and recovery
+
+A caller previews against revision 0 when no policy history exists. The first apply with `expected_revision=0` atomically snapshots the validated current `licence_config` as revision 1, records its activation event and active pointer, then applies the requested changes as revision 2 in the same batch. If the compatibility row changes between read and batch, all guarded inserts/updates become no-ops and the caller receives a conflict; no partial baseline is committed.
+
+For an existing active history, expected revision `N` creates revision `N+1`. A missing active pointer with non-empty revision history is inconsistent and fails closed. The runtime verifies the stored canonical snapshot SHA-256 before using it.
+
+### 15.4 Test and release boundary
+
+- Regression tests use disposable in-memory SQLite and synthetic Admin credentials/TOTP only.
+- Tests cover session/CSRF enforcement, migration-not-active refusal, validation, no-write preview, baseline bootstrap, atomic apply, compatibility update, audit/alert queue, idempotent replay, idempotency-key conflict, stale CAS, missing alert readiness, sensitive-field TOTP and history.
+- Migration 0006 remains staged. No TEST or Production D1 migration/backfill, Admin config write, real alert email, Worker upload/promotion or traffic change is part of this checkpoint.
+- Prompt 15 owns the Admin UI that consumes these routes; Prompt 19 owns integrated TEST-only release acceptance after separate authorization.
