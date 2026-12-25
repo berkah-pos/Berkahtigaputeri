@@ -1442,7 +1442,8 @@ async function policyApply(
     revision_number: nextNumber,
     snapshot_sha256: snapshotSha,
     replayed: false,
-    alert_status: "PENDING"
+    alert_status: "PENDING",
+    rolled_back_from_revision_id: rollbackSource?.revision.id ?? null
   });
 }
 
