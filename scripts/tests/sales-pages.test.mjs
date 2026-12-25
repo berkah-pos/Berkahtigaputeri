@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
 import {DEFAULT_PUBLIC_LICENSE_CONFIG,buildOrderStatusRequest,calculateAnnualSavings,canSubmitPurchase,clearCheckoutAttempt,formatRupiah,getOrCreateCheckoutIdempotency,isApprovedMidtransRedirect,isValidHwid,isValidReceiptToken,normalizeEmailInput,normalizeHwidInput,parsePurchasePrefill,resolveOrderRestoreId,resolvePublicLicenseConfig,validateProductionVersionManifest,validateVersionEndpointParity} from "../../src/scripts/sales-pages.js";
 const validConfig={ok:true,data:{config_source:"D1",trial_days:7,monthly_days:30,annual_days:365,price_monthly:99900,price_annual:999000}};
 test("pricing uses validated D1 configuration",()=>{const r=resolvePublicLicenseConfig(validConfig);assert.equal(r.source,"SERVER");assert.equal(r.estimated,false);assert.equal(r.config.price_annual,999000);});
@@ -81,4 +83,11 @@ test("successful order panel restores after refresh from same-tab session state,
   assert.equal(resolveOrderRestoreId("?order_id=order_87654321",storage,false),"order_87654321");
   assert.equal(resolveOrderRestoreId("?email=owner%40example.com&term=MONTHLY",storage,true),null);
   assert.equal(resolveOrderRestoreId("?order_id=bad&email=owner%40example.com",storage,true),null);
+});
+
+
+test("direct APK installation guidance stops on Android security or developer-verification warnings", async () => {
+  const page = await readFile(new URL("../../src/pages/harga.astro", import.meta.url), "utf8");
+  assert.match(page, /Jika Android menampilkan peringatan keamanan atau identitas pengembang belum terverifikasi, batalkan pemasangan dan hubungi dukungan resmi\./);
+  assert.match(page, /Jangan menonaktifkan Play Protect, mengabaikan peringatan, atau menggunakan langkah bypass verifikasi\./);
 });
