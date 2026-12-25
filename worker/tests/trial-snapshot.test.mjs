@@ -133,7 +133,8 @@ test("accepted trial snapshots survive policy changes and trial disablement befo
 
     const storedPending = db.sqlite.prepare("SELECT status,trial_days_snapshot FROM verification_tokens WHERE id=?")
       .get(pending.id);
-    assert.deepEqual(storedPending, { status: "CONSUMED", trial_days_snapshot: 7 });
+    assert.equal(storedPending.status, "CONSUMED");
+    assert.equal(storedPending.trial_days_snapshot, 7);
     const license = db.sqlite.prepare(
       "SELECT exp,trial_days_snapshot,term_days_snapshot,config_snapshot_json FROM licenses WHERE plan_term='TRIAL'"
     ).get();
