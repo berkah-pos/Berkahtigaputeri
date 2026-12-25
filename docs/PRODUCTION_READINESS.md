@@ -2928,3 +2928,42 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 
 ### Review / next action
 **Owner action:** review [PR #189](https://github.com/berkah-pos/Berkahtigaputeri/pull/189). Do not merge until the owner has reviewed the diff and explicitly approves the merge. This Section 95 is included on the PR branch; it is not yet part of `main`.
+
+
+---
+
+## 96. PROMPT-13 — immutable policy revision schema idempotency hardening — 25 December 2026
+
+**Checkpoint status:** `IN_PROGRESS` — schema/test changes are source-complete and both GitHub CI workflows pass on the current code head; final documentation-inclusive head validation and Pages preview remain required. Migration 0006 remains staged and unapplied.
+
+### Prompt 16 post-merge correction
+- Prompt 16 is **PASS / MERGED**. Owner merged [PR #189](https://github.com/berkah-pos/Berkahtigaputeri/pull/189) at `2026-12-25T10:39:39Z` (17:39:39 WIB); merge/current Website main SHA: `7690dd6e66422be7364c6395b77577594902e856`.
+- Post-merge [Website CI run 51771937042](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51771937042) **SUCCESS**, 31/31 site tests and 182/182 Worker tests.
+- Cloudflare Pages main check [160051274278](https://github.com/berkah-pos/Berkahtigaputeri/runs/160051274278) **SUCCESS**, deployment record `87dc19d6-0107-4580-8694-6aac39abfd11`.
+- Workers Build check [160051167938](https://github.com/berkah-pos/Berkahtigaputeri/runs/160051167938) **SUCCESS**, build `4fe03559-4f5b-4396-ad48-07fd0f351b03`. This is build evidence only; no active Worker version/traffic promotion is inferred.
+- This addendum supersedes the stale open/unmerged status in Section 95 without rewriting it.
+
+### Prompt 13 source scope
+- Repository: `berkah-pos/Berkahtigaputeri`.
+- Base/main SHA: `7690dd6e66422be7364c6395b77577594902e856`.
+- Branch: `feat/prompt13-policy-revision-schema-hardening-20261225`.
+- [PR #190](https://github.com/berkah-pos/Berkahtigaputeri/pull/190) current source head before this ledger append: `c665e8df0e995ab923ec855dd85c0acbe2d350e0`.
+- Staged migration `worker/staged-migrations/0006_immutable_policy_revisions.sql` now binds each idempotent lifecycle event to a request digest using paired `idempotency_key` / `request_sha256` fields and a partial unique index. The application table count remains 15; the expected schema-object count becomes 14.
+- In-memory tests cover unique-key collision, paired-field validation, digest shape, ordinary non-idempotent lifecycle events, and updated backup/restore schema-object recognition.
+- Backup/restore validators and all identified fixed-count assertions were updated to recognize the new 14-object schema. The 12-table legacy generation and its historical manifests remain supported.
+- Architecture documentation specifies deterministic first-use bootstrap from the existing `licence_config` row, compatibility-view preservation, and forward-only schema recovery. No invented SQL defaults or checksum-less baseline revision are inserted.
+
+### CI evidence and correction history
+- First PR checks [51774325062](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51774325062) and [51774325089](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51774325089) failed with 177/183 tests passing. Six failures exposed stale 13-object expectations and the restore-plan's hard-coded object count.
+- Corrected restore preflight and all identified count assertions.
+- Exact code-head [PR validation 51774604292](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51774604292) **SUCCESS**: 31/31 site tests and 183/183 Worker tests.
+- Exact code-head [Website CI 51774604310](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51774604310) **SUCCESS**: 31/31 site tests and 183/183 Worker tests.
+- Both runs also passed security-policy validation, locked dependency installation, dependency audit, Astro build and static output validation. These results precede this ledger append; the documentation-inclusive latest head must be revalidated.
+
+### Migration and operational boundary
+- Migration 0006 remains at `worker/staged-migrations/`; active Wrangler migrations remain 0001–0005.
+- No D1 query/write/migration/backfill, TEST restore/backup, Production change, Admin login/config write, Trial/email/payment, key/secret, Worker deployment/promotion/rollback/traffic, APK/signing/device or staging operation occurred.
+- No destructive down migration is introduced. Policy rollback remains a new revision; schema recovery remains forward-only.
+- Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` workstreams remain preserved and were not repeated.
+
+**Next owner action:** review PR #190 after its latest documentation-inclusive CI and Pages preview complete; do not merge or activate migration 0006 without separate explicit authorization.
