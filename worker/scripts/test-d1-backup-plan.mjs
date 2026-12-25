@@ -17,14 +17,14 @@ function validateOrdersEvidence(snapshot) {
     throw new Error("TEST D1 orders table is missing migration 0005 columns.");
   }
   if (typeof snapshot.orders_sql !== "string" ||
-      !/order_payload_hash\\s+TEXT/i.test(snapshot.orders_sql) ||
-      !/length\\s*\\(\\s*order_payload_hash\\s*\\)\\s*=\\s*64/i.test(snapshot.orders_sql) ||
-      !/order_payload_hash\\s+NOT\\s+GLOB\\s+'\\*\\[\\^0-9a-f\\]\\*'/i.test(snapshot.orders_sql) ||
-      !/refund_at\\s+TEXT/i.test(snapshot.orders_sql)) {
+      !/order_payload_hash\s+TEXT/i.test(snapshot.orders_sql) ||
+      !/length\s*\(\s*order_payload_hash\s*\)\s*=\s*64/i.test(snapshot.orders_sql) ||
+      !/order_payload_hash\s+NOT\s+GLOB\s+'\*\[\^0-9a-f\]\*'/i.test(snapshot.orders_sql) ||
+      !/refund_at\s+TEXT/i.test(snapshot.orders_sql)) {
     throw new Error("TEST D1 orders migration 0005 constraints do not match.");
   }
   if (typeof snapshot.refund_index_sql !== "string" ||
-      !/WHERE\\s+refund_at\\s+IS\\s+NOT\\s+NULL/i.test(snapshot.refund_index_sql)) {
+      !/WHERE\s+refund_at\s+IS\s+NOT\s+NULL/i.test(snapshot.refund_index_sql)) {
     throw new Error("TEST D1 migration 0005 partial refund index is missing or incorrect.");
   }
 }
