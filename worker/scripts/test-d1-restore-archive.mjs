@@ -133,7 +133,11 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
       throw new Error("Local shadow schema did not construct the approved policy generation.");
     }
 
-    const schemaObjects = db.prepare(
+    const legacyStatements = LEGACY_RESTORE_INSERT_ORDER.flatMap(table =>
+    legacyStatementsByTable.get(table)
+  );
+
+  const schemaObjects = db.prepare(
       "SELECT type,name,sql FROM sqlite_schema " +
       "WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*' ORDER BY type,name"
     ).all();
@@ -162,9 +166,6 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
       throw new Error("V2 archive shadow import contains foreign-key violations.");
     }
 
-    const legacyStatements = LEGACY_RESTORE_INSERT_ORDER.flatMap(table =>
-      legacyStatementsByTable.get(table)
-    );
     const policyHistory = {
       revisions: allRows(db, POLICY_HISTORY_ORDERED_SELECT.policy_revisions),
       events: allRows(db, POLICY_HISTORY_ORDERED_SELECT.policy_revision_events),
