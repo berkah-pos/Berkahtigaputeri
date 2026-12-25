@@ -370,6 +370,7 @@ test("one atomic D1 batch imports snapshot, retains triggers and records a retry
       8
     );
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+    assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
   } finally {
     db.close();
   }
@@ -414,6 +415,23 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
       target: after,
       archive: decoded
     }), /different or unverifiable v2 restore receipt/);
+  } finally {
+    db.close();
+  }
+});
+
+test("restore plan rejects a decoded archive whose digest differs from the encrypted manifest", () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const otherSha = "b".repeat(64);
+    const manifest = makeManifest(db, decoded.table_counts, otherSha);
+    assert.throws(() => buildTestD1RestorePlan({
+      manifest,
+      encryptedSha256: otherSha,
+      target: targetSnapshot(db),
+      archive: decoded
+    }), /does not match the encrypted archive SHA-256/);
   } finally {
     db.close();
   }
