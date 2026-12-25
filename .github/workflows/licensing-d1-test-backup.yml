@@ -60,7 +60,7 @@ jobs:
           "$age_bin/age" --version | tee "$RUNNER_TEMP/age-version.txt"
           grep -Fq "v1.4.0" "$RUNNER_TEMP/age-version.txt"
 
-      - name: Verify TEST schema, migration history, row counts, and export
+      - name: Verify schema generation and create encrypted TEST backup
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -68,6 +68,7 @@ jobs:
           TEST_D1_DATABASE_ID: c482177c-fcbf-4082-abcc-f8e868a4347b
           PRODUCTION_D1_DATABASE_ID: bb2eb170-a0e0-4efa-b29f-3b1ed61f029c
           AGE_BACKUP_RECIPIENT: ${{ vars.AGE_BACKUP_RECIPIENT }}
+          CONFIRM_TEST_BACKUP: ${{ inputs.confirm_test_backup }}
         run: |
           set -euo pipefail
           test "$TEST_D1_DATABASE_NAME" = "berkah-pos-licensing-test"
@@ -77,10 +78,7 @@ jobs:
 
           worker_dir="$GITHUB_WORKSPACE/worker"
           config="$worker_dir/.wrangler-test-backup-$GITHUB_RUN_ID.toml"
-          raw="$RUNNER_TEMP/berkah-pos-test-d1.sql"
-          encrypted="$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.sql.age"
-          manifest="$RUNNER_TEMP/backup-manifest.json"
-          cleanup() { rm -f "$config" "$raw"; }
+          cleanup() { rm -f "$config"; }
           trap cleanup EXIT
 
           [[ -d "$worker_dir/migrations" ]]
@@ -96,181 +94,47 @@ jobs:
           migrations_dir = "$worker_dir/migrations"
           EOF
 
-          cd "$worker_dir"
-          echo "TEST backup Wrangler config: $config"
-          echo "TEST backup database: $TEST_D1_DATABASE_NAME ($TEST_D1_DATABASE_ID)"
-
-          schema_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations' ORDER BY name;")"
-          node - "$schema_json" <<'NODE'
-          const parsed = JSON.parse(process.argv[2] ?? "");
-          const sets = Array.isArray(parsed) ? parsed : [parsed];
-          if (!sets.length || sets.some(set => set?.success === false || !Array.isArray(set?.results))) {
-            throw new Error("Could not read TEST D1 schema.");
-          }
-          const actual = sets.flatMap(set => set.results).map(row => row.name).sort();
-          const expected = [
-            "admin_auth","admin_sessions","audit_log","clock_recovery_tokens",
-            "customers","email_outbox","licence_config","licenses","orders",
-            "reminders_log","verification_tokens","webhook_events"
-          ].sort();
-          if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-            throw new Error("TEST D1 schema is not the exact 12-table Child 3 schema: " + actual.join(", "));
-          }
-          console.log("TEST D1 schema verified: exactly 12 application tables.");
-          NODE
-
-          migration_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT name FROM d1_migrations WHERE name IN ('0001_initial.sql','0002_email_outbox_delivery_metadata.sql','0003_midtrans_checkout.sql','0004_child3_config_admin.sql','0005_child04_payload_hash_refund_timestamp.sql') ORDER BY name;")"
-          node - "$migration_json" <<'NODE'
-          const parsed = JSON.parse(process.argv[2] ?? "");
-          const sets = Array.isArray(parsed) ? parsed : [parsed];
-          if (!sets.length || sets.some(set => set?.success === false || !Array.isArray(set?.results))) {
-            throw new Error("Could not read TEST D1 migration history.");
-          }
-          const actual = new Set(sets.flatMap(set => set.results).map(row => row.name));
-          for (const name of ["0001_initial.sql","0002_email_outbox_delivery_metadata.sql","0003_midtrans_checkout.sql","0004_child3_config_admin.sql","0005_child04_payload_hash_refund_timestamp.sql"]) {
-            if (!actual.has(name)) throw new Error("TEST D1 migration missing: " + name);
-          }
-          console.log("TEST D1 migration history verified: 0001 through 0005.");
-          NODE
-
-          columns_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "PRAGMA table_info(orders);")"
-          orders_sql_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT sql FROM sqlite_schema WHERE type='table' AND name='orders';")"
-          refund_index_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "SELECT sql FROM sqlite_schema WHERE type='index' AND name='idx_orders_refund_at';")"
-          node - "$columns_json" "$orders_sql_json" "$refund_index_json" <<'NODE'
-          function rows(raw, label) {
-            const parsed = JSON.parse(raw ?? "");
-            const sets = Array.isArray(parsed) ? parsed : [parsed];
-            if (!sets.length || sets.some(set => set?.success === false || !Array.isArray(set?.results))) {
-              throw new Error("Could not inspect TEST D1 " + label + ".");
-            }
-            return sets.flatMap(set => set.results);
-          }
-          const columns = new Set(rows(process.argv[2], "orders columns").map(row => row.name));
-          for (const name of ["order_payload_hash", "refund_at"]) {
-            if (!columns.has(name)) throw new Error("TEST D1 is missing orders." + name + " from migration 0005.");
-          }
-          const tableRows = rows(process.argv[3], "orders table definition");
-          if (tableRows.length !== 1 || typeof tableRows[0].sql !== "string") {
-            throw new Error("Could not read TEST D1 orders table definition.");
-          }
-          const tableSql = tableRows[0].sql;
-          if (!/order_payload_hash\s+TEXT/i.test(tableSql) ||
-              !/length\s*\(\s*order_payload_hash\s*\)\s*=\s*64/i.test(tableSql) ||
-              !/order_payload_hash\s+NOT\s+GLOB\s+'\*\[\^0-9a-f\]\*'/i.test(tableSql) ||
-              !/refund_at\s+TEXT/i.test(tableSql)) {
-            throw new Error("TEST D1 orders migration 0005 definitions/check constraint do not match.");
-          }
-          const indexes = rows(process.argv[4], "refund index");
-          if (indexes.length !== 1 || !/WHERE\s+refund_at\s+IS\s+NOT\s+NULL/i.test(indexes[0].sql ?? "")) {
-            throw new Error("TEST D1 migration 0005 partial refund index is missing or incorrect.");
-          }
-          console.log("TEST D1 migration 0005 schema verified: both orders columns, SHA-256 CHECK, and partial refund index.");
-          NODE
-
-          fk_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "PRAGMA foreign_key_check;")"
-          node - "$fk_json" <<'NODE'
-          const parsed = JSON.parse(process.argv[2] ?? "");
-          const sets = Array.isArray(parsed) ? parsed : [parsed];
-          if (!sets.length || sets.some(set => set?.success === false || !Array.isArray(set?.results))) {
-            throw new Error("Could not read TEST D1 foreign-key check.");
-          }
-          const violations = sets.flatMap(set => set.results);
-          if (violations.length) throw new Error("TEST D1 foreign-key violations: " + JSON.stringify(violations));
-          console.log("TEST D1 foreign-key check passed: zero violations.");
-          NODE
-
-          count_sql="SELECT (SELECT COUNT(*) FROM customers) AS customers, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM licenses) AS licenses, (SELECT COUNT(*) FROM verification_tokens) AS verification_tokens, (SELECT COUNT(*) FROM reminders_log) AS reminders_log, (SELECT COUNT(*) FROM audit_log) AS audit_log, (SELECT COUNT(*) FROM licence_config) AS licence_config, (SELECT COUNT(*) FROM admin_auth) AS admin_auth, (SELECT COUNT(*) FROM webhook_events) AS webhook_events, (SELECT COUNT(*) FROM admin_sessions) AS admin_sessions, (SELECT COUNT(*) FROM email_outbox) AS email_outbox, (SELECT COUNT(*) FROM clock_recovery_tokens) AS clock_recovery_tokens;"
-          echo "Counting rows in the 12 TEST application tables..."
-          if ! counts_json="$(npx --yes wrangler@4.173.1 d1 execute "$TEST_D1_DATABASE_NAME" --config "$config" --remote --json --command "$count_sql" 2>&1)"; then
-            echo "TEST D1 row-count query failed:"
-            printf '%s\\n' "$counts_json"
-            exit 1
-          fi
-          echo "TEST D1 row-count query completed."
-
-          echo "Starting TEST D1 data-only export..."
-          export_log="$RUNNER_TEMP/test-d1-export.log"
-          if ! npx --yes wrangler@4.173.1 d1 export "$TEST_D1_DATABASE_NAME" --config "$config" --remote --skip-confirmation --no-schema --output "$raw" \
-            --table customers \
-            --table orders \
-            --table licenses \
-            --table verification_tokens \
-            --table reminders_log \
-            --table audit_log \
-            --table licence_config \
-            --table admin_auth \
-            --table webhook_events \
-            --table admin_sessions \
-            --table email_outbox \
-            --table clock_recovery_tokens >"$export_log" 2>&1; then
-            echo "Wrangler TEST D1 export failed:"
-            cat "$export_log"
-            exit 1
-          fi
-          cat "$export_log"
-          echo "TEST D1 data-only export completed."
-          test -s "$raw"
-          if grep -Eiq '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$raw"; then
-            echo "Refusing TEST backup containing schema-changing SQL." >&2
-            exit 1
-          fi
-
-          age --encrypt --recipient "$AGE_BACKUP_RECIPIENT" --output "$encrypted" "$raw"
-          test -s "$encrypted"
-          digest="$(sha256sum "$encrypted" | awk '{print $1}')"
-          node - "$counts_json" "$digest" "$manifest" <<'NODE'
+          result_json="$(node "$worker_dir/scripts/test-d1-backup-export.mjs" \
+            --confirm-test-export "$CONFIRM_TEST_BACKUP" \
+            --database-name "$TEST_D1_DATABASE_NAME" \
+            --database-id "$TEST_D1_DATABASE_ID" \
+            --production-database-id "$PRODUCTION_D1_DATABASE_ID" \
+            --worker-dir "$worker_dir" \
+            --config "$config" \
+            --output-dir "$RUNNER_TEMP" \
+            --run-id "$GITHUB_RUN_ID")"
+          node - "$result_json" "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" <<'NODE'
           const fs = require("node:fs");
-          const parsed = JSON.parse(process.argv[2] ?? "");
-          const sets = Array.isArray(parsed) ? parsed : [parsed];
-          if (!sets.length || sets.some(set => set?.success === false || !Array.isArray(set?.results))) {
-            throw new Error("Could not parse TEST D1 row counts.");
+          const result = JSON.parse(process.argv[2] ?? "");
+          if (!["legacy-12-table", "policy-15-table"].includes(result.schema_generation) ||
+              ![1, 2].includes(result.manifest_version) ||
+              !Number.isSafeInteger(result.table_count) ||
+              !Number.isSafeInteger(result.migration_count) ||
+              typeof result.encrypted_file !== "string" ||
+              typeof result.manifest_file !== "string" ||
+              !/^[0-9a-f]{64}$/.test(result.encrypted_sha256)) {
+            throw new Error("TEST backup exporter returned incomplete generation evidence.");
           }
-          const rows = sets.flatMap(set => set.results);
-          const names = [
-            "admin_auth","admin_sessions","audit_log","clock_recovery_tokens",
-            "customers","email_outbox","licence_config","licenses","orders",
-            "reminders_log","verification_tokens","webhook_events"
-          ];
-          if (rows.length !== 1) throw new Error("Expected one scalar row containing counts for exactly 12 TEST tables.");
-          const tables = {};
-          for (const name of names) {
-            const count = Number(rows[0][name]);
-            if (!Number.isSafeInteger(count) || count < 0) {
-              throw new Error("Missing or invalid TEST table count for " + name);
-            }
-            tables[name] = count;
-          }
-          if (Object.keys(rows[0]).length !== 12) throw new Error("Unexpected scalar TEST table count columns.");
-          const manifest = {
-            version: 1,
-            database_name: "berkah-pos-licensing-test",
-            database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b",
-            created_at_utc: new Date().toISOString(),
-            encrypted_sha256: process.argv[3],
-            tables
-          };
-          fs.writeFileSync(process.argv[4], JSON.stringify(manifest, null, 2) + "\n", {mode:0o600});
-          console.log("TEST backup manifest prepared with 12 table counts.");
+          fs.appendFileSync(process.argv[3],
+            "encrypted_file=" + result.encrypted_file + "\\n" +
+            "manifest_file=" + result.manifest_file + "\\n");
+          const summary = [
+            "## Encrypted TEST D1 backup",
+            "- Target: berkah-pos-licensing-test",
+            "- Schema generation: " + result.schema_generation,
+            "- Manifest version: " + result.manifest_version,
+            "- Application tables: " + result.table_count,
+            "- Migration records: " + result.migration_count,
+            "- Format: age-encrypted data-only SQL",
+            "- SHA-256: " + result.encrypted_sha256,
+            "- Plaintext SQL: deleted before artifact upload",
+            "- Scope: TEST only; Production and QRIS were not exported",
+            "- Artifact retention: 7 days (temporary restore checkpoint)"
+          ].join("\\n") + "\\n";
+          fs.appendFileSync(process.argv[4], summary);
+          console.log("TEST backup created for " + result.schema_generation +
+            "; " + result.table_count + " tables; manifest v" + result.manifest_version + ".");
           NODE
-          rm -f "$raw"
-          test ! -e "$raw"
-          {
-            echo "## Encrypted TEST D1 backup"
-            echo "- Target: berkah-pos-licensing-test"
-            echo "- Database ID: c482177c-fcbf-4082-abcc-f8e868a4347b"
-            echo "- Schema: exactly 12 application tables"
-            echo "- Migration history: 0001 through 0005; Child 04 order hash/refund schema verified"
-            echo "- Foreign keys: zero violations"
-            echo "- Format: age-encrypted data-only SQL"
-            echo "- SHA-256: $digest"
-            echo "- Plaintext SQL: deleted before artifact upload"
-            echo "- Scope: TEST only; Production and QRIS not exported"
-            echo "- Artifact retention: 7 days (temporary restore checkpoint)"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "encrypted_file=$encrypted" >> "$GITHUB_OUTPUT"
-          echo "manifest_file=$manifest" >> "$GITHUB_OUTPUT"
-        id: export
-
       - name: Upload encrypted TEST backup artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -285,5 +149,5 @@ jobs:
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.sql.age"
-          rm -f "$RUNNER_TEMP/backup-manifest.json"
+          rm -f "$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.manifest.json"
           rm -f "$GITHUB_WORKSPACE/worker/.wrangler-test-backup-$GITHUB_RUN_ID.toml"
