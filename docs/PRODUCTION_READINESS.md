@@ -3911,3 +3911,42 @@ The first PR-head Website CI / PR validation attempt for PR #225 failed within `
 - Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses and Sections 1–122 remain preserved. Overall Production remains **NO-GO / BLOCKED**.
 
 **Next owner action:** review PR #226 after all checks on the new conflict-resolution head pass. Do not merge without separate explicit owner authorization.
+
+## 124. PROMPT-03 — owner merge reconciliation for PR #226 — 26 December 2026
+
+**Checkpoint:** **PASS — PR #226 was merged by the repository owner after its conflict was resolved; the merge commit is current Website/Worker `main`, and all exact-main checks completed SUCCESS.** This section is append-only and preserves Sections 1–123.
+
+### Owner merge and source evidence
+- **PR #226** — [fix(worker): persist partial refund metadata atomically](https://github.com/berkah-pos/Berkahtigaputeri/pull/226).
+- Owner merge actor: `Andisatriawan` (`merged_by` from the GitHub PR record). Merge time: `2026-12-25T22:21:08Z` = **26 December 2026, 05:21:08 WIB**.
+- Exact PR head: [`e317426841b177dba5693feff2a411b831f465e1`](https://github.com/berkah-pos/Berkahtigaputeri/commit/e317426841b177dba5693feff2a411b831f465e1); merge base at approval: [`aebec3cd10dc929f979cb040324d53a1723c9910`](https://github.com/berkah-pos/Berkahtigaputeri/commit/aebec3cd10dc929f979cb040324d53a1723c9910).
+- Merge commit and current Website/Worker `main`: [`1e78bacc97003b0015baff8466589a99df97626d`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e78bacc97003b0015baff8466589a99df97626d).
+- The conflict-resolution merge-sync commit was [`e317426...`](https://github.com/berkah-pos/Berkahtigaputeri/commit/e317426841b177dba5693feff2a411b831f465e1), with previous PR branch head and current `main` as its two parents. GitHub reported `mergeable=true` / `mergeable_state=clean` before owner merge.
+- PR diff remained exactly three files: `docs/PRODUCTION_READINESS.md`, `worker/src/payments.ts`, and `worker/tests/child-4-webhook-queue.test.mjs`. The main-history reconciliation preserved Sections 1–122 and retained this Section 123 conflict-resolution record; no earlier evidence was removed.
+
+### Implementation accepted into `main`
+- Partial-refund handling now commits `payment_state`, `refund_amount`, `refund_at`, provider metadata and audit together in one D1 batch. The separate post-batch `UPDATE` for refund metadata is removed.
+- Normal regression coverage verifies the amount and GMT+7-to-UTC timestamp. Failure-injection coverage uses in-memory SQLite to reject timestamp persistence and verifies atomic rollback without partial refund metadata, escalating the durable webhook to `NEEDS_MANUAL_REVIEW`.
+- Payment continues to require manual review; no automatic renewal, license issue/revoke, or payment provider operation was added.
+
+### Exact PR-head validation before merge
+- Website CI [run 51856512507](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51856512507): **SUCCESS**.
+- PR validation [run 51856512535](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51856512535): **SUCCESS**.
+- Cloudflare Pages preview [check 160321451845](https://github.com/berkah-pos/Berkahtigaputeri/runs/160321451845): **SUCCESS**.
+
+### Post-merge exact-main validation
+| Check | Run / record | Result |
+|---|---|---|
+| Website CI on merge SHA | [run 51856696157](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51856696157) | **SUCCESS** |
+| Cloudflare Pages | [check 160322044493](https://github.com/berkah-pos/Berkahtigaputeri/runs/160322044493) — build `fdf9f70c-b161-4d67-a6bb-18a75342df9a` | **SUCCESS** |
+| Workers Build: `berkah-pos-licensing` | [check 160321971972](https://github.com/berkah-pos/Berkahtigaputeri/runs/160321971972) — build `59e884f7-b73e-4da6-8f6b-42d00661881e` | **SUCCESS** |
+
+- Website CI completed security-policy validation, Node/npm checks, locked install, dependency audit, Astro build and production-output validation.
+- Pages result is successful for this merge commit. Workers Build SUCCESS is a build result only; it does **not** establish active Worker version promotion, production traffic allocation or live provider acceptance. None is claimed.
+
+### Operational impact and preserved gates
+- No D1 migration or remote D1 data access, no live Midtrans/provider, customer payment/email, backup/restore, RPO/RTO, secrets/keys, staging, APK signing/publication or physical-device operation was performed as part of conflict resolution/merge.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Owner-confirmed archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging E2E were not repeated.
+- Overall Production remains **NO-GO / BLOCKED** pending separately recorded release, Admin/TOTP, real provider/email and physical-device acceptance requirements.
+
+**Next owner action:** review the documentation-only PR carrying this Section 124 after its exact-head validation; no further action on PR #226 is required.
