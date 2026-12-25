@@ -473,10 +473,10 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
     assert.equal(adapter.calls, beforeCalls);
 
     assert.throws(() => buildTestD1RestorePlan({
-      manifest: makeManifest(db, decoded.table_counts, "b".repeat(64)),
-      encryptedSha256: "b".repeat(64),
+      manifest: makeManifest(db, decoded.table_counts, "c".repeat(64)),
+      encryptedSha256: "c".repeat(64),
       target: after,
-      archive: { ...decoded, encrypted_sha256: "b".repeat(64) }
+      archive: { ...decoded, encrypted_sha256: "c".repeat(64) }
     }), /policy_revisions must be empty/);
   } finally {
     db.close();
