@@ -63,7 +63,7 @@ function readLocalRestoreToken(devVarsText) {
   return value;
 }
 
-function validateLoopbackRestoreUrl(raw) {
+export function validateLoopbackRestoreUrl(raw) {
   let url;
   try { url = new URL(raw); } catch {
     throw new Error("Restore URL is invalid.");
@@ -120,7 +120,7 @@ async function requestJson(url, token, init, label) {
   return parsed.data;
 }
 
-function verifyTargetSnapshot(target) {
+export function verifyTargetSnapshot(target) {
   if (!target || target.database_name !== TEST_D1.name || target.database_id !== TEST_D1.id) {
     throw new Error("Remote restore preflight did not identify the pinned TEST licensing D1.");
   }
@@ -149,7 +149,7 @@ function verifyTargetSnapshot(target) {
   return generation;
 }
 
-function verifyImportedSnapshot(plan, snapshot) {
+export function verifyImportedSnapshot(plan, snapshot) {
   verifyTargetSnapshot(snapshot);
   const expectedCounts = { ...plan.table_counts, audit_log: plan.table_counts.audit_log + 1 };
   for (const table of POLICY_APPLICATION_TABLES) {
