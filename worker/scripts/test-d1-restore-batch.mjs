@@ -104,10 +104,14 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function requireText(value, label) {
-  if (typeof value !== "string" || !value.trim()) {
-    throw new Error("Policy restore field is missing: " + label + ".");
+function requireText(value, label, maxLength = 128) {
+  if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
+    throw new Error("Policy restore field is missing or outside its schema length: " + label + ".");
   }
+}
+
+function requireOptionalText(value, label, maxLength = 128) {
+  if (value !== null) requireText(value, label, maxLength);
 }
 
 function parseJsonObject(value, label) {
@@ -135,17 +139,20 @@ async function validatePolicyRows(statements) {
   const revisionNumbers = new Set();
   let previousNumber = 0;
   for (const row of revisions) {
-    requireText(row.id, "policy_revisions.id");
+    requireText(row.id, "policy_revisions.id", 128);
     if (row.domain !== "LICENSING" || row.scope_key !== "GLOBAL" ||
         !Number.isSafeInteger(row.revision_number) || row.revision_number <= previousNumber ||
-        !Number.isSafeInteger(row.schema_version) || row.schema_version < 1 ||
+        row.schema_version !== 1 ||
         typeof row.snapshot_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(row.snapshot_sha256) ||
         !["ADMIN", "SYSTEM"].includes(row.actor_type)) {
       throw new Error("Policy revision does not match the immutable LICENSING/GLOBAL schema.");
     }
-    requireText(row.actor_id, "policy_revisions.actor_id");
-    requireText(row.reason, "policy_revisions.reason");
+    requireText(row.actor_id, "policy_revisions.actor_id", 128);
+    requireText(row.reason, "policy_revisions.reason", 500);
     requireText(row.created_at, "policy_revisions.created_at");
+    requireOptionalText(row.previous_revision_id, "policy_revisions.previous_revision_id", 128);
+    requireOptionalText(row.effective_at, "policy_revisions.effective_at");
+    requireOptionalText(row.expires_at, "policy_revisions.expires_at");
     parseJsonObject(row.snapshot_json, "policy_revisions.snapshot_json");
     if (await sha256Hex(row.snapshot_json) !== row.snapshot_sha256) {
       throw new Error("Policy revision snapshot SHA-256 does not match the serialized snapshot.");
@@ -176,7 +183,7 @@ async function validatePolicyRows(statements) {
   const eventIds = new Set();
   const sequences = new Map();
   for (const row of rowsByTable.policy_revision_events) {
-    requireText(row.id, "policy_revision_events.id");
+    requireText(row.id, "policy_revision_events.id", 128);
     const revision = byId.get(row.revision_id);
     if (!revision ||
         !Number.isSafeInteger(row.sequence_number) || row.sequence_number < 1 ||
@@ -185,16 +192,34 @@ async function validatePolicyRows(statements) {
         eventIds.has(row.id)) {
       throw new Error("Policy event does not match a known revision or approved event contract.");
     }
-    requireText(row.actor_id, "policy_revision_events.actor_id");
-    requireText(row.reason, "policy_revision_events.reason");
+    requireText(row.actor_id, "policy_revision_events.actor_id", 128);
+    requireText(row.reason, "policy_revision_events.reason", 500);
     requireText(row.created_at, "policy_revision_events.created_at");
     parseJsonObject(row.event_payload_json, "policy_revision_events.event_payload_json");
+    if (row.idempotency_key === null) {
+      if (row.request_sha256 !== null) {
+        throw new Error("Policy event idempotency key and request SHA-256 must be present together.");
+      }
+    } else {
+      requireText(row.idempotency_key, "policy_revision_events.idempotency_key", 200);
+      if (typeof row.request_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(row.request_sha256)) {
+        throw new Error("Policy event request SHA-256 must be 64 lowercase hexadecimal characters.");
+      }
+    }
     const expectedSequence = (sequences.get(row.revision_id) ?? 0) + 1;
     if (row.sequence_number !== expectedSequence) {
       throw new Error("Policy revision event sequence must be contiguous from 1.");
     }
     sequences.set(row.revision_id, expectedSequence);
     eventIds.add(row.id);
+  }
+
+  // Every immutable revision is created atomically with its first lifecycle
+  // event. A complete archive must not silently omit all events for a revision.
+  for (const revision of revisions) {
+    if ((sequences.get(revision.id) ?? 0) < 1) {
+      throw new Error("Every immutable policy revision must contain at least one lifecycle event.");
+    }
   }
 
   const active = rowsByTable.policy_active_revisions;
@@ -208,6 +233,7 @@ async function validatePolicyRows(statements) {
         revision.domain !== row.domain || revision.scope_key !== row.scope_key) {
       throw new Error("Policy active pointer does not match a restored immutable revision.");
     }
+    requireText(row.revision_id, "policy_active_revisions.revision_id", 128);
     requireText(row.activated_at, "policy_active_revisions.activated_at");
     requireText(row.updated_at, "policy_active_revisions.updated_at");
   }

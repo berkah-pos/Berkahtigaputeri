@@ -185,3 +185,13 @@ The restore POST must carry `Authorization: Bearer <TEST_RESTORE_TOKEN>`, JSON c
 - The local runner rejects a symlinked or group/world-readable `worker/.dev.vars` file. An optional age identity must also be a regular non-symlink file with owner-only permissions.
 - Remote preflight must provide exactly the three policy-history table counts, and each must equal the corresponding entry in the complete 15-table count map.
 - Regression tests cover stream cancellation at the byte limit, malformed UTF-8, and missing/mismatched policy table counts. These remain source/in-memory tests; they do not contact or mutate remote TEST D1.
+
+
+#### Policy-history restore integrity follow-up — source only
+
+- The policy-15 restore column contract now includes both nullable event idempotency columns, `idempotency_key` and `request_sha256`. The archive decoder explicitly selects them and the parameterized restore insert preserves their exact values; older rows with both fields NULL remain supported.
+- The Worker batch validator rejects a half-present idempotency pair and requires a lowercase 64-character SHA-256 whenever an idempotency key is present. The schema's paired-nullability constraint remains authoritative as a second guard inside the atomic transaction.
+- The Worker validator now restricts immutable policy snapshots to schema version 1, matching the current Admin runtime's `readPolicyRevision` compatibility check. It also enforces migration-defined identifier lengths for revision/event IDs, actor IDs, reasons and idempotency keys.
+- Every immutable revision must carry at least one lifecycle event. Revision numbering remains strictly increasing and unique, but the validator deliberately does **not** require every `previous_revision_id` to point to the immediately preceding global revision number: scheduled/rescheduled revisions can branch from the active revision while retaining immutable sequence numbers. The source still validates that a predecessor exists earlier in the same LICENSING/GLOBAL history.
+- Regression coverage verifies non-null event idempotency values survive decode and plan generation, and that half-pairs, revisions without events and unsupported snapshot versions are rejected before `RESTORE_DB.batch()`.
+- These are deterministic source/in-memory acceptance checks. No remote TEST D1 operation, workflow dispatch or restore execution is included.

@@ -137,7 +137,8 @@ export const POLICY_HISTORY_COLUMNS = Object.freeze({
   ]),
   policy_revision_events: Object.freeze([
     "id", "revision_id", "sequence_number", "event_type",
-    "actor_type", "actor_id", "reason", "event_payload_json", "created_at"
+    "actor_type", "actor_id", "reason", "event_payload_json",
+    "idempotency_key", "request_sha256", "created_at"
   ]),
   policy_active_revisions: Object.freeze([
     "domain", "scope_key", "revision_id", "revision_number", "activated_at", "updated_at"
