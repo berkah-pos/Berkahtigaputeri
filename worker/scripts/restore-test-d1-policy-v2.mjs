@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { chmod, lstat, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -16,6 +16,7 @@ import { validateBackupManifest } from "./backup-manifest.mjs";
 import { decodePolicyV2ArchiveSql } from "./test-d1-restore-archive.mjs";
 import { buildTestD1RestorePlan } from "./test-d1-restore-plan.mjs";
 import { validateTestD1RestorePlan } from "./test-d1-restore-batch.mjs";
+import { POLICY_HISTORY_TABLES } from "./test-d1-restore-contract.mjs";
 
 const CONFIRMATION = "RESTORE_TEST_V2_INITIAL_IMPORT";
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
@@ -143,9 +144,18 @@ export function verifyTargetSnapshot(target) {
       Object.keys(target.table_counts).length !== POLICY_APPLICATION_TABLES.length) {
     throw new Error("TEST D1 table-count preflight is incomplete.");
   }
-  if (!target.policy_table_counts || typeof target.policy_table_counts !== "object" ||
+  const expectedPolicyCounts = Object.fromEntries(
+    POLICY_HISTORY_TABLES.map(name => [name, target.table_counts[name]])
+  );
+  if (!target.policy_table_counts ||
+      typeof target.policy_table_counts !== "object" ||
+      Array.isArray(target.policy_table_counts) ||
+      JSON.stringify(Object.keys(target.policy_table_counts).sort()) !==
+        JSON.stringify([...POLICY_HISTORY_TABLES].sort()) ||
+      POLICY_HISTORY_TABLES.some(name =>
+        target.policy_table_counts[name] !== expectedPolicyCounts[name]) ||
       !Array.isArray(target.restore_receipts)) {
-    throw new Error("TEST D1 policy-history or restore-receipt preflight is incomplete.");
+    throw new Error("TEST D1 policy-history counts or restore-receipt preflight is incomplete.");
   }
   return generation;
 }
@@ -207,9 +217,10 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const workerDir = resolve(".");
   const devVarsPath = join(workerDir, ".dev.vars");
-  const devVarsInfo = await stat(devVarsPath).catch(() => null);
-  if (!devVarsInfo?.isFile() || (devVarsInfo.mode & 0o077) !== 0) {
-    throw new Error("worker/.dev.vars must exist as a regular file with owner-only permissions (0600).");
+  const devVarsInfo = await lstat(devVarsPath).catch(() => null);
+  if (!devVarsInfo?.isFile() || devVarsInfo.isSymbolicLink() ||
+      (devVarsInfo.mode & 0o077) !== 0) {
+    throw new Error("worker/.dev.vars must be a regular, non-symlink file with owner-only permissions (0600).");
   }
   const token = readLocalRestoreToken(await readFile(devVarsPath, "utf8"));
   const origin = validateLoopbackRestoreUrl(options["--restore-url"]);
@@ -230,13 +241,16 @@ async function main() {
   }
 
   const temporaryDirectory = await mkdtemp(join(tmpdir(), "berkah-pos-policy-restore-"));
-  await chmod(temporaryDirectory, 0o700);
   const plaintextPath = join(temporaryDirectory, "restore.sql");
   try {
+    await chmod(temporaryDirectory, 0o700);
     const identityPath = options["--identity"] ? resolve(options["--identity"]) : undefined;
     if (identityPath) {
-      const identityInfo = await stat(identityPath);
-      if (!identityInfo.isFile()) throw new Error("Age identity path is not a regular file.");
+      const identityInfo = await lstat(identityPath);
+      if (!identityInfo.isFile() || identityInfo.isSymbolicLink() ||
+          (identityInfo.mode & 0o077) !== 0) {
+        throw new Error("Age identity must be a regular, non-symlink file with owner-only permissions.");
+      }
     }
     decryptArchive(encryptedPath, plaintextPath, identityPath);
     const plainInfo = await stat(plaintextPath);
