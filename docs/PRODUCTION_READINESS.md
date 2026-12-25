@@ -3842,3 +3842,17 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 - No Production/TEST D1 operation, backup/restore, key/secret operation, Admin/TOTP login, payment/email/provider call, Worker upload/promotion/traffic change, APK signing/publication, staging rerun, browser automation or physical-device action was performed.
 
 **Next owner action:** review the updated existing PR #224 after its exact-head CI checks complete. No extra document or PR is being opened for this same reconciliation.
+
+### PROMPT-03 — partial refund metadata atomicity correction — 26 December 2026
+
+**Status: IMPLEMENTED — exact-head CI pending.**
+
+- Source-confirmed gap on Website/Worker main `39f3fc585950067f561a30603635d811f77b8796`: `markPaymentManualReview()` atomically wrote `payment_state`, `refund_amount` and audit, but the partial refund handler wrote `refund_at` in a second standalone D1 statement. A failure in the second statement could leave the already-committed manual-review transition without its corresponding refund timestamp.
+- PR [#226](https://github.com/berkah-pos/Berkahtigaputeri/pull/226), branch `fix/worker-partial-refund-atomic-metadata-20261226`, current head `f64ee4a7db5a5d3be6d30e7d39afe0acb05cc25e`.
+- `worker/src/payments.ts`: `markPaymentManualReview()` now accepts optional `refundAt` and commits refund amount/timestamp with payment state, provider metadata and audit in one `DB.batch()`. Partial refund paths pass the normalized timestamp; the separate UPDATE was removed. Business handling remains `NEEDS_MANUAL_REVIEW`, no auto-renewal or license action.
+- `worker/tests/child-4-webhook-queue.test.mjs`: normal partial-refund case asserts refund amount and GMT+7→UTC timestamp; failure-injection case aborts the timestamp statement and asserts the atomic batch leaves neither refund amount nor refund timestamp partially written while the durable webhook escalates to manual review.
+- This uses only in-memory SQLite and synthetic Midtrans fixtures. No live Midtrans, D1, TEST/Production data, payment or customer email was accessed.
+- No migration/schema change, backup/restore, RPO/RTO, key operation, staging rerun, Worker deployment/promotion/traffic, APK, physical device or Production operation.
+- The other open PR checkpoints remain distinct: [PR #225](https://github.com/berkah-pos/Berkahtigaputeri/pull/225) current source/API documentation and validator pin (exact-head checks SUCCESS); [Android PR #174](https://github.com/berkah-pos/btp/pull/174) Demo Mode disclosure correction (Android emulator instrumentation and clean strict dependency verification still IN_PROGRESS).
+
+**Next owner action:** review PR #226 after its exact-head Worker CI/PR validation and Pages checks are terminal; do not merge without separate owner authorization.
