@@ -1731,8 +1731,10 @@ export async function activateDuePolicyRevisions(
     const state = await readPolicyActive(env);
     if (!state.active || !state.snapshot || state.active.revision_id !== row.previous_revision_id) {
       const eventId = base64Url(randomBytes(18));
+      const auditId = base64Url(randomBytes(18));
       const requestSha = await sha256(canonicalPolicyJson({ revision_id: row.id, outcome: "REJECTED", now }));
       const payload = canonicalPolicyJson({ outcome: "ACTIVE_REVISION_CONFLICT", active_revision_id: state.active?.revision_id ?? null, checked_at_utc: now });
+      const alertPayload = JSON.stringify({ action: "POLICY_SCHEDULE_REJECTED", revision_id: row.id, reason: "ACTIVE_REVISION_CONFLICT", occurred_at_utc: now });
       try {
         await env.DB.batch([
           env.DB.prepare(
@@ -1740,7 +1742,12 @@ export async function activateDuePolicyRevisions(
             "event_payload_json,idempotency_key,request_sha256,created_at) " +
             "SELECT ?,?,2,'REJECTED','SYSTEM','policy-scheduler','Active revision changed before scheduled activation',?,?,?,? " +
             "WHERE NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type IN ('ACTIVATED','SUPERSEDED','REJECTED'))"
-          ).bind(eventId, row.id, payload, "policy-reject:" + row.id, requestSha, now, row.id)
+          ).bind(eventId, row.id, payload, "policy-reject:" + row.id, requestSha, now, row.id),
+          env.DB.prepare(
+            "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,alert_payload_json,alert_status,created_at) " +
+            "SELECT ?,'SYSTEM','policy-scheduler','POLICY_SCHEDULE_REJECTED','POLICY_REVISION',?,?,?,'PENDING',? " +
+            "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+          ).bind(auditId, row.id, payload, alertPayload, now, eventId)
         ]);
         rejected++;
       } catch { skipped++; }
@@ -1751,8 +1758,10 @@ export async function activateDuePolicyRevisions(
     if (!loaded.valid || !scheduled ||
         canonicalPolicyJson(state.snapshot.policy) !== canonicalPolicyJson(policyValuesFromConfig(loaded.config))) {
       const eventId = base64Url(randomBytes(18));
+      const auditId = base64Url(randomBytes(18));
       const requestSha = await sha256(canonicalPolicyJson({ revision_id: row.id, outcome: "REJECTED", reason: "COMPATIBILITY_DRIFT" }));
       const payload = canonicalPolicyJson({ outcome: "COMPATIBILITY_DRIFT", checked_at_utc: now });
+      const alertPayload = JSON.stringify({ action: "POLICY_SCHEDULE_REJECTED", revision_id: row.id, reason: "COMPATIBILITY_DRIFT", occurred_at_utc: now });
       try {
         await env.DB.batch([
           env.DB.prepare(
@@ -1760,7 +1769,12 @@ export async function activateDuePolicyRevisions(
             "event_payload_json,idempotency_key,request_sha256,created_at) " +
             "SELECT ?,?,2,'REJECTED','SYSTEM','policy-scheduler','Compatibility configuration drift before scheduled activation',?,?,?,? " +
             "WHERE NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type IN ('ACTIVATED','SUPERSEDED','REJECTED'))"
-          ).bind(eventId, row.id, payload, "policy-reject:" + row.id, requestSha, now, row.id)
+          ).bind(eventId, row.id, payload, "policy-reject:" + row.id, requestSha, now, row.id),
+          env.DB.prepare(
+            "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,alert_payload_json,alert_status,created_at) " +
+            "SELECT ?,'SYSTEM','policy-scheduler','POLICY_SCHEDULE_REJECTED','POLICY_REVISION',?,?,?,'PENDING',? " +
+            "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+          ).bind(auditId, row.id, payload, alertPayload, now, eventId)
         ]);
         rejected++;
       } catch { skipped++; }
