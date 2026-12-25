@@ -3161,6 +3161,46 @@ Prompt 18 may proceed after Prompt 17 is owner-reviewed/merged, using isolated/i
 
 ---
 
+## 104. PROMPT-19 — integrated policy runtime lifecycle and release gates — source/in-memory PASS — 25 December 2026
+
+**Gate:** **SOURCE + IN-MEMORY INTEGRATION PASS; REAL TEST D1 LIFECYCLE NOT EXECUTED.** [PR #201](https://github.com/berkah-pos/Berkahtigaputeri/pull/201) remains OPEN / UNMERGED for owner review. This checkpoint does not authorize a TEST D1 mutation or Production release.
+
+### Source implementation and exact-head verification
+- Base Website/Worker `main`: `896b60d5b549ed88a0a6ab851fc1edf012014a9c`.
+- Branch: `feat/prompt19-integrated-control-plane-gates-20261225`.
+- Code/test head before this append-only ledger update: `52a08869e7587a2aee1a495c06eb14a2694d416c`.
+- [PR #201](https://github.com/berkah-pos/Berkahtigaputeri/pull/201) changes `worker/tests/policy-api.test.mjs` and adds `docs/POLICY-CONTROL-PLANE-RELEASE-GATES.md`.
+- Added an integrated lifecycle test using the actual Worker `GET /api/config` route against disposable in-memory SQLite with migrations 0001–0005 plus staged 0006:
+  - preview has no side effects;
+  - apply creates revision N+1;
+  - the public runtime route resolves the new supported value from `licence_config` (`config_source=D1`);
+  - historical rollback creates N+2 with `ROLLBACK_CREATED`;
+  - the same runtime route reads the restored value;
+  - current policy and compatibility view agree, and history/checksums for N, N+1 and N+2 remain intact.
+- [Website CI run 51786246334](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51786246334) **SUCCESS** on code head: **33/33 site tests** and **209/209 Worker tests**, zero failures.
+- [PR validation run 51786246363](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51786246363) **SUCCESS** on the same code head: **33/33 site tests** and **209/209 Worker tests**, zero failures.
+- Both workflows passed GitHub Actions security-policy validation, supported Node/npm checks, locked install, high-severity dependency audit, Astro build and site validation. The `check:site` script includes static-site validation, text contrast checks, frontend acceptance tests and Worker tests.
+- Cloudflare Pages PR preview [check 160096932250](https://github.com/berkah-pos/Berkahtigaputeri/runs/160096932250) **SUCCESS**, preview only; no main deployment or Worker runtime release.
+- The route test shows the existing Worker code reads a supported setting from D1 without requiring a source-code edit in the test flow. It does not claim a real cloud Worker/D1 runtime acceptance.
+
+### TEST D1 release-gate findings
+- The current manual [TEST migration workflow](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/.github/workflows/licensing-d1-test-migration.yml) requires `APPLY_TEST_MIGRATION`, the `main` ref, protected environment and owner-provisioned Cloudflare credentials.
+- Current `worker/scripts/migrate-test-d1.sh` applies only migrations 0001–0005 and validates exactly the legacy 12-table schema. It does not activate migration 0006 or validate the 15-table policy generation.
+- Migration `0006_immutable_policy_revisions.sql` remains staged. The current TEST restore helper expressly refuses policy-15 archives pending an accepted TEST-only immutable-policy reset contract.
+- Normal `worker/wrangler.toml` binds `DB` to Production, not TEST. No isolated TEST Worker runtime binding/harness has been accepted for the integrated runtime read/write sequence.
+- Therefore the existing migration workflow is **not** dispatched for Prompt 19 policy-15 acceptance. The release plan specifies required source review, policy-15 TEST backup/reset compatibility, isolated TEST runtime binding, explicit owner authorization, N+1/N+2 execution sequence and Production rollout controls.
+- Live TEST acceptance remains **PENDING — separate owner-authorized TEST migration/restore/runtime harness required**. This is not a failure of the in-memory suite and does not downgrade earlier PASS gates.
+
+### Operational impact / preserved gates
+- Only source/test/documentation changes were made. No TEST or Production D1 query/write/migration/backfill/schedule/rollback/reset/restore, Admin login/write, real email/alert, payment, Trial/license, key/secret, Worker deployment/promotion/rollback/traffic, backup operation, APK/signing/publication or device/staging action occurred.
+- Prompt 12 owner Admin operational acceptance and Prompt 20 previously approved one-time Trial remain owner-only and have not been performed by this checkpoint.
+- Prompt 19 is **partially complete**: source/in-memory integration and release plan PASS; real TEST D1 lifecycle and Production rollout remain separate gates.
+- All prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain unchanged.
+
+**Single owner action:** review PR #201 after the ledger-inclusive exact-head checks finish; no TEST workflow dispatch or merge is performed by the agent.
+
+---
+
 ## 105. PROMPT-20 — one-time owner-approved Trial preflight — owner action pending — 25 December 2026
 
 **Gate:** **OWNER-ONLY / PRE-FLIGHT NOT COMPLETE.** Prior owner approval remains recorded; no Trial request or confirmation was performed by the agent. Do not infer that the previously approved request remains unused merely because the current conversation lacks a device result.
