@@ -19,4 +19,4 @@ LICENSE_PUBLIC_KEY_SPKI_BASE64 = "MCowBQYDK2VwAyEA8aV1txno6o2lnD2WtkUT7svsMb7dvT
 OWNER_ALERT_EMAIL = "admin@berkahtigaputeri.co.id"
 
 [triggers]
-crons = ["0 1 * * *"]
+crons = ["0 1 * * *", "* * * * *"]
