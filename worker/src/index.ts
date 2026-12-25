@@ -15,7 +15,7 @@ import { createPaidOrder, readOrderStatusByReceipt } from "./payments.ts";
 import { acceptMidtransWebhook, dispatchPendingMidtransEvents } from "./midtrans-events.ts";
 import { dispatchPendingOutbox } from "./outbox-dispatch.ts";
 import { enqueueDueLicenseReminders } from "./reminders.ts";
-import { dispatchPendingAdminAlerts, handleAdminRoute, redeemClockRecovery } from "./admin.ts";
+import { activateDuePolicyRevisions, dispatchPendingAdminAlerts, handleAdminRoute, redeemClockRecovery } from "./admin.ts";
 import type { MidtransNotification } from "./midtrans.ts";
 
 interface Statement {
@@ -671,7 +671,10 @@ export const WORKER_ROUTE_MANIFEST = [
   "GET /api/admin/policies/history",
   "POST /api/admin/policies/validate",
   "POST /api/admin/policies/preview",
-  "POST /api/admin/policies/apply"
+  "POST /api/admin/policies/apply",
+  "POST /api/admin/policies/schedule",
+  "POST /api/admin/policies/schedule/cancel",
+  "GET /api/admin/policies/feature-flags"
 ] as const;
 const WORKER_ROUTE_KEYS = new Set<string>(WORKER_ROUTE_MANIFEST);
 const WORKER_ROUTE_PATHS = new Set<string>(WORKER_ROUTE_MANIFEST.map(route => route.slice(route.indexOf(" ") + 1)));
@@ -691,7 +694,8 @@ export default {
         "/api/order","/api/midtrans-webhook","/api/license/trial-request",
         "/api/license/verify/confirm","/api/license/verification/resend",
         "/api/license/resend","/api/admin/config","/api/admin/hwid-reset",
-        "/api/admin/clock-recovery","/api/admin/resend","/api/admin/policies/apply"
+        "/api/admin/clock-recovery","/api/admin/resend","/api/admin/policies/apply",
+        "/api/admin/policies/schedule","/api/admin/policies/schedule/cancel"
       ].includes(pathname)) {
         if(pathname==="/api/midtrans-webhook") {
           ctx.waitUntil((async()=>{
@@ -707,9 +711,16 @@ export default {
     }
     return response;
   },
-  scheduled(_controller:unknown,env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}) {
+  scheduled(controller:{cron?:string;scheduledTime?:number},env:Env,ctx:{waitUntil(promise:Promise<unknown>):void}) {
     ctx.waitUntil((async()=>{
       const now = new Date().toISOString();
+      if (controller?.cron === "* * * * *") {
+        await activateDuePolicyRevisions(env, now);
+        await dispatchPendingAdminAlerts(env).catch(()=>undefined);
+        return;
+      }
+      if (controller?.cron && controller.cron !== "0 1 * * *") return;
+      await activateDuePolicyRevisions(env, now);
       try {
         await purgeExpiredVerificationPayloads({DB:env.DB}, now);
         await dispatchPendingMidtransEvents(env);
