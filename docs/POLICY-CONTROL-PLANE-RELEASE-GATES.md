@@ -177,3 +177,11 @@ The restore POST must carry `Authorization: Bearer <TEST_RESTORE_TOKEN>`, JSON c
   ```
 - Create a fresh high-entropy TEST-only local token directly in ignored `.dev.vars` (never paste it into the repository, terminal transcript, issue, PR or chat); keep the file mode at `0600`. It is not a Cloudflare credential, Production secret or reusable Admin credential.
 - Neither the remote-dev session nor the CLI has been run. Static and in-memory tests do not prove Cloudflare remote connectivity, live TEST schema state, plan quota suitability or successful restore. The remote write remains pending explicit owner authorization.
+
+
+#### Additional source hardening — streamed request and local credential files
+
+- The restore Worker reads the request body as a stream and cancels immediately when the byte budget is exceeded; it does not buffer an unbounded request before checking the 16 MiB cap. Invalid UTF-8 fails closed.
+- The local runner rejects a symlinked or group/world-readable `worker/.dev.vars` file. An optional age identity must also be a regular non-symlink file with owner-only permissions.
+- Remote preflight must provide exactly the three policy-history table counts, and each must equal the corresponding entry in the complete 15-table count map.
+- Regression tests cover stream cancellation at the byte limit, malformed UTF-8, and missing/mismatched policy table counts. These remain source/in-memory tests; they do not contact or mutate remote TEST D1.
