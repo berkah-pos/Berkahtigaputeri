@@ -2,9 +2,14 @@ import {
   executeTestD1RestoreBatch,
   validateTestD1RestorePlan
 } from "../scripts/test-d1-restore-batch.mjs";
+import {
+  LEGACY_RESTORE_TABLES,
+  POLICY_HISTORY_TABLES
+} from "../scripts/test-d1-restore-contract.mjs";
 
 interface PreparedStatement {
   bind(...values: unknown[]): PreparedStatement;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
 }
 interface D1RestoreBinding {
   prepare(sql: string): PreparedStatement;
@@ -19,6 +24,7 @@ interface Env {
 const TEST_DATABASE_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b";
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const PATH = "/__test/restore/v2";
+const PREFLIGHT_PATH = "/__test/restore/v2/preflight";
 const encoder = new TextEncoder();
 
 function response(body: unknown, status = 200): Response {
@@ -51,10 +57,82 @@ function exactKeys(value: unknown, keys: string[]): value is Record<string, unkn
   return actual.length === keys.length && keys.every(key => Object.hasOwn(value, key));
 }
 
+async function readOnlyPreflight(db: D1RestoreBinding) {
+  const all = async <T = Record<string, unknown>>(sql: string): Promise<T[]> => {
+    const result = await db.prepare(sql).all<T>();
+    if (!result || !Array.isArray(result.results)) {
+      throw new Error("TEST restore preflight query returned an invalid result.");
+    }
+    return result.results;
+  };
+
+  const schemaRows = await all<{ name: string }>(
+    "SELECT name FROM sqlite_schema WHERE type='table' " +
+    "AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' " +
+    "AND name<>'d1_migrations' ORDER BY name"
+  );
+  const migrationRows = await all<{ name: string }>(
+    "SELECT name FROM d1_migrations ORDER BY name"
+  );
+  const foreignKeyViolations = await all(
+    "PRAGMA foreign_key_check"
+  );
+  const legacyClaims = await all<{ name: string }>(
+    "SELECT name FROM sqlite_schema WHERE type='table' AND name='hwid_claims'"
+  );
+  const policySchemaObjects = await all<{ type: string; name: string; sql: string }>(
+    "SELECT type,name,sql FROM sqlite_schema " +
+    "WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*' ORDER BY type,name"
+  );
+
+  const tableNames = [...LEGACY_RESTORE_TABLES, ...POLICY_HISTORY_TABLES];
+  const counts = await Promise.all(tableNames.map(async table => {
+    const rows = await all<{ count: number }>('SELECT COUNT(*) AS count FROM "' + table + '"');
+    if (rows.length !== 1 || !Number.isSafeInteger(Number(rows[0].count))) {
+      throw new Error("TEST restore preflight row count could not be read.");
+    }
+    return [table, Number(rows[0].count)] as const;
+  }));
+  const tableCounts = Object.fromEntries(counts);
+  const policyTableCounts = Object.fromEntries(
+    POLICY_HISTORY_TABLES.map(table => [table, tableCounts[table]])
+  );
+  const restoreReceipts = await all<{
+    id: string;
+    action: string;
+    target_type: string;
+    target_id: string;
+    actor_type: string;
+    new_value_json: string;
+  }>(
+    "SELECT id,action,target_type,target_id,actor_type,new_value_json " +
+    "FROM audit_log WHERE action='TEST_POLICY_ARCHIVE_INITIAL_IMPORT' " +
+    "AND target_type='D1_DATABASE' AND target_id='" + TEST_DATABASE_ID + "' " +
+    "AND actor_type='SYSTEM' ORDER BY created_at,id"
+  );
+
+  return {
+    database_name: "berkah-pos-licensing-test",
+    database_id: TEST_DATABASE_ID,
+    schema_tables: schemaRows.map(row => row.name),
+    migrations: migrationRows.map(row => row.name),
+    foreign_key_violations: foreignKeyViolations,
+    legacy_claims_table_present: legacyClaims.length > 0,
+    policy_schema_objects: policySchemaObjects,
+    table_counts: tableCounts,
+    policy_table_counts: policyTableCounts,
+    restore_receipts: restoreReceipts
+  };
+}
+
 export async function handleTestRestore(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname !== PATH) return response({ ok: false, error: { code: "NOT_FOUND" } }, 404);
-  if (request.method !== "POST") {
+  const isPreflight = url.pathname === PREFLIGHT_PATH;
+  if (url.pathname !== PATH && !isPreflight) {
+    return response({ ok: false, error: { code: "NOT_FOUND" } }, 404);
+  }
+  if ((isPreflight && request.method !== "GET") ||
+      (!isPreflight && request.method !== "POST")) {
     return response({ ok: false, error: { code: "METHOD_NOT_ALLOWED" } }, 405);
   }
 
@@ -71,6 +149,15 @@ export async function handleTestRestore(request: Request, env: Env): Promise<Res
       !constantTimeEqual(authorization.slice(prefix.length), env.TEST_RESTORE_TOKEN)) {
     // Do not disclose endpoint state to unauthenticated callers.
     return response({ ok: false, error: { code: "NOT_FOUND" } }, 404);
+  }
+
+  if (isPreflight) {
+    try {
+      const snapshot = await readOnlyPreflight(env.RESTORE_DB);
+      return response({ ok: true, data: snapshot });
+    } catch {
+      return response({ ok: false, error: { code: "RESTORE_PREFLIGHT_UNAVAILABLE" } }, 503);
+    }
   }
 
   const contentType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
