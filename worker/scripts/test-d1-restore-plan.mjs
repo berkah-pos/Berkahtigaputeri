@@ -23,16 +23,16 @@ export const POLICY_RESTORE_INSERT_ORDER = Object.freeze([
 ]);
 
 export const LEGACY_RESTORE_DELETE_ORDER = Object.freeze([
-  "email_outbox",
   "reminders_log",
-  "webhook_events",
+  "email_outbox",
+  "licenses",
+  "orders",
   "verification_tokens",
+  "customers",
+  "webhook_events",
   "clock_recovery_tokens",
   "admin_sessions",
   "audit_log",
-  "licenses",
-  "orders",
-  "customers",
   "admin_auth",
   "licence_config"
 ]);
@@ -334,8 +334,9 @@ export function buildTestD1RestorePlan({
   if (!Array.isArray(receipts)) {
     throw new Error("TEST restore-receipt preflight is required before planning a v2 import.");
   }
-  if (!archive || typeof archive !== "object") {
-    throw new Error("Decoded policy archive data is missing.");
+  if (!archive || typeof archive !== "object" ||
+      archive.encrypted_sha256 !== encryptedSha256) {
+    throw new Error("Decoded policy archive is missing or does not match the encrypted archive SHA-256.");
   }
   countMapMatches(archive.table_counts, manifest.tables, "Decoded archive");
   const revisions = validateRevisionRows(archive.policy_history?.revisions ?? []);
@@ -417,7 +418,6 @@ export function buildTestD1RestorePlan({
     throw new Error("A restore execution timestamp is required for the append-only audit receipt.");
   }
   const statements = [
-    { kind: "pragma", sql: "PRAGMA defer_foreign_keys = ON", params: [] },
     ...LEGACY_RESTORE_DELETE_ORDER.map(table => ({
       kind: "legacy-delete",
       table,
