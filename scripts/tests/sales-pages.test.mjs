@@ -91,3 +91,12 @@ test("direct APK installation guidance stops on Android security or developer-ve
   assert.match(page, /Jika Android menampilkan peringatan keamanan atau identitas pengembang belum terverifikasi, batalkan pemasangan dan hubungi dukungan resmi\./);
   assert.match(page, /Jangan menonaktifkan Play Protect, mengabaikan peringatan, atau menggunakan langkah bypass verifikasi\./);
 });
+
+test("privacy page discloses the third-party QR image request and metadata processing", async () => {
+  const page = await readFile(new URL("../../src/pages/kebijakan-privasi.astro", import.meta.url), "utf8");
+  assert.match(page, /api\\.qrserver\\.com/);
+  assert.match(page, /parameter <code>data<\\/code>/);
+  assert.match(page, /alamat IP\\/host, referer/);
+  assert.match(page, /goqr\\.me\\/privacy-safety-security/);
+  assert.match(page, /Pengunjung tetap dapat menggunakan tombol unduh resmi tanpa memindai kode QR/);
+});
