@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { activateDuePolicyRevisions, handleAdminRoute } from "../src/admin.ts";
-import { loadLicenseConfig } from "../src/config.ts";
+import { activateDuePolicyRevisions, dispatchPendingAdminAlerts, handleAdminRoute } from "../src/admin.ts";
+import { invalidateLicenseConfigCache, loadLicenseConfig } from "../src/config.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -21,6 +21,8 @@ class Statement {
 class D1 {
   constructor(withPolicySchema = true) {
     this.sqlite = new DatabaseSync(":memory:");
+    this.failBatchAt = null;
+    this.lastBatchError = null;
     this.sqlite.exec("PRAGMA foreign_keys=ON");
     for (const migration of [
       "0001_initial.sql",
@@ -37,7 +39,8 @@ class D1 {
   async batch(statements) {
     this.sqlite.exec("BEGIN IMMEDIATE");
     try {
-      const results = statements.map(statement => {
+      const results = statements.map((statement, index) => {
+        if (this.failBatchAt === index + 1) throw new Error("INJECTED_BATCH_FAILURE");
         const result = this.sqlite.prepare(statement.sql).run(...statement.values);
         return { meta: { changes: Number(result.changes) } };
       });
