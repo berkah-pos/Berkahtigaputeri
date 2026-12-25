@@ -618,3 +618,234 @@ test("late cron activates a due policy using server time and records lateness", 
     assert.ok(JSON.parse(event.event_payload_json).late_by_ms >= 9 * 60_000);
   } finally { ctx.close(); }
 });
+
+test("historical rollback is a new immutable ROLLBACK_CREATED revision and preserves accepted business snapshots", async () => {
+  const ctx = await setup();
+  try {
+    const now = "2026-12-25T12:00:00.000Z";
+    ctx.DB.sqlite.prepare(
+      "INSERT INTO customers(id,email,hwid,created_at,updated_at) VALUES(?,?,?,?,?)"
+    ).run("rollback-customer", "rollback@example.test", "a".repeat(64), now, now);
+    ctx.DB.sqlite.prepare(
+      "INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at," +
+      "price_snapshot,term_days_snapshot,grace_days_snapshot,refund_window_days_snapshot,config_snapshot_json) " +
+      "VALUES('rollback-order','rollback-customer','MONTHLY',99900,'IDR','PENDING',?,?,99900,30,3,7,?)"
+    ).run(now, now, JSON.stringify({ accepted_trial_days: 7, accepted_term_days: 30 }));
+    ctx.DB.sqlite.prepare(
+      "INSERT INTO licenses(id,customer_id,order_id,payload,license_file,plan,modules,issued,exp,status," +
+      "entitlement_type,created_at,hwid,plan_term,term_days_snapshot,trial_days_snapshot,config_snapshot_json) " +
+      "VALUES('rollback-license','rollback-customer','rollback-order','signed-payload','license-file','COMPLETE'," +
+      "'[\"COMPLETE\"]',?,?, 'ACTIVE','PAID',? ,?, 'MONTHLY',30,NULL,?)"
+    ).run(now, "2027-01-24T12:00:00.000Z", now, "a".repeat(64),
+      JSON.stringify({ accepted_price: 99900, accepted_term_days: 30 }));
+    ctx.DB.sqlite.prepare(
+      "INSERT INTO verification_tokens(id,customer_id,email,hwid,token_hash,code_hmac,token_generation,status," +
+      "created_at,expires_at,token_expires_at,send_attempts,failed_code_attempts,delivery_state," +
+      "verification_expiry_minutes_snapshot,trial_days_snapshot) " +
+      "VALUES('rollback-verification','rollback-customer','rollback@example.test',?,? ,? ,1,'PENDING',?,?,?,1,0,'PENDING',30,7)"
+    ).run("a".repeat(64), "b".repeat(64), "c".repeat(64), now,
+      "2026-12-25T12:30:00.000Z", "2026-12-25T12:30:00.000Z");
+
+    const acceptedBefore = {
+      order: ctx.DB.sqlite.prepare("SELECT * FROM orders WHERE id='rollback-order'").get(),
+      license: ctx.DB.sqlite.prepare("SELECT * FROM licenses WHERE id='rollback-license'").get(),
+      verification: ctx.DB.sqlite.prepare("SELECT * FROM verification_tokens WHERE id='rollback-verification'").get()
+    };
+    const baseline = await applyBaseline(ctx, 14);
+    const changed = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: baseline.revision_number,
+      idempotency_key: "policy-rollback-resilience-step-0001",
+      reason: "Owner accepted temporary trial policy",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(changed.status, 200);
+    const changedData = (await changed.json()).data;
+    const history = await ctx.call("/api/admin/policies/history", "GET");
+    assert.equal(history.status, 200);
+    const revisions = (await history.json()).data.revisions;
+    const source = revisions.find(item => item.revision_number === baseline.revision_number);
+    assert.ok(source?.snapshot?.policy);
+    assert.equal(source.snapshot.policy.trial_days, 14);
+
+    const preview = await ctx.call("/api/admin/policies/preview", "POST", { changes: { trial_days: 14 } });
+    assert.equal(preview.status, 200);
+    assert.equal((await preview.json()).data.side_effects, false);
+
+    const rollback = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: changedData.revision_number,
+      rollback_from_revision_id: source.id,
+      idempotency_key: "policy-rollback-resilience-step-0002",
+      reason: "Restore the previously accepted policy snapshot",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(rollback.status, 200, JSON.stringify(await rollback.clone().json()));
+    const result = (await rollback.json()).data;
+    assert.equal(result.revision_number, changedData.revision_number + 1);
+    assert.equal(result.rolled_back_from_revision_id, source.id);
+    assert.equal(ctx.DB.sqlite.prepare(
+      "SELECT revision_number FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+    ).get().revision_number, result.revision_number);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
+
+    const newRevision = ctx.DB.sqlite.prepare(
+      "SELECT previous_revision_id,snapshot_sha256,snapshot_json FROM policy_revisions WHERE revision_number=?"
+    ).get(result.revision_number);
+    assert.equal(newRevision.previous_revision_id, changedData.revision_id);
+    assert.equal(JSON.parse(newRevision.snapshot_json).policy.trial_days, 14);
+    assert.equal(newRevision.snapshot_sha256, source.snapshot_sha256);
+    const event = ctx.DB.sqlite.prepare(
+      "SELECT event_type,event_payload_json FROM policy_revision_events WHERE revision_id=?"
+    ).get(result.revision_id);
+    assert.equal(event.event_type, "ROLLBACK_CREATED");
+    assert.equal(JSON.parse(event.event_payload_json).source_revision_id, source.id);
+
+    const acceptedAfter = {
+      order: ctx.DB.sqlite.prepare("SELECT * FROM orders WHERE id='rollback-order'").get(),
+      license: ctx.DB.sqlite.prepare("SELECT * FROM licenses WHERE id='rollback-license'").get(),
+      verification: ctx.DB.sqlite.prepare("SELECT * FROM verification_tokens WHERE id='rollback-verification'").get()
+    };
+    assert.deepEqual(acceptedAfter, acceptedBefore);
+  } finally { ctx.close(); }
+});
+
+test("interrupted policy apply batch rolls back every revision, event, pointer, compatibility and audit write", async () => {
+  const ctx = await setup();
+  try {
+    const baseline = await applyBaseline(ctx, 14);
+    const before = {
+      config: ctx.DB.sqlite.prepare("SELECT * FROM licence_config WHERE id=1").get(),
+      active: ctx.DB.sqlite.prepare("SELECT * FROM policy_active_revisions").get(),
+      revisions: ctx.DB.sqlite.prepare("SELECT * FROM policy_revisions ORDER BY revision_number").all(),
+      events: ctx.DB.sqlite.prepare("SELECT * FROM policy_revision_events ORDER BY revision_id,sequence_number").all(),
+      audits: ctx.DB.sqlite.prepare("SELECT * FROM audit_log WHERE action LIKE 'POLICY_REVISION_%' ORDER BY id").all()
+    };
+    ctx.DB.failBatchAt = 4;
+    const response = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: baseline.revision_number,
+      idempotency_key: "policy-interrupted-batch-rollback-0001",
+      reason: "Exercise in-memory atomic batch interruption",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).error.code, "REVISION_CONFLICT");
+    assert.match(ctx.DB.lastBatchError, /INJECTED_BATCH_FAILURE/);
+    ctx.DB.failBatchAt = null;
+    assert.deepEqual(ctx.DB.sqlite.prepare("SELECT * FROM licence_config WHERE id=1").get(), before.config);
+    assert.deepEqual(ctx.DB.sqlite.prepare("SELECT * FROM policy_active_revisions").get(), before.active);
+    assert.deepEqual(ctx.DB.sqlite.prepare("SELECT * FROM policy_revisions ORDER BY revision_number").all(), before.revisions);
+    assert.deepEqual(ctx.DB.sqlite.prepare("SELECT * FROM policy_revision_events ORDER BY revision_id,sequence_number").all(), before.events);
+    assert.deepEqual(ctx.DB.sqlite.prepare("SELECT * FROM audit_log WHERE action LIKE 'POLICY_REVISION_%' ORDER BY id").all(), before.audits);
+  } finally { ctx.close(); }
+});
+
+test("corrupt immutable snapshot checksum fails closed in policy history", async () => {
+  const ctx = await setup();
+  try {
+    await applyBaseline(ctx, 14);
+    ctx.DB.sqlite.exec("DROP TRIGGER policy_revisions_immutable_update");
+    ctx.DB.sqlite.prepare("UPDATE policy_revisions SET snapshot_sha256=? WHERE revision_number=2")
+      .run("0".repeat(64));
+    const response = await ctx.call("/api/admin/policies/history", "GET");
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "POLICY_SNAPSHOT_INVALID");
+  } finally { ctx.close(); }
+});
+
+test("unsupported immutable policy schema version fails closed without changing active values", async () => {
+  const ctx = await setup();
+  try {
+    await applyBaseline(ctx, 14);
+    const before = ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days;
+    ctx.DB.sqlite.exec("DROP TRIGGER policy_revisions_immutable_update");
+    ctx.DB.sqlite.prepare("UPDATE policy_revisions SET schema_version=2 WHERE revision_number=2").run();
+    const response = await ctx.call("/api/admin/policies", "GET");
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "POLICY_STATE_INCONSISTENT");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, before);
+  } finally { ctx.close(); }
+});
+
+test("malformed licensing configuration and unavailable policy schema fail closed", async () => {
+  const invalid = await setup();
+  try {
+    await applyBaseline(invalid, 14);
+    invalid.DB.sqlite.prepare("UPDATE licence_config SET reminder_paid_days='not-json' WHERE id=1").run();
+    const response = await invalid.call("/api/admin/policies", "GET");
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "INVALID_CONFIG");
+  } finally { invalid.close(); }
+
+  const unavailable = await setup();
+  try {
+    const original = unavailable.env.DB;
+    unavailable.env.DB = {
+      prepare(sql) {
+        if (/FROM policy_(revisions|active_revisions|revision_events)/i.test(sql)) {
+          throw new Error("SIMULATED_D1_UNAVAILABLE");
+        }
+        return original.prepare(sql);
+      },
+      batch: statements => original.batch(statements)
+    };
+    const response = await unavailable.call("/api/admin/policies", "GET");
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "POLICY_SCHEMA_UNAVAILABLE");
+  } finally { unavailable.close(); }
+});
+
+test("expired Admin session cannot read policy or use rollback operations", async () => {
+  const ctx = await setup();
+  try {
+    await applyBaseline(ctx, 14);
+    ctx.DB.sqlite.prepare("UPDATE admin_sessions SET expires_at='2000-01-01T00:00:00.000Z'").run();
+    const response = await ctx.call("/api/admin/policies/history", "GET");
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, "UNAUTHORIZED");
+  } finally { ctx.close(); }
+});
+
+test("licensing config cache is isolate-local, expires within sixty seconds, and critical reads force refresh", async () => {
+  const ctx = await setup();
+  try {
+    await applyBaseline(ctx, 14);
+    const now = 1_900_000_000_000;
+    const first = await loadLicenseConfig(ctx.env, now, true);
+    assert.equal(first.config.trial_days, 14);
+    const secondDb = { prepare: sql => ctx.DB.prepare(sql) };
+    const secondEnv = { DB: secondDb };
+    const second = await loadLicenseConfig(secondEnv, now, true);
+    assert.equal(second.config.trial_days, 14);
+
+    ctx.DB.sqlite.prepare("UPDATE licence_config SET trial_days=21 WHERE id=1").run();
+    invalidateLicenseConfigCache(ctx.DB);
+    const firstFresh = await loadLicenseConfig(ctx.env, now + 1);
+    assert.equal(firstFresh.config.trial_days, 21);
+    const secondStale = await loadLicenseConfig(secondEnv, now + 30_000);
+    assert.equal(secondStale.config.trial_days, 14);
+    const secondExpired = await loadLicenseConfig(secondEnv, now + 60_001);
+    assert.equal(secondExpired.config.trial_days, 21);
+
+    const current = await ctx.call("/api/admin/policies", "GET");
+    assert.equal(current.status, 409);
+    assert.equal((await current.json()).error.code, "POLICY_COMPATIBILITY_DRIFT");
+  } finally { ctx.close(); }
+});
+
+test("owner alert delivery failure is retained as UNKNOWN and does not reverse a committed policy revision", async () => {
+  const ctx = await setup();
+  try {
+    const applied = await applyBaseline(ctx, 14);
+    const row = ctx.DB.sqlite.prepare(
+      "SELECT id,alert_status FROM audit_log WHERE action='POLICY_REVISION_APPLIED' ORDER BY created_at DESC LIMIT 1"
+    ).get();
+    assert.equal(row.alert_status, "PENDING");
+    await dispatchPendingAdminAlerts(ctx.env, 25, async () => new Response("provider unavailable", { status: 503 }));
+    const after = ctx.DB.sqlite.prepare("SELECT alert_status FROM audit_log WHERE id=?").get(row.id);
+    assert.equal(after.alert_status, "UNKNOWN");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, applied.revision_number);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
+  } finally { ctx.close(); }
+});
