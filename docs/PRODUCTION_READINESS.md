@@ -3295,3 +3295,29 @@ No Trial request POST, pending-row query, resend, email, confirmation, signed li
 - Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
 
 **Single owner action:** review the combined documentation-only PR #204, now containing Sections 106–107, and decide whether to merge it; do not dispatch the TEST D1 migration workflow or remote TEST runtime from this reconciliation.
+
+
+---
+
+## 108. PROMPT-21 — PR #204 owner merge and post-merge reconciliation — 25 December 2026
+
+**Gate:** **PASS — readiness ledger reconciliation for owner merges #203 and #205 is now merged; post-merge Website CI and Pages deployment succeeded.**
+
+### Merge and ledger evidence
+- Owner merged documentation-only [PR #204](https://github.com/berkah-pos/Berkahtigaputeri/pull/204) at `2026-12-25T14:32:26Z` (**21:32:26 WIB**), `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`b1b9d72ec1a3a1e466adba14a01975103292973a`](https://github.com/berkah-pos/Berkahtigaputeri/commit/b1b9d72ec1a3a1e466adba14a01975103292973a).
+- PR source head `efa53c0582399bea63840db29445a169f092156a`; base at merge `e8052dbe0006064124afbb11e69d472dc0c82017`.
+- PR #204 changed only `docs/PRODUCTION_READINESS.md` (+65 / 0) and appended Section 107 while preserving Section 106 and earlier entries. The merged ledger now contains Sections 106–107.
+- Website `main` is `b1b9d72ec1a3a1e466adba14a01975103292973a`; Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) remains the successful run for that unchanged Android SHA.
+
+### Exact merge-SHA verification
+- Post-merge Website CI [run 51800239464](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51800239464) **SUCCESS**: 33/33 site tests and 213/213 Worker tests, zero failures. Security-policy validation, supported Node/npm, locked dependency install, dependency audit, Astro build and production output validation all passed.
+- Cloudflare Pages main deployment [check 160141668719](https://github.com/berkah-pos/Berkahtigaputeri/runs/160141668719) **SUCCESS**, deployment record `0dd64e5d-a872-43c2-b7f2-dbb424ab72a9`, latest commit `b1b9d72`.
+- Cloudflare Workers Build [check 160141624662](https://github.com/berkah-pos/Berkahtigaputeri/runs/160141624662) **SUCCESS**, build ID `c741a4fb-605b-4376-b537-5c8db4d34e4c`, build Version ID `54c342f4-4685-4bb1-b092-d5161021c07d`. Build is not proof of active promotion or traffic; active Worker version/source mapping and traffic were not inspected or changed.
+
+### Preserved operational boundaries
+- PR #204 was documentation-only. No TEST/Production D1 query/write/migration, backup/restore/reset, remote TEST runtime, Admin/Trial/email/payment, keys/secrets, Worker manual upload/promotion/rollback/traffic, APK/signing/publication or device operation occurred.
+- Prompt 19 source/in-memory PASS from PR #205 remains valid; the real TEST D1 migration/restore/runtime lifecycle remains a distinct, unexecuted acceptance gate. Migration 0006 remains staged, Production migration/config are unchanged, and the TEST restore helper continues to refuse policy-15 archive restore until a dedicated, reviewed atomic TEST-only `RESTORE_DB.batch` path is implemented and owner-authorized.
+- Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged.
+
+**Single owner action:** review the next focused Prompt 19 source PR when available; do not dispatch the TEST migration/restore or remote runtime from this documentation reconciliation.
