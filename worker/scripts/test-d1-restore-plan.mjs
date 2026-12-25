@@ -10,55 +10,25 @@ import {
 import { validateBackupManifest } from "./backup-manifest.mjs";
 import { splitSqlStatements } from "./d1-rest-test.mjs";
 
-export const POLICY_HISTORY_TABLES = Object.freeze([
-  "policy_revisions",
-  "policy_revision_events",
-  "policy_active_revisions"
-]);
-
-export const POLICY_RESTORE_INSERT_ORDER = Object.freeze([
-  "policy_revisions",
-  "policy_revision_events",
-  "policy_active_revisions"
-]);
-
-export const LEGACY_RESTORE_DELETE_ORDER = Object.freeze([
-  "reminders_log",
-  "email_outbox",
-  "licenses",
-  "orders",
-  "verification_tokens",
-  "customers",
-  "webhook_events",
-  "clock_recovery_tokens",
-  "admin_sessions",
-  "audit_log",
-  "admin_auth",
-  "licence_config"
-]);
-
-export const POLICY_HISTORY_COLUMNS = Object.freeze({
-  policy_revisions: Object.freeze([
-    "id", "domain", "scope_key", "revision_number", "schema_version",
-    "snapshot_json", "snapshot_sha256", "previous_revision_id",
-    "actor_type", "actor_id", "reason", "created_at", "effective_at", "expires_at"
-  ]),
-  policy_revision_events: Object.freeze([
-    "id", "revision_id", "sequence_number", "event_type",
-    "actor_type", "actor_id", "reason", "event_payload_json", "created_at"
-  ]),
-  policy_active_revisions: Object.freeze([
-    "domain", "scope_key", "revision_id", "revision_number", "activated_at", "updated_at"
-  ])
-});
-
-export const TEST_RESTORE_BATCH_LIMITS = Object.freeze({
-  maxStatements: 2000,
-  maxBoundValues: 4000,
-  maxBoundValuesPerStatement: 100,
-  maxSqlBytesPerStatement: 100_000,
-  maxTextOrBlobBytes: 2_000_000
-});
+import {
+  LEGACY_RESTORE_DELETE_ORDER,
+  LEGACY_RESTORE_INSERT_ORDER,
+  LEGACY_RESTORE_COLUMNS,
+  POLICY_HISTORY_TABLES,
+  POLICY_RESTORE_INSERT_ORDER,
+  POLICY_HISTORY_COLUMNS,
+  TEST_RESTORE_BATCH_LIMITS,
+  RESTORE_RECEIPT_SQL,
+  makeParameterizedInsertSql
+} from "./test-d1-restore-contract.mjs";
+export {
+  LEGACY_RESTORE_DELETE_ORDER,
+  LEGACY_RESTORE_INSERT_ORDER,
+  POLICY_HISTORY_TABLES,
+  POLICY_RESTORE_INSERT_ORDER,
+  POLICY_HISTORY_COLUMNS,
+  TEST_RESTORE_BATCH_LIMITS
+};
 
 const POLICY_EVENT_TYPES = new Set([
   "DRAFT_CREATED", "VALIDATED", "PREVIEWED", "APPROVED", "SCHEDULED",
@@ -241,11 +211,45 @@ function validateActiveRows(rows, revisions) {
 
 function makePolicyInsert(table, row) {
   const columns = POLICY_HISTORY_COLUMNS[table];
-  const sql = 'INSERT INTO "' + table + '" (' +
-    columns.map(name => '"' + name + '"').join(", ") + ") VALUES (" +
-    columns.map(() => "?").join(", ") + ")";
+  const sql = makeParameterizedInsertSql(table, columns);
   const params = columns.map(name => row[name]);
   return { kind: "policy-insert", table, sql, params };
+}
+
+function makeLegacyInsertStatements(archive, expectedSqlStatements) {
+  const entries = archive.legacy_rows;
+  if (!Array.isArray(entries) || entries.length !== LEGACY_RESTORE_INSERT_ORDER.length) {
+    throw new Error("V2 archive legacy row snapshot must contain every approved legacy table.");
+  }
+  const statements = [];
+  for (let index = 0; index < LEGACY_RESTORE_INSERT_ORDER.length; index += 1) {
+    const table = LEGACY_RESTORE_INSERT_ORDER[index];
+    const entry = entries[index];
+    if (!entry || entry.table !== table || !Array.isArray(entry.columns) ||
+        !Array.isArray(entry.rows) ||
+        !exactSortedSet(entry.columns, LEGACY_RESTORE_COLUMNS[table]) ||
+        JSON.stringify(entry.columns) !== JSON.stringify(LEGACY_RESTORE_COLUMNS[table])) {
+      throw new Error("V2 archive legacy row snapshot is out of order or does not match the exact migration columns.");
+    }
+    const sql = makeParameterizedInsertSql(table, LEGACY_RESTORE_COLUMNS[table]);
+    for (const row of entry.rows) {
+      if (!Array.isArray(row) || row.length !== entry.columns.length) {
+        throw new Error("V2 archive legacy row does not match its column list.");
+      }
+      for (const value of row) validateScalar(value, "legacy-insert." + table);
+      statements.push({
+        kind: "legacy-insert",
+        table,
+        columns: [...entry.columns],
+        sql,
+        params: [...row]
+      });
+    }
+  }
+  if (statements.length !== expectedSqlStatements.length) {
+    throw new Error("V2 archive legacy row count does not match its validated SQL insert count.");
+  }
+  return statements;
 }
 
 function extractLegacyInsertTable(statement) {
@@ -414,6 +418,7 @@ export function buildTestD1RestorePlan({
   }
 
   const legacyInserts = validateLegacyInsertSql(archive.legacy_insert_sql ?? "");
+  const legacyInsertStatements = makeLegacyInsertStatements(archive, legacyInserts);
   const receiptPayload = JSON.stringify({
     receipt_role: "TARGET_V2_IMPORT",
     encrypted_sha256: encryptedSha256,
@@ -425,24 +430,7 @@ export function buildTestD1RestorePlan({
   if (typeof restoreTimestamp !== "string" || !restoreTimestamp.trim()) {
     throw new Error("A restore execution timestamp is required for the append-only audit receipt.");
   }
-  const receiptSql =
-    "INSERT INTO audit_log(" +
-    "id,actor_type,actor_id,action,target_type,target_id,new_value_json,created_at" +
-    ") VALUES(?,CASE WHEN " +
-    "(SELECT COUNT(*) FROM policy_revisions)=0 AND " +
-    "(SELECT COUNT(*) FROM policy_revision_events)=0 AND " +
-    "(SELECT COUNT(*) FROM policy_active_revisions)=0 AND " +
-    "(SELECT COUNT(*) FROM sqlite_schema WHERE type='table' " +
-    "AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations')=15 AND " +
-    "(SELECT COUNT(*) FROM d1_migrations)=6 AND " +
-    "(SELECT COUNT(*) FROM d1_migrations WHERE name IN (" +
-    "'0001_initial.sql','0002_email_outbox_delivery_metadata.sql'," +
-    "'0003_midtrans_checkout.sql','0004_child3_config_admin.sql'," +
-    "'0005_child04_payload_hash_refund_timestamp.sql'," +
-    "'0006_immutable_policy_revisions.sql'))=6 AND " +
-    "(SELECT COUNT(*) FROM sqlite_schema WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*')=14 AND " +
-    "NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='hwid_claims') " +
-    "THEN 'SYSTEM' ELSE 'INVALID' END,?,?,?,?,?,?)";
+  const receiptSql = RESTORE_RECEIPT_SQL;
 
   const restoreReceipt = {
     kind: "restore-receipt",
@@ -470,7 +458,7 @@ export function buildTestD1RestorePlan({
     // If policy history or the approved schema changed after read-only preflight,
     // the CHECK constraint rejects actor_type=INVALID and D1 rolls back the batch.
     restoreReceipt,
-    ...legacyInserts.map(sql => ({ kind: "legacy-insert", sql, params: [] })),
+    ...legacyInsertStatements,
     ...revisions.rows.map(row => makePolicyInsert("policy_revisions", row)),
     ...events.map(row => makePolicyInsert("policy_revision_events", row)),
     ...active.map(row => makePolicyInsert("policy_active_revisions", row))
@@ -503,6 +491,7 @@ export function buildTestD1RestorePlan({
     target_database_name: TEST_D1.name,
     target_database_id: TEST_D1.id,
     schema_generation: "policy-15-table",
+    table_counts: { ...manifest.tables },
     delete_tables: [...LEGACY_RESTORE_DELETE_ORDER],
     immutable_tables: [...POLICY_HISTORY_TABLES],
     policy_insert_order: [...POLICY_RESTORE_INSERT_ORDER],

@@ -1,0 +1,15 @@
+# Isolated TEST-only atomic restore Worker.
+# This entrypoint has no Production route and must be used only through an
+# owner-approved, temporary Wrangler remote-development session.
+name = "berkah-pos-licensing-test-restore"
+main = "src/test-restore.ts"
+compatibility_date = "2026-12-17"
+workers_dev = false
+
+[[d1_databases]]
+binding = "RESTORE_DB"
+database_name = "berkah-pos-licensing-test"
+database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"
+
+[vars]
+TEST_RESTORE_DATABASE_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"
