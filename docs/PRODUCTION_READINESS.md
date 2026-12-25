@@ -3230,3 +3230,34 @@ The request creates a pending verification record and email-outbox item with acc
 No Trial request POST, pending-row query, resend, email, confirmation, signed license issue, payment, key/secret, Worker deployment/promotion/rollback/traffic, D1 query/write/migration, backup/restore, APK/signing/publication or device operation was performed.
 
 **Single owner action:** check the already-approved account/device status plus current active Worker and live seven-day config through owner-controlled interfaces, then provide only the masked status/preflight outcome; do not submit or repeat a request until that state is known.
+
+
+---
+
+## 106. PROMPT-20 — PR #203 owner merge and post-merge reconciliation — 25 December 2026
+
+**Gate:** **PASS — conflict-resolved Prompt 20 runbook and owner preflight record merged; CI, Pages main deployment and Workers Build succeeded.** Owner-only Trial request/confirmation remains pending.
+
+### Merge and conflict resolution
+- Owner merged [PR #203](https://github.com/berkah-pos/Berkahtigaputeri/pull/203) at `2026-12-25T13:01:47Z` (20:01:47 WIB).
+- Merge commit / Website-Worker `main`: [`e8052dbe0006064124afbb11e69d472dc0c82017`](https://github.com/berkah-pos/Berkahtigaputeri/commit/e8052dbe0006064124afbb11e69d472dc0c82017).
+- PR source head `900710b9a20b36dc67e0179082449dd9d00bb7f0`; base `9d5a33c7fd43af2355023aeb051c266b6ed0100b`.
+- Documentation-only changes: `docs/ONE-TIME-TRIAL-OWNER-CHECKPOINT.md` and `docs/PRODUCTION_READINESS.md`.
+- Sections 102–104 were retained from current main; Prompt 20 Section 105 was appended without rewriting earlier sections.
+- Prior dirty [PR #202](https://github.com/berkah-pos/Berkahtigaputeri/pull/202) was closed unmerged as superseded. No force merge or history rewrite occurred.
+
+### Verification
+- Exact PR-head Website CI [run 51788818652](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51788818652) **SUCCESS**: 33/33 site and 209/209 Worker tests, zero failures.
+- Exact PR-head validation [run 51788818621](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51788818621) **SUCCESS**: 33/33 site and 209/209 Worker tests, zero failures.
+- Exact PR-head Pages preview [check 160105340554](https://github.com/berkah-pos/Berkahtigaputeri/runs/160105340554) **SUCCESS**, preview only.
+- Post-merge Website CI [run 51789130565](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51789130565) **SUCCESS** on exact merge SHA: 33/33 site and 209/209 Worker tests, zero failures.
+- Cloudflare Pages main deployment [check 160106283780](https://github.com/berkah-pos/Berkahtigaputeri/runs/160106283780) **SUCCESS**, deployment `65dc1b4a-ba02-4df8-8362-ccd1761e06c9`.
+- Cloudflare Workers Build [check 160106266535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160106266535) **SUCCESS**, build `e637b3ed-de16-491e-86c5-1abc4c662904`. Build success does not establish active Worker Version or traffic; neither was checked or changed.
+
+### Prompt 20 status and unchanged boundaries
+- The owner-only Trial checkpoint and readiness Section 105 are now on main.
+- Original approval remains scoped to one existing account/device. Its current pending/consumed state, current live seven-day Production policy, active Worker/source mapping and provider readiness are not independently verified by the agent. The owner preflight remains outstanding.
+- No Trial request/resend/confirmation/email/license, D1 query/write/migration, payment, key/secret, Worker upload/promotion/rollback/traffic, backup/restore, APK/signing/publication or device operation occurred.
+- Prompt 19 source/in-memory integration remains PASS; real TEST D1 migration/reset/runtime lifecycle remains pending a reviewed TEST-only source path and separate operation-specific owner authorization. Prompt 12 remains owner-only. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
+
+**Single owner action:** complete the Prompt 20 owner preflight using approved interfaces; do not submit or repeat the Trial request while status remains uncertain.
