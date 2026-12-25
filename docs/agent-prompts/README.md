@@ -1,7 +1,7 @@
 # BERKAH POS — Versioned Agent Prompt Releases
 
 **Canonical evidence register:** [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134)  
-**Latest prompt release candidate:** **v1.2.0** (pending PR review/merge)  
+**Latest prompt release:** **v1.2.0** (published in the canonical repository; PR #177 merged)  
 **Release family:** prompt/documentation releases only; not Android application releases.
 
 ## Release history
@@ -10,13 +10,13 @@
 |---|---|---|---|---:|
 | [v1.0.0](releases/v1.0.0/README.md) | 2026-12-24 | Historical / superseded | Play publication deferred; source, tests, CI and docs continue without Play Console payment | 10 (00–09) |
 | [v1.1.0](releases/v1.1.0/README.md) | 2026-12-24 | Historical / carried forward | No Google Play publication planned; direct signed APK through approved Indonesian social-commerce channels | 12 (00–11) |
-| [v1.2.0](releases/v1.2.0/README.md) | 2026-12-25 | **Release candidate** | Dynamic Business Control Plane, immutable/recoverable policy changes and continuous checkpoints | 22 (00–21) |
+| [v1.2.0](releases/v1.2.0/README.md) | 2026-12-25 | **Published on main** ([PR #177](https://github.com/berkah-pos/Berkahtigaputeri/pull/177)) | Dynamic Business Control Plane, immutable/recoverable policy changes and continuous checkpoints | 22 (00–21) |
 
 ## Canonical prompt source files
 
 - [v1.0.0 combined prompt source](releases/v1.0.0/COMBINED.md)
 - [v1.1.0 combined prompt source](releases/v1.1.0/COMBINED.md)
-- [v1.2.0 combined prompt source — release candidate](releases/v1.2.0/COMBINED.md)
+- [v1.2.0 combined prompt source — published](releases/v1.2.0/COMBINED.md)
 
 Each combined source preserves individual prompts under their original Prompt 00–09 / 00–11 headings. The original ZIP packages and separate combined companions are also archived in the ChatGPT Library under `/BERKAH POS/Prompt Releases/`; the GitHub combined files are the agent-readable source of record here.
 
