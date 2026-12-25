@@ -209,3 +209,18 @@ No current QA APK has passed emulator first-launch validation or been provided f
 **Current status:** Android `main` remains `9ac3fc1ec4bf504f45eff7f9556b3eb71835c4a9`; no new QA workflow run or current QA APK exists. The Termux dispatch must be retried only after owner merges PR #173. Then verify GitHub workflow metadata displays `BERKAH POS QA Clean-Install Preview`, the exact CLI command returns a fresh `workflow_dispatch` run, and the run completes AVD boot, clean install, first launch and upload before claiming an APK is available.
 
 No Production release ledger, signing/key, Worker/D1, payment, staging, backup/restore, RPO/RTO, physical device, publication or traffic state changed. The broader product/Production analysis in this report remains the earlier 24 December review and was not re-audited as part of this QA workflow repair.
+
+
+### 14.2. 25 December 2026 — owner QA workflow dispatch accepted (run #37 in progress)
+
+The owner merged Android [PR #173](https://github.com/berkah-pos/btp/pull/173), which repairs the malformed QA workflow YAML and restores its manual `workflow_dispatch` trigger. Website documentation PR [#168](https://github.com/berkah-pos/Berkahtigaputeri/pull/168) is also merged.
+
+The owner then ran `gh workflow run qa-apk.yml --repo berkah-pos/btp --ref main -f clean_install_only=true` in Termux. GitHub accepted it and created [run ID 51701815006 / run #37](https://github.com/berkah-pos/btp/actions/runs/51701815006), event `workflow_dispatch`, branch `main`, source SHA `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. GitHub workflow metadata now resolves its display name as `BERKAH POS QA Clean-Install Preview`.
+
+At the first live checkpoint, setup, current-main checkout, clean-install-only acknowledgement, QA-only version validation, JDK/SDK/Gradle setup, strict dependency check and separate QA signing identity setup were **SUCCESS**. The `Build QA Preview with strict dependency verification` step was still **IN_PROGRESS**. APK identity verification, Android 10 emulator, clean install, first launch and artifact upload had not yet run. No current QA APK artifact was available at the checkpoint.
+
+Post-merge Android CI #1211 / [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) and Website CI #645 / [run 51701733931](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51701733931) are **SUCCESS** on their respective main SHAs.
+
+**Current gate:** workflow dispatch recovery PASS; QA build/emulator/install/first launch/artifact acceptance remains IN_PROGRESS until run #37 terminates successfully and uploads `berkah-pos-qa-clean-install-37`. Do not use a stale QA APK as a substitute.
+
+No Production release, signing, ledger, Worker/D1, payments, staging, backup/restore, RPO/RTO, customer APK publication, deployment or traffic was changed. The QA APK must be validated via BUILD-METADATA and SHA256SUMS before owner installation.
