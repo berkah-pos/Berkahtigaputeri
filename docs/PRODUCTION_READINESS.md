@@ -2632,3 +2632,15 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Verification:** this reconciliation does not claim a new physical-device test. The owner's existing screenshot remains the evidence. Existing CI results are not reclassified or repeated.
 - **Merge state:** old PR #171 is CLOSED and UNMERGED. Replacement PR #172 is OPEN for owner review. No Squash and Merge or Production change was performed.
 - **Next owner action:** review the replacement PR #172 and merge only when satisfied. Then continue with physical-device Sales Growth and Predictive Intelligence screenshots.
+
+## 79. Replacement PR #172 merged — conflict reconciliation closed; post-merge Website CI PASS — 25 December 2026
+
+- **Merge confirmation:** Website [PR #172](https://github.com/berkah-pos/Berkahtigaputeri/pull/172) merged at `2026-12-25T03:46:20Z` (UTC). Merge commit and Website `main` SHA: `bbf510288d29595c70cc1dc7d5906bbc23114504`.
+- **Post-merge validation:** Website CI #657 / [run 51719394725](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51719394725) completed **SUCCESS** on the exact merge SHA.
+- **Android source unchanged:** `berkah-pos/btp` `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; QA run #37 / [51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) remains terminal SUCCESS.
+- **Conflict close-out:** original PR #171 remains CLOSED / UNMERGED; replacement PR #172 is MERGED. Canonical Section 77 / Product Documentation Section 14.6 and the Section 78 / 14.7 reconciliation note are now all on Website `main`. No duplicate physical dashboard record was introduced.
+- **Open PRs at verification:** none in either canonical repository (`berkah-pos/Berkahtigaputeri` and `berkah-pos/btp`).
+- **Readiness state preserved:** physical-device Demo Mode entry and dashboard seed rendering PASS; physical Sales Growth Level 1 and Predictive Level 2 view still pending owner screenshots; cashier/checkout remains NOT VERIFIED because actual license gate is active while device is not activated.
+- **Scope / impact:** documentation-only merge. No Android runtime, licensing/activation, merchant Production database, Production release ledger, Worker/D1, secret/key, payment/email/provider, backup/restore, RPO/RTO, APK publication, deployment/promotion or traffic changed.
+- **Cross-chat register:** merge and post-merge result appended to Issue #134 in [comment #8055112989](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8055112989).
+- **Next owner action:** continue physical-device inspection of `Analisis Pertumbuhan Penjualan` then `Prediksi & Pemantauan` with the Demo Mode banner visible. Do not attempt checkout or real QRIS.
