@@ -373,7 +373,10 @@ export function buildTestD1RestorePlan({
         try {
           const payload = JSON.parse(row.new_value_json);
           return payload.encrypted_sha256 === encryptedSha256 &&
-            payload.receipt_role === "TARGET_V2_IMPORT";
+            payload.receipt_role === "TARGET_V2_IMPORT" &&
+            payload.schema_generation === "policy-15-table" &&
+            payload.policy_revision_count === Number(manifest.tables.policy_revisions) &&
+            payload.policy_event_count === Number(manifest.tables.policy_revision_events);
         } catch {
           return false;
         }
