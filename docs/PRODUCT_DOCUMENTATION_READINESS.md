@@ -241,3 +241,19 @@ GitHub artifact digest is SHA-256 749ff7011e5e1d749c3541c0082f54a8531e7897733b08
 QA and Production have the same Application ID but different signing certificates; the QA APK is clean-install-only and cannot update or coexist with Production. Do not uninstall Production or clear business data to make QA fit; install only on a device without the Production package and use test data.
 
 **Current status:** current-source QA APK and emulator clean-install/first launch are PASS; owner physical-device preview remains pending. No Production signing/release, release-ledger change, Worker/D1, payment, staging, backup/restore, RPO/RTO or traffic operation occurred.
+
+
+### 14.4. 25 December 2026 — owner physical-device installation and initial navigation confirmed
+
+The owner reports the installation process ran very well and supplied five screenshots from the installed QA app (Ringkasan, Produk, Kasir, Riwayat and Pengaturan). This confirms a successful physical-device installation/open and initial screen rendering/navigation: `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+
+Observed boundaries:
+- Dashboard shows local-device source and empty initial counters (0 confirmed transactions, 0 products, 0 low-stock, 0 pending QRIS).
+- Product catalog and transaction history are empty, as expected on a clean QA install; the screenshots do not show creation of sample/product/sales data.
+- Cashier is visibly locked with “BERKAH POS belum diaktivasi” and a link to license activation. Therefore cashier checkout and sales are **not yet functionally verified**.
+- Settings shows Light Premium theme and AI Insight demo mode explaining that its demo database is separate from the main business database; the screenshots show the launch button but do not demonstrate that AI mode was started or tested.
+
+**Physical-device preview gate:** install/open PASS; initial navigation/rendering PASS. Product CRUD, sales/checkout, activation, reporting, QRIS reconciliation and AI Insight operation remain not verified by these screenshots. Automated emulator install/first launch PASS from run #37 remains independent evidence.
+
+No real Production data was modified or imported, and no Production signing, payment, Worker/D1, backup/restore, RPO/RTO, publication, deployment or traffic operation occurred.
+
