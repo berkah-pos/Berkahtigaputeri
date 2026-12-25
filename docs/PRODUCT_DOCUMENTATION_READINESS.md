@@ -294,3 +294,11 @@ PR #171 originally appended an earlier physical Demo Mode dashboard paragraph to
 Resolution: retain the canonical Website `main` versions of `docs/PRODUCTION_READINESS.md` Section 77 and Product Documentation Section 14.6 verbatim; discard the branch's duplicate versions. PR #171's branch was reset to current `main` with an expected-head check and GitHub auto-closed PR #171 as unmerged when it temporarily matched the base. Replacement PR #172 is based on current `main` and proposes only this reconciliation note and readiness Section 78.
 
 This is documentation-only. It does not merge into `main`, and no Android app, license, Production data, Worker/D1, secrets/keys, payment, backup/restore, RPO/RTO, deployment or traffic changed.
+
+### 14.8. 25 December 2026 — replacement PR #172 merged and post-merge CI passed
+
+Replacement [Website PR #172](https://github.com/berkah-pos/Berkahtigaputeri/pull/172) merged at `2026-12-25T03:46:20Z` to Website `main`, merge SHA `bbf510288d29595c70cc1dc7d5906bbc23114504`. Post-merge Website CI #657 / [run 51719394725](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51719394725) completed **SUCCESS** on that exact SHA.
+
+Original PR #171 remains closed/unmerged; replacement PR #172 is merged. Canonical Section 77 / Section 14.6 remain intact, with Section 78 / Section 14.7 recording the conflict reconciliation. Both repositories had no open PRs at verification time. Android `main` and QA run #37 are unchanged.
+
+Physical-device Demo Mode dashboard remains PASS with synthetic KPIs as previously recorded. Sales Growth Level 1 and Predictive Level 2 device screenshots remain pending; Cashier remains license-gated. No Android runtime, license, Production, Worker/D1, payment, backup/restore, RPO/RTO, release, deployment or traffic operation occurred.
