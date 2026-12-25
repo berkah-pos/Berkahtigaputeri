@@ -84,12 +84,21 @@ test("TEST runtime Wrangler config is isolated to the pinned TEST D1 and has no 
   assert.doesNotMatch(productionConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
 });
 
-test("policy-15 TEST restore remains fail-closed until the dedicated atomic RESTORE_DB path is wired", async () => {
+test("policy-15 TEST restore remains fail-closed until owner-authorized remote lifecycle acceptance", async () => {
   const restore = await read("../scripts/restore-test-d1.sh");
+  const endpoint = await read("../src/test-restore.ts");
+  const workerConfig = await read("../wrangler.test-restore.toml");
   assert.match(restore, /policy 15-table archives are not yet restorable/);
   assert.match(restore, /TEST-only immutable-policy reset contract/);
   assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
   assert.match(restore, /EXPECTED_TEST_D1_ID/);
+  assert.match(endpoint, /RESTORE_DB/);
+  assert.match(endpoint, /TEST_RESTORE_TOKEN/);
+  assert.match(endpoint, /RESTORE_OUTCOME_UNCONFIRMED/);
+  assert.match(workerConfig, /workers_dev = false/);
+  assert.match(workerConfig, /binding = "RESTORE_DB"/);
+  assert.match(workerConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.doesNotMatch(workerConfig, /routes\s*=|bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
 });
 
 test("receipt token is stored only as a hash on the order and is not a separate final table", async () => {
@@ -98,6 +107,28 @@ test("receipt token is stored only as a hash on the order and is not a separate 
   assert.match(final, /CREATE UNIQUE INDEX idx_orders_receipt_token_hash/);
   assert.match(final, /DROP TABLE receipt_tokens/);
   assert.doesNotMatch(final, /CREATE TABLE receipt_tokens/);
+});
+
+test("TEST restore runner uses loopback-only preflight, encrypted local decode and explicit one-time confirmation", async () => {
+  const endpoint = await read("../src/test-restore.ts");
+  const config = await read("../wrangler.test-restore.toml");
+  const runner = await read("../scripts/restore-test-d1-policy-v2.mjs");
+  const contract = await read("../scripts/test-d1-restore-contract.mjs");
+  assert.match(endpoint, /__test\\/restore\\/v2\\/preflight/);
+  assert.match(endpoint, /async function readOnlyPreflight/);
+  assert.match(endpoint, /RESTORE_PREFLIGHT_UNAVAILABLE/);
+  assert.match(config, /binding = "RESTORE_DB"/);
+  assert.match(config, /workers_dev = false/);
+  assert.match(runner, /TEST_RESTORE_TOKEN/);
+  assert.match(runner, /validateLoopbackRestoreUrl/);
+  assert.match(runner, /age/);
+  assert.match(runner, /mkdtemp/);
+  assert.match(runner, /finally/);
+  assert.match(runner, /--confirm-initial-import/);
+  assert.match(runner, /RESTORE_POSTCHECK_UNCONFIRMED/);
+  assert.doesNotMatch(runner, /wrangler.*deploy/i);
+  assert.match(contract, /LEGACY_RESTORE_COLUMNS/);
+  assert.match(contract, /maxRequestBodyBytes: 16 \* 1024 \* 1024/);
 });
 
 test("Production Time Travel and local encrypted archive support the two approved schema generations", async () => {

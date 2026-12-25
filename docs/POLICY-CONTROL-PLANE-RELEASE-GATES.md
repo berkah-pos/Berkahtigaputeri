@@ -122,3 +122,66 @@ This source step only makes the TEST migration workflow capable of applying and 
 - The owner can then perform only the separately approved read-only `GET /api/config` / `GET /api/health` checks through the local forwarded dev address. Do not run policy apply/rollback from this session until the owner has separately approved the exact TEST lifecycle, test Admin credentials/session and TOTP handling.
 - This configuration has not been executed, deployed or used to read/write D1. A passing static test only proves the checked-in config points to TEST and lacks a public deployment route; it does not prove remote connectivity, isolation at runtime, actual TEST config values, or Cloudflare traffic state.
 - The remaining restore prerequisite is unchanged: no remote `RESTORE_DB.batch` endpoint/binding has been activated, and `restore-test-d1.sh` continues to refuse policy-15 archives before any write.
+
+
+## 9. TEST-only atomic policy-15 restore Worker transport — source only
+
+The source now contains a dedicated restore-only Worker entrypoint. It is separate from the Production Worker entrypoint and is not part of the Production route manifest.
+
+- `worker/src/test-restore.ts` accepts only `POST /__test/restore/v2`, requires a bearer token from the local, ignored `worker/.dev.vars` file, checks the configured TEST database ID, limits the JSON request body to 16 MiB, and returns no SQL/row/provider diagnostics.
+- `worker/wrangler.test-restore.toml` binds only `RESTORE_DB` to TEST UUID `c482177c-fcbf-4082-abcc-f8e868a4347b`; `workers_dev=false`; it has no public route and no Production/QRIS binding. The regular Production `worker/wrangler.toml` and `worker/src/index.ts` are unchanged.
+- `worker/scripts/test-d1-restore-contract.mjs` centralizes the fixed table/order/schema/receipt contract and caps: 2,000 statements, 4,000 total bound values, 100 bound values per statement, 100 KB per SQL statement, 2 MB per text/blob parameter, and 16 MiB for the single restore request.
+- The local in-memory archive decoder now emits typed legacy row/column snapshots. The planner converts them into parameterized INSERT statements. It does not send archive-provided SQL text to the Worker for execution.
+- The Worker-side executor independently validates the TEST target, exact child-first legacy deletes, fixed append-only receipt SQL/payload, parameterized legacy INSERT allowlist, immutable policy insert order, bound-value sizes and statement budget before preparing any statement.
+- The executor calls `RESTORE_DB.batch()` exactly once. There is no REST `/query` fallback, no chunking, and no automatic retry. D1 documents `batch()` as one SQLite transaction in which a failing statement rolls back the batch. D1 documents per-statement bound-parameter/SQL limits and that 2,000 statements can be executed in one batch. References: [D1 Database batch API](https://developers.cloudflare.com/d1/worker-api/d1-database/) and [D1 platform limits](https://developers.cloudflare.com/d1/platform/limits/).
+- The dedicated local-development secret is `TEST_RESTORE_TOKEN`; its value must remain only in the owner-controlled ignored `worker/.dev.vars` file. `.gitignore` now excludes `worker/.dev.vars*`. No token value is committed, generated or disclosed by this source change.
+
+### Owner-only execution sequence — not performed by this PR
+
+Only after policy-15 TEST D1 migration PASS, a separately verified encrypted backup/manifest, and explicit operation-specific owner approval may the owner create a fresh private TEST token in the ignored local `.dev.vars` file and start the temporary remote development session from `worker/`:
+
+```sh
+npx wrangler@4.173.1 dev --remote --config wrangler.test-restore.toml --ip 127.0.0.1 --port 8788
+```
+
+The owner must use the local forwarded address only. Cloudflare documents that `wrangler dev --remote` uploads the Worker to a temporary Cloudflare preview environment and remote bindings connect to their remote resources; it is not a Production deployment but does execute against the configured remote TEST D1 binding. Reference: [Cloudflare remote development](https://developers.cloudflare.com/workers/local-development/).
+
+The restore POST must carry `Authorization: Bearer <TEST_RESTORE_TOKEN>`, JSON content type, and the explicit `RESTORE_TEST_V2_INITIAL_IMPORT` confirmation alongside the fully validated plan. Do not place token or plan rows in command-line arguments, shell history, logs, issue comments or public artifacts. Do not run this session until the owner separately approves the exact TEST target and destructive initial-import action.
+
+### Stop / uncertain-outcome rules
+
+- A missing token, wrong TEST UUID, malformed payload, altered SQL, unsupported statement, wrong confirmation, oversized request or non-TEST target must fail before `RESTORE_DB.batch()`.
+- A `RESTORE_OUTCOME_UNCONFIRMED` response or transport timeout is a stop condition. Do not retry. Use only read-only receipt and table-count reconciliation to determine whether the archive's receipt exists and whether counts match.
+- An `ALREADY_IMPORTED` receipt is a read-only no-op; it must not invoke `batch()`.
+- The request-size cap is intentionally fail-closed to preserve the single-transaction contract. Do not split a plan into multiple batches to accommodate an oversized archive; any larger payload needs a separately reviewed transport design.
+- This source change does not execute `wrangler dev --remote`, create a token, read/write TEST D1, or prove remote Worker connectivity, CPU-plan suitability, the actual TEST schema, or restore acceptance.
+- `worker/scripts/restore-test-d1.sh` continues to refuse policy-15 archives. The remote restore entrypoint and executor are source/in-memory acceptance only; a separate local encrypted-archive orchestration CLI, remote TEST preflight, owner-authorized one-time execution, and post-restore read-only reconciliation remain required before Prompt 19 can claim a live TEST lifecycle PASS.
+
+
+### Read-only preflight and local encrypted-archive runner — source only
+
+- The same private TEST-only Worker exposes `GET /__test/restore/v2/preflight` behind the same bearer token. It returns only schema/migration names, foreign-key results, policy schema object definitions, per-table row counts, legacy-finalizer status and matching TEST restore receipts. It performs no writes and returns no customer/license rows.
+- `worker/scripts/restore-test-d1-policy-v2.mjs` is the local orchestrator. It requires a protected `worker/.dev.vars` file with owner-local `TEST_RESTORE_TOKEN`; it refuses group/world-readable permission bits, refuses any restore URL except an HTTP loopback origin, verifies encrypted backup SHA-256 against the manifest, decrypts to a temporary directory (mode 0700), decodes and validates the policy archive locally, obtains remote TEST preflight, builds the plan, and removes local plaintext in a `finally` cleanup.
+- Preview mode is the default and sends no restore POST:
+  ```sh
+  cd worker
+  node scripts/restore-test-d1-policy-v2.mjs \
+    --encrypted-backup /owner-controlled/path/backup.sql.age \
+    --manifest /owner-controlled/path/backup.manifest.json \
+    --restore-url http://127.0.0.1:8788
+  ```
+- Actual execution requires separate operation-specific owner approval plus the explicit `--confirm-initial-import` flag. The CLI then sends one POST only. It never retries. After a successful import, it obtains one read-only preflight to verify the receipt and all 15 table row counts; if that post-check cannot be completed, it reports an unconfirmed post-check and stops. A remote timeout or `RESTORE_OUTCOME_UNCONFIRMED` is also a strict no-retry stop.
+- The owner-controlled temporary session must be started from `worker/` only after the TEST policy-15 migration is separately accepted:
+  ```sh
+  npx wrangler@4.173.1 dev --remote --config wrangler.test-restore.toml --ip 127.0.0.1 --port 8788
+  ```
+- Create a fresh high-entropy TEST-only local token directly in ignored `.dev.vars` (never paste it into the repository, terminal transcript, issue, PR or chat); keep the file mode at `0600`. It is not a Cloudflare credential, Production secret or reusable Admin credential.
+- Neither the remote-dev session nor the CLI has been run. Static and in-memory tests do not prove Cloudflare remote connectivity, live TEST schema state, plan quota suitability or successful restore. The remote write remains pending explicit owner authorization.
+
+
+#### Additional source hardening — streamed request and local credential files
+
+- The restore Worker reads the request body as a stream and cancels immediately when the byte budget is exceeded; it does not buffer an unbounded request before checking the 16 MiB cap. Invalid UTF-8 fails closed.
+- The local runner rejects a symlinked or group/world-readable `worker/.dev.vars` file. An optional age identity must also be a regular non-symlink file with owner-only permissions.
+- Remote preflight must provide exactly the three policy-history table counts, and each must equal the corresponding entry in the complete 15-table count map.
+- Regression tests cover stream cancellation at the byte limit, malformed UTF-8, and missing/mismatched policy table counts. These remain source/in-memory tests; they do not contact or mutate remote TEST D1.

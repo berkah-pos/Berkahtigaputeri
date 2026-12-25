@@ -8,6 +8,7 @@ dist/
 *.log
 
 worker/.dev.vars
+worker/.dev.vars*
 worker/.wrangler/
 worker/.restore-test.*/
 worker/.migrate-test.*/
