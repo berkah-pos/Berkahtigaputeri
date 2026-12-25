@@ -1694,7 +1694,7 @@ async function policyCancelSchedule(
         body.idempotency_key, requestSha, now, state.active.revision_id, state.active.revision_number, body.schedule_revision_id),
       env.DB.prepare(
         "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,ip_mask,user_agent_hash," +
-        "alert_payload_json,alert_status,created_at) SELECT ?,'ADMIN',?,'POLICY_SCHEDULE_CANCELLED','POLICY_REVISION',?,?,?,?,'PENDING',? " +
+        "alert_payload_json,alert_status,created_at) SELECT ?,'ADMIN',?,'POLICY_SCHEDULE_CANCELLED','POLICY_REVISION',?,?,?,?,?,'PENDING',? " +
         "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
       ).bind(auditId, session.id, body.schedule_revision_id, payload,
         identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, eventId)
