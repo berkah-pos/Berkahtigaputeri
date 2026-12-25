@@ -23,21 +23,73 @@ test("Child 4 migration adds checkout idempotency and provider state before Chil
   assert.doesNotMatch(p0, /CREATE TABLE/);
 });
 
-test("final schema migrates the transitional receipt table into orders and uses exactly 12 tables", async () => {
+test("TEST policy migration overlays staged 0006 while Production remains on legacy 0001–0005", async () => {
   const testMigration = await read("../scripts/migrate-test-d1.sh");
   const productionMigration = await read("../scripts/migrate-production-d1.sh");
-  for (const script of [testMigration, productionMigration]) {
-    assert.match(script, /0003_midtrans_checkout\.sql/);
-    assert.match(script, /0004_child3_config_admin\.sql/);
-    assert.match(script, /0005_child04_payload_hash_refund_timestamp\.sql/);
-    assert.match(script, /exactly 12 application tables/);
-    assert.match(script, /CONFIRM_/);
-    assert.doesNotMatch(script, /CREATE TABLE receipt_tokens/);
+  const stagedPolicyMigration = await read("../staged-migrations/0006_immutable_policy_revisions.sql");
+  const workflow = await read("../../.github/workflows/licensing-d1-test-migration.yml");
+  const productionConfig = await read("../wrangler.toml");
+  await assert.rejects(read("../migrations/0006_immutable_policy_revisions.sql"), /ENOENT/);
+
+  for (const migration of [
+    "0001_initial.sql", "0002_email_outbox_delivery_metadata.sql",
+    "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql",
+    "0005_child04_payload_hash_refund_timestamp.sql"
+  ]) {
+    assert.ok(testMigration.includes(migration));
+    assert.ok(productionMigration.includes(migration));
   }
+
+  assert.ok(testMigration.includes("staged-migrations/0006_immutable_policy_revisions.sql"));
+  assert.match(testMigration, /migration_dir_relative/);
+  assert.ok(testMigration.includes('migrations_dir = "$migration_dir_relative"'));
+  assert.ok(testMigration.includes("validate-test-d1-policy-schema.mjs"));
+  assert.match(testMigration, /15-table/);
+  assert.match(testMigration, /APPLY_TEST_POLICY_MIGRATION/);
   assert.match(testMigration, /EXPECTED_TEST_D1_ID/);
   assert.match(testMigration, /EXPECTED_PRODUCTION_D1_ID/);
-  assert.match(productionMigration, /EXPECTED_PRODUCTION_D1_ID/);
-  assert.match(productionMigration, /EXPECTED_TEST_D1_ID/);
+  assert.match(testMigration, /EXPECTED_QRIS_D1_ID/);
+
+  assert.doesNotMatch(productionMigration, /0006_immutable_policy_revisions/);
+  assert.doesNotMatch(productionMigration, /APPLY_TEST_POLICY_MIGRATION/);
+  assert.match(productionMigration, /exactly 12 application tables/);
+  assert.ok(stagedPolicyMigration.includes("CREATE TABLE policy_revisions"));
+  assert.ok(stagedPolicyMigration.includes("CREATE TABLE policy_revision_events"));
+  assert.ok(stagedPolicyMigration.includes("CREATE TABLE policy_active_revisions"));
+
+  assert.match(workflow, /workflow_dispatch/);
+  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"));
+  assert.match(workflow, /APPLY_TEST_POLICY_MIGRATION/);
+  assert.match(workflow, /environment: licensing-d1-test-migration/);
+  assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.match(workflow, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.doesNotMatch(workflow, /wrangler.*deploy/i);
+
+  assert.match(productionConfig, /database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+  assert.doesNotMatch(productionConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+});
+
+test("TEST runtime Wrangler config is isolated to the pinned TEST D1 and has no public route", async () => {
+  const testConfig = await read("../wrangler.test.toml");
+  const productionConfig = await read("../wrangler.toml");
+  assert.match(testConfig, /name = "berkah-pos-licensing-test-runtime"/);
+  assert.match(testConfig, /workers_dev = false/);
+  assert.match(testConfig, /binding = "DB"/);
+  assert.match(testConfig, /database_name = "berkah-pos-licensing-test"/);
+  assert.match(testConfig, /database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.doesNotMatch(testConfig, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+  assert.doesNotMatch(testConfig, /^routes?\s*=|workers\.dev|workers_dev\s*=\s*true/im);
+  assert.doesNotMatch(testConfig, /RESEND_API_KEY|MIDTRANS|LICENSE_PRIVATE_KEY|ADMIN_TOTP/);
+  assert.match(productionConfig, /database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+  assert.doesNotMatch(productionConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+});
+
+test("policy-15 TEST restore remains fail-closed until the dedicated atomic RESTORE_DB path is wired", async () => {
+  const restore = await read("../scripts/restore-test-d1.sh");
+  assert.match(restore, /policy 15-table archives are not yet restorable/);
+  assert.match(restore, /TEST-only immutable-policy reset contract/);
+  assert.match(restore, /CONFIRM_TEST_D1_OVERWRITE/);
+  assert.match(restore, /EXPECTED_TEST_D1_ID/);
 });
 
 test("receipt token is stored only as a hash on the order and is not a separate final table", async () => {

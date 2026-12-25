@@ -88,3 +88,37 @@ No Production migration, policy write, Worker deployment/promotion/rollback, tra
 - Prompt 20 is restricted to the one previously approved 7-day Trial request and its own prerequisite/evidence sequence. This Prompt19 source work did not submit it.
 - Android remains offline-first; no remote POS data, cloud sync, feature toggles to Android, Play Console, app signing or APK distribution changes.
 - Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states are preserved.
+
+
+## 7. Prompt 19 follow-up — TEST-only policy migration source path
+
+The TEST migration source now uses a temporary, TEST-only migration overlay. It does **not** move `0006_immutable_policy_revisions.sql` into the active `worker/migrations/` directory.
+
+- The TEST helper copies migrations 0001–0005 from the existing active migration directory and copies only staged migration 0006 into a disposable `.migrate-test.*/migrations` folder.
+- A temporary Wrangler config points to that overlay and pins `DB` to the TEST database UUID `c482177c-fcbf-4082-abcc-f8e868a4347b`. The temporary config has no route and `workers_dev=false`.
+- The helper retains name/UUID checks against Production `bb2eb170-a0e0-4efa-b29f-3b1ed61f029c` and QRIS `3ec94ad0-ed54-413c-82a8-3bc274e68b81`, requires `APPLY_TEST_POLICY_MIGRATION`, and refuses if 0006 appears in the active migration directory.
+- Post-migration validation requires exactly the policy-15 application table generation, migration history 0001–0006, all 14 immutable policy schema objects, migration-0005 order constraints/index, expected licensing config seed values and zero foreign-key violations.
+- The manual GitHub workflow remains restricted to `workflow_dispatch`, `main`, the protected `licensing-d1-test-migration` environment, owner-provisioned Cloudflare credentials and the stronger typed input. The workflow has **not** been dispatched as part of this source change.
+- Production migrator `worker/scripts/migrate-production-d1.sh` and Production `worker/wrangler.toml` remain unchanged on migrations 0001–0005 and the Production D1 binding.
+
+### Remaining TEST acceptance prerequisites
+
+This source step only makes the TEST migration workflow capable of applying and validating the policy schema when the owner explicitly triggers it in a later reviewed release. It does not execute the workflow or prove the live TEST D1 is migrated.
+
+- The TEST restore runner `worker/scripts/restore-test-d1.sh` intentionally remains fail-closed for policy-15 archives. The already-existing in-memory v2 planner/batch tests are not a substitute for a separately reviewed remote TEST-only `RESTORE_DB.batch` binding/endpoint and a fully validated single-batch restore integration.
+- No dedicated isolated TEST Worker runtime/harness has been deployed or accepted for end-to-end `/api/config` runtime reads against remote TEST D1.
+- Before any remote TEST write, the owner must separately approve the exact workflow dispatch, environment/target, migration, backup precondition and any reset/restore action. The agent must not dispatch the workflow on the owner's behalf.
+- Production deployment, migration, active Worker version or traffic are unaffected and require separate authorization exactly as in Section 5.
+
+
+## 8. Isolated TEST Worker runtime configuration (source only)
+
+- `worker/wrangler.test.toml` defines a dedicated service name `berkah-pos-licensing-test-runtime` with one D1 binding, `DB`, pinned to TEST UUID `c482177c-fcbf-4082-abcc-f8e868a4347b`.
+- The file contains no Production/QRIS binding, route, worker secret or `workers.dev` hostname and sets `workers_dev = false`. The ordinary Production `worker/wrangler.toml` remains unchanged.
+- Do not use `wrangler deploy` with the test config. After the separate owner-approved TEST migration is verified and before any runtime test, the owner may start a temporary remote-dev session from `worker/` using:
+  ```sh
+  npx wrangler@4.173.1 dev --remote --config wrangler.test.toml --ip 127.0.0.1 --port 8787
+  ```
+- The owner can then perform only the separately approved read-only `GET /api/config` / `GET /api/health` checks through the local forwarded dev address. Do not run policy apply/rollback from this session until the owner has separately approved the exact TEST lifecycle, test Admin credentials/session and TOTP handling.
+- This configuration has not been executed, deployed or used to read/write D1. A passing static test only proves the checked-in config points to TEST and lacks a public deployment route; it does not prove remote connectivity, isolation at runtime, actual TEST config values, or Cloudflare traffic state.
+- The remaining restore prerequisite is unchanged: no remote `RESTORE_DB.batch` endpoint/binding has been activated, and `restore-test-d1.sh` continues to refuse policy-15 archives before any write.

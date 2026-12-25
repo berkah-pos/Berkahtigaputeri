@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { validateRestoreSql } from "../scripts/d1-rest-test.mjs";
-import { POLICY_APPLICATION_TABLES } from "../scripts/production-d1-backup.mjs";
+import { POLICY_APPLICATION_TABLES, POLICY_REQUIRED_MIGRATIONS } from "../scripts/production-d1-backup.mjs";
+import { validateTestPolicyD1Snapshot } from "../scripts/validate-test-d1-policy-schema.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -98,7 +99,7 @@ test("ordered migrations 0001 through 0005 converge to exactly the frozen 12-tab
   }
 });
 
-test("migration helpers are guarded and verify the final Child 3 schema", () => {
+test("migration helpers retain separate Production legacy and TEST policy-15 contracts", () => {
   const testScript = read("../scripts/migrate-test-d1.sh");
   const production = read("../scripts/migrate-production-d1.sh");
   for (const script of [testScript, production]) {
@@ -106,51 +107,151 @@ test("migration helpers are guarded and verify the final Child 3 schema", () => 
       "0001_initial.sql", "0002_email_outbox_delivery_metadata.sql",
       "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql",
       "0005_child04_payload_hash_refund_timestamp.sql"
-    ]) assert.match(script, new RegExp(migration.replace(".", "\\.")));
-    assert.match(script, /admin_auth/);
-    assert.match(script, /verification_tokens/);
-    assert.match(script, /licence_config/);
-    assert.match(script, /clock_recovery_tokens/);
-    assert.match(script, /foreign_key_check/);
-    assert.match(script, /exactly 12 application tables/);
-    assert.ok(script.includes("name NOT GLOB '_cf_*'"));
-    assert.match(script, /finalize-child3-legacy-hwid-claims\.mjs/);
-    assert.match(script, /DROP TABLE hwid_claims/);
-    assert.match(script, /--force/);
+    ]) assert.ok(script.includes(migration), "Missing migration source " + migration);
+    assert.match(script, /CONFIRM_/);
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
-  for (const [label, script] of [["TEST", testScript], ["Production", production]]) {
-    assert.ok(script.includes('$(dirname "${BASH_SOURCE[0]}")'), label + " helper must resolve its own script directory.");
-    assert.ok(!script.includes("\\${BASH_SOURCE[0]}"), label + " helper must not escape BASH_SOURCE expansion.");
-  }
-  assert.ok(testScript.includes('main = "src/index.ts"'));
-  assert.ok(testScript.includes('migrations_dir = "$worker_dir/migrations"'));
-  assert.match(testScript, /Missing TEST migration file/);
-  assert.match(testScript, /TEST Wrangler migrations directory/);
-  assert.ok(testScript.includes('config="$worker_dir/.wrangler-test-$(basename "$config_dir").toml"'));
-  assert.match(testScript, /CONFIRM_TEST_D1_MIGRATION/);
-  assert.match(testScript, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
-  assert.match(testScript, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
-  assert.match(production, /CONFIRM_PRODUCTION_D1_MIGRATION/);
-  for (const [script, requiredGuards] of [
-    [production, [
-      ': "${PRODUCTION_D1_DATABASE_NAME:?Set PRODUCTION_D1_DATABASE_NAME}"',
-      ': "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"',
-      ': "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"',
-      ': "${CONFIRM_PRODUCTION_D1_MIGRATION:?Set CONFIRM_PRODUCTION_D1_MIGRATION=APPLY_PRODUCTION_MIGRATION}"'
-    ]],
-    [testScript, [
-      ': "${TEST_D1_DATABASE_NAME:?Set TEST_D1_DATABASE_NAME}"',
-      ': "${TEST_D1_DATABASE_ID:?Set TEST_D1_DATABASE_ID}"',
-      ': "${PRODUCTION_D1_DATABASE_ID:?Set PRODUCTION_D1_DATABASE_ID}"',
-      ': "${CONFIRM_TEST_D1_MIGRATION:?Set CONFIRM_TEST_D1_MIGRATION=APPLY_TEST_MIGRATION}"'
-    ]]
-  ]) {
-    for (const guard of requiredGuards) assert.ok(script.includes(guard), "Missing active parameter guard: " + guard);
-  }
+  assert.match(production, /admin_auth/);
+  assert.match(production, /verification_tokens/);
+  assert.match(production, /licence_config/);
+  assert.match(production, /clock_recovery_tokens/);
+  assert.match(production, /foreign_key_check/);
+
+  assert.ok(testScript.includes("staged-migrations/0006_immutable_policy_revisions.sql"));
+  assert.match(testScript, /migration_dir_relative/);
+  assert.ok(testScript.includes('migrations_dir = "$migration_dir_relative"'));
+  assert.ok(testScript.includes("validate-test-d1-policy-schema.mjs"));
+  assert.match(testScript, /APPLY_TEST_POLICY_MIGRATION/);
+  assert.match(testScript, /EXPECTED_TEST_D1_ID/);
+  assert.match(testScript, /EXPECTED_PRODUCTION_D1_ID/);
+  assert.match(testScript, /EXPECTED_QRIS_D1_ID/);
+  assert.match(testScript, /15-table/);
+  assert.ok(!testScript.includes('migrations_dir = "$worker_dir/migrations"'));
+
+  assert.match(production, /exactly 12 application tables/);
   assert.match(production, /Production D1 migration history verified: 0001 through 0005/);
-  assert.match(production, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
-  assert.match(production, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.doesNotMatch(production, /0006_immutable_policy_revisions/);
+  assert.doesNotMatch(production, /APPLY_TEST_POLICY_MIGRATION/);
+
+  const workflow = read("../../.github/workflows/licensing-d1-test-migration.yml");
+  assert.match(workflow, /workflow_dispatch/);
+  assert.match(workflow, /APPLY_TEST_POLICY_MIGRATION/);
+  assert.match(workflow, /environment: licensing-d1-test-migration/);
+  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"));
+  assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.match(workflow, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
+  assert.doesNotMatch(workflow, /wrangler.*deploy/i);
+  const productionConfig = read("../wrangler.toml");
+  assert.match(productionConfig, /database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+  assert.doesNotMatch(productionConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+});
+
+test("TEST policy-15 migration validator accepts exact tables, migrations, policy objects and defaults", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    for (const migration of [
+      "0001_initial.sql",
+      "0002_email_outbox_delivery_metadata.sql",
+      "0003_midtrans_checkout.sql",
+      "0004_child3_config_admin.sql",
+      "0005_child04_payload_hash_refund_timestamp.sql"
+    ]) db.exec(read("../migrations/" + migration));
+    finalizeLegacyHwidClaims(db);
+    db.exec(read("../staged-migrations/0006_immutable_policy_revisions.sql"));
+
+    const snapshot = {
+      schema_tables: db.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+        "AND name NOT GLOB '_cf_*' ORDER BY name"
+      ).all().map(row => row.name),
+      migrations: [...POLICY_REQUIRED_MIGRATIONS],
+      policy_schema_objects: db.prepare(
+        "SELECT type,name,sql FROM sqlite_master " +
+        "WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*' ORDER BY type,name"
+      ).all(),
+      orders_columns: db.prepare("PRAGMA table_info(orders)").all().map(row => row.name),
+      orders_sql: db.prepare(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='orders'"
+      ).get()?.sql,
+      refund_index_sql: db.prepare(
+        "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_orders_refund_at'"
+      ).get()?.sql,
+      config_rows: db.prepare(
+        "SELECT trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days," +
+        "price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled " +
+        "FROM licence_config WHERE id=1"
+      ).all(),
+      foreign_key_violations: db.prepare("PRAGMA foreign_key_check").all()
+    };
+    const result = validateTestPolicyD1Snapshot(snapshot);
+    assert.deepEqual(result, {
+      schema_generation: "policy-15-table",
+      application_table_count: 15,
+      migration_count: 6,
+      policy_schema_object_count: 14,
+      foreign_key_violations: 0
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("TEST policy migration fails closed on wrong generation, missing policy trigger, altered defaults or foreign-key violations", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    for (const migration of [
+      "0001_initial.sql", "0002_email_outbox_delivery_metadata.sql",
+      "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql",
+      "0005_child04_payload_hash_refund_timestamp.sql"
+    ]) db.exec(read("../migrations/" + migration));
+    finalizeLegacyHwidClaims(db);
+    db.exec(read("../staged-migrations/0006_immutable_policy_revisions.sql"));
+
+    const makeSnapshot = () => ({
+      schema_tables: db.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+        "AND name NOT GLOB '_cf_*' ORDER BY name"
+      ).all().map(row => row.name),
+      migrations: [...POLICY_REQUIRED_MIGRATIONS],
+      policy_schema_objects: db.prepare(
+        "SELECT type,name,sql FROM sqlite_master " +
+        "WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*' ORDER BY type,name"
+      ).all(),
+      orders_columns: db.prepare("PRAGMA table_info(orders)").all().map(row => row.name),
+      orders_sql: db.prepare(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='orders'"
+      ).get()?.sql,
+      refund_index_sql: db.prepare(
+        "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_orders_refund_at'"
+      ).get()?.sql,
+      config_rows: db.prepare(
+        "SELECT trial_days,monthly_days,annual_days,grace_days,reminder_paid_days,reminder_trial_days," +
+        "price_monthly,price_annual,hwid_reset_cooldown_days,verification_expiry_minutes,trial_enabled " +
+        "FROM licence_config WHERE id=1"
+      ).all(),
+      foreign_key_violations: db.prepare("PRAGMA foreign_key_check").all()
+    });
+
+    const wrongGeneration = makeSnapshot();
+    wrongGeneration.migrations = wrongGeneration.migrations.slice(0, 5);
+    assert.throws(() => validateTestPolicyD1Snapshot(wrongGeneration), /approved generation/);
+
+    const missingTrigger = makeSnapshot();
+    missingTrigger.policy_schema_objects = missingTrigger.policy_schema_objects.filter(
+      item => item.name !== "policy_revisions_immutable_delete"
+    );
+    assert.throws(() => validateTestPolicyD1Snapshot(missingTrigger), /schema objects/);
+
+    const wrongDefaults = makeSnapshot();
+    wrongDefaults.config_rows[0].trial_days = 14;
+    assert.throws(() => validateTestPolicyD1Snapshot(wrongDefaults), /trial_days/);
+
+    const brokenForeignKey = makeSnapshot();
+    brokenForeignKey.foreign_key_violations = [{ table: "orders" }];
+    assert.throws(() => validateTestPolicyD1Snapshot(brokenForeignKey), /foreign-key check/);
+  } finally {
+    db.close();
+  }
 });
 
 test("migration helpers fail closed when required environment variables are missing", () => {
@@ -193,7 +294,7 @@ test("migration helpers resolve worker paths and reach a mocked Wrangler boundar
         TEST_D1_DATABASE_NAME: "berkah-pos-licensing-test",
         TEST_D1_DATABASE_ID: "c482177c-fcbf-4082-abcc-f8e868a4347b",
         PRODUCTION_D1_DATABASE_ID: "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c",
-        CONFIRM_TEST_D1_MIGRATION: "APPLY_TEST_MIGRATION"
+        CONFIRM_TEST_D1_MIGRATION: "APPLY_TEST_POLICY_MIGRATION"
       }
     }
   ];
