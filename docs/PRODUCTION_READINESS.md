@@ -3857,3 +3857,15 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 - Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states are preserved. No Production/TEST D1 operation, backup/restore, RPO/RTO, key operation, staging rerun, payment/email, Worker promotion/traffic change, APK signing/publication or physical-device action occurred.
 
 **Next owner action:** review this single consolidated documentation PR after exact-head checks; no merge by this agent.
+
+
+### PR #225 — stale Android source pin in site validator corrected — 26 December 2026
+
+The first PR-head Website CI / PR validation attempt for PR #225 failed within `npm run check:site`, specifically because `scripts/validate-site.mjs` still pinned Android commit `a2db57...`, tree `ccab43...`, and Android CI #1199 while current canonical Android `main` is `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`, tree `1a8582914c775bab7a6f7346f23d2d41c6d28dbf`, Android CI run `51701682544` (#1211).
+
+- The failing Website CI job [51850472180](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51850472180) passed Actions security-policy validation, Node/npm version check, locked installation, `npm audit` (0 vulnerabilities), and Astro build (13 pages); `validate-site.mjs` then failed on the five stale README/current-source pin checks.
+- The same root cause was confirmed in the exact PR validation job. No code/runtime or external operation was involved.
+- Corrected `scripts/validate-site.mjs` to the verified current Android commit, tree and CI run.
+- Added `scripts/tests/android-source-pin.test.mjs` to require the README and validator source/CI pins to agree and reject the specific stale current-pin values.
+- This is a correction of a reproducible validator defect; no validation was deleted, weakened or bypassed. The full PR-head CI is required again and no PASS is claimed until it completes.
+
