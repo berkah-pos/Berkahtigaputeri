@@ -61,10 +61,10 @@ export async function readLimitedRequestBody(
   request: Request,
   maxBytes = MAX_BODY_BYTES
 ): Promise<string> {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || !request.body) {
-    if (!request.body) return "";
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new Error("INVALID_BODY_LIMIT");
   }
+  if (!request.body) return "";
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
