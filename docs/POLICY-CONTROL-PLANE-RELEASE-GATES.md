@@ -196,3 +196,12 @@ The restore POST must carry `Authorization: Bearer <TEST_RESTORE_TOKEN>`, JSON c
 - Every immutable revision must carry at least one lifecycle event. Revision numbering remains strictly increasing and unique, but the validator deliberately does **not** require every `previous_revision_id` to point to the immediately preceding global revision number: scheduled/rescheduled revisions can branch from the active revision while retaining immutable sequence numbers. The source still validates that a predecessor exists earlier in the same LICENSING/GLOBAL history.
 - Regression coverage verifies non-null event idempotency values survive decode and plan generation, and that half-pairs, revisions without events and unsupported snapshot versions are rejected before `RESTORE_DB.batch()`.
 - These are deterministic source/in-memory acceptance checks. No remote TEST D1 operation, workflow dispatch or restore execution is included.
+
+
+### Restore receipt conflict guard — source/in-memory follow-up
+
+- The TEST policy-15 restore planner now refuses an initial import whenever the preflight contains any restore receipt that cannot be verified as the exact receipt for the encrypted archive being planned.
+- A receipt for another archive, malformed receipt payload, wrong receipt role, or unverifiable digest no longer falls through to a fresh destructive initial import when policy-history tables happen to be empty.
+- The existing exact same-archive path remains a read-only `ALREADY_IMPORTED` result after exact receipt and all-table row-count checks. Duplicate matching receipts remain a hard refusal.
+- Regression tests cover a different archive receipt and a malformed same-ID receipt. They use only the in-memory SQLite shadow DB and do not call remote D1 or `RESTORE_DB.batch()`.
+- This change does not authorize or execute a remote TEST restore; `restore-test-d1.sh` stays fail-closed until the operation-specific owner approval and complete remote lifecycle acceptance.
