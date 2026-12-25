@@ -358,21 +358,25 @@ export function buildTestD1RestorePlan({
   }
 
   if (receipts.length > 0) {
-    const matching = receipts.filter(row => {
-      if (row?.action !== "TEST_POLICY_ARCHIVE_INITIAL_IMPORT" ||
-          row?.target_type !== "D1_DATABASE" ||
-          row?.target_id !== TEST_D1.id ||
-          row?.actor_type !== "SYSTEM" ||
-          typeof row?.new_value_json !== "string") return false;
-      try {
-        return JSON.parse(row.new_value_json).encrypted_sha256 === encryptedSha256;
-      } catch {
-        return false;
-      }
-    });
-    if (receipts.length !== 1 || matching.length !== 1 || matching[0].id !== receiptId) {
-      throw new Error("TEST target already has a different or unverifiable v2 restore receipt; use a separately approved clean TEST target.");
+    const matching = receipts.filter(row =>
+      row?.id === receiptId &&
+      row?.action === "TEST_POLICY_ARCHIVE_INITIAL_IMPORT" &&
+      row?.target_type === "D1_DATABASE" &&
+      row?.target_id === TEST_D1.id &&
+      row?.actor_type === "SYSTEM" &&
+      typeof row?.new_value_json === "string" &&
+      (() => {
+        try {
+          return JSON.parse(row.new_value_json).encrypted_sha256 === encryptedSha256;
+        } catch {
+          return false;
+        }
+      })()
+    );
+    if (matching.length > 1) {
+      throw new Error("TEST target has duplicate receipts for this archive; refuse automatic retry.");
     }
+    if (matching.length === 1) {
     const expectedFinalCounts = {
       ...manifest.tables,
       audit_log: Number(manifest.tables.audit_log) + 1
@@ -397,6 +401,7 @@ export function buildTestD1RestorePlan({
       repeatable_on_same_target: true,
       rollback_or_trigger_bypass: false
     });
+    }
   }
 
   for (const table of POLICY_HISTORY_TABLES) {
