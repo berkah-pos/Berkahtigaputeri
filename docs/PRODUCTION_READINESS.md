@@ -3066,3 +3066,40 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 **Next checkpoint:** Prompt 17 — scheduled policies and feature flags, after owner review of the Prompt 15 UI branch. No migration activation or Production/TEST action is authorized.
 
 **Single owner action:** review PR #195; do not merge without owner approval.
+
+
+---
+
+## 101. PROMPT-17 — scheduled policy activation and typed feature-flag registry — source CI PASS — 25 December 2026
+
+**Gate status:** **PASS — source implementation, in-memory lifecycle tests, exact-head CI and Pages PR preview.** PR #198 remains OPEN / UNMERGED for owner review. This does not activate migration 0006 or any live schedule.
+
+### Source implementation
+- **Repository:** `berkah-pos/Berkahtigaputeri`.
+- **Main/base SHA:** `2700561d6f728275a88ef13ed67edc453b023a17`.
+- **PR:** [#198 — scheduled policy activation and typed feature flags](https://github.com/berkah-pos/Berkahtigaputeri/pull/198).
+- **Exact code head before this ledger append:** `dbfcdef6af679cd5a545dee29d0c4c988bd9bf74`.
+- **Changed scope:** `worker/src/admin.ts`, `worker/src/index.ts`, `worker/src/feature-flags.ts`, `worker/tests/policy-api.test.mjs`, `worker/tests/index.test.mjs`, `worker/tests/feature-flags.test.mjs`, `worker/wrangler.toml`, `src/pages/admin.astro`, `src/scripts/admin-console.js`, and `docs/DYNAMIC_CONTROL_PLANE_ARCHITECTURE.md`.
+- Added authenticated schedule/cancel/reschedule routes with canonical UTC effective time, expected-revision CAS, idempotency, reason, CSRF/session, owner-alert readiness and TOTP step-up for sensitive values. Only one pending schedule is permitted per GLOBAL licensing scope; immediate apply is blocked while one is pending; cancelled/rescheduled revisions do not reuse revision numbers.
+- Minute-level server Cron activates due revisions independently of browser presence; existing daily cron remains. Activation uses atomic D1 batch/CAS, immutable lifecycle events, audit/alert queue, cache invalidation, late-run metadata, duplicate/concurrent protection and fail-closed rejection on stale active/config state.
+- Typed feature-flag registry is code-owned and currently empty by design: no already-shipped Worker-only code path was identified as safe for remote toggling. Unknown keys fail closed; `trial_enabled` remains a commercial policy value; Android POS remains local-first.
+
+### Exact-head automated verification
+- [Website CI run 51782485221](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51782485221) **SUCCESS** on code head `dbfcdef6af679cd5a545dee29d0c4c988bd9bf74`: **33/33 site acceptance tests** and **200/200 Worker tests**, zero failures.
+- [PR validation run 51782485205](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51782485205) **SUCCESS** on the same code head: **33/33 site tests** and **200/200 Worker tests**, zero failures.
+- Security-policy validation, locked dependency installation, dependency audit, Astro build and static output validation passed in both workflows.
+- Cloudflare Pages PR preview [check 160085014031](https://github.com/berkah-pos/Berkahtigaputeri/runs/160085014031) **SUCCESS**, preview only. It is not a main deployment or Worker runtime release.
+
+### Test-driven corrections
+- Initial route test exposed a missing audit payload placeholder in schedule cancellation; corrected and verified by the passing 200-test suite.
+- The late-cron test originally placed its effective time exactly at the one-minute lower boundary and was timing-sensitive; test fixture moved two minutes ahead while preserving the production validation rule.
+
+### Operational impact / preserved gates
+- Migration 0006 remains staged; no D1 TEST/Production query, write, migration, backfill, schedule or activation occurred.
+- No real Admin login/config write, alert/email delivery, Trial/license issuance, payment, key/secret, Worker upload/deploy/promotion/rollback/traffic, backup/restore, APK/signing/publication or device action occurred.
+- Prompt 12 owner Admin operational acceptance remains owner-only and separate. All previous PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
+
+### Next dependency
+Prompt 18 may proceed after Prompt 17 is owner-reviewed/merged, using isolated/in-memory tests until separately authorized TEST acceptance. Prompt 19 full TEST lifecycle and Prompt 20 one-time Trial remain deferred behind their own gates.
+
+**Single owner action:** review PR #198 and approve merge only after owner review; do not activate migration 0006 or schedule a Production policy under this PR.
