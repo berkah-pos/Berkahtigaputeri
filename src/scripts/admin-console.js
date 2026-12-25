@@ -17,6 +17,7 @@ const state = {
   configInvalid: false,
   policy: null,
   policyHistory: [],
+  policyRevisions: [],
   policyDraft: null,
   policyPendingApply: null
 };
@@ -558,7 +559,7 @@ function renderPolicyPreview(preview, changes, rollbackFromRevision = null) {
     : "Preview dibuat oleh Worker dan tidak menulis konfigurasi atau audit.";
   $("#policy-draft-state").textContent = "PREVIEW READY";
   $("#policy-effective-time").textContent = "Efektif langsung setelah commit";
-  $("#policy-apply-button").disabled = !rows.length;
+  $("#policy-apply-button").disabled = !rows.length || $("#policy-reason").value.trim().length < 8;
   $("#policy-apply-button").textContent = "Terapkan revision baru";
   $("#policy-reason").disabled = false;
   showMessage("#policy-apply-message", "");
@@ -567,12 +568,13 @@ function renderPolicyPreview(preview, changes, rollbackFromRevision = null) {
 function renderPolicyHistory(history) {
   state.policyHistory = Array.isArray(history?.events) ? history.events : [];
   const rows = Array.isArray(history?.revisions) ? history.revisions : [];
+  state.policyRevisions = rows;
   const body = $("#policy-history-rows");
   body.replaceChildren();
   if (!rows.length) {
     const row = makeElement("tr");
     const cell = makeElement("td", "Belum ada revision. Apply pertama akan membuat baseline dari konfigurasi tervalidasi.", "admin-empty");
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     row.append(cell);
     body.append(row);
   } else {
@@ -589,6 +591,7 @@ function renderPolicyHistory(history) {
       row.append(makeElement("td", formatTime(revision.created_at)));
       row.append(makeElement("td", revision.reason || "—"));
       row.append(makeElement("td", shortIdentifier(revision.snapshot_sha256)));
+      row.append(makeElement("td", revision.effective_at ? formatTime(revision.effective_at) : "Immediate after apply"));
       const action = makeElement("td");
       if (revision.id !== currentId && revision.snapshot?.policy) {
         const button = makeElement("button", "Preview rollback", "admin-button admin-button--secondary");
@@ -628,8 +631,8 @@ async function loadPolicyLifecycle() {
       apiRequest("/api/admin/policies"),
       apiRequest("/api/admin/policies/history?limit=100")
     ]);
-    renderPolicyCurrent(current);
     renderPolicyHistory(history);
+    renderPolicyCurrent(current);
     if (!state.policyDraft) {
       $("#policy-draft-state").textContent = "NONE";
       $("#policy-preview-details").replaceChildren();
@@ -1068,8 +1071,6 @@ $("#policy-apply-form").addEventListener("submit", async event => {
 $("#policy-history-rows").addEventListener("click", async event => {
   const button = event.target.closest("button[data-action=policy-rollback]");
   if (!button) return;
-  const revision = (Array.isArray(state.policyHistory) ? state.policyHistory : [])
-    .find(item => item.revision_id === button.dataset.revisionId);
   const historyRows = state.policyRevisions || [];
   const selected = historyRows.find(item => item.id === button.dataset.revisionId);
   const target = selected?.snapshot?.policy;
