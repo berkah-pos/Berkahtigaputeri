@@ -1224,7 +1224,7 @@ async function policyApply(
   const baselineId = state.active ? state.active.revision_id : base64Url(randomBytes(18));
   const baselineSnapshot = state.snapshot ?? policySnapshot(loaded.config);
   const baseRevisionNumber = state.active?.revision_number ?? 1;
-  const nextNumber = expected + 1;
+  const nextNumber = expected + (state.active ? 1 : 2);
   const nextId = base64Url(randomBytes(18));
   const eventId = base64Url(randomBytes(18));
   const auditId = base64Url(randomBytes(18));
@@ -1370,6 +1370,11 @@ export async function handleAdminRoute(
         }
       });
     }
+    if (method === "GET" && path === "/api/admin/policies") return await policyCurrent(env);
+    if (method === "GET" && path === "/api/admin/policies/history") return await policyHistory(request,env);
+    if (method === "POST" && path === "/api/admin/policies/validate") return await policyValidate(request,env);
+    if (method === "POST" && path === "/api/admin/policies/preview") return await policyPreview(request,env);
+    if (method === "POST" && path === "/api/admin/policies/apply") return await policyApply(request,env,session,now);
     if (method === "GET" && path === "/api/admin/licenses") return await readAdminLicenses(request,env);
     if (method === "GET" && path === "/api/admin/audit") return await readAdminAudit(request,env);
     if (method === "GET" && path === "/api/admin/monitoring") return await readMonitoring(env);
@@ -1386,7 +1391,11 @@ export async function handleAdminRoute(
   } catch (caught) {
     const code = caught instanceof Error ? caught.message : "INTERNAL_ERROR";
     const invalid = ["CONTENT_TYPE","BODY_TOO_LARGE","INVALID_JSON","INVALID_REQUEST","INVALID_FORMAT","INVALID_CONFIG","INVALID_EMAIL","INVALID_HWID","EMAIL_EAI_UNSUPPORTED"].includes(code);
-    const unavailable = ["ADMIN_ENROLLMENT_UNAVAILABLE","RECOVERY_UNAVAILABLE","INVALID_ENCRYPTION_KEY","INVALID_VERIFICATION_PEPPER"].includes(code);
+    const unavailable = [
+      "ADMIN_ENROLLMENT_UNAVAILABLE","RECOVERY_UNAVAILABLE","INVALID_ENCRYPTION_KEY",
+      "INVALID_VERIFICATION_PEPPER","POLICY_SCHEMA_UNAVAILABLE","POLICY_STATE_INCONSISTENT",
+      "POLICY_SNAPSHOT_INVALID"
+    ].includes(code);
     return error(invalid ? code : unavailable ? code : "INTERNAL_ERROR",
       invalid ? "Data permintaan tidak valid." : unavailable ? "Fitur admin belum dikonfigurasi." : "Terjadi kesalahan layanan admin.",
       invalid ? 400 : unavailable ? 503 : 500);
