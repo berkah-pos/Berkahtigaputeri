@@ -2990,3 +2990,23 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Prompt 16 correction:** PR #189 is merged at Website main `7690dd6e66422be7364c6395b77577594902e856`; post-merge CI, Pages main deployment and Workers Build evidence are recorded in Issue #134 comment `8063823982`. Section 95's earlier open/unmerged status is superseded by Section 96 and this entry.
 
 **Next owner action:** review PR #190; do not merge it or authorize migration 0006 activation without separate explicit approval.
+
+
+---
+
+## 98. PROMPT-13 — owner merge and post-merge build reconciliation — 25 December 2026
+
+**Gate:** **PASS / MERGED** — immutable policy revision schema source hardening, in-memory regression tests and compatibility validators are merged. This does not authorize or represent activation of migration 0006.
+
+- **Owner merge:** [PR #190](https://github.com/berkah-pos/Berkahtigaputeri/pull/190) merged at `2026-12-25T11:05:20Z` (18:05:20 WIB).
+- **Merge commit / Website-Worker main:** [`6b5dc2cba3cfc52fb3a5a8810ef7eddf670a38c4`](https://github.com/berkah-pos/Berkahtigaputeri/commit/6b5dc2cba3cfc52fb3a5a8810ef7eddf670a38c4).
+- **Post-merge Website CI:** [run 51775042535 (#736)](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51775042535) **SUCCESS**; 31/31 site tests and 183/183 Worker tests, zero failures.
+- **Cloudflare Pages main deployment:** [check 160061323899](https://github.com/berkah-pos/Berkahtigaputeri/runs/160061323899) **SUCCESS**, deployment record `f47fb942-97c0-45b0-b7cb-f75fc0d73adf`.
+- **Cloudflare Workers Build:** [check 160061260205](https://github.com/berkah-pos/Berkahtigaputeri/runs/160061260205) **SUCCESS**, build `ba1fcfd0-2eea-4367-b6bd-d04109fc5f12`. This is a build result only; active Worker version and traffic allocation were not independently verified. No manual Worker upload, promotion, rollback or traffic change was performed.
+- **Schema state:** migration `0006_immutable_policy_revisions.sql` remains in `worker/staged-migrations/`; active Wrangler migrations remain 0001–0005. The policy schema test generation remains 15 application tables / 14 schema objects. Legacy 12-table backup generation remains supported.
+- **Operational impact:** no TEST or Production D1 query/write/migration/bootstrap/backfill/backup/restore/reset; no Admin config write, Trial/email/payment, key/secret, APK/signing/device or staging operation. No owner-confirmed PASS gate was repeated or downgraded.
+- This entry supersedes the earlier pre-merge status in Sections 96–97 without rewriting historical text.
+
+**Next checkpoint:** Prompt 14 — authenticated policy validation/preview/apply/history APIs with expected-revision CAS and idempotent atomic transactions. Local/in-memory only; no D1 migration or Production mutation.
+
+**Single owner action:** review the Prompt 14 implementation PR after CI; no merge or migration activation is requested here.
