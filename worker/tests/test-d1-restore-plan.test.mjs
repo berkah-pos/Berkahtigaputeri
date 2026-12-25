@@ -321,7 +321,7 @@ test("restore planner builds one TEST-only batch with legacy deletes and ordered
       "audit_log", "admin_auth", "licence_config"
     ]);
     assert.equal(restorePlan.statements[0].kind, "legacy-delete");
-    assert.ok(!restorePlan.statements.some(x => /^PRAGMA\\b/i.test(x.sql)));
+    assert.ok(!restorePlan.statements.some(x => /^PRAGMA\b/i.test(x.sql)));
     assert.deepEqual(
       restorePlan.statements.filter(x => x.kind === "policy-insert").map(x => x.table),
       [
