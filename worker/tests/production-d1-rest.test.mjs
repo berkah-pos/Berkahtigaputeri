@@ -236,7 +236,7 @@ test("read-only Production snapshot recognizes the 15-table policy schema only w
   assert.deepEqual(result.schema_tables, ordered);
   assert.deepEqual(result.migrations, [...POLICY_REQUIRED_MIGRATIONS]);
   assert.equal(Object.keys(result.tables).length, 15);
-  assert.equal(result.policy_schema_objects.length, 13);
+  assert.equal(result.policy_schema_objects.length, 14);
 });
 
 test("read-only Production snapshot rejects a policy table set paired with legacy migration history", async () => {
