@@ -2,7 +2,7 @@
 
 ## Status implementasi
 
-Halaman owner tersedia pada route statis \`/admin/\`. Halaman ini menggunakan endpoint admin Worker yang sudah ada; tidak ada route, binding, atau kontrol keamanan backend yang ditambahkan atau dilemahkan.
+Halaman owner tersedia pada route statis `/admin/`. Console menggunakan endpoint Admin Worker yang ada dan policy lifecycle API berversi; tidak ada binding atau kontrol keamanan backend yang dilemahkan.
 
 UI memakai same-origin request dengan \`credentials: "same-origin"\` dan \`cache: "no-store"\`. Cookie session tetap dikelola Worker sebagai \`Secure; HttpOnly; SameSite=Lax\` pada path \`/api/admin\`. CSRF token login hanya berada di memori halaman dan dikirim sebagai \`X-CSRF-Token\` pada operasi tulis. Password, cookie session, TOTP, recovery token, provisioning URI, maupun signed license tidak disimpan ke browser storage. UI tidak menampilkan isi token/secret sekali-pakai; provisioning URI, recovery codes, recovery token, dan signed license hanya mempunyai aksi salin ke clipboard. Gunakan clipboard pada browser HTTPS yang tepercaya dan jangan membagikan hasilnya.
 
@@ -43,7 +43,10 @@ Jangan menyalin nilai secret ke browser console, issue, PR, log, atau environmen
 | Resend | \`POST /api/admin/resend\` | Session + CSRF, idempotent email outbox; tidak mengubah lisensi |
 | Reset HWID | \`POST /api/admin/hwid-reset\` | Session + CSRF + TOTP ulang + alasan + cooldown + trial/HWID checks + alert owner |
 | Clock recovery | \`POST /api/admin/clock-recovery\` | Session + CSRF + TOTP ulang + recovery pepper + alert owner; token 24 jam |
-| Config write | \`PUT /api/admin/config\` | Session + CSRF + server-side range validation; TOTP ulang untuk harga/trial sensitif; alert owner wajib |
+| Draft policy | `POST /api/admin/policies/validate`, `POST /api/admin/policies/preview` | Session + CSRF; typed validation; preview server-generated dan read-only |
+| Apply policy | `POST /api/admin/policies/apply` | Session + CSRF + expected-revision CAS + idempotency key + reason; TOTP ulang untuk harga/trial sensitif; alert owner wajib |
+| Policy history | `GET /api/admin/policies`, `GET /api/admin/policies/history` | Session; immutable snapshot checksum verified; current/preview fail closed on compatibility drift |
+| Legacy config write | `PUT /api/admin/config` | Tersedia hanya sebelum migration 0006 aktif; setelah policy schema aktif Worker menolak dengan `POLICY_API_REQUIRED` agar revision history tidak dapat dilewati |
 
 UI tidak menganggap tombol disabled atau validasi browser sebagai kontrol keamanan. Worker tetap harus menerima dan memvalidasi seluruh request secara mandiri.
 
