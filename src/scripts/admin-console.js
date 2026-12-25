@@ -518,11 +518,23 @@ function renderPolicyCurrent(data) {
     const committed = state.policyHistory.some(event => event.idempotency_key === state.policyPendingApply.idempotency_key);
     if (committed) {
       state.policyPendingApply = null;
+      state.policyDraft = null;
       $("#policy-reason").disabled = false;
+      $("#policy-reason").value = "";
+      $("#policy-preview-details").replaceChildren();
+      $("#policy-draft-state").textContent = "NONE";
+      $("#policy-apply-button").disabled = true;
+      $("#policy-apply-button").textContent = "Terapkan revision baru";
       showMessage("#policy-apply-message", "Apply sebelumnya telah tercatat. Status revision berhasil direkonsiliasi.", "success");
     } else {
       state.policyPendingApply = null;
+      state.policyDraft = null;
       $("#policy-reason").disabled = false;
+      $("#policy-reason").value = "";
+      $("#policy-preview-details").replaceChildren();
+      $("#policy-draft-state").textContent = "NONE";
+      $("#policy-apply-button").disabled = true;
+      $("#policy-apply-button").textContent = "Terapkan revision baru";
       showMessage("#policy-apply-message", "Revision berubah sejak percobaan sebelumnya. Draft lama dibatalkan; buat preview baru.", "error");
     }
   }
