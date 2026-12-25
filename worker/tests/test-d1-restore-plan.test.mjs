@@ -295,7 +295,7 @@ test("local shadow decoder extracts and deterministically orders unsorted policy
     assert.equal(decoded.table_counts.customers, 1);
     assert.equal(decoded.table_counts.orders, 1);
     assert.equal(decoded.foreign_key_violations.length, 0);
-    assert.equal(decoded.policy_schema_objects.length, 13);
+    assert.equal(decoded.policy_schema_objects.length, 14);
     assert.match(decoded.legacy_insert_sql, /INSERT INTO orders/);
     assert.ok(decoded.legacy_insert_sql.indexOf("INSERT INTO customers") <
       decoded.legacy_insert_sql.indexOf("INSERT INTO orders"));
