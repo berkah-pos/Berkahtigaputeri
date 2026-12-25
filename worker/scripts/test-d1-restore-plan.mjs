@@ -386,7 +386,7 @@ export function buildTestD1RestorePlan({
       statement_count: 0,
       total_bound_values: 0,
       statements: [],
-      atomic_transport: "TEST_RESTORE_DB.batch",
+      atomic_transport: "RESTORE_DB.batch",
       requires_explicit_owner_confirmation: false,
       repeatable_on_same_target: true,
       rollback_or_trigger_bypass: false
@@ -475,7 +475,7 @@ export function buildTestD1RestorePlan({
     max_batch_statements: TEST_RESTORE_BATCH_LIMITS.maxStatements,
     max_batch_bound_values: TEST_RESTORE_BATCH_LIMITS.maxBoundValues,
     statements,
-    atomic_transport: "TEST_RESTORE_DB.batch",
+    atomic_transport: "RESTORE_DB.batch",
     requires_explicit_owner_confirmation: true,
     repeatable_on_same_target: "SAME_ARCHIVE_RECEIPT_RETURNS_NOOP",
     uncertain_outcome: "READ_ONLY_RECEIPT_AND_COUNT_RECONCILIATION_BEFORE_ANY_RETRY",
