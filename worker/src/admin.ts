@@ -16,6 +16,7 @@ import {
 import { addUtcDays } from "./dates.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
 import type { LicenseConfig } from "./config.ts";
+import { listFeatureFlags } from "./feature-flags.ts";
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -1154,6 +1155,19 @@ async function policyPreview(request: Request, env: AdminEnvironment): Promise<R
     diff
   });
 }
+async function findPendingPolicySchedule(
+  env: AdminEnvironment,
+  activeRevisionId: string
+): Promise<{ id: string; revision_number: number; previous_revision_id: string; effective_at: string } | null> {
+  return env.DB.prepare(
+    "SELECT r.id,r.revision_number,r.previous_revision_id,r.effective_at FROM policy_revisions r " +
+    "WHERE r.previous_revision_id=? AND r.effective_at IS NOT NULL " +
+    "AND EXISTS(SELECT 1 FROM policy_revision_events e WHERE e.revision_id=r.id AND e.event_type='SCHEDULED') " +
+    "AND NOT EXISTS(SELECT 1 FROM policy_revision_events t WHERE t.revision_id=r.id " +
+    "AND t.event_type IN ('ACTIVATED','SUPERSEDED','REJECTED')) " +
+    "ORDER BY r.revision_number DESC LIMIT 1"
+  ).bind(activeRevisionId).first();
+}
 async function policyHistory(request: Request, env: AdminEnvironment): Promise<Response> {
   if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan melalui release terpisah.", 503);
   const url = new URL(request.url);
@@ -1168,7 +1182,7 @@ async function policyHistory(request: Request, env: AdminEnvironment): Promise<R
   ).bind(...(before === null ? [limit] : [Number(before), limit])).all<PolicyRevisionRow>();
   const events = await env.DB.prepare(
     "SELECT e.id,e.revision_id,e.sequence_number,e.event_type,e.actor_type,e.actor_id,e.reason," +
-    "e.idempotency_key,e.request_sha256,e.created_at FROM policy_revision_events e " +
+    "e.event_payload_json,e.idempotency_key,e.request_sha256,e.created_at FROM policy_revision_events e " +
     "JOIN policy_revisions r ON r.id=e.revision_id " +
     (before === null ? "" : "WHERE r.revision_number<? ") +
     "ORDER BY r.revision_number DESC,e.sequence_number DESC LIMIT ?"
@@ -1258,11 +1272,20 @@ async function policyApply(
     return error("REVISION_CONFLICT", "Baseline kebijakan belum tersedia atau berubah; muat ulang preview.", 409);
   }
 
+  if (state.active) {
+    const pendingSchedule = await findPendingPolicySchedule(env, state.active.revision_id);
+    if (pendingSchedule) {
+      return error("POLICY_SCHEDULE_PENDING", "Ada policy terjadwal yang belum aktif. Batalkan atau reschedule terlebih dahulu.", 409);
+    }
+  }
   const baselineId = state.active ? state.active.revision_id : base64Url(randomBytes(18));
   const configMatchValues = policyConfigMatchValues(loaded.config);
   const baselineSnapshot = state.snapshot ?? policySnapshot(loaded.config);
   const baseRevisionNumber = state.active?.revision_number ?? 1;
-  const nextNumber = expected + (state.active ? 1 : 2);
+  const maxRevision = await env.DB.prepare(
+    "SELECT COALESCE(MAX(revision_number),0) AS max_revision FROM policy_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+  ).first<{ max_revision: number }>();
+  const nextNumber = state.active ? Number(maxRevision?.max_revision ?? expected) + 1 : 2;
   const nextId = base64Url(randomBytes(18));
   const eventId = base64Url(randomBytes(18));
   const auditId = base64Url(randomBytes(18));
@@ -1390,6 +1413,454 @@ async function policyApply(
   });
 }
 
+
+async function policySchedule(
+  request: Request,
+  env: AdminEnvironment,
+  session: AdminSession,
+  now: string
+): Promise<Response> {
+  const body = await requestJson(request);
+  const required = ["changes", "expected_revision", "effective_at", "idempotency_key", "reason"];
+  const allowed = [...required, "totp", "reschedule_revision_id"];
+  const keys = Object.keys(body);
+  if (keys.some(key => !allowed.includes(key)) || required.some(key => !Object.hasOwn(body, key))) {
+    return error("INVALID_FORMAT", "Data schedule kebijakan tidak lengkap.", 400);
+  }
+  if (!Number.isSafeInteger(body.expected_revision) || Number(body.expected_revision) < 1 ||
+      typeof body.idempotency_key !== "string" || !/^[A-Za-z0-9._:-]{16,200}$/.test(body.idempotency_key) ||
+      typeof body.reason !== "string" || body.reason.trim().length < 8 || body.reason.length > 500 ||
+      typeof body.effective_at !== "string") {
+    return error("INVALID_FORMAT", "Revision, idempotency key, effective time atau alasan tidak valid.", 400);
+  }
+  let effectiveAt: string;
+  try { effectiveAt = new Date(body.effective_at).toISOString(); }
+  catch { return error("INVALID_EFFECTIVE_TIME", "Effective time harus berupa timestamp UTC ISO-8601.", 400); }
+  const effectiveMillis = Date.parse(effectiveAt);
+  if (effectiveAt !== body.effective_at || effectiveMillis < Date.parse(now) + 60_000 ||
+      effectiveMillis > Date.parse(now) + 365 * 24 * 60 * 60 * 1000) {
+    return error("INVALID_EFFECTIVE_TIME", "Effective time harus UTC kanonis, minimal satu menit di depan dan maksimal 365 hari.", 400);
+  }
+  const validated = normalizedPolicyChanges(body.changes);
+  if (validated.error) return error("INVALID_CONFIG", "Nilai kebijakan di luar tipe atau rentang yang diizinkan.", 400);
+  const rescheduleId = typeof body.reschedule_revision_id === "string" ? body.reschedule_revision_id : null;
+  if (!Object.keys(validated.changes).length && !rescheduleId) {
+    return error("INVALID_CONFIG", "Schedule baru memerlukan perubahan kebijakan.", 400);
+  }
+  if (rescheduleId && (rescheduleId.length < 1 || rescheduleId.length > 128)) {
+    return error("INVALID_FORMAT", "reschedule_revision_id tidak valid.", 400);
+  }
+  if (!env.OWNER_ALERT_EMAIL || !env.RESEND_API_KEY || !env.RESEND_FROM_ADDRESS) {
+    return error("OWNER_ALERT_UNAVAILABLE", "Alert owner belum siap; schedule tidak disimpan.", 503);
+  }
+  if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan.", 503);
+
+  const requestSha = await sha256(canonicalPolicyJson({
+    expected_revision: body.expected_revision,
+    effective_at: effectiveAt,
+    reason: body.reason.trim(),
+    changes: validated.changes,
+    reschedule_revision_id: rescheduleId
+  }));
+  const existing = await env.DB.prepare(
+    "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
+  ).bind(body.idempotency_key).first<{ revision_id: string; request_sha256: string }>();
+  if (existing) {
+    if (existing.request_sha256 !== requestSha) return error("IDEMPOTENCY_CONFLICT", "Idempotency key telah dipakai untuk schedule berbeda.", 409);
+    const prior = await readPolicyRevision(env, existing.revision_id);
+    if (!prior) return error("POLICY_STATE_INCONSISTENT", "Schedule replay tidak dapat diverifikasi.", 503);
+    return json({
+      revision_id: prior.revision.id,
+      revision_number: prior.revision.revision_number,
+      effective_at: prior.revision.effective_at,
+      snapshot_sha256: prior.revision.snapshot_sha256,
+      replayed: true
+    });
+  }
+
+  const loaded = await loadLicenseConfig(env, Date.parse(now), true);
+  if (!loaded.valid) return error("INVALID_CONFIG", "Konfigurasi aktif tidak valid; schedule ditolak.", 503);
+  let state: Awaited<ReturnType<typeof readPolicyActive>>;
+  try { state = await readPolicyActive(env); }
+  catch { return error("POLICY_STATE_INCONSISTENT", "Riwayat kebijakan tidak konsisten.", 503); }
+  if (!state.active || !state.snapshot) return error("POLICY_BASELINE_REQUIRED", "Apply pertama harus membuat baseline sebelum schedule.", 409);
+  if (state.active.revision_number !== Number(body.expected_revision)) {
+    return error("REVISION_CONFLICT", "Revision aktif berubah; muat ulang sebelum schedule.", 409);
+  }
+  if (canonicalPolicyJson(state.snapshot.policy) !== canonicalPolicyJson(policyValuesFromConfig(loaded.config))) {
+    return error("POLICY_COMPATIBILITY_DRIFT", "Konfigurasi kompatibilitas berbeda dari revision aktif.", 409);
+  }
+  const pending = await findPendingPolicySchedule(env, state.active.revision_id);
+  if (pending && pending.id !== rescheduleId) {
+    return error("POLICY_SCHEDULE_EXISTS", "Sudah ada schedule aktif. Kirim reschedule_revision_id yang sama untuk menggantinya.", 409);
+  }
+  if (!pending && rescheduleId) return error("POLICY_SCHEDULE_NOT_FOUND", "Schedule yang akan di-reschedule tidak ditemukan.", 404);
+  let nextBase = state.snapshot;
+  if (pending && rescheduleId) {
+    const pendingRevision = await readPolicyRevision(env, pending.id);
+    if (!pendingRevision) return error("POLICY_STATE_INCONSISTENT", "Snapshot schedule lama tidak valid.", 503);
+    if (!Object.keys(validated.changes).length) nextBase = pendingRevision.snapshot;
+  }
+  const nextSnapshot: PolicySnapshot = {
+    schema_version: 1,
+    policy: { ...state.snapshot.policy, ...validated.changes }
+  };
+  if (pending && rescheduleId && !Object.keys(validated.changes).length) {
+    nextSnapshot.policy = { ...nextBase.policy };
+  }
+  if (canonicalPolicyJson(nextSnapshot) === canonicalPolicyJson(state.snapshot)) {
+    return error("NO_POLICY_CHANGE", "Schedule tidak mengubah policy aktif.", 400);
+  }
+  const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
+    .some(key => nextSnapshot.policy[key as keyof PolicyValues] !== state.snapshot!.policy[key as keyof PolicyValues]);
+  if (sensitive && !await passwordAndTotp(env, body, Date.parse(now))) {
+    return error("UNAUTHORIZED", "TOTP ulang wajib untuk schedule perubahan sensitif.", 401);
+  }
+
+  const maxRow = await env.DB.prepare(
+    "SELECT COALESCE(MAX(revision_number),0) AS max_revision FROM policy_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+  ).first<{ max_revision: number }>();
+  const nextNumber = Number(maxRow?.max_revision ?? state.active.revision_number) + 1;
+  const nextId = base64Url(randomBytes(18));
+  const eventId = base64Url(randomBytes(18));
+  const auditId = base64Url(randomBytes(18));
+  const snapshotJson = canonicalPolicyJson(nextSnapshot);
+  const snapshotSha = await sha256(snapshotJson);
+  const identity = await requestAuditIdentity(request);
+  const action = pending ? "POLICY_SCHEDULE_RESCHEDULED" : "POLICY_SCHEDULE_CREATED";
+  const alertPayload = {
+    action,
+    revision_id: nextId,
+    revision_number: nextNumber,
+    effective_at_utc: effectiveAt,
+    rescheduled_from_revision_id: pending?.id ?? null,
+    snapshot_sha256: snapshotSha,
+    actor: session.id,
+    reason: body.reason.trim(),
+    occurred_at_utc: now
+  };
+  const configMatchValues = policyConfigMatchValues(loaded.config);
+  const statements: Statement[] = [
+    env.DB.prepare(
+      "INSERT INTO policy_revisions(id,domain,scope_key,revision_number,schema_version,snapshot_json,snapshot_sha256," +
+      "previous_revision_id,actor_type,actor_id,reason,created_at,effective_at) " +
+      "SELECT ?,'LICENSING','GLOBAL',?,1,?,?,?,'ADMIN',?,?,?,? WHERE EXISTS(" +
+      "SELECT 1 FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=?) " +
+      "AND EXISTS(SELECT 1 FROM licence_config WHERE id=1 AND " + POLICY_CONFIG_MATCH_SQL + ")"
+    ).bind(nextId, nextNumber, snapshotJson, snapshotSha, state.active.revision_id, session.id,
+      body.reason.trim(), now, effectiveAt, state.active.revision_id, state.active.revision_number, ...configMatchValues)
+  ];
+  if (pending) {
+    const cancelPayload = canonicalPolicyJson({
+      action: "RESCHEDULED",
+      replacement_revision_id: nextId,
+      replacement_effective_at_utc: effectiveAt,
+      occurred_at_utc: now
+    });
+    statements.push(env.DB.prepare(
+      "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason,event_payload_json,created_at) " +
+      "SELECT ?,?,2,'SUPERSEDED','ADMIN',?,?,?,? WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?) " +
+      "AND EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=? AND revision_number=?) " +
+      "AND NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type IN ('ACTIVATED','SUPERSEDED','REJECTED'))"
+    ).bind(base64Url(randomBytes(18)), pending.id, session.id,
+      "Schedule superseded by a new effective time", cancelPayload, now, nextId,
+      state.active.revision_id, state.active.revision_number, pending.id));
+  }
+  const schedulePayload = canonicalPolicyJson({
+    effective_at_utc: effectiveAt,
+    rescheduled_from_revision_id: pending?.id ?? null
+  });
+  statements.push(
+    env.DB.prepare(
+      "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+      "event_payload_json,idempotency_key,request_sha256,created_at) " +
+      "SELECT ?,?,1,'SCHEDULED','ADMIN',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?) " +
+      "AND EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=? AND revision_number=?)"
+    ).bind(eventId, nextId, session.id, body.reason.trim(), schedulePayload,
+      body.idempotency_key, requestSha, now, nextId, state.active.revision_id, state.active.revision_number),
+    env.DB.prepare(
+      "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,old_value_json,new_value_json," +
+      "ip_mask,user_agent_hash,alert_payload_json,alert_status,created_at) " +
+      "SELECT ?,'ADMIN',?,?, 'POLICY_REVISION',?,?,?,?,?,?,'PENDING',? " +
+      "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+    ).bind(auditId, session.id, action, nextId, canonicalPolicyJson(state.snapshot),
+      snapshotJson, identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, eventId)
+  );
+  try {
+    await env.DB.batch(statements);
+  } catch {
+    const raced = await env.DB.prepare(
+      "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
+    ).bind(body.idempotency_key).first<{ revision_id: string; request_sha256: string }>();
+    if (raced?.request_sha256 === requestSha) {
+      const prior = await readPolicyRevision(env, raced.revision_id);
+      if (prior) return json({
+        revision_id: prior.revision.id,
+        revision_number: prior.revision.revision_number,
+        effective_at: prior.revision.effective_at,
+        snapshot_sha256: prior.revision.snapshot_sha256,
+        replayed: true
+      });
+    }
+    if (raced) return error("IDEMPOTENCY_CONFLICT", "Idempotency key telah dipakai untuk schedule berbeda.", 409);
+    return error("POLICY_SCHEDULE_CONFLICT", "Schedule berubah bersamaan atau transaksi ditolak; tidak ada perubahan parsial.", 409);
+  }
+  const created = await env.DB.prepare(
+    "SELECT revision_id FROM policy_revision_events WHERE idempotency_key=?"
+  ).bind(body.idempotency_key).first<{ revision_id: string }>();
+  if (!created || created.revision_id !== nextId) return error("POLICY_SCHEDULE_CONFLICT", "Schedule tidak dapat dikomit karena revision berubah.", 409);
+  return json({
+    revision_id: nextId,
+    revision_number: nextNumber,
+    effective_at: effectiveAt,
+    snapshot_sha256: snapshotSha,
+    rescheduled_from_revision_id: pending?.id ?? null,
+    replayed: false,
+    alert_status: "PENDING"
+  });
+}
+
+async function policyCancelSchedule(
+  request: Request,
+  env: AdminEnvironment,
+  session: AdminSession,
+  now: string
+): Promise<Response> {
+  const body = await requestJson(request);
+  const cancelRequired = ["schedule_revision_id", "expected_revision", "idempotency_key", "reason"];
+  const cancelAllowed = [...cancelRequired, "totp"];
+  if (Object.keys(body).some(key => !cancelAllowed.includes(key)) ||
+      cancelRequired.some(key => !Object.hasOwn(body, key)) ||
+      typeof body.schedule_revision_id !== "string" ||
+      !Number.isSafeInteger(body.expected_revision) || Number(body.expected_revision) < 1 ||
+      typeof body.idempotency_key !== "string" || !/^[A-Za-z0-9._:-]{16,200}$/.test(body.idempotency_key) ||
+      typeof body.reason !== "string" || body.reason.trim().length < 8 || body.reason.length > 500) {
+    return error("INVALID_FORMAT", "Data pembatalan schedule tidak valid.", 400);
+  }
+  if (!env.OWNER_ALERT_EMAIL || !env.RESEND_API_KEY || !env.RESEND_FROM_ADDRESS) {
+    return error("OWNER_ALERT_UNAVAILABLE", "Alert owner belum siap; pembatalan tidak disimpan.", 503);
+  }
+  if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan.", 503);
+  const requestSha = await sha256(canonicalPolicyJson({
+    schedule_revision_id: body.schedule_revision_id,
+    expected_revision: body.expected_revision,
+    reason: body.reason.trim()
+  }));
+  const existing = await env.DB.prepare(
+    "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
+  ).bind(body.idempotency_key).first<{ revision_id: string; request_sha256: string }>();
+  if (existing) {
+    if (existing.request_sha256 !== requestSha) return error("IDEMPOTENCY_CONFLICT", "Idempotency key telah dipakai untuk pembatalan berbeda.", 409);
+    return json({ revision_id: existing.revision_id, cancelled: true, replayed: true });
+  }
+  const state = await readPolicyActive(env);
+  if (!state.active || state.active.revision_number !== Number(body.expected_revision)) {
+    return error("REVISION_CONFLICT", "Revision aktif berubah; muat ulang sebelum membatalkan schedule.", 409);
+  }
+  const scheduled = await readPolicyRevision(env, body.schedule_revision_id);
+  if (!scheduled || scheduled.revision.previous_revision_id !== state.active.revision_id || !scheduled.revision.effective_at) {
+    return error("POLICY_SCHEDULE_NOT_FOUND", "Schedule tidak ditemukan untuk revision aktif ini.", 404);
+  }
+  const status = await env.DB.prepare(
+    "SELECT event_type FROM policy_revision_events WHERE revision_id=? ORDER BY sequence_number DESC LIMIT 1"
+  ).bind(body.schedule_revision_id).first<{ event_type: string }>();
+  if (status?.event_type !== "SCHEDULED") return error("POLICY_SCHEDULE_TERMINAL", "Schedule sudah diaktifkan, dibatalkan atau ditolak.", 409);
+  const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
+    .some(key => scheduled.snapshot.policy[key as keyof PolicyValues] !== state.snapshot?.policy[key as keyof PolicyValues]);
+  if (sensitive && !await passwordAndTotp(env, body, Date.parse(now))) {
+    return error("UNAUTHORIZED", "TOTP ulang wajib untuk membatalkan schedule perubahan sensitif.", 401);
+  }
+  const eventId = base64Url(randomBytes(18));
+  const auditId = base64Url(randomBytes(18));
+  const identity = await requestAuditIdentity(request);
+  const payload = canonicalPolicyJson({ action: "CANCELLED", cancelled_at_utc: now });
+  const alertPayload = {
+    action: "POLICY_SCHEDULE_CANCELLED",
+    revision_id: body.schedule_revision_id,
+    revision_number: scheduled.revision.revision_number,
+    actor: session.id,
+    reason: body.reason.trim(),
+    occurred_at_utc: now
+  };
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+        "event_payload_json,idempotency_key,request_sha256,created_at) " +
+        "SELECT ?,?,2,'SUPERSEDED','ADMIN',?,?,?, ?,?,? WHERE EXISTS(" +
+        "SELECT 1 FROM policy_active_revisions WHERE revision_id=? AND revision_number=?) " +
+        "AND NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type IN ('ACTIVATED','SUPERSEDED','REJECTED'))"
+      ).bind(eventId, body.schedule_revision_id, session.id, body.reason.trim(), payload,
+        body.idempotency_key, requestSha, now, state.active.revision_id, state.active.revision_number, body.schedule_revision_id),
+      env.DB.prepare(
+        "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,ip_mask,user_agent_hash," +
+        "alert_payload_json,alert_status,created_at) SELECT ?,'ADMIN',?,'POLICY_SCHEDULE_CANCELLED','POLICY_REVISION',?,?,?,?,'PENDING',? " +
+        "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+      ).bind(auditId, session.id, body.schedule_revision_id, payload,
+        identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, eventId)
+    ]);
+  } catch {
+    const latest = await env.DB.prepare(
+      "SELECT event_type FROM policy_revision_events WHERE revision_id=? ORDER BY sequence_number DESC LIMIT 1"
+    ).bind(body.schedule_revision_id).first<{ event_type: string }>();
+    if (latest?.event_type === "ACTIVATED") return error("POLICY_SCHEDULE_ALREADY_ACTIVATED", "Schedule sudah aktif dan tidak dapat dibatalkan.", 409);
+    return error("POLICY_SCHEDULE_TERMINAL", "Schedule berubah bersamaan; muat ulang status.", 409);
+  }
+  return json({ revision_id: body.schedule_revision_id, cancelled: true, replayed: false, alert_status: "PENDING" });
+}
+
+async function policyFeatureFlags(): Promise<Response> {
+  return json({ registry: listFeatureFlags(), unknown_flags_fail_closed: true, scope: "GLOBAL" });
+}
+
+export async function activateDuePolicyRevisions(
+  env: AdminEnvironment,
+  now = new Date().toISOString()
+): Promise<{ due: number; activated: number; rejected: number; skipped: number }> {
+  if (!await policySchemaReady(env)) return { due: 0, activated: 0, rejected: 0, skipped: 0 };
+  const dueRows = await env.DB.prepare(
+    "SELECT r.id,r.revision_number,r.snapshot_json,r.snapshot_sha256,r.previous_revision_id,r.effective_at " +
+    "FROM policy_revisions r WHERE r.effective_at IS NOT NULL AND r.effective_at<=? " +
+    "AND EXISTS(SELECT 1 FROM policy_revision_events e WHERE e.revision_id=r.id AND e.event_type='SCHEDULED') " +
+    "AND NOT EXISTS(SELECT 1 FROM policy_revision_events t WHERE t.revision_id=r.id " +
+    "AND t.event_type IN ('ACTIVATED','SUPERSEDED','REJECTED')) " +
+    "ORDER BY r.effective_at ASC,r.revision_number ASC LIMIT 50"
+  ).bind(now).all<PolicyRevisionRow>();
+  let activated = 0, rejected = 0, skipped = 0;
+  for (const row of dueRows.results) {
+    const state = await readPolicyActive(env);
+    if (!state.active || !state.snapshot || state.active.revision_id !== row.previous_revision_id) {
+      const eventId = base64Url(randomBytes(18));
+      const auditId = base64Url(randomBytes(18));
+      const requestSha = await sha256(canonicalPolicyJson({ revision_id: row.id, outcome: "REJECTED", now }));
+      const payload = canonicalPolicyJson({ outcome: "ACTIVE_REVISION_CONFLICT", active_revision_id: state.active?.revision_id ?? null, checked_at_utc: now });
+      const alertPayload = JSON.stringify({ action: "POLICY_SCHEDULE_REJECTED", revision_id: row.id, reason: "ACTIVE_REVISION_CONFLICT", occurred_at_utc: now });
+      try {
+        await env.DB.batch([
+          env.DB.prepare(
+            "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+            "event_payload_json,idempotency_key,request_sha256,created_at) " +
+            "SELECT ?,?,2,'REJECTED','SYSTEM','policy-scheduler','Active revision changed before scheduled activation',?,?,?,? " +
+            "WHERE NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type IN ('ACTIVATED','SUPERSEDED','REJECTED'))"
+          ).bind(eventId, row.id, payload, "policy-reject:" + row.id, requestSha, now, row.id),
+          env.DB.prepare(
+            "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,alert_payload_json,alert_status,created_at) " +
+            "SELECT ?,'SYSTEM','policy-scheduler','POLICY_SCHEDULE_REJECTED','POLICY_REVISION',?,?,?,'PENDING',? " +
+            "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+          ).bind(auditId, row.id, payload, alertPayload, now, eventId)
+        ]);
+        rejected++;
+      } catch { skipped++; }
+      continue;
+    }
+    const loaded = await loadLicenseConfig(env, Date.parse(now), true);
+    const scheduled = await readPolicyRevision(env, row.id);
+    if (!loaded.valid || !scheduled ||
+        canonicalPolicyJson(state.snapshot.policy) !== canonicalPolicyJson(policyValuesFromConfig(loaded.config))) {
+      const eventId = base64Url(randomBytes(18));
+      const auditId = base64Url(randomBytes(18));
+      const requestSha = await sha256(canonicalPolicyJson({ revision_id: row.id, outcome: "REJECTED", reason: "COMPATIBILITY_DRIFT" }));
+      const payload = canonicalPolicyJson({ outcome: "COMPATIBILITY_DRIFT", checked_at_utc: now });
+      const alertPayload = JSON.stringify({ action: "POLICY_SCHEDULE_REJECTED", revision_id: row.id, reason: "COMPATIBILITY_DRIFT", occurred_at_utc: now });
+      try {
+        await env.DB.batch([
+          env.DB.prepare(
+            "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+            "event_payload_json,idempotency_key,request_sha256,created_at) " +
+            "SELECT ?,?,2,'REJECTED','SYSTEM','policy-scheduler','Compatibility configuration drift before scheduled activation',?,?,?,? " +
+            "WHERE NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type IN ('ACTIVATED','SUPERSEDED','REJECTED'))"
+          ).bind(eventId, row.id, payload, "policy-reject:" + row.id, requestSha, now, row.id),
+          env.DB.prepare(
+            "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,alert_payload_json,alert_status,created_at) " +
+            "SELECT ?,'SYSTEM','policy-scheduler','POLICY_SCHEDULE_REJECTED','POLICY_REVISION',?,?,?,'PENDING',? " +
+            "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+          ).bind(auditId, row.id, payload, alertPayload, now, eventId)
+        ]);
+        rejected++;
+      } catch { skipped++; }
+      continue;
+    }
+    const identity = { ipMask: null, userAgentHash: null };
+    const eventId = base64Url(randomBytes(18));
+    const auditId = base64Url(randomBytes(18));
+    const requestSha = await sha256(canonicalPolicyJson({ revision_id: row.id, effective_at: row.effective_at }));
+    const activationKey = "policy-activate:" + row.id;
+    const p = scheduled.snapshot.policy;
+    const old = state.snapshot;
+    const configMatchValues = policyConfigMatchValues(loaded.config);
+    const alertPayload = {
+      action: "POLICY_SCHEDULE_ACTIVATED",
+      revision_id: row.id,
+      revision_number: row.revision_number,
+      effective_at_utc: row.effective_at,
+      activated_at_utc: now,
+      snapshot_sha256: row.snapshot_sha256
+    };
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE licence_config SET trial_days=?,monthly_days=?,annual_days=?,grace_days=?," +
+          "reminder_paid_days=?,reminder_trial_days=?,price_monthly=?,price_annual=?,hwid_reset_cooldown_days=?," +
+          "verification_expiry_minutes=?,trial_enabled=?,updated_at=?,updated_by='policy-scheduler' " +
+          "WHERE id=1 AND EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=? AND revision_number=?) " +
+          "AND EXISTS(SELECT 1 FROM policy_revision_events WHERE revision_id=? AND event_type='SCHEDULED') " +
+          "AND " + POLICY_CONFIG_MATCH_SQL
+        ).bind(p.trial_days, p.monthly_days, p.annual_days, p.grace_days,
+          JSON.stringify(p.reminder_paid_days), JSON.stringify(p.reminder_trial_days),
+          p.price_monthly, p.price_annual, p.hwid_reset_cooldown_days,
+          p.verification_expiry_minutes, p.trial_enabled ? 1 : 0, now,
+          state.active.revision_id, state.active.revision_number, row.id, ...configMatchValues),
+        env.DB.prepare(
+          "UPDATE policy_active_revisions SET revision_id=?,revision_number=?,activated_at=?,updated_at=? " +
+          "WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=? " +
+          "AND EXISTS(SELECT 1 FROM licence_config WHERE id=1 AND trial_days=? AND monthly_days=? AND annual_days=? AND grace_days=? " +
+          "AND reminder_paid_days=? AND reminder_trial_days=? AND price_monthly=? AND price_annual=? AND hwid_reset_cooldown_days=? " +
+          "AND verification_expiry_minutes=? AND trial_enabled=? AND updated_at=? AND updated_by='policy-scheduler')"
+        ).bind(row.id, row.revision_number, now, now, state.active.revision_id, state.active.revision_number,
+          p.trial_days, p.monthly_days, p.annual_days, p.grace_days,
+          JSON.stringify(p.reminder_paid_days), JSON.stringify(p.reminder_trial_days),
+          p.price_monthly, p.price_annual, p.hwid_reset_cooldown_days,
+          p.verification_expiry_minutes, p.trial_enabled ? 1 : 0, now),
+        env.DB.prepare(
+          "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+          "event_payload_json,idempotency_key,request_sha256,created_at) " +
+          "SELECT ?,?,2,'ACTIVATED','SYSTEM','policy-scheduler','Scheduled policy activated by server cron',?,?,?,? " +
+          "WHERE EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=? AND revision_number=?) " +
+          "AND NOT EXISTS(SELECT 1 FROM policy_revision_events WHERE idempotency_key=?)"
+        ).bind(eventId, row.id,
+          canonicalPolicyJson({ effective_at_utc: row.effective_at, activated_at_utc: now, late_by_ms: Math.max(0, Date.parse(now) - Date.parse(row.effective_at!)) }),
+          activationKey, requestSha, now, row.id, row.revision_number, activationKey),
+        env.DB.prepare(
+          "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,old_value_json,new_value_json," +
+          "ip_mask,user_agent_hash,alert_payload_json,alert_status,created_at) " +
+          "SELECT ?,'SYSTEM','policy-scheduler','POLICY_SCHEDULE_ACTIVATED','POLICY_REVISION',?,?,?,?,?,?,'PENDING',? " +
+          "WHERE EXISTS(SELECT 1 FROM policy_revision_events WHERE id=?)"
+        ).bind(auditId, row.id, canonicalPolicyJson(old), row.snapshot_json,
+          identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, eventId)
+      ]);
+      const active = await env.DB.prepare(
+        "SELECT revision_id FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+      ).first<{ revision_id: string }>();
+      const activationEvent = await env.DB.prepare(
+        "SELECT id FROM policy_revision_events WHERE idempotency_key=?"
+      ).bind(activationKey).first<{ id: string }>();
+      if (active?.revision_id === row.id && activationEvent?.id === eventId) {
+        invalidateLicenseConfigCache(env.DB);
+        activated++;
+      } else {
+        skipped++;
+      }
+    } catch {
+      const terminal = await env.DB.prepare(
+        "SELECT event_type FROM policy_revision_events WHERE revision_id=? ORDER BY sequence_number DESC LIMIT 1"
+      ).bind(row.id).first<{ event_type: string }>();
+      if (terminal?.event_type === "ACTIVATED") skipped++;
+      else skipped++;
+    }
+  }
+  return { due: dueRows.results.length, activated, rejected, skipped };
+}
+
 export async function handleAdminRoute(
   request: Request,
   env: AdminEnvironment,
@@ -1426,6 +1897,9 @@ export async function handleAdminRoute(
     if (method === "POST" && path === "/api/admin/policies/validate") return await policyValidate(request,env);
     if (method === "POST" && path === "/api/admin/policies/preview") return await policyPreview(request,env);
     if (method === "POST" && path === "/api/admin/policies/apply") return await policyApply(request,env,session,now);
+    if (method === "POST" && path === "/api/admin/policies/schedule") return await policySchedule(request,env,session,now);
+    if (method === "POST" && path === "/api/admin/policies/schedule/cancel") return await policyCancelSchedule(request,env,session,now);
+    if (method === "GET" && path === "/api/admin/policies/feature-flags") return await policyFeatureFlags();
     if (method === "GET" && path === "/api/admin/licenses") return await readAdminLicenses(request,env);
     if (method === "GET" && path === "/api/admin/audit") return await readAdminAudit(request,env);
     if (method === "GET" && path === "/api/admin/monitoring") return await readMonitoring(env);
