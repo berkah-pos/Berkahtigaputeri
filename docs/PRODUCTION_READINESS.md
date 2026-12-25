@@ -3472,3 +3472,54 @@ No Trial request POST, pending-row query, resend, email, confirmation, signed li
 - Prompt 19 source/in-memory PASS is preserved; real TEST migration/restore/runtime acceptance remains unexecuted. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
 
 **Single owner action:** review [PR #212](https://github.com/berkah-pos/Berkahtigaputeri/pull/212) after its updated exact-head checks complete; do not start remote TEST runtime or invoke TEST restore under this reconciliation.
+
+
+---
+
+## 114. PROMPT-19 / PROMPT-21 — PR #212 owner merge and post-merge reconciliation — 26 December 2026
+
+**Gate:** **PASS — isolated Wrangler TEST restore secret declaration and corrected regression assertion are merged; exact merge-SHA Website CI, Pages deployment and Workers Build succeeded.** No local token was created and no remote TEST runtime was started.
+
+### Owner merge and source
+- Owner merged [PR #212](https://github.com/berkah-pos/Berkahtigaputeri/pull/212) at `2026-12-25T19:24:39Z` = **26 December 2026, 02:24:39 WIB**, `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`558d724c59e6771c0801f3a60250867183e6a176`](https://github.com/berkah-pos/Berkahtigaputeri/commit/558d724c59e6771c0801f3a60250867183e6a176).
+- PR source head `588b5c121b18857511850b3b92e33152062f2538`; base `33d574f081b2a70c99efcf582261e3b14b92be3a`.
+- Four files changed (+9 / -2): isolated `worker/wrangler.test-restore.toml` secret declaration, restore config regression test, and runbook notes. Config declares only `TEST_RESTORE_TOKEN` under `[secrets].required`; it does not set or commit a secret value.
+- The first exact-head attempt had one stale test assertion that rejected the required secret name. A follow-up commit corrected it to allow only the explicit declaration while continuing to reject public routes and Production/QRIS identities. Final exact-head checks passed.
+
+### Exact merge-SHA verification
+- Post-merge Website CI [run 51836077942](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51836077942) **SUCCESS**: **33/33 site** and **232/232 Worker tests**, zero failures.
+- Cloudflare Pages main deployment [check 160256059196](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256059196) **SUCCESS**, deployment record `2f27756c-0416-444f-a9de-7cd470a83658`, latest commit `558d724`.
+- Cloudflare Workers Build [check 160255846044](https://github.com/berkah-pos/Berkahtigaputeri/runs/160255846044) **SUCCESS**, build ID `b639d545-68f1-470b-9215-2a1fa14efc8d`, build Version ID `5c346ba6-867a-443e-a857-27bd4bc530a1`. This is build evidence only; active Worker source/version mapping and traffic were not inspected or changed.
+
+### Preserved operational boundaries
+- No TEST/Production D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST Worker runtime, local token generation, Admin/Trial/email/payment, key/secret value, Worker manual upload/promotion/rollback/traffic, APK/signing/publication or device operation occurred.
+- Migration 0006 remains staged. Production Worker entrypoint/config/migrator/route manifest are unchanged. `restore-test-d1.sh` remains fail-closed for policy-15 pending separately owner-authorized TEST migration/restore/runtime acceptance.
+- Prompt 19 source/in-memory PASS and all prior PASS / `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain preserved.
+
+**Single owner action:** review the next open Prompt 19 source/test checkpoint after exact-head checks; do not start remote TEST runtime or invoke a TEST restore under this reconciliation.
+
+
+---
+
+## 115. PROMPT-21 — PR #213 owner merge and post-merge reconciliation — 26 December 2026
+
+**Gate:** **PASS — Section 113 readiness reconciliation is merged; exact merge-SHA Website CI, Cloudflare Pages deployment and Workers Build succeeded.**
+
+### Owner merge and ledger evidence
+- Owner merged documentation-only [PR #213](https://github.com/berkah-pos/Berkahtigaputeri/pull/213) at `2026-12-25T19:26:36Z` = **26 December 2026, 02:26:36 WIB**, `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`6dfbaf23d35bbc42c4db7894be853ff890a7465e`](https://github.com/berkah-pos/Berkahtigaputeri/commit/6dfbaf23d35bbc42c4db7894be853ff890a7465e).
+- PR source head `f262bec32141953ffb895ae2c534bd5637403546`; base `558d724c59e6771c0801f3a60250867183e6a176`.
+- PR #213 changed only `docs/PRODUCTION_READINESS.md` (+31 / 0), appending Section 113 for PR #211; Sections 106–112 and all prior ledger history were preserved.
+
+### Exact merge-SHA verification
+- Post-merge Website CI [run 51836316323](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51836316323) **SUCCESS**: **33/33 site** and **232/232 Worker tests**, zero failures. Actions security-policy validation, supported Node/npm, locked install, high-severity dependency audit, Astro build and production output validation all passed.
+- Cloudflare Pages main deployment [check 160256690332](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256690332) **SUCCESS**, deployment record `0aed547e-1a27-4f2f-9b32-a25e9ded95eb`, latest commit `6dfbaf2`.
+- Cloudflare Workers Build [check 160256611566](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256611566) **SUCCESS**, build ID `0ee3d4f2-bfde-4bb3-a811-b97846aea013`, build Version ID `1ddcb530-6dcf-4ad6-9028-ae774df62f9e`. This is build evidence only; active Worker source/version mapping and traffic were not inspected or changed.
+
+### Preserved operational boundaries
+- PR #213 was documentation-only. No TEST/Production D1 query/write/migration/backup/restore/reset, remote TEST runtime, token generation, Admin/Trial/email/payment, keys/secrets, Worker manual upload/promotion/rollback/traffic, APK/signing/publication or device operation occurred.
+- Website/Worker `main` is `6dfbaf23d35bbc42c4db7894be853ff890a7465e`; Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`, with no Android source change.
+- Prompt 19 source/in-memory PASS remains preserved; live TEST migration/restore/runtime lifecycle remains separately unexecuted and owner-authorized. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged.
+
+**Single owner action:** review the next source-only Prompt 19 checkpoint PR when it is presented; do not dispatch TEST migration/restore or start the remote TEST Worker under this documentation reconciliation.
