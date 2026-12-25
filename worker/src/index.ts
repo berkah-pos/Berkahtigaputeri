@@ -666,7 +666,12 @@ export const WORKER_ROUTE_MANIFEST = [
   "GET /api/admin/audit",
   "GET /api/admin/monitoring",
   "GET /api/admin/config",
-  "PUT /api/admin/config"
+  "PUT /api/admin/config",
+  "GET /api/admin/policies",
+  "GET /api/admin/policies/history",
+  "POST /api/admin/policies/validate",
+  "POST /api/admin/policies/preview",
+  "POST /api/admin/policies/apply"
 ] as const;
 const WORKER_ROUTE_KEYS = new Set<string>(WORKER_ROUTE_MANIFEST);
 const WORKER_ROUTE_PATHS = new Set<string>(WORKER_ROUTE_MANIFEST.map(route => route.slice(route.indexOf(" ") + 1)));
@@ -686,7 +691,7 @@ export default {
         "/api/order","/api/midtrans-webhook","/api/license/trial-request",
         "/api/license/verify/confirm","/api/license/verification/resend",
         "/api/license/resend","/api/admin/config","/api/admin/hwid-reset",
-        "/api/admin/clock-recovery","/api/admin/resend"
+        "/api/admin/clock-recovery","/api/admin/resend","/api/admin/policies/apply"
       ].includes(pathname)) {
         if(pathname==="/api/midtrans-webhook") {
           ctx.waitUntil((async()=>{
