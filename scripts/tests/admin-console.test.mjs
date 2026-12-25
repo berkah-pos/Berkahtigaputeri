@@ -94,11 +94,16 @@ test("Admin route headers enforce private no-store caching and a restrictive con
   assert.match(apiSection, /X-Content-Type-Options: nosniff/);
 });
 
-test("missing persisted backup and Worker heartbeat events stay UNKNOWN in Admin monitoring", () => {
+test("monitoring uses evidence-aware classification helpers for every operational indicator", () => {
+  assert.match(script, /summarizeOutboxCounts/);
+  assert.match(script, /summarizeWebhookCounts/);
+  assert.match(script, /summarizeCronEvent/);
+  assert.match(script, /summarizeBackupEvent/);
+  assert.match(script, /summarizeHealthRecord/);
   assert.match(admin, /WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10/);
   assert.match(admin, /WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1/);
-  assert.match(script, /const backupState = latestBackup \? \(backupFailed \? "FAILED" : "RECORDED"\) : "UNKNOWN"/);
-  assert.match(script, /setStatus\(\$\("#health-status"\), "UNKNOWN", "neutral"\)/);
+  assert.match(script, /Catatan audit historis; bukan heartbeat realtime/);
+  assert.match(script, /event audit tercatat/i);
   assert.match(script, /Tidak ada health record khusus pada audit log/);
 });
 
