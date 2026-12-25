@@ -423,7 +423,7 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
       manifest: makeManifest(db, decoded.table_counts, "b".repeat(64)),
       encryptedSha256: "b".repeat(64),
       target: after,
-      archive: decoded
+      archive: { ...decoded, encrypted_sha256: "b".repeat(64) }
     }), /policy_revisions must be empty/);
   } finally {
     db.close();
@@ -579,7 +579,7 @@ test("wrong binding and missing owner confirmation refuse before db.batch", asyn
       configuredDatabaseId: TEST_D1.id,
       confirmation: "NO",
       plan: restorePlan
-    }), /explicit owner confirmation/);
+    }), /explicit owner confirmation/i);
     assert.equal(adapter.calls, 0);
   } finally {
     db.close();
