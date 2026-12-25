@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { chmod, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import {
   TEST_D1,
   POLICY_APPLICATION_TABLES,
@@ -320,7 +321,9 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error(error instanceof Error ? error.message : "TEST policy-15 restore failed.");
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch(error => {
+    console.error(error instanceof Error ? error.message : "TEST policy-15 restore failed.");
+    process.exitCode = 1;
+  });
+}
