@@ -2812,3 +2812,20 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Status preservation:** all prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. No completed Production backup/restore, RPO/RTO, key, staging, payment, email, APK or traffic operation was repeated.
 
 **Timestamp:** 25 Dec 2026, 16:43:01 GMT+7 (Asia/Jakarta). **Next owner action:** review the isolated TEST-only endpoint/binding design when presented; do not run a TEST restore or activate migration 0006 under this documentation checkpoint.
+
+---
+
+## 91. Readiness PR #184 — owner merge reconciliation — 25 December 2026
+
+**Status:** **PASS — the PR #183 merge reconciliation (Section 90) is merged to Website/Worker `main`.** This is a documentation-only completion record and does not change any operational restore or Production gate.
+
+- **Owner merge observed:** GitHub records [PR #184](https://github.com/berkah-pos/Berkahtigaputeri/pull/184) as merged at `2026-12-25T09:44:59Z` (25 Dec 2026, 16:44:59 WIB). Merge commit and Website/Worker `main`: [`dcdc34e4932f06c0de7fd687412a0c220bfa0b56`](https://github.com/berkah-pos/Berkahtigaputeri/commit/dcdc34e4932f06c0de7fd687412a0c220bfa0b56). PR #184 source head was `12964d423928fb72aae2da6721763b23d4eb7d9b`, based on `9a3bdcef31d949fa10ce0515eafdcd929d76cb76`. The merge was performed by the repository owner; this assistant did not call the merge API.
+- **Exact PR scope:** [PR #184](https://github.com/berkah-pos/Berkahtigaputeri/pull/184) changed only `docs/PRODUCTION_READINESS.md` (+18 lines, zero deletions). It carries the previously reviewed Section 90 record for PR #183; no executable source, Worker runtime, Wrangler configuration, migration, Android source, or workflow file changed.
+- **Post-merge Website CI on the exact merge commit:** [run 51765144495](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51765144495) **SUCCESS**. The job log confirms **31 site acceptance tests passed, 0 failed**, and **174 Worker tests passed, 0 failed**. GitHub job `160029223578` completed successfully, including the security-policy check, locked dependency install, dependency audit, Astro build and production-output validation.
+- **Repository baseline observed after merge:** Website/Worker `main` = `dcdc34e4932f06c0de7fd687412a0c220bfa0b56`; Android `main` = `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) remains **SUCCESS** for that Android SHA; PR #184 made no Android changes and did not require a new Android build.
+- **Deployment evidence boundary:** PR #184 had no separately recorded Cloudflare Pages PR preview at the time of review. The post-merge Website CI run is a GitHub build/test result; it is not evidence of a Cloudflare Pages Production deployment or a Cloudflare Workers Build/version/traffic change. None is inferred.
+- **Operational impact:** this reconciliation did not query or modify TEST, Production or QRIS D1; dispatch backup/restore workflows; apply migrations; upload/deploy/promote/rollback a Worker; change traffic; access secrets/keys; or operate Admin, Trial, payment, email, Android signing/APK publication or devices. No high-impact operation or previously completed PASS was repeated.
+- **Restore gate remains unchanged:** active Wrangler migrations remain 0001–0005; migration 0006 remains staged; the v2 shell restore refusal remains active. A dedicated isolated TEST-only Worker endpoint/binding still requires separate design/review, and any actual TEST restore requires separate explicit owner authorization. This documentation merge does not authorize either action.
+- **Status preservation:** all prior `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain intact. No status is downgraded because a source artifact is absent from this chat.
+
+**Recorded:** 25 Dec 2026 (Asia/Jakarta), after GitHub confirmed the merge at 16:44:59 WIB. **Next owner action:** review the documentation-only follow-up PR #185; no TEST restore or migration activation is requested.
