@@ -11,11 +11,22 @@ import { invalidateLicenseConfigCache } from "../src/config.ts";
 class TestStatement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = []; }
   bind(...values) { this.values = values; return this; }
-  async first() { return this.db.sqlite.prepare(this.sql).get(...this.values) ?? null; }
-  async all() { return { results: this.db.sqlite.prepare(this.sql).all(...this.values) }; }
+  async first() {
+    try { return this.db.sqlite.prepare(this.sql).get(...this.values) ?? null; }
+    catch (error) { this.db.lastSqlError = { sql: this.sql, message: String(error) }; throw error; }
+  }
+  async all() {
+    try { return { results: this.db.sqlite.prepare(this.sql).all(...this.values) }; }
+    catch (error) { this.db.lastSqlError = { sql: this.sql, message: String(error) }; throw error; }
+  }
   async run() {
-    const result = this.db.sqlite.prepare(this.sql).run(...this.values);
-    return { meta: { changes: Number(result.changes) } };
+    try {
+      const result = this.db.sqlite.prepare(this.sql).run(...this.values);
+      return { meta: { changes: Number(result.changes) } };
+    } catch (error) {
+      this.db.lastSqlError = { sql: this.sql, message: String(error) };
+      throw error;
+    }
   }
 }
 class TestDatabase {
@@ -43,6 +54,7 @@ class TestDatabase {
       this.sqlite.exec("COMMIT");
       return results;
     } catch (error) {
+      this.lastBatchError = { message: String(error) };
       this.sqlite.exec("ROLLBACK");
       throw error;
     }
@@ -113,7 +125,16 @@ async function createPendingTrial(db, env, email = EMAIL, hwid = HWID) {
   return { pending, token: JSON.parse(plaintext).token };
 }
 async function confirmTrial(env, token) {
-  return route(request("/api/license/verify/confirm", "POST", { token }), env);
+  const response = await route(request("/api/license/verify/confirm", "POST", { token }), env);
+  if (response.status >= 500) {
+    console.error("TRIAL_CONFIRM_DIAGNOSTIC", JSON.stringify({
+      response: await response.clone().text(),
+      lastSqlError: env.DB.lastSqlError?.message ?? null,
+      lastSql: env.DB.lastSqlError?.sql ?? null,
+      lastBatchError: env.DB.lastBatchError?.message ?? null
+    }));
+  }
+  return response;
 }
 function count(db, sql, ...values) {
   return db.sqlite.prepare(sql).get(...values).count;
