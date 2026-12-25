@@ -228,3 +228,51 @@ The previously approved one-time Trial request remains separate and has not been
 ## 12. Decision summary
 
 Adopt this Dynamic Business Control Plane as the long-term BERKAH POS operating contract. Complete owner acceptance of the existing D1-backed Admin Console, then evolve it into immutable, versioned, previewable and rollback-capable policies. Routine supported business decisions become data changes; software capability changes remain controlled releases.
+
+## 13. Staged immutable revision schema — first implementation checkpoint
+
+**Checkpoint:** DCP-POLICY-SCHEMA-01  
+**Implementation state:** staged for review; not an executable Wrangler migration and not applied to any D1 database.
+
+The first schema artifact is deliberately stored at
+`worker/staged-migrations/0006_immutable_policy_revisions.sql`, outside the active
+`worker/migrations` directory. The active migration chain therefore remains
+0001–0005 until the backup/restore compatibility gate below is complete.
+
+The staged schema introduces three narrowly scoped tables:
+
+| Table | Responsibility | Mutation rule |
+|---|---|---|
+| `policy_revisions` | Full LICENSING/GLOBAL snapshot, schema version, revision number, predecessor, actor, reason, timestamps and checksum | Immutable; UPDATE and DELETE rejected |
+| `policy_revision_events` | Append-only lifecycle evidence with per-revision contiguous sequence numbers | Immutable; UPDATE and DELETE rejected |
+| `policy_active_revisions` | Pointer to the active revision | May advance only to a higher revision number; cannot be deleted |
+
+The initial schema intentionally supports only the global licensing policy domain. Tenant-specific scopes and additional policy domains must be introduced through a separately reviewed typed-registry change, not by accepting arbitrary scope strings.
+
+A rollback does not move the active pointer backwards. The service must create a new revision whose validated snapshot copies the chosen earlier snapshot, record a `ROLLBACK_CREATED` event, and advance the active pointer to that new revision. The old revisions and events remain intact.
+
+The schema checks that snapshot payloads are JSON objects, that checksum values have the SHA-256 hexadecimal shape, and that revision/event references and ordering satisfy their relational constraints. The future Worker service must compute the canonical snapshot digest and verify that it matches the stored checksum; the SQL shape constraint alone does not prove the digest matches the JSON bytes.
+
+### Mandatory backup/restore compatibility gate before activation
+
+Current backup and restore tooling explicitly validates the frozen 12 application tables and migrations 0001–0005. The addition of three policy tables changes that contract to 15 application tables and six migrations. Activating migration 0006 before updating the compatibility tooling would make existing backup/readiness assertions fail and could leave restored TEST data inconsistent.
+
+Before moving this SQL into `worker/migrations`, engineering must:
+
+1. Extend backup manifest validation, read-only snapshot verification, export allowlists, TEST restore validation and CI workflows to understand both supported generations: legacy 12-table / migrations 0001–0005, and new 15-table / migrations 0001–0006.
+2. Preserve historical 12-table archive validation. Do not rewrite or invalidate old manifests or owner-confirmed archive/restore evidence.
+3. Define a controlled TEST-only reset/restore procedure for the three new tables. Their append-only triggers intentionally reject ordinary DELETE; a restore must not silently bypass that contract or leave stale active policy state.
+4. Add local SQLite tests for old-archive compatibility, new schema/table counts, migration history, foreign keys, restoration behavior and policy history preservation/reset semantics.
+5. Only after these checks pass, move the reviewed SQL into the active migration directory and apply it to isolated TEST D1 using the existing guarded TEST migration path. A Production D1 migration is a separate owner-approved operation and is not implied by this implementation checkpoint.
+
+No existing backup, restore, RPO/RTO or Production readiness gate is rerun by this staged schema work.
+
+### Current execution boundary
+
+- No `wrangler d1 migrations apply` was run.
+- No TEST or Production D1 query/write, migration, restore or backup was run.
+- No Worker build, deploy, promotion, rollback or traffic change was run.
+- No Admin login/config update, Trial, email, order, payment, key, secret, signing or APK publication was performed.
+- Android source and local POS data boundaries are unchanged.
+
+The next engineering checkpoint is backup/restore dual-generation compatibility. Only then can the staged schema become part of the active migration chain.
