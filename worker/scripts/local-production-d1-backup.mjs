@@ -21,7 +21,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { APPLICATION_TABLES, PRODUCTION_D1 } from "./production-d1-backup.mjs";
+import { PRODUCTION_D1 } from "./production-d1-backup.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
 import { validateRestoreSql } from "./d1-rest-test.mjs";
 import {
@@ -94,7 +94,7 @@ async function downloadExport(url, destination) {
   if (file.size === 0) throw new Error("Cloudflare returned an empty Production export.");
 }
 
-async function assertDataOnlySql(path) {
+async function assertDataOnlySql(path, allowedTables) {
   const input = createReadStream(path, { encoding: "utf8" });
   const lines = createInterface({ input, crlfDelay: Infinity });
   try {
@@ -109,9 +109,9 @@ async function assertDataOnlySql(path) {
   }
 
   const sql = await readFile(path, "utf8");
-  const validated = validateRestoreSql(sql);
-  if (validated.tables.some(name => !APPLICATION_TABLES.includes(name))) {
-    throw new Error("Refusing an export that references a table outside the 12-table allowlist.");
+  const validated = validateRestoreSql(sql, { allowedTables });
+  if (validated.tables.some(name => !allowedTables.includes(name))) {
+    throw new Error("Refusing an export that references a table outside the detected schema-generation allowlist.");
   }
 }
 
@@ -175,11 +175,19 @@ async function main() {
       throw new Error("Production D1 preflight evidence is incomplete.");
     }
 
-    console.log("Starting the data-only export for exactly 12 approved application tables.");
+    console.log("Starting the data-only export for the verified " +
+      snapshot.schema_tables.length + "-table " + snapshot.schema_generation + " generation.");
     console.log("Cloudflare notes that a running D1 export can temporarily block database requests.");
-    const exported = await getProductionD1ExportUrl();
+    const exported = await getProductionD1ExportUrl({
+      schema_tables: snapshot.schema_tables,
+      migrations: snapshot.migrations
+    });
+    if (exported.schema_generation !== snapshot.schema_generation ||
+        JSON.stringify([...exported.tables].sort()) !== JSON.stringify([...snapshot.schema_tables].sort())) {
+      throw new Error("D1 export table scope does not match the verified schema snapshot.");
+    }
     await downloadExport(exported.signed_url, rawPath);
-    await assertDataOnlySql(rawPath);
+    await assertDataOnlySql(rawPath, snapshot.schema_tables);
 
     encryptSql(rawPath, encryptedPath, recipient);
     const encryptedInfo = await stat(encryptedPath);
@@ -190,7 +198,10 @@ async function main() {
 
     const digest = await sha256File(encryptedPath);
     const manifest = {
-      version: 1,
+      version: snapshot.version,
+      ...(snapshot.schema_generation === "policy-15-table"
+        ? { schema_generation: snapshot.schema_generation }
+        : {}),
       database_name: snapshot.database_name,
       database_id: snapshot.database_id,
       created_at_utc: snapshot.created_at_utc,
@@ -198,6 +209,9 @@ async function main() {
       migrations: snapshot.migrations,
       foreign_key_violations: snapshot.foreign_key_violations,
       tables: snapshot.tables,
+      ...(snapshot.policy_schema_objects
+        ? { policy_schema_objects: snapshot.policy_schema_objects }
+        : {}),
       encrypted_sha256: digest,
       encryption_mode: recipient ? "age-recipient" : "age-passphrase"
     };
@@ -224,7 +238,8 @@ async function main() {
     console.log("Manifest: " + finalManifest);
     console.log("Encrypted bytes: " + encryptedInfo.size);
     console.log("SHA-256: " + digest);
-    console.log("Scope: 12 application tables; data only; schema and migration history were verified separately.");
+    console.log("Scope: " + snapshot.schema_tables.length + " application tables; generation " +
+      snapshot.schema_generation + "; data only; schema and migration history were verified separately.");
     console.log("No plaintext SQL remains in the backup directory.");
   } catch (error) {
     if (publishedArchive) await unlink(publishedArchive).catch(() => {});

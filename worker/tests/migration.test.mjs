@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { validateRestoreSql } from "../scripts/d1-rest-test.mjs";
+import { POLICY_APPLICATION_TABLES } from "../scripts/production-d1-backup.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -226,7 +227,7 @@ test("daily Production check uses D1 Time Travel and the local archive stays enc
   assert.match(workflow, /production-d1-time-travel-check\.mjs/);
   assert.match(workflow, /CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN/);
   assert.doesNotMatch(workflow, /R2_|AWS_|age|upload-artifact|wrangler.*export/i);
-  assert.match(rest, /tables: \[\.\.\.APPLICATION_TABLES\]/);
+  assert.match(rest, /tables: \[\.\.\.generation\.application_tables\]/);
   assert.match(localBackup, /--confirm-production-export/);
   assert.match(localBackup, /"--encrypt"/);
   assert.match(localBackup, /"--passphrase"/);
@@ -282,7 +283,10 @@ test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 
   assert.ok(helper.includes("https://api.cloudflare.com/client/v4/accounts/"));
   assert.ok(helper.includes("/d1/database/") && helper.includes("/query"));
   assert.match(helper, /Restore SQL contains a statement other than INSERT or DELETE/);
-  assert.match(helper, /outside the 12-table allowlist/);
+  assert.ok(helper.includes("allowedTables.size +"));
+  assert.ok(helper.includes("-table allowlist:"));
+  assert.match(helper, /APPROVED_TABLE_GENERATIONS/);
+  assert.match(helper, /EXPECTED_TEST_D1_ID/);
   assert.match(helper, /CLOUDFLARE_API_TOKEN/);
   assert.match(helper, /Cloudflare D1 TEST API request failed/);
   assert.doesNotMatch(helper, /EXPECTED_PRODUCTION_D1_ID|EXPECTED_QRIS_D1_ID/);
@@ -343,3 +347,26 @@ test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row 
   assert.match(restore, /EXPECTED_QRIS_D1_ID/);
   assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
 });
+
+test("restore SQL validator supports only explicit approved schema-generation allowlists", () => {
+  const policySql = [
+    "DELETE FROM policy_revision_events;",
+    "INSERT INTO policy_revisions(id) VALUES ('revision-1');"
+  ].join("\n");
+  assert.throws(
+    () => validateRestoreSql(policySql),
+    /outside the 12-table allowlist/
+  );
+  const validated = validateRestoreSql(policySql, { allowedTables: POLICY_APPLICATION_TABLES });
+  assert.deepEqual(validated.tables, ["policy_revision_events", "policy_revisions"]);
+  assert.equal(validated.schema_table_count, 15);
+  assert.throws(
+    () => validateRestoreSql("DELETE FROM orders;", { allowedTables: [...POLICY_APPLICATION_TABLES, "unapproved_table"] }),
+    /not an approved schema generation/
+  );
+  assert.throws(
+    () => validateRestoreSql("DROP TABLE policy_revisions;", { allowedTables: POLICY_APPLICATION_TABLES }),
+    /other than INSERT or DELETE/
+  );
+});
+

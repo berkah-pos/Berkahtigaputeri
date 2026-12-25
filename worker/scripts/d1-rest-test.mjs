@@ -1,23 +1,31 @@
 #!/usr/bin/env node
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import {
+  LEGACY_APPLICATION_TABLES,
+  POLICY_APPLICATION_TABLES
+} from "./production-d1-backup.mjs";
 
 const EXPECTED_ACCOUNT_ID = "151c6548f787c6ccb240876d2a747140";
 const EXPECTED_TEST_D1_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b";
-const ALLOWED_TABLES = new Set([
-  "admin_auth",
-  "admin_sessions",
-  "audit_log",
-  "clock_recovery_tokens",
-  "customers",
-  "email_outbox",
-  "licence_config",
-  "licenses",
-  "orders",
-  "reminders_log",
-  "verification_tokens",
-  "webhook_events",
+const APPROVED_TABLE_GENERATIONS = Object.freeze([
+  LEGACY_APPLICATION_TABLES,
+  POLICY_APPLICATION_TABLES
 ]);
+
+function resolveAllowedTables(allowedTables = LEGACY_APPLICATION_TABLES) {
+  if (!Array.isArray(allowedTables)) {
+    throw new Error("Restore SQL table allowlist must be one approved schema generation.");
+  }
+  const actual = [...allowedTables].sort();
+  const approved = APPROVED_TABLE_GENERATIONS.find(candidate =>
+    JSON.stringify([...candidate].sort()) === JSON.stringify(actual)
+  );
+  if (!approved) {
+    throw new Error("Restore SQL table allowlist is not an approved schema generation.");
+  }
+  return new Set(approved);
+}
 
 function fail(message) {
   console.error(message);
@@ -99,7 +107,7 @@ export function splitSqlStatements(sql) {
   return statements;
 }
 
-function restoreStatementTable(statement) {
+function restoreStatementTable(statement, allowedTables) {
   const identifier = '("(?:[^"]|"")*"|`[^`]+`|\\[[^\\]]+\\]|[A-Za-z_][A-Za-z0-9_]*)';
   const insert = statement.match(new RegExp(
     "^INSERT(?:\\s+OR\\s+(?:ABORT|FAIL|IGNORE|REPLACE|ROLLBACK))?\\s+INTO\\s+" + identifier,
@@ -114,13 +122,15 @@ function restoreStatementTable(statement) {
     : token.startsWith("`") || token.startsWith("[")
       ? token.slice(1, -1)
       : token;
-  if (!ALLOWED_TABLES.has(table)) {
-    throw new Error("Restore SQL references a table outside the 12-table allowlist: " + table);
+  if (!allowedTables.has(table)) {
+    throw new Error("Restore SQL references a table outside the " + allowedTables.size +
+      "-table allowlist: " + table);
   }
   return table;
 }
 
-export function validateRestoreSql(sql) {
+export function validateRestoreSql(sql, options = {}) {
+  const allowedTables = resolveAllowedTables(options.allowedTables ?? LEGACY_APPLICATION_TABLES);
   const statements = splitSqlStatements(sql);
   if (!statements.length) throw new Error("Restore SQL contains no statements.");
 
@@ -136,7 +146,7 @@ export function validateRestoreSql(sql) {
       deferForeignKeys = true;
       continue;
     }
-    tables.push(restoreStatementTable(statement));
+    tables.push(restoreStatementTable(statement, allowedTables));
     dataStatements.push(statement);
   }
 
@@ -156,6 +166,7 @@ export function validateRestoreSql(sql) {
     statementCount: statements.length,
     tables: [...new Set(tables)].sort(),
     sql: orderedStatements.join(";\n") + ";",
+    schema_table_count: allowedTables.size
   };
 }
 
