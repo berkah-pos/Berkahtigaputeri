@@ -118,6 +118,7 @@ function showAuthScreen(message = "") {
   state.csrf = "";
   state.policyDraft = null;
   state.policyPendingApply = null;
+  if ($("#policy-totp")) $("#policy-totp").value = "";
   $("#owner-screen").hidden = true;
   $("#auth-screen").hidden = false;
   $("#logout-button").hidden = true;
@@ -656,6 +657,8 @@ async function loadPolicyLifecycle() {
     }
   } catch (error) {
     state.policy = null;
+    state.policyHistory = [];
+    state.policyRevisions = [];
     $("#policy-active-revision").textContent = "UNKNOWN";
     $("#policy-active-checksum").textContent = "—";
     setStatus($("#policy-schema-state"), error.code === "POLICY_SCHEMA_UNAVAILABLE" ? "NOT ACTIVE" : "UNKNOWN", "warning");
@@ -1127,4 +1130,5 @@ window.addEventListener("pagehide", () => {
   state.recoveryToken = "";
   state.policyPendingApply = null;
   state.policyDraft = null;
+  if ($("#policy-totp")) $("#policy-totp").value = "";
 });
