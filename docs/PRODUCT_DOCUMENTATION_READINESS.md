@@ -268,3 +268,21 @@ The deterministic seed has 24 products, six categories, more than 500 synthetic 
 **Next physical-device test:** Pengaturan → `Mulai demonstrasi AI Insight`; verify the demo banner, seeded product/history data, Sales Growth, seven-day forecast, stock coverage and anomaly candidates. Then use `Keluar demo` and confirm the merchant view remains unchanged. QRIS real payment must not be attempted in Demo Mode. Reset demo only after recording results; it resets demo data, not merchant data.
 
 No license has been issued/activated and no Production data, signing, Worker/D1, payment, backup/restore, RPO/RTO, publication, deployment or traffic was changed as part of this source review.
+
+### 14.6. 25 December 2026 — owner physical-device Demo Mode dashboard evidence
+
+The owner supplied a physical-device screenshot (`Screenshot_20261225-101759.png`, status-bar time 10:17) showing the persistent `MODE DEMO • DATA SINTETIS` banner and `Keluar demo` control. The dashboard reports that data is read from the device-local database.
+
+Visible synthetic dashboard values:
+- Total confirmed transaction value: **Rp259.000**.
+- Confirmed transactions today: **3**.
+- Total products: **24**.
+- Low-stock products: **8**.
+
+This is physical-device evidence that Demo Mode entry succeeded and the seeded synthetic catalog/history is being rendered. These values are synthetic and must not be described as actual merchant revenue or real business performance. It is consistent with the earlier fresh-install screenshot showing zero products and transactions before demo seeding.
+
+The lower QRIS cards are partly cropped, so their values are not recorded. This screenshot does not show Sales Growth Candle / Level 1 insight or the Level 2 seven-day forecast, stock coverage or anomaly candidates; those remain **NOT YET VERIFIED** on the physical device. Cashier remains subject to the real entitlement and trusted-clock gate; no bypass or test license was used.
+
+No merchant Production data or licensing/Worker/D1/payment/backup/restore/release/deployment state was changed.
+
+**Next physical-device step:** scroll the Dashboard to its Sales Growth and Insight section and capture it; then open Predictive Intelligence and capture forecast, stock coverage and anomaly results while the synthetic demo banner remains visible.
