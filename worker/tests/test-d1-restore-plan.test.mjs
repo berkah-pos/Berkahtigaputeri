@@ -12,6 +12,7 @@ import {
 import { decodePolicyV2ArchiveSql } from "../scripts/test-d1-restore-archive.mjs";
 import { buildTestD1RestorePlan, POLICY_HISTORY_TABLES } from "../scripts/test-d1-restore-plan.mjs";
 import { executeTestD1RestoreBatch } from "../scripts/test-d1-restore-batch.mjs";
+import { LEGACY_RESTORE_COLUMNS } from "../scripts/test-d1-restore-contract.mjs";
 import { handleTestRestore } from "../src/test-restore.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -305,6 +306,9 @@ test("local shadow decoder extracts and deterministically orders unsorted policy
     ]);
     assert.equal(decoded.legacy_rows.find(entry => entry.table === "customers").rows.length, 1);
     assert.equal(decoded.legacy_rows.find(entry => entry.table === "orders").rows.length, 1);
+    for (const entry of decoded.legacy_rows) {
+      assert.deepEqual(entry.columns, LEGACY_RESTORE_COLUMNS[entry.table], "legacy table columns must match migrations: " + entry.table);
+    }
     assert.match(decoded.legacy_insert_sql, /INSERT INTO orders/);
     assert.ok(decoded.legacy_insert_sql.indexOf("INSERT INTO customers") <
       decoded.legacy_insert_sql.indexOf("INSERT INTO orders"));
@@ -780,5 +784,71 @@ test("TEST restore Worker config binds only RESTORE_DB to TEST and keeps local c
   assert.match(ignore, /worker\/\.dev\.vars\*/);
   assert.doesNotMatch(productionConfig, /RESTORE_DB|c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.doesNotMatch(await read("../src/index.ts"), /__test\/restore\/v2/);
+});
+
+test("RESTORE_DB TEST Worker endpoint rejects changed policy snapshot payload before db.batch", async () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const restorePlan = makePlan(db, { archive: decoded });
+    const policyRevision = restorePlan.statements.find(
+      statement => statement.kind === "policy-insert" && statement.table === "policy_revisions"
+    );
+    assert.ok(policyRevision);
+    policyRevision.params[5] = JSON.stringify({ policy: { trial_days: 99 } });
+    const adapter = d1Adapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const response = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+          plan: restorePlan
+        })
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(response.status, 422);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB TEST Worker endpoint rejects altered legacy columns before db.batch", async () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const restorePlan = makePlan(db, { archive: decoded });
+    const legacyInsert = restorePlan.statements.find(statement => statement.kind === "legacy-insert");
+    assert.ok(legacyInsert);
+    legacyInsert.columns.push("injected_column");
+    const adapter = d1Adapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const response = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+          plan: restorePlan
+        })
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(response.status, 422);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
 });
 
