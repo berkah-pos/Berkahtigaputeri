@@ -696,6 +696,9 @@ async function adminConfigPut(
   session: AdminSession,
   now: string
 ): Promise<Response> {
+  if (await policySchemaReady(env)) {
+    return error("POLICY_API_REQUIRED", "Gunakan policy API berversi untuk mengubah konfigurasi.", 409);
+  }
   const body = await requestJson(request);
   if (!exactKeys(body, ["changes", "totp"])) return error("INVALID_FORMAT", "Perubahan konfigurasi tidak valid.", 400);
   const validated = validateLicenseConfigChanges(body.changes);
@@ -993,6 +996,21 @@ function policyValuesFromConfig(config: LicenseConfig): PolicyValues {
 function policySnapshot(config: LicenseConfig): PolicySnapshot {
   return { schema_version: 1, policy: policyValuesFromConfig(config) };
 }
+function policyConfigMatchValues(config: LicenseConfig): unknown[] {
+  return [
+    config.trial_days, config.monthly_days, config.annual_days, config.grace_days,
+    JSON.stringify(config.reminder_paid_days), JSON.stringify(config.reminder_trial_days),
+    config.price_monthly, config.price_annual, config.hwid_reset_cooldown_days,
+    config.verification_expiry_minutes, config.trial_enabled ? 1 : 0,
+    config.updated_at, config.updated_by
+  ];
+}
+const POLICY_CONFIG_MATCH_SQL =
+  "trial_days=? AND monthly_days=? AND annual_days=? AND grace_days=? AND " +
+  "reminder_paid_days=? AND reminder_trial_days=? AND price_monthly=? AND price_annual=? AND " +
+  "hwid_reset_cooldown_days=? AND verification_expiry_minutes=? AND trial_enabled=? AND " +
+  "updated_at IS ? AND updated_by IS ?";
+
 function normalizedPolicyChanges(input: unknown): { changes: Partial<PolicyValues>; error: string | null } {
   const validated = validateLicenseConfigChanges(input);
   return { changes: validated.changes as Partial<PolicyValues>, error: validated.error };
@@ -1222,6 +1240,7 @@ async function policyApply(
   }
 
   const baselineId = state.active ? state.active.revision_id : base64Url(randomBytes(18));
+  const configMatchValues = policyConfigMatchValues(loaded.config);
   const baselineSnapshot = state.snapshot ?? policySnapshot(loaded.config);
   const baseRevisionNumber = state.active?.revision_number ?? 1;
   const nextNumber = expected + (state.active ? 1 : 2);
@@ -1254,16 +1273,18 @@ async function policyApply(
       env.DB.prepare(
         "INSERT INTO policy_revisions(id,domain,scope_key,revision_number,schema_version,snapshot_json,snapshot_sha256," +
         "previous_revision_id,actor_type,actor_id,reason,created_at) " +
-        "VALUES(?,'LICENSING','GLOBAL',1,1,?,?,NULL,'SYSTEM','policy-bootstrap',?,?)"
-      ).bind(baselineId, baselineJson, baselineSha, "Initialize from existing licence_config", now),
+        "SELECT ?,'LICENSING','GLOBAL',1,1,?,?,NULL,'SYSTEM','policy-bootstrap',?,? " +
+        "WHERE EXISTS(SELECT 1 FROM licence_config WHERE id=1 AND " + POLICY_CONFIG_MATCH_SQL + ")"
+      ).bind(baselineId, baselineJson, baselineSha, "Initialize from existing licence_config", now, ...configMatchValues),
       env.DB.prepare(
         "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason,created_at) " +
-        "VALUES(?,?,1,'DRAFT_CREATED','SYSTEM','policy-bootstrap','Initial compatibility snapshot',?)"
-      ).bind(base64Url(randomBytes(18)), baselineId, now),
+        "SELECT ?,?,1,'ACTIVATED','SYSTEM','policy-bootstrap','Initial compatibility snapshot',? " +
+        "WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
+      ).bind(base64Url(randomBytes(18)), baselineId, now, baselineId),
       env.DB.prepare(
         "INSERT INTO policy_active_revisions(domain,scope_key,revision_id,revision_number,activated_at,updated_at) " +
-        "VALUES('LICENSING','GLOBAL',?,1,?,?)"
-      ).bind(baselineId, now, now)
+        "SELECT 'LICENSING','GLOBAL',?,1,?,? WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
+      ).bind(baselineId, now, now, baselineId)
     );
   }
   statements.push(
@@ -1271,9 +1292,10 @@ async function policyApply(
       "INSERT INTO policy_revisions(id,domain,scope_key,revision_number,schema_version,snapshot_json,snapshot_sha256," +
       "previous_revision_id,actor_type,actor_id,reason,created_at) " +
       "SELECT ?,'LICENSING','GLOBAL',?,1,?,?,?,'ADMIN',?,?,? WHERE EXISTS(" +
-      "SELECT 1 FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=?)"
+      "SELECT 1 FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=?) " +
+      "AND EXISTS(SELECT 1 FROM licence_config WHERE id=1 AND " + POLICY_CONFIG_MATCH_SQL + ")"
     ).bind(nextId, nextNumber, snapshotJson, snapshotSha, baselineId, session.id,
-      body.reason.trim(), now, baselineId, baseRevisionNumber),
+      body.reason.trim(), now, baselineId, baseRevisionNumber, ...configMatchValues),
     env.DB.prepare(
       "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
       "event_payload_json,idempotency_key,request_sha256,created_at) " +
@@ -1291,8 +1313,15 @@ async function policyApply(
     env.DB.prepare(
       "UPDATE policy_active_revisions SET revision_id=?,revision_number=?,activated_at=?,updated_at=? " +
       "WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=? " +
-      "AND EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
-    ).bind(nextId, nextNumber, now, now, baselineId, baseRevisionNumber, nextId),
+      "AND EXISTS(SELECT 1 FROM policy_revisions WHERE id=?) AND EXISTS(" +
+      "SELECT 1 FROM licence_config WHERE id=1 AND trial_days=? AND monthly_days=? AND annual_days=? AND grace_days=? AND " +
+      "reminder_paid_days=? AND reminder_trial_days=? AND price_monthly=? AND price_annual=? AND " +
+      "hwid_reset_cooldown_days=? AND verification_expiry_minutes=? AND trial_enabled=? AND updated_at=? AND updated_by=?)"
+    ).bind(nextId, nextNumber, now, now, baselineId, baseRevisionNumber, nextId,
+      p.trial_days, p.monthly_days, p.annual_days, p.grace_days,
+      JSON.stringify(p.reminder_paid_days), JSON.stringify(p.reminder_trial_days),
+      p.price_monthly, p.price_annual, p.hwid_reset_cooldown_days,
+      p.verification_expiry_minutes, p.trial_enabled ? 1 : 0, now, session.id),
     env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,old_value_json,new_value_json," +
       "ip_mask,user_agent_hash,alert_payload_json,alert_status,created_at) " +
