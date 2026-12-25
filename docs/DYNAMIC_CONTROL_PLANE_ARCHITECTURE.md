@@ -425,3 +425,39 @@ Repository inspection found **no shipped Worker-only feature code path** that is
 - In-memory SQLite tests cover UTC validation, boundary activation, late cron, duplicate/concurrent scheduler calls, cancellation, reschedule, rollback after activation, cache freshness, idempotency and fail-closed unknown flags.
 - Cron config and Worker source changes are source-only. No Worker deploy, promotion, rollback or traffic change is performed.
 - Migration 0006 remains staged; no D1 query/write/migration/backfill, TEST/Production scheduling or runtime activation is performed by this checkpoint.
+
+
+## 17. Prompt 18 — rollback and resilience acceptance
+
+### 17.1 Policy-value rollback contract
+
+- A rollback is a new forward-only revision, never an edit/delete of a historical revision and never a Worker-version or database restore.
+- The Admin UI carries the exact historical `rollback_from_revision_id` selected by the owner. The Worker verifies the historical snapshot and SHA-256, requires it to be older than the current expected revision, and verifies that the proposed complete policy snapshot equals the selected historical snapshot.
+- The atomic apply transaction records a `ROLLBACK_CREATED` event and source revision reference, inserts a new higher revision, advances the active pointer, updates the compatibility configuration, and queues an audit/owner alert in one D1 batch.
+- Idempotency digest includes the rollback source revision. A retry with the same key and identical request returns the original result; reuse with a different source/diff/reason conflicts.
+- A rollback cannot bypass CSRF, session expiry, expected-revision CAS, TOTP step-up for sensitive fields, owner-alert readiness, or pending-schedule gates.
+- It does not rewrite any accepted order, signed license, pending verification, trial-duration snapshot, payment record, or Android POS data.
+
+### 17.2 Resilience coverage
+
+The Prompt 18 in-memory SQLite suite adds:
+- historical rollback creates a new `ROLLBACK_CREATED` revision and verifies the old revision/checksum remains available;
+- order, license and pending-verification snapshots remain byte/value-identical during policy rollback;
+- injected failure after earlier D1 batch statements proves the whole transaction rolls back without partial configuration, pointer, revision, event or audit writes;
+- corrupted snapshot checksum and unsupported policy schema version fail closed;
+- malformed configuration and unavailable policy schema do not fall back to trusted defaults;
+- expired Admin sessions cannot read protected policy history;
+- cache freshness is measured separately for two Worker-isolate cache identities; invalidating one identity does not invalidate the other, and the 60-second bound plus forced critical read are tested;
+- owner-alert provider failure leaves the committed revision intact and marks delivery `UNKNOWN` rather than undoing policy state.
+
+These are disposable in-memory SQLite/source-contract tests. They do not prove a real D1 TEST lifecycle, real Admin login, Resend delivery, Production cache behavior or active Worker traffic.
+
+### 17.3 Owner rollback procedure
+
+See [POLICY-ROLLBACK-AND-RESILIENCE-RUNBOOK.md](POLICY-ROLLBACK-AND-RESILIENCE-RUNBOOK.md) for prerequisites, server-generated impact preview, owner approval, expected-revision and idempotency handling, Admin UI execution, success checks and failure escalation.
+
+### 17.4 Operational release boundary
+
+- The migration 0006 SQL remains staged outside `worker/migrations/`; active migrations remain 0001–0005.
+- No TEST or Production D1 query/write/migration/rollback/schedule, TEST reset/restore, Worker deployment/promotion/rollback/traffic change, real alert/email, payment, Trial/license, key/secret or APK/device operation is included in this checkpoint.
+- TEST lifecycle and release acceptance remain Prompt 19 and require separately approved TEST D1 operations. Source CI does not satisfy that gate.
