@@ -93,6 +93,8 @@ function event(id, revisionId, sequence, type) {
     actor_id: "policy-bootstrap",
     reason: "Test event " + sequence,
     event_payload_json: JSON.stringify({ test_fixture: true }),
+    idempotency_key: null,
+    request_sha256: null,
     created_at: "2026-12-25T08:01:00.000Z"
   };
 }
