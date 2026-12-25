@@ -837,7 +837,9 @@ test("TEST restore Worker config binds only RESTORE_DB to TEST and keeps local c
   assert.match(testConfig, /database_name = "berkah-pos-licensing-test"/);
   assert.match(testConfig, /database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
   assert.match(testConfig, /TEST_RESTORE_DATABASE_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
-  assert.doesNotMatch(testConfig, /routes\s*=|workers\.dev|RESTORE_TOKEN/);
+  assert.match(testConfig, /\[secrets\]\s+required = \["TEST_RESTORE_TOKEN"\]/);
+  assert.doesNotMatch(testConfig, /TEST_RESTORE_TOKEN\s*=\s*"[^"]+"/);
+  assert.doesNotMatch(testConfig, /routes\s*=|workers\.dev/);
   assert.doesNotMatch(testConfig, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
   assert.match(ignore, /worker\/\.dev\.vars\*/);
   assert.doesNotMatch(productionConfig, /RESTORE_DB|c482177c-fcbf-4082-abcc-f8e868a4347b/);

@@ -13,3 +13,6 @@ database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"
 
 [vars]
 TEST_RESTORE_DATABASE_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"
+
+[secrets]
+required = ["TEST_RESTORE_TOKEN"]

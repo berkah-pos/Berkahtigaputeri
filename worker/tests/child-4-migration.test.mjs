@@ -119,6 +119,7 @@ test("TEST restore runner uses loopback-only preflight, encrypted local decode a
   assert.match(endpoint, /RESTORE_PREFLIGHT_UNAVAILABLE/);
   assert.match(config, /binding = "RESTORE_DB"/);
   assert.match(config, /workers_dev = false/);
+  assert.match(config, /\[secrets\]\s+required = \["TEST_RESTORE_TOKEN"\]/);
   assert.match(runner, /TEST_RESTORE_TOKEN/);
   assert.match(runner, /validateLoopbackRestoreUrl/);
   assert.match(runner, /age/);
