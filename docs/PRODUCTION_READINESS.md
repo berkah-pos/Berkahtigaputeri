@@ -3230,3 +3230,68 @@ The request creates a pending verification record and email-outbox item with acc
 No Trial request POST, pending-row query, resend, email, confirmation, signed license issue, payment, key/secret, Worker deployment/promotion/rollback/traffic, D1 query/write/migration, backup/restore, APK/signing/publication or device operation was performed.
 
 **Single owner action:** check the already-approved account/device status plus current active Worker and live seven-day config through owner-controlled interfaces, then provide only the masked status/preflight outcome; do not submit or repeat a request until that state is known.
+
+
+---
+
+## 106. PROMPT-20 — PR #203 owner merge and post-merge reconciliation — 25 December 2026
+
+**Gate:** **PASS — conflict-resolved Prompt 20 runbook and owner preflight record merged; CI, Pages main deployment and Workers Build succeeded.** Owner-only Trial request/confirmation remains pending.
+
+### Merge and conflict resolution
+- Owner merged [PR #203](https://github.com/berkah-pos/Berkahtigaputeri/pull/203) at `2026-12-25T13:01:47Z` (20:01:47 WIB).
+- Merge commit / Website-Worker `main`: [`e8052dbe0006064124afbb11e69d472dc0c82017`](https://github.com/berkah-pos/Berkahtigaputeri/commit/e8052dbe0006064124afbb11e69d472dc0c82017).
+- PR source head `900710b9a20b36dc67e0179082449dd9d00bb7f0`; base `9d5a33c7fd43af2355023aeb051c266b6ed0100b`.
+- Documentation-only changes: `docs/ONE-TIME-TRIAL-OWNER-CHECKPOINT.md` and `docs/PRODUCTION_READINESS.md`.
+- Sections 102–104 were retained from current main; Prompt 20 Section 105 was appended without rewriting earlier sections.
+- Prior dirty [PR #202](https://github.com/berkah-pos/Berkahtigaputeri/pull/202) was closed unmerged as superseded. No force merge or history rewrite occurred.
+
+### Verification
+- Exact PR-head Website CI [run 51788818652](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51788818652) **SUCCESS**: 33/33 site and 209/209 Worker tests, zero failures.
+- Exact PR-head validation [run 51788818621](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51788818621) **SUCCESS**: 33/33 site and 209/209 Worker tests, zero failures.
+- Exact PR-head Pages preview [check 160105340554](https://github.com/berkah-pos/Berkahtigaputeri/runs/160105340554) **SUCCESS**, preview only.
+- Post-merge Website CI [run 51789130565](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51789130565) **SUCCESS** on exact merge SHA: 33/33 site and 209/209 Worker tests, zero failures.
+- Cloudflare Pages main deployment [check 160106283780](https://github.com/berkah-pos/Berkahtigaputeri/runs/160106283780) **SUCCESS**, deployment `65dc1b4a-ba02-4df8-8362-ccd1761e06c9`.
+- Cloudflare Workers Build [check 160106266535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160106266535) **SUCCESS**, build `e637b3ed-de16-491e-86c5-1abc4c662904`. Build success does not establish active Worker Version or traffic; neither was checked or changed.
+
+### Prompt 20 status and unchanged boundaries
+- The owner-only Trial checkpoint and readiness Section 105 are now on main.
+- Original approval remains scoped to one existing account/device. Its current pending/consumed state, current live seven-day Production policy, active Worker/source mapping and provider readiness are not independently verified by the agent. The owner preflight remains outstanding.
+- No Trial request/resend/confirmation/email/license, D1 query/write/migration, payment, key/secret, Worker upload/promotion/rollback/traffic, backup/restore, APK/signing/publication or device operation occurred.
+- Prompt 19 source/in-memory integration remains PASS; real TEST D1 migration/reset/runtime lifecycle remains pending a reviewed TEST-only source path and separate operation-specific owner authorization. Prompt 12 remains owner-only. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
+
+**Single owner action:** complete the Prompt 20 owner preflight using approved interfaces; do not submit or repeat the Trial request while status remains uncertain.
+
+
+---
+
+## 107. PROMPT-19 — PR #205 owner merge and post-merge reconciliation — 25 December 2026
+
+**Gate:** **PASS — TEST-only policy-15 migration source, strict schema validator and isolated TEST runtime configuration merged; source/CI evidence passed. REAL TEST D1 migration, restore and remote runtime lifecycle NOT EXECUTED.**
+
+### Merge and source evidence
+- Owner merged [PR #205](https://github.com/berkah-pos/Berkahtigaputeri/pull/205) at `2026-12-25T14:17:32Z` (21:17:32 WIB); `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`2a30738f56c5f250930fb64607f6f7baf1a5b7a8`](https://github.com/berkah-pos/Berkahtigaputeri/commit/2a30738f56c5f250930fb64607f6f7baf1a5b7a8).
+- PR source head: `e90443136ccdb8c10ce97b3685712e71052504cc`; base at merge: `e8052dbe0006064124afbb11e69d472dc0c82017`.
+- Seven changed files: TEST migration workflow, `worker/scripts/migrate-test-d1.sh`, new `worker/scripts/validate-test-d1-policy-schema.mjs`, new `worker/wrangler.test.toml`, migration/Child-4 tests and `docs/POLICY-CONTROL-PLANE-RELEASE-GATES.md` (446 additions / 167 deletions).
+- The TEST helper creates a temporary migration overlay from 0001–0005 plus staged-only 0006; validates exact policy-15 tables, migration history, 14 policy schema objects, orders constraints/index, licence defaults and zero FK violations. The protected manual workflow requires `APPLY_TEST_POLICY_MIGRATION`.
+- `worker/wrangler.test.toml` pins the TEST D1 binding and disables `workers.dev`; it is configuration/source evidence only.
+
+### Exact-head and post-merge verification
+- Exact PR-head Website CI [run 51792779630](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51792779630) **SUCCESS**: 33/33 site tests and 213/213 Worker tests, zero failures.
+- Exact PR-head validation [run 51792779581](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51792779581) **SUCCESS** on the same source SHA: 33/33 site and 213/213 Worker tests, zero failures.
+- Exact PR-head Cloudflare Pages preview [check 160118018108](https://github.com/berkah-pos/Berkahtigaputeri/runs/160118018108) **SUCCESS**, preview only.
+- Post-merge Website CI [run 51798410092](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51798410092) **SUCCESS** on exact merge SHA: 33/33 site tests and 213/213 Worker tests, zero failures.
+- Cloudflare Pages main deployment [check 160136007836](https://github.com/berkah-pos/Berkahtigaputeri/runs/160136007836) **SUCCESS**, deployment record `fab90d64-027d-4a95-8ea5-485cbda54df9`; reported latest commit `2a30738`.
+- Cloudflare Workers Build [check 160135802936](https://github.com/berkah-pos/Berkahtigaputeri/runs/160135802936) **SUCCESS**, build ID `f02a3c18-a7cc-40cb-8418-a6f5f646f863`, build Version ID `dd3cc7ac-c133-4b3b-86d1-0f29edb7234b`. A build/check result is not proof that this version was promoted or became active; active version/source mapping and traffic were not inspected or changed.
+
+### Scope limits and preserved gates
+- Migration 0006 remains in `worker/staged-migrations/`; no active Production migration directory change was made.
+- Production `worker/scripts/migrate-production-d1.sh` and `worker/wrangler.toml` were unchanged by PR #205.
+- The TEST migration workflow was **not dispatched**. No TEST D1 or Production D1 query/write/migration, backup/restore/reset, remote `wrangler dev --remote` session, Admin/Trial/email/payment, key/secret, APK/signing/publication, Worker manual upload/promotion/rollback or traffic change occurred.
+- `worker/scripts/restore-test-d1.sh` still refuses policy-15 archives pending a separately reviewed remote TEST-only atomic `RESTORE_DB.batch` execution path. The in-memory restore planner/batch tests are not remote D1 acceptance.
+- Prompt 19 source/in-memory PASS is preserved; live TEST migration/restore/runtime lifecycle remains pending separate operation-specific owner authorization. Prompt 12 Admin acceptance and Prompt 20 Trial preflight remain owner-only.
+- Website `main` is now `2a30738f56c5f250930fb64607f6f7baf1a5b7a8`; Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) remains the verified successful run for that unchanged Android SHA.
+- Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
+
+**Single owner action:** review the combined documentation-only PR #204, now containing Sections 106–107, and decide whether to merge it; do not dispatch the TEST D1 migration workflow or remote TEST runtime from this reconciliation.
