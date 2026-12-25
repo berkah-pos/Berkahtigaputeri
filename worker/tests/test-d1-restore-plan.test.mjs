@@ -544,7 +544,11 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
     assert.equal(adapter.calls, beforeCalls);
 
     const tamperedReceiptTarget = structuredClone(after);
-    tamperedReceiptTarget.restore_receipts[0].new_value_json = JSON.stringify({
+    const matchingReceipt = tamperedReceiptTarget.restore_receipts.find(
+      receipt => receipt.id === "TEST-RESTORE-V2:" + archiveSha
+    );
+    assert.ok(matchingReceipt, "exact-archive restore receipt must be present in the target snapshot");
+    matchingReceipt.new_value_json = JSON.stringify({
       receipt_role: "TARGET_V2_IMPORT",
       encrypted_sha256: archiveSha,
       schema_generation: "policy-15-table",
