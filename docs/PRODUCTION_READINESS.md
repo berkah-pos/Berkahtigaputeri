@@ -3843,28 +3843,71 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 
 **Next owner action:** review the updated existing PR #224 after its exact-head CI checks complete. No extra document or PR is being opened for this same reconciliation.
 
-### PROMPT-03 — partial refund metadata atomicity correction — 26 December 2026
+### Prompt 02 / 09 — current README, Worker API and product source snapshot refresh — 26 December 2026
 
-**Status: IMPLEMENTED — exact-head CI pending.**
+**Result: source/doc consistency refresh submitted on a dedicated documentation branch; no runtime change.**
 
-- Source-confirmed gap on Website/Worker main `39f3fc585950067f561a30603635d811f77b8796`: `markPaymentManualReview()` atomically wrote `payment_state`, `refund_amount` and audit, but the partial refund handler wrote `refund_at` in a second standalone D1 statement. A failure in the second statement could leave the already-committed manual-review transition without its corresponding refund timestamp.
-- PR [#226](https://github.com/berkah-pos/Berkahtigaputeri/pull/226), branch `fix/worker-partial-refund-atomic-metadata-20261226`, current head `f64ee4a7db5a5d3be6d30e7d39afe0acb05cc25e`.
-- `worker/src/payments.ts`: `markPaymentManualReview()` now accepts optional `refundAt` and commits refund amount/timestamp with payment state, provider metadata and audit in one `DB.batch()`. Partial refund paths pass the normalized timestamp; the separate UPDATE was removed. Business handling remains `NEEDS_MANUAL_REVIEW`, no auto-renewal or license action.
-- `worker/tests/child-4-webhook-queue.test.mjs`: normal partial-refund case asserts refund amount and GMT+7→UTC timestamp; failure-injection case aborts the timestamp statement and asserts the atomic batch leaves neither refund amount nor refund timestamp partially written while the durable webhook escalates to manual review.
-- This uses only in-memory SQLite and synthetic Midtrans fixtures. No live Midtrans, D1, TEST/Production data, payment or customer email was accessed.
-- No migration/schema change, backup/restore, RPO/RTO, key operation, staging rerun, Worker deployment/promotion/traffic, APK, physical device or Production operation.
-- The other open PR checkpoints remain distinct: [PR #225](https://github.com/berkah-pos/Berkahtigaputeri/pull/225) current source/API documentation and validator pin (exact-head checks SUCCESS); [Android PR #174](https://github.com/berkah-pos/btp/pull/174) Demo Mode disclosure correction (Android emulator instrumentation and clean strict dependency verification still IN_PROGRESS).
+- Base Website/Worker main: `39f3fc585950067f561a30603635d811f77b8796`; Android main: `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`.
+- Updated existing README, `docs/licensing-api.md` and `docs/PRODUCT_DOCUMENTATION_READINESS.md` to the current main SHAs and 33 route source contract. No new standalone document was created.
+- The API contract now lists eight versioned Admin policy endpoints with their source semantics. The active D1 chain remains migrations 0001–0005 / 12 tables; migration 0006 remains staged. In-memory policy tests do not establish remote TEST/Production acceptance.
+- Route evidence: current `worker/tests/index.test.mjs` asserts 33 unique route entries and eight policy endpoints, excluding `/version.json` alias. Website CI [51848985853](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51848985853) SUCCESS on exact Website main.
+- Android CI [51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) SUCCESS on exact Android main for quality/dependency scope; signed candidate was SKIPPED, not PASS.
+- Prompt 11 was rechecked against current official Google sources and its existing policy status remains unchanged. Owner-approved full distribution is a policy decision only; Console account, identity and package registration remain NOT_STARTED.
+- Android PR #174 remains OPEN / UNMERGED. It corrects Demo Mode UI disclosure and adds Compose regression tests; exact-head Android and emulator runs 51849883843 / 51849883900 were still IN_PROGRESS at this documentation snapshot.
+- Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states are preserved. No Production/TEST D1 operation, backup/restore, RPO/RTO, key operation, staging rerun, payment/email, Worker promotion/traffic change, APK signing/publication or physical-device action occurred.
 
-**Next owner action:** review PR #226 after its exact-head Worker CI/PR validation and Pages checks are terminal; do not merge without separate owner authorization.
+**Next owner action:** review this single consolidated documentation PR after exact-head checks; no merge by this agent.
 
-### PROMPT-03 — initial exact-head source/test validation PASS — 26 December 2026
 
-**Checkpoint: PASS for source head `f64ee4a7db5a5d3be6d30e7d39afe0acb05cc25e`; ledger-only final evidence append follows on this branch and will be revalidated.**
+### PR #225 — stale Android source pin in site validator corrected — 26 December 2026
 
-- Website CI [run 51851393459](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393459): **SUCCESS**.
-- PR validation [run 51851393249](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393249): **SUCCESS**.
-- Cloudflare Pages preview [check 160304989494](https://github.com/berkah-pos/Berkahtigaputeri/runs/160304989494): **SUCCESS**.
-- These checks validated Worker source and tests, including the new partial refund success/failure-injection cases. The tests use in-memory SQLite; no remote D1 was touched.
-- PR [#226](https://github.com/berkah-pos/Berkahtigaputeri/pull/226) remains OPEN / UNMERGED. No merge or production action was performed.
+The first PR-head Website CI / PR validation attempt for PR #225 failed within `npm run check:site`, specifically because `scripts/validate-site.mjs` still pinned Android commit `a2db57...`, tree `ccab43...`, and Android CI #1199 while current canonical Android `main` is `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`, tree `1a8582914c775bab7a6f7346f23d2d41c6d28dbf`, Android CI run `51701682544` (#1211).
 
-This evidence append changes only `docs/PRODUCTION_READINESS.md`; the resulting final PR head requires fresh exact-head validation before the PR can be considered fully verified.
+- The failing Website CI job [51850472180](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51850472180) passed Actions security-policy validation, Node/npm version check, locked installation, `npm audit` (0 vulnerabilities), and Astro build (13 pages); `validate-site.mjs` then failed on the five stale README/current-source pin checks.
+- The same root cause was confirmed in the exact PR validation job. No code/runtime or external operation was involved.
+- Corrected `scripts/validate-site.mjs` to the verified current Android commit, tree and CI run.
+- Added `scripts/tests/android-source-pin.test.mjs` to require the README and validator source/CI pins to agree and reject the specific stale current-pin values.
+- This is a correction of a reproducible validator defect; no validation was deleted, weakened or bypassed. The full PR-head CI is required again and no PASS is claimed until it completes.
+
+### PR #225 — final exact-head validation PASS — 26 December 2026
+
+**Checkpoint: PASS — current README/API/Product documentation and site validator are aligned to the current verified source baseline. PR #225 remains OPEN / UNMERGED.**
+
+- Final PR head: `11c2d196264d233d49d162defb2fc21496c82d42`; base main: `39f3fc585950067f561a30603635d811f77b8796`.
+- Website CI [run 51850697855](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51850697855): **SUCCESS**. Exact-head steps include security-policy, Node/npm, locked npm install, dependency audit, Astro build, production-output validation, and `check:site` (including `validate-site.mjs`, contrast checks, all acceptance tests and the Worker suite).
+- PR validation [run 51850697860](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51850697860): **SUCCESS**.
+- Cloudflare Pages preview [check 160303038582](https://github.com/berkah-pos/Berkahtigaputeri/runs/160303038582): **SUCCESS**.
+- The first exact-head attempt was not hidden: Website CI 51850472180 correctly exposed a stale Android pin in `scripts/validate-site.mjs`. The current branch refreshes commit/tree/CI pins and adds `scripts/tests/android-source-pin.test.mjs`; the fresh full validation above passes without deleting or weakening checks.
+- Current Worker API contract documents 33 unique route entries and all eight policy endpoints; `/version.json` is an alias, not a 34th route. Active D1 remains migrations 0001–0005/12 tables. Migration 0006 remains staged and remote policy-15 TEST lifecycle remains `NOT_EXECUTED`.
+- Prompt 11 official policy review did not change the dated decision: owner-approved full distribution policy; Developer Console account, identity and package registration remain `NOT_STARTED`. No account/payment/identity/package operation.
+- Android PR #174 remains separate, OPEN / UNMERGED, and not part of Android main. Unit/lint/release-bundle job is SUCCESS; clean strict dependency and API36 emulator instrumentation remain IN_PROGRESS. No customer APK signing/publication.
+- No Production/TEST D1, backup/restore, RPO/RTO, key operation, staging rerun, provider/payment/email, Worker promotion/traffic, signing/publication or physical-device operation occurred.
+
+**Next owner action:** review PR #225 for merge; no merge was performed by this agent.
+
+## 123. PROMPT-03 — PR #226 conflict resolution and evidence reconciliation — 26 December 2026
+
+**Checkpoint:** Conflict on PR #226 is resolved in the feature branch by retaining the latest owner-merged Website/Worker `main` readiness ledger through Section 122 and appending this Section 123. The PR remains OPEN / UNMERGED. Exact-head validation of the conflict-resolution commit is pending.
+
+### Conflict diagnosis
+- PR #226 was originally opened against Website/Worker main `39f3fc585950067f561a30603635d811f77b8796`. Since then, owner-merged PRs #225, #227 and #228 advanced `main` to `aebec3cd10dc929f979cb040324d53a1723c9910`.
+- The three main commits are `fb8cddf15a2f580379b049c054de6f11c09b2898` (PR #225), `8d787202d9e96f85334159e7cd59c70271e5e45e` (PR #227), and `aebec3cd10dc929f979cb040324d53a1723c9910` (PR #228).
+- The only overlapping changed path between current `main` and PR #226 was `docs/PRODUCTION_READINESS.md`. `worker/src/payments.ts` and `worker/tests/child-4-webhook-queue.test.mjs` have the same blob IDs on the old base and current `main` (`80c6fef73cf3e27e793cc71c8afb84b57a90063f` and `694573dfd8575386ec62d7d97eadf75e9dae84ff` respectively); therefore their PR changes do not conflict with intervening main commits.
+
+### Resolution performed
+- Replaced the branch's readiness-ledger content with the latest `main` ledger (`docs/PRODUCTION_READINESS.md` main blob `7f47e52dc4cbd800fdb93ee718fd2d91e1610b48`), preserving all prior Sections 1–122 and the merged #225/#227/#228 records.
+- Appended this Section 123 rather than choosing either side's competing end-of-file append. This retains the prior main readiness history and carries forward the PR #226 finding, implementation, regression coverage, exact previous-head validation evidence and operational-impact boundary.
+- Preserved PR #226's `worker/src/payments.ts` change: partial refund `refund_amount` and `refund_at` now commit in the same D1 batch as manual-review state, provider metadata and audit; separate follow-up UPDATE is removed.
+- Preserved `worker/tests/child-4-webhook-queue.test.mjs` normal partial-refund timestamp test and in-memory SQLite failure-injection test.
+- No conflict markers, main-history deletion, source/test rollback, or force-push was used. The existing feature branch and commit history are retained.
+
+### PR #226 source/test validation evidence before this ledger-only resolution
+- Earlier source/test head `f64ee4a7db5a5d3be6d30e7d39afe0acb05cc25e`: Website CI [51851393459](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393459), PR validation [51851393249](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393249), and Pages preview [160304989494](https://github.com/berkah-pos/Berkahtigaputeri/runs/160304989494): all **SUCCESS**.
+- Prior final code/test + ledger head `feeb8cc79c78fb00586d346785f22064b2023122`: Website CI [51851551235](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851551235), PR validation [51851551257](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851551257), and Pages preview [160305469564](https://github.com/berkah-pos/Berkahtigaputeri/runs/160305469564): all **SUCCESS**. These runs validate that prior exact head, not the new conflict-resolution commit.
+- New conflict-resolution commit: exact-head Website CI, PR validation and Pages preview must be inspected after GitHub reports the new PR head. No PASS is claimed for the new head until terminal results are recorded.
+
+### Operational impact and preserved gates
+- Documentation merge reconciliation plus the already-reviewed Worker source/test change only. No schema migration or remote D1 access; no live Midtrans/provider, customer payment/email, license issuance, Production/TEST operation, backup/restore, RPO/RTO, key/secret, staging, Worker deploy/promotion/traffic, APK signing/publication or physical-device action.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses and Sections 1–122 remain preserved. Overall Production remains **NO-GO / BLOCKED**.
+
+**Next owner action:** review PR #226 after all checks on the new conflict-resolution head pass. Do not merge without separate explicit owner authorization.
