@@ -12,6 +12,7 @@ import {
 import { decodePolicyV2ArchiveSql } from "../scripts/test-d1-restore-archive.mjs";
 import { buildTestD1RestorePlan, POLICY_HISTORY_TABLES } from "../scripts/test-d1-restore-plan.mjs";
 import { executeTestD1RestoreBatch } from "../scripts/test-d1-restore-batch.mjs";
+import { handleTestRestore } from "../src/test-restore.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const archiveSha = "a".repeat(64);
@@ -296,6 +297,14 @@ test("local shadow decoder extracts and deterministically orders unsorted policy
     assert.equal(decoded.table_counts.orders, 1);
     assert.equal(decoded.foreign_key_violations.length, 0);
     assert.equal(decoded.policy_schema_objects.length, 14);
+    assert.equal(decoded.legacy_rows.length, 12);
+    assert.deepEqual(decoded.legacy_rows.map(entry => entry.table), [
+      "customers", "orders", "licenses", "verification_tokens",
+      "email_outbox", "reminders_log", "audit_log", "admin_auth",
+      "webhook_events", "admin_sessions", "clock_recovery_tokens", "licence_config"
+    ]);
+    assert.equal(decoded.legacy_rows.find(entry => entry.table === "customers").rows.length, 1);
+    assert.equal(decoded.legacy_rows.find(entry => entry.table === "orders").rows.length, 1);
     assert.match(decoded.legacy_insert_sql, /INSERT INTO orders/);
     assert.ok(decoded.legacy_insert_sql.indexOf("INSERT INTO customers") <
       decoded.legacy_insert_sql.indexOf("INSERT INTO orders"));
@@ -638,3 +647,138 @@ test("wrong binding and missing owner confirmation refuse before db.batch", asyn
     db.close();
   }
 });
+
+test("RESTORE_DB TEST Worker endpoint authenticates and executes one validated atomic batch", async () => {
+  const db = openDatabase({ seedExistingLegacy: true });
+  try {
+    const decoded = decode(db);
+    const restorePlan = makePlan(db, { archive: decoded });
+    const adapter = d1Adapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const env = {
+      RESTORE_DB: adapter,
+      TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+      TEST_RESTORE_TOKEN: token
+    };
+    const request = new Request("http://127.0.0.1:8788/__test/restore/v2", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify({
+        confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+        plan: restorePlan
+      })
+    });
+    const response = await handleTestRestore(request, env);
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data, {
+      status: "IMPORTED",
+      batch_called: true,
+      statement_count: restorePlan.statement_count
+    });
+    assert.equal(adapter.calls, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM customers WHERE id='old-customer'").get().n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM customers WHERE id='archive-customer'").get().n, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM policy_revisions").get().n, 2);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB TEST Worker endpoint fails closed on missing token or non-TEST binding", async () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const restorePlan = makePlan(db, { archive: decoded });
+    const adapter = d1Adapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const payload = JSON.stringify({
+      confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+      plan: restorePlan
+    });
+
+    const unauthenticated = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer wrong-token" },
+        body: payload
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(unauthenticated.status, 404);
+
+    const wrongDatabase = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: payload
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: PRODUCTION_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(wrongDatabase.status, 503);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB TEST Worker endpoint rejects a tampered SQL statement before db.batch", async () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const restorePlan = makePlan(db, { archive: decoded });
+    restorePlan.statements[0].sql = "DROP TABLE customers";
+    const adapter = d1Adapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const response = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+          plan: restorePlan
+        })
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(response.status, 422);
+    assert.equal(adapter.calls, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='customers'").get().n, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("TEST restore Worker config binds only RESTORE_DB to TEST and keeps local credentials ignored", async () => {
+  const testConfig = await read("../wrangler.test-restore.toml");
+  const productionConfig = await read("../wrangler.toml");
+  const ignore = await read("../../.gitignore");
+  assert.match(testConfig, /name = "berkah-pos-licensing-test-restore"/);
+  assert.match(testConfig, /main = "src\/test-restore\.ts"/);
+  assert.match(testConfig, /workers_dev = false/);
+  assert.match(testConfig, /binding = "RESTORE_DB"/);
+  assert.match(testConfig, /database_name = "berkah-pos-licensing-test"/);
+  assert.match(testConfig, /database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.match(testConfig, /TEST_RESTORE_DATABASE_ID = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.doesNotMatch(testConfig, /routes\s*=|workers\.dev|RESTORE_TOKEN/);
+  assert.doesNotMatch(testConfig, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+  assert.match(ignore, /worker\/\.dev\.vars\*/);
+  assert.doesNotMatch(productionConfig, /RESTORE_DB|c482177c-fcbf-4082-abcc-f8e868a4347b/);
+  assert.doesNotMatch(await read("../src/index.ts"), /__test\/restore\/v2/);
+});
+
