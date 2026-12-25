@@ -1,3 +1,11 @@
+import {
+  summarizeBackupEvent,
+  summarizeCronEvent,
+  summarizeHealthRecord,
+  summarizeOutboxCounts,
+  summarizeWebhookCounts
+} from "./admin-monitoring.js";
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const state = {
@@ -199,12 +207,6 @@ function renderCountList(container, entries, statusKey) {
   return { total, failed };
 }
 
-function summaryStatus(summary, label) {
-  if (!summary || summary.total === 0) return { value: "UNKNOWN", kind: "neutral", detail: "Belum ada catatan" };
-  if (summary.failed > 0) return { value: "CHECK", kind: "danger", detail: summary.failed + " item gagal/unknown" };
-  return { value: "RECORDED", kind: "success", detail: summary.total + " item tercatat" };
-}
-
 async function loadMonitoring() {
   const metrics = $("#monitoring-metrics");
   const metricRows = [];
@@ -219,15 +221,12 @@ async function loadMonitoring() {
     });
     $("#monitoring-time").textContent = worker.server_time_utc ? formatTime(worker.server_time_utc) : "Waktu server UNKNOWN";
 
-    const outbox = renderCountList($("#email-events"), data?.email_outbox, "status");
-    const email = summaryStatus(outbox, "Email outbox");
+    renderCountList($("#email-events"), data?.email_outbox, "status");
+    const email = summarizeOutboxCounts(data?.email_outbox);
     setStatus($("#email-status"), email.value, email.kind);
     metricRows.push({ label: "Email outbox", value: email.value, detail: email.detail, kind: email.kind });
 
-    const webhook = renderCountList(document.createElement("div"), data?.webhook_events, "processing_status");
-    const webhookEvents = document.createElement("div");
-    renderCountList(webhookEvents, data?.webhook_events, "processing_status");
-    const webhookStatus = summaryStatus(webhook, "Webhook");
+    const webhookStatus = summarizeWebhookCounts(data?.webhook_events);
     metricRows.push({ label: "Webhook", value: webhookStatus.value, detail: webhookStatus.detail, kind: webhookStatus.kind });
 
     const cron = Array.isArray(data?.cron_runs) ? data.cron_runs : [];
@@ -237,31 +236,32 @@ async function loadMonitoring() {
       return String(entry.action || "CRON EVENT");
     });
     const latestCron = cron[0];
-    const cronFailed = latestCron && /FAILED/i.test(String(latestCron.action));
-    setStatus($("#cron-status"), latestCron ? (cronFailed ? "FAILED" : "RECORDED") : "UNKNOWN", latestCron ? (cronFailed ? "danger" : "success") : "neutral");
+    const cronSummary = summarizeCronEvent(latestCron);
+    setStatus($("#cron-status"), cronSummary.value, cronSummary.kind);
 
     const backups = Array.isArray(data?.backup_runs) ? data.backup_runs : [];
     renderEventList($("#backup-events"), backups, "Belum ada event backup di audit log.", entry => {
       const action = String(entry.action || "BACKUP EVENT");
-      return (/FAILED/i.test(action) ? "FAILED · " : "RECORDED · ") + action;
+      return (/FAILED|ERROR/i.test(action) ? "FAILED · " : "RECORDED · ") + action;
     });
     const latestBackup = backups[0];
-    const backupFailed = latestBackup && /FAILED/i.test(String(latestBackup.action));
-    const backupState = latestBackup ? (backupFailed ? "FAILED" : "RECORDED") : "UNKNOWN";
-    setStatus($("#backup-status"), backupState, latestBackup ? (backupFailed ? "danger" : "success") : "neutral");
+    const backupSummary = summarizeBackupEvent(latestBackup);
+    setStatus($("#backup-status"), backupSummary.value, backupSummary.kind);
     metricRows.push({
       label: "Backup",
-      value: backupState,
-      detail: latestBackup ? formatTime(latestBackup.created_at) : "Belum ada bukti backup",
-      kind: latestBackup ? (backupFailed ? "danger" : "success") : "neutral"
+      value: backupSummary.value,
+      detail: [backupSummary.detail, latestBackup?.created_at ? formatTime(latestBackup.created_at) : null].filter(Boolean).join(" · "),
+      kind: backupSummary.kind
     });
 
     const health = data?.latest_health_record;
+    const healthSummary = summarizeHealthRecord(health);
     $("#health-detail").replaceChildren();
     if (health && typeof health === "object") {
-      $("#health-detail").append(makeElement("strong", String(health.status || "HEALTH EVENT RECORDED")));
+      $("#health-detail").append(makeElement("strong", healthSummary.value));
       $("#health-detail").append(makeElement("small", formatTime(health.created_at)));
-      setStatus($("#health-status"), String(health.status || "RECORDED"), "success");
+      $("#health-detail").append(makeElement("small", healthSummary.detail));
+      setStatus($("#health-status"), healthSummary.value, healthSummary.kind);
     } else {
       $("#health-detail").append(makeElement("p", "Tidak ada health record khusus pada audit log.", "admin-empty"));
       setStatus($("#health-status"), "UNKNOWN", "neutral");
@@ -275,7 +275,7 @@ async function loadMonitoring() {
       card.append(makeElement("small", metric.detail));
       metrics.append(card);
     }
-    setStatus($("#cron-status"), latestCron ? (cronFailed ? "FAILED" : "RECORDED") : "UNKNOWN", latestCron ? (cronFailed ? "danger" : "success") : "neutral");
+
   } catch (error) {
     metrics.replaceChildren(makeElement("p", "Monitoring gagal dimuat. Status layanan ditandai UNKNOWN.", "admin-empty"));
     for (const selector of ["#email-events", "#cron-events", "#backup-events", "#health-detail"]) {
