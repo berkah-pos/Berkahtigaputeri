@@ -40,10 +40,10 @@ test("TEST policy migration overlays staged 0006 while Production remains on leg
     assert.ok(productionMigration.includes(migration));
   }
 
-  assert.match(testMigration, /staged-migrations\\/0006_immutable_policy_revisions\\.sql/);
+  assert.ok(testMigration.includes("staged-migrations/0006_immutable_policy_revisions.sql"));
   assert.match(testMigration, /migration_dir_relative/);
-  assert.match(testMigration, /migrations_dir = \\"\\$migration_dir_relative\\"/);
-  assert.match(testMigration, /validate-test-d1-policy-schema\\.mjs/);
+  assert.ok(testMigration.includes('migrations_dir = "$migration_dir_relative"'));
+  assert.ok(testMigration.includes("validate-test-d1-policy-schema.mjs"));
   assert.match(testMigration, /15-table/);
   assert.match(testMigration, /APPLY_TEST_POLICY_MIGRATION/);
   assert.match(testMigration, /EXPECTED_TEST_D1_ID/);
@@ -58,7 +58,7 @@ test("TEST policy migration overlays staged 0006 while Production remains on leg
   assert.ok(stagedPolicyMigration.includes("CREATE TABLE policy_active_revisions"));
 
   assert.match(workflow, /workflow_dispatch/);
-  assert.match(workflow, /refs\\/heads\\/main/);
+  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.match(workflow, /APPLY_TEST_POLICY_MIGRATION/);
   assert.match(workflow, /environment: licensing-d1-test-migration/);
   assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
