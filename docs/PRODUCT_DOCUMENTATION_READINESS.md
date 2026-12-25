@@ -286,3 +286,11 @@ The lower QRIS cards are partly cropped, so their values are not recorded. This 
 No merchant Production data or licensing/Worker/D1/payment/backup/restore/release/deployment state was changed.
 
 **Next physical-device step:** scroll the Dashboard to its Sales Growth and Insight section and capture it; then open Predictive Intelligence and capture forecast, stock coverage and anomaly results while the synthetic demo banner remains visible.
+
+### 14.7. 25 December 2026 — PR #171 conflict reconciliation
+
+PR #171 originally appended an earlier physical Demo Mode dashboard paragraph to Section 14.6. While the PR remained open, owner-authored updates were recorded directly on canonical `main`, including the same screenshot evidence with more complete source linkage. GitHub then identified merge conflicts in the two documentation files.
+
+Resolution: retain the canonical Website `main` versions of `docs/PRODUCTION_READINESS.md` Section 77 and Product Documentation Section 14.6 verbatim; discard the branch's duplicate versions. PR #171's branch was reset to current `main` with an expected-head check and GitHub auto-closed PR #171 as unmerged when it temporarily matched the base. Replacement PR #172 is based on current `main` and proposes only this reconciliation note and readiness Section 78.
+
+This is documentation-only. It does not merge into `main`, and no Android app, license, Production data, Worker/D1, secrets/keys, payment, backup/restore, RPO/RTO, deployment or traffic changed.
