@@ -483,7 +483,7 @@ test("schedule cancellation is append-only and prevents later activation", async
       reason: "Owner cancelled planned trial update",
       totp: totp(ctx.totpSecret)
     });
-    assert.equal(cancel.status, 200, JSON.stringify(await cancel.clone().json()));
+    assert.equal(cancel.status, 200, JSON.stringify(await cancel.clone().json()) + " / " + String(ctx.DB.lastBatchError));
     const terminal = ctx.DB.sqlite.prepare(
       "SELECT event_type,event_payload_json FROM policy_revision_events WHERE revision_id=? ORDER BY sequence_number DESC LIMIT 1"
     ).get(scheduleId);
