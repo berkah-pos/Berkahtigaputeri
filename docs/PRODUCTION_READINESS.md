@@ -3042,3 +3042,27 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Next checkpoint:** Prompt 15 — Admin policy preview/history/rollback UI, consuming the authenticated policy APIs. No migration activation or Production/TEST operation is authorized.
 
 **Single owner action:** review PR #193 and merge only after owner approval; do not activate migration 0006.
+
+
+---
+
+## 100. PROMPT-15 — Admin policy preview, history and rollback UI — 25 December 2026
+
+**Gate:** **PASS — UI source and automated CI verified; PR #195 awaits owner merge.** No live Admin operation or policy schema activation is part of this checkpoint.
+
+- **Repository:** `berkah-pos/Berkahtigaputeri`.
+- **Main/base SHA:** `d65a4495e18396cf5135921fe971ccc51f51fdd1`.
+- **PR:** [#195 — Admin policy preview, history and rollback console](https://github.com/berkah-pos/Berkahtigaputeri/pull/195), branch `feat/prompt15-admin-policy-ui-20261225`, exact head `f52901a19a1ec30757f8d3a690b0f1cb146da2a2`, OPEN / UNMERGED.
+- **Website CI:** [run 51778056938 (#748)](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51778056938) **SUCCESS** — 33/33 site tests and 191/191 Worker tests, zero failures.
+- **PR validation:** [run 51778056945 (#616)](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51778056945) **SUCCESS** — 33/33 site tests and 191/191 Worker tests, zero failures.
+- Security-policy validation, locked dependency install, dependency audit, Astro build and static-output validation passed in both runs.
+- **Cloudflare Pages PR preview:** [check 160070686626](https://github.com/berkah-pos/Berkahtigaputeri/runs/160070686626) **SUCCESS**; preview only.
+- **UI scope:** config form is draft-only and calls validate/preview; policy tab shows active revision/checksum, server-generated diff, risk/TOTP requirements, revision history and lifecycle events; rollback previews an old snapshot but apply creates a new revision; effective time is displayed; stale revision, session expiry, missing alert readiness and uncertain network retry are handled.
+- **Security:** TOTP is transient and cleared after send/session exit/pagehide; idempotency key stays in memory; no browser storage, raw HTML rendering, automatic retry, direct legacy config PUT or secret-bearing display.
+- **Tests:** static Admin UI contract coverage and Worker Admin-session contract coverage; no live login or external provider call.
+- **Policy migration:** `worker/staged-migrations/0006_immutable_policy_revisions.sql` remains staged; active migrations remain 0001–0005.
+- **Operational impact:** no D1 query/write/migration/backfill/backup/restore, no Admin login/config write, Trial/email/payment, key/secret, Worker deploy/promotion/rollback/traffic, APK/signing/device or staging operation. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` remain preserved.
+
+**Next checkpoint:** Prompt 17 — scheduled policies and feature flags, after owner review of the Prompt 15 UI branch. No migration activation or Production/TEST action is authorized.
+
+**Single owner action:** review PR #195; do not merge without owner approval.
