@@ -15,6 +15,7 @@ import {
 } from "./config.ts";
 import { addUtcDays } from "./dates.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
+import type { LicenseConfig } from "./config.ts";
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -928,6 +929,414 @@ export async function redeemClockRecovery(
     "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,subject_hwid_hash,created_at) VALUES(?,'SYSTEM','CLOCK_RECOVERY_REDEEMED','CLOCK_RECOVERY',?,?,?,?)"
   ).bind(base64Url(randomBytes(18)),row.id,JSON.stringify({server_date:date}),hwidHash,now).run();
   return json({ server_time_utc: now, server_date: date });
+}
+
+
+type PolicyValues = Omit<LicenseConfig, "updated_at" | "updated_by">;
+interface PolicySnapshot {
+  schema_version: 1;
+  policy: PolicyValues;
+}
+interface PolicyActiveRow {
+  revision_id: string;
+  revision_number: number;
+  activated_at: string;
+}
+interface PolicyRevisionRow {
+  id: string;
+  revision_number: number;
+  schema_version: number;
+  snapshot_json: string;
+  snapshot_sha256: string;
+  previous_revision_id: string | null;
+  actor_type: string;
+  actor_id: string;
+  reason: string;
+  created_at: string;
+  effective_at: string | null;
+  expires_at: string | null;
+}
+const POLICY_VALUE_KEYS = [
+  "annual_days", "grace_days", "hwid_reset_cooldown_days", "monthly_days",
+  "price_annual", "price_monthly", "reminder_paid_days", "reminder_trial_days",
+  "trial_days", "trial_enabled", "verification_expiry_minutes"
+] as const;
+
+function canonicalPolicyValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalPolicyValue);
+  if (value && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    const result: Record<string, unknown> = {};
+    for (const key of Object.keys(source).sort()) result[key] = canonicalPolicyValue(source[key]);
+    return result;
+  }
+  return value;
+}
+function canonicalPolicyJson(value: unknown): string {
+  return JSON.stringify(canonicalPolicyValue(value));
+}
+function policyValuesFromConfig(config: LicenseConfig): PolicyValues {
+  return {
+    annual_days: config.annual_days,
+    grace_days: config.grace_days,
+    hwid_reset_cooldown_days: config.hwid_reset_cooldown_days,
+    monthly_days: config.monthly_days,
+    price_annual: config.price_annual,
+    price_monthly: config.price_monthly,
+    reminder_paid_days: [...config.reminder_paid_days],
+    reminder_trial_days: [...config.reminder_trial_days],
+    trial_days: config.trial_days,
+    trial_enabled: config.trial_enabled,
+    verification_expiry_minutes: config.verification_expiry_minutes
+  };
+}
+function policySnapshot(config: LicenseConfig): PolicySnapshot {
+  return { schema_version: 1, policy: policyValuesFromConfig(config) };
+}
+function normalizedPolicyChanges(input: unknown): { changes: Partial<PolicyValues>; error: string | null } {
+  const validated = validateLicenseConfigChanges(input);
+  return { changes: validated.changes as Partial<PolicyValues>, error: validated.error };
+}
+function policySnapshotPolicy(value: unknown): PolicyValues | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (record.schema_version !== 1 || !record.policy || typeof record.policy !== "object" ||
+      Array.isArray(record.policy)) return null;
+  const policy = record.policy as Record<string, unknown>;
+  if (Object.keys(policy).length !== POLICY_VALUE_KEYS.length ||
+      POLICY_VALUE_KEYS.some(key => !Object.hasOwn(policy, key))) return null;
+  const validated = normalizedPolicyChanges(policy);
+  if (validated.error || canonicalPolicyJson(validated.changes) !== canonicalPolicyJson(policy)) return null;
+  return validated.changes as PolicyValues;
+}
+async function policySchemaReady(env: AdminEnvironment): Promise<boolean> {
+  try {
+    await env.DB.prepare("SELECT id FROM policy_revisions LIMIT 1").first();
+    await env.DB.prepare("SELECT revision_id FROM policy_active_revisions LIMIT 1").first();
+    await env.DB.prepare("SELECT idempotency_key,request_sha256 FROM policy_revision_events LIMIT 1").first();
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function readPolicyActive(env: AdminEnvironment): Promise<{
+  active: PolicyActiveRow | null;
+  revision: PolicyRevisionRow | null;
+  snapshot: PolicySnapshot | null;
+  revisionCount: number;
+}> {
+  const active = await env.DB.prepare(
+    "SELECT revision_id,revision_number,activated_at FROM policy_active_revisions " +
+    "WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+  ).first<PolicyActiveRow>();
+  const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM policy_revisions").first<{ count: number }>();
+  const revisionCount = Number(count?.count ?? 0);
+  if (!active) {
+    if (revisionCount !== 0) throw new Error("POLICY_STATE_INCONSISTENT");
+    return { active: null, revision: null, snapshot: null, revisionCount };
+  }
+  const revision = await env.DB.prepare(
+    "SELECT id,revision_number,schema_version,snapshot_json,snapshot_sha256,previous_revision_id," +
+    "actor_type,actor_id,reason,created_at,effective_at,expires_at FROM policy_revisions WHERE id=?"
+  ).bind(active.revision_id).first<PolicyRevisionRow>();
+  if (!revision || revision.revision_number !== active.revision_number || revision.schema_version !== 1) {
+    throw new Error("POLICY_STATE_INCONSISTENT");
+  }
+  let parsed: unknown;
+  try { parsed = JSON.parse(revision.snapshot_json); } catch { throw new Error("POLICY_SNAPSHOT_INVALID"); }
+  const policy = policySnapshotPolicy(parsed);
+  if (!policy || await sha256(revision.snapshot_json) !== revision.snapshot_sha256) {
+    throw new Error("POLICY_SNAPSHOT_INVALID");
+  }
+  return {
+    active,
+    revision,
+    snapshot: { schema_version: 1, policy },
+    revisionCount
+  };
+}
+async function readPolicyRevision(env: AdminEnvironment, id: string): Promise<{
+  revision: PolicyRevisionRow;
+  snapshot: PolicySnapshot;
+} | null> {
+  const revision = await env.DB.prepare(
+    "SELECT id,revision_number,schema_version,snapshot_json,snapshot_sha256,previous_revision_id," +
+    "actor_type,actor_id,reason,created_at,effective_at,expires_at FROM policy_revisions WHERE id=?"
+  ).bind(id).first<PolicyRevisionRow>();
+  if (!revision) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(revision.snapshot_json); } catch { throw new Error("POLICY_SNAPSHOT_INVALID"); }
+  const policy = policySnapshotPolicy(parsed);
+  if (!policy || await sha256(revision.snapshot_json) !== revision.snapshot_sha256) {
+    throw new Error("POLICY_SNAPSHOT_INVALID");
+  }
+  return { revision, snapshot: { schema_version: 1, policy } };
+}
+async function policyCurrent(
+  env: AdminEnvironment
+): Promise<Response> {
+  if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan melalui release terpisah.", 503);
+  const loaded = await loadLicenseConfig(env, Date.now(), true);
+  if (!loaded.valid) return error("INVALID_CONFIG", "Konfigurasi aktif tidak valid; policy API ditutup.", 503);
+  const state = await readPolicyActive(env);
+  return json({
+    initialized: !!state.active,
+    active_revision: state.active ? {
+      id: state.active.revision_id,
+      revision_number: state.active.revision_number,
+      activated_at: state.active.activated_at,
+      snapshot_sha256: state.revision?.snapshot_sha256
+    } : null,
+    compatibility_config: adminLicenseConfig(loaded.config)
+  });
+}
+async function policyValidate(request: Request, env: AdminEnvironment): Promise<Response> {
+  const body = await requestJson(request);
+  if (!exactKeys(body, ["changes"])) return error("INVALID_FORMAT", "Format validasi kebijakan tidak benar.", 400);
+  const validated = normalizedPolicyChanges(body.changes);
+  if (validated.error) return error("INVALID_CONFIG", "Nilai kebijakan di luar tipe atau rentang yang diizinkan.", 400);
+  return json({ valid: true, normalized_changes: validated.changes });
+}
+async function policyPreview(request: Request, env: AdminEnvironment): Promise<Response> {
+  const body = await requestJson(request);
+  if (!exactKeys(body, ["changes"])) return error("INVALID_FORMAT", "Format preview kebijakan tidak benar.", 400);
+  const validated = normalizedPolicyChanges(body.changes);
+  if (validated.error || !Object.keys(validated.changes).length) {
+    return error("INVALID_CONFIG", "Perubahan kebijakan kosong atau di luar rentang.", 400);
+  }
+  if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan melalui release terpisah.", 503);
+  const loaded = await loadLicenseConfig(env, Date.now(), true);
+  if (!loaded.valid) return error("INVALID_CONFIG", "Konfigurasi aktif tidak valid; preview ditolak.", 503);
+  const state = await readPolicyActive(env);
+  const base = state.snapshot ?? policySnapshot(loaded.config);
+  const proposed: PolicySnapshot = {
+    schema_version: 1,
+    policy: { ...base.policy, ...validated.changes }
+  };
+  const diff = Object.keys(validated.changes).sort().map(key => ({
+    key,
+    before: base.policy[key as keyof PolicyValues],
+    after: proposed.policy[key as keyof PolicyValues]
+  }));
+  return json({
+    side_effects: false,
+    expected_revision: state.active?.revision_number ?? 0,
+    current_revision_id: state.active?.revision_id ?? null,
+    current_snapshot: base,
+    proposed_snapshot: proposed,
+    diff
+  });
+}
+async function policyHistory(request: Request, env: AdminEnvironment): Promise<Response> {
+  if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan melalui release terpisah.", 503);
+  const url = new URL(request.url);
+  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25));
+  const before = url.searchParams.get("before_revision");
+  if (before !== null && !/^[1-9]\d{0,8}$/.test(before)) return error("INVALID_FORMAT", "before_revision tidak valid.", 400);
+  const rows = await env.DB.prepare(
+    "SELECT id,revision_number,schema_version,snapshot_sha256,previous_revision_id,actor_type,actor_id,reason," +
+    "created_at,effective_at,expires_at FROM policy_revisions " +
+    (before === null ? "" : "WHERE revision_number<? ") +
+    "ORDER BY revision_number DESC LIMIT ?"
+  ).bind(...(before === null ? [limit] : [Number(before), limit])).all<PolicyRevisionRow>();
+  const events = await env.DB.prepare(
+    "SELECT e.id,e.revision_id,e.sequence_number,e.event_type,e.actor_type,e.actor_id,e.reason," +
+    "e.idempotency_key,e.request_sha256,e.created_at FROM policy_revision_events e " +
+    "JOIN policy_revisions r ON r.id=e.revision_id " +
+    (before === null ? "" : "WHERE r.revision_number<? ") +
+    "ORDER BY r.revision_number DESC,e.sequence_number DESC LIMIT ?"
+  ).bind(...(before === null ? [limit * 10] : [Number(before), limit * 10])).all<Record<string, unknown>>();
+  return json({ revisions: rows.results, events: events.results, limit });
+}
+async function policyApply(
+  request: Request,
+  env: AdminEnvironment,
+  session: AdminSession,
+  now: string
+): Promise<Response> {
+  const body = await requestJson(request);
+  const required = ["changes", "expected_revision", "idempotency_key", "reason"];
+  const keys = Object.keys(body);
+  if (keys.some(key => !required.includes(key) && key !== "totp") ||
+      required.some(key => !Object.hasOwn(body, key))) {
+    return error("INVALID_FORMAT", "Data apply kebijakan tidak lengkap.", 400);
+  }
+  if (!Number.isSafeInteger(body.expected_revision) || Number(body.expected_revision) < 0 ||
+      typeof body.idempotency_key !== "string" ||
+      !/^[A-Za-z0-9._:-]{16,200}$/.test(body.idempotency_key) ||
+      typeof body.reason !== "string" || body.reason.trim().length < 8 || body.reason.length > 500) {
+    return error("INVALID_FORMAT", "Revision, idempotency key atau alasan tidak valid.", 400);
+  }
+  const validated = normalizedPolicyChanges(body.changes);
+  if (validated.error || !Object.keys(validated.changes).length) {
+    return error("INVALID_CONFIG", "Nilai kebijakan kosong atau di luar rentang.", 400);
+  }
+  const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
+    .some(key => Object.hasOwn(validated.changes, key));
+  if (sensitive && !await passwordAndTotp(env, body, Date.parse(now))) {
+    return error("UNAUTHORIZED", "TOTP ulang wajib untuk perubahan kebijakan sensitif.", 401);
+  }
+  if (!env.OWNER_ALERT_EMAIL || !env.RESEND_API_KEY || !env.RESEND_FROM_ADDRESS) {
+    return error("OWNER_ALERT_UNAVAILABLE", "Alert owner belum dikonfigurasi; apply tidak disimpan.", 503);
+  }
+  if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan melalui release terpisah.", 503);
+
+  const requestSha = await sha256(canonicalPolicyJson({
+    expected_revision: body.expected_revision,
+    reason: body.reason.trim(),
+    changes: validated.changes
+  }));
+  const existing = await env.DB.prepare(
+    "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
+  ).bind(body.idempotency_key).first<{ revision_id: string; request_sha256: string }>();
+  if (existing) {
+    if (existing.request_sha256 !== requestSha) {
+      return error("IDEMPOTENCY_CONFLICT", "Idempotency key telah digunakan untuk permintaan berbeda.", 409);
+    }
+    const prior = await readPolicyRevision(env, existing.revision_id);
+    if (!prior) return error("POLICY_STATE_INCONSISTENT", "Hasil idempotensi tidak dapat diverifikasi.", 503);
+    return json({
+      revision_id: prior.revision.id,
+      revision_number: prior.revision.revision_number,
+      snapshot_sha256: prior.revision.snapshot_sha256,
+      replayed: true,
+      alert_status: "RECORDED"
+    });
+  }
+
+  const loaded = await loadLicenseConfig(env, Date.parse(now), true);
+  if (!loaded.valid) return error("INVALID_CONFIG", "Konfigurasi aktif tidak valid; apply ditolak.", 503);
+  let state: Awaited<ReturnType<typeof readPolicyActive>>;
+  try { state = await readPolicyActive(env); }
+  catch { return error("POLICY_STATE_INCONSISTENT", "Riwayat kebijakan tidak konsisten; apply ditutup.", 503); }
+  const expected = Number(body.expected_revision);
+  if (state.active && state.snapshot) {
+    if (state.active.revision_number !== expected) {
+      return error("REVISION_CONFLICT", "Revision aktif berubah; muat ulang preview sebelum apply.", 409);
+    }
+    if (canonicalPolicyJson(state.snapshot.policy) !== canonicalPolicyJson(policyValuesFromConfig(loaded.config))) {
+      return error("POLICY_COMPATIBILITY_DRIFT", "Konfigurasi kompatibilitas berbeda dari revision aktif; apply ditutup.", 409);
+    }
+  } else if (expected !== 0 || state.revisionCount !== 0) {
+    return error("REVISION_CONFLICT", "Baseline kebijakan belum tersedia atau berubah; muat ulang preview.", 409);
+  }
+
+  const baselineId = state.active ? state.active.revision_id : base64Url(randomBytes(18));
+  const baselineSnapshot = state.snapshot ?? policySnapshot(loaded.config);
+  const baseRevisionNumber = state.active?.revision_number ?? 1;
+  const nextNumber = expected + 1;
+  const nextId = base64Url(randomBytes(18));
+  const eventId = base64Url(randomBytes(18));
+  const auditId = base64Url(randomBytes(18));
+  const nextSnapshot: PolicySnapshot = {
+    schema_version: 1,
+    policy: { ...baselineSnapshot.policy, ...validated.changes }
+  };
+  const snapshotJson = canonicalPolicyJson(nextSnapshot);
+  const snapshotSha = await sha256(snapshotJson);
+  const oldSnapshotJson = canonicalPolicyJson(baselineSnapshot);
+  const alertPayload = {
+    action: "POLICY_REVISION_APPLIED",
+    revision_id: nextId,
+    revision_number: nextNumber,
+    snapshot_sha256: snapshotSha,
+    actor: session.id,
+    reason: body.reason.trim(),
+    occurred_at_utc: now
+  };
+  const identity = await requestAuditIdentity(request);
+  const p = nextSnapshot.policy;
+  const statements: Statement[] = [];
+  if (!state.active) {
+    const baselineJson = canonicalPolicyJson(baselineSnapshot);
+    const baselineSha = await sha256(baselineJson);
+    statements.push(
+      env.DB.prepare(
+        "INSERT INTO policy_revisions(id,domain,scope_key,revision_number,schema_version,snapshot_json,snapshot_sha256," +
+        "previous_revision_id,actor_type,actor_id,reason,created_at) " +
+        "VALUES(?,'LICENSING','GLOBAL',1,1,?,?,NULL,'SYSTEM','policy-bootstrap',?,?)"
+      ).bind(baselineId, baselineJson, baselineSha, "Initialize from existing licence_config", now),
+      env.DB.prepare(
+        "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason,created_at) " +
+        "VALUES(?,?,1,'DRAFT_CREATED','SYSTEM','policy-bootstrap','Initial compatibility snapshot',?)"
+      ).bind(base64Url(randomBytes(18)), baselineId, now),
+      env.DB.prepare(
+        "INSERT INTO policy_active_revisions(domain,scope_key,revision_id,revision_number,activated_at,updated_at) " +
+        "VALUES('LICENSING','GLOBAL',?,1,?,?)"
+      ).bind(baselineId, now, now)
+    );
+  }
+  statements.push(
+    env.DB.prepare(
+      "INSERT INTO policy_revisions(id,domain,scope_key,revision_number,schema_version,snapshot_json,snapshot_sha256," +
+      "previous_revision_id,actor_type,actor_id,reason,created_at) " +
+      "SELECT ?,'LICENSING','GLOBAL',?,1,?,?,?,'ADMIN',?,?,? WHERE EXISTS(" +
+      "SELECT 1 FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=?)"
+    ).bind(nextId, nextNumber, snapshotJson, snapshotSha, baselineId, session.id,
+      body.reason.trim(), now, baselineId, baseRevisionNumber),
+    env.DB.prepare(
+      "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+      "event_payload_json,idempotency_key,request_sha256,created_at) " +
+      "SELECT ?,?,1,'ACTIVATED','ADMIN',?,?,'{}',?,?,? WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
+    ).bind(eventId, nextId, session.id, body.reason.trim(), body.idempotency_key, requestSha, now, nextId),
+    env.DB.prepare(
+      "UPDATE licence_config SET trial_days=?,monthly_days=?,annual_days=?,grace_days=?," +
+      "reminder_paid_days=?,reminder_trial_days=?,price_monthly=?,price_annual=?,hwid_reset_cooldown_days=?," +
+      "verification_expiry_minutes=?,trial_enabled=?,updated_at=?,updated_by=? " +
+      "WHERE id=1 AND EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
+    ).bind(p.trial_days, p.monthly_days, p.annual_days, p.grace_days,
+      JSON.stringify(p.reminder_paid_days), JSON.stringify(p.reminder_trial_days),
+      p.price_monthly, p.price_annual, p.hwid_reset_cooldown_days,
+      p.verification_expiry_minutes, p.trial_enabled ? 1 : 0, now, session.id, nextId),
+    env.DB.prepare(
+      "UPDATE policy_active_revisions SET revision_id=?,revision_number=?,activated_at=?,updated_at=? " +
+      "WHERE domain='LICENSING' AND scope_key='GLOBAL' AND revision_id=? AND revision_number=? " +
+      "AND EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
+    ).bind(nextId, nextNumber, now, now, baselineId, baseRevisionNumber, nextId),
+    env.DB.prepare(
+      "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,old_value_json,new_value_json," +
+      "ip_mask,user_agent_hash,alert_payload_json,alert_status,created_at) " +
+      "SELECT ?,'ADMIN',?,'POLICY_REVISION_APPLIED','POLICY_REVISION',?,?,?,?,?,'PENDING',? " +
+      "WHERE EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=?)"
+    ).bind(auditId, session.id, nextId, oldSnapshotJson, snapshotJson,
+      identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, nextId)
+  );
+  try {
+    await env.DB.batch(statements);
+  } catch {
+    const raced = await env.DB.prepare(
+      "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
+    ).bind(body.idempotency_key).first<{ revision_id: string; request_sha256: string }>();
+    if (raced?.request_sha256 === requestSha) {
+      const prior = await readPolicyRevision(env, raced.revision_id);
+      if (prior) return json({
+        revision_id: prior.revision.id,
+        revision_number: prior.revision.revision_number,
+        snapshot_sha256: prior.revision.snapshot_sha256,
+        replayed: true,
+        alert_status: "RECORDED"
+      });
+    }
+    if (raced) return error("IDEMPOTENCY_CONFLICT", "Idempotency key telah digunakan untuk permintaan berbeda.", 409);
+    return error("REVISION_CONFLICT", "Apply gagal karena revision berubah atau transaksi ditolak; tidak ada perubahan parsial.", 409);
+  }
+  const committed = await env.DB.prepare(
+    "SELECT revision_id,revision_number FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+  ).first<{ revision_id: string; revision_number: number }>();
+  const event = await env.DB.prepare(
+    "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
+  ).bind(body.idempotency_key).first<{ revision_id: string; request_sha256: string }>();
+  if (!committed || committed.revision_id !== nextId || !event || event.request_sha256 !== requestSha) {
+    return error("REVISION_CONFLICT", "Revision berubah saat apply; muat ulang preview. Tidak ada hasil parsial.", 409);
+  }
+  invalidateLicenseConfigCache(env.DB);
+  return json({
+    revision_id: nextId,
+    revision_number: nextNumber,
+    snapshot_sha256: snapshotSha,
+    replayed: false,
+    alert_status: "PENDING"
+  });
 }
 
 export async function handleAdminRoute(
