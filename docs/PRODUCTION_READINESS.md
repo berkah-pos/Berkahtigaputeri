@@ -3869,3 +3869,18 @@ The first PR-head Website CI / PR validation attempt for PR #225 failed within `
 - Added `scripts/tests/android-source-pin.test.mjs` to require the README and validator source/CI pins to agree and reject the specific stale current-pin values.
 - This is a correction of a reproducible validator defect; no validation was deleted, weakened or bypassed. The full PR-head CI is required again and no PASS is claimed until it completes.
 
+### PR #225 — final exact-head validation PASS — 26 December 2026
+
+**Checkpoint: PASS — current README/API/Product documentation and site validator are aligned to the current verified source baseline. PR #225 remains OPEN / UNMERGED.**
+
+- Final PR head: `11c2d196264d233d49d162defb2fc21496c82d42`; base main: `39f3fc585950067f561a30603635d811f77b8796`.
+- Website CI [run 51850697855](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51850697855): **SUCCESS**. Exact-head steps include security-policy, Node/npm, locked npm install, dependency audit, Astro build, production-output validation, and `check:site` (including `validate-site.mjs`, contrast checks, all acceptance tests and the Worker suite).
+- PR validation [run 51850697860](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51850697860): **SUCCESS**.
+- Cloudflare Pages preview [check 160303038582](https://github.com/berkah-pos/Berkahtigaputeri/runs/160303038582): **SUCCESS**.
+- The first exact-head attempt was not hidden: Website CI 51850472180 correctly exposed a stale Android pin in `scripts/validate-site.mjs`. The current branch refreshes commit/tree/CI pins and adds `scripts/tests/android-source-pin.test.mjs`; the fresh full validation above passes without deleting or weakening checks.
+- Current Worker API contract documents 33 unique route entries and all eight policy endpoints; `/version.json` is an alias, not a 34th route. Active D1 remains migrations 0001–0005/12 tables. Migration 0006 remains staged and remote policy-15 TEST lifecycle remains `NOT_EXECUTED`.
+- Prompt 11 official policy review did not change the dated decision: owner-approved full distribution policy; Developer Console account, identity and package registration remain `NOT_STARTED`. No account/payment/identity/package operation.
+- Android PR #174 remains separate, OPEN / UNMERGED, and not part of Android main. Unit/lint/release-bundle job is SUCCESS; clean strict dependency and API36 emulator instrumentation remain IN_PROGRESS. No customer APK signing/publication.
+- No Production/TEST D1, backup/restore, RPO/RTO, key operation, staging rerun, provider/payment/email, Worker promotion/traffic, signing/publication or physical-device operation occurred.
+
+**Next owner action:** review PR #225 for merge; no merge was performed by this agent.
