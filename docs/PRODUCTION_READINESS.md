@@ -3588,3 +3588,48 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 ### Record and next action
 - This section is an append-only status record for PR #218 while it remains open. The existing Section 115 for PR #216 is preserved above; it remains the reconciliation record for the owner-merged PR #216.
 - **Owner action:** review PR #218's source change and CI evidence for a separate merge decision. Do not run the live TEST restore as part of this PR review.
+
+
+---
+
+## 117. PROMPT-21 — owner merge reconciliation for PR #217 and #218 — 26 December 2026
+
+**Checkpoint:** **PASS — PR #217 and PR #218 are both owner-merged. Their post-merge Website CI, Cloudflare Pages main deployment checks and Workers Build checks all completed SUCCESS. This section supersedes only the then-open/unmerged wording in Sections 115–116; no previous history is rewritten.**
+
+### Owner merge metadata and canonical source
+- **PR #217** — [docs(readiness): reconcile owner merge of Prompt 19 PR 216](https://github.com/berkah-pos/Berkahtigaputeri/pull/217). Merged at `2026-12-25T20:09:28Z` = **26 December 2026, 03:09:28 WIB**. Merge SHA: [`cb259382d65fecef96b6fd457b32149085c187a4`](https://github.com/berkah-pos/Berkahtigaputeri/commit/cb259382d65fecef96b6fd457b32149085c187a4). This brings the append-only Sections 115 and 116 onto Website/Worker `main`.
+- **PR #218** — [fix(test): validate all TEST target row counts before restore planning](https://github.com/berkah-pos/Berkahtigaputeri/pull/218). Merged at `2026-12-25T20:09:52Z` = **26 December 2026, 03:09:52 WIB**. Merge SHA / resulting Website/Worker `main`: [`ff467706a7834bb7a682dc566f7abc02dea31736`](https://github.com/berkah-pos/Berkahtigaputeri/commit/ff467706a7834bb7a682dc566f7abc02dea31736).
+- PR #218 extends the restore planner to require exact row-count coverage for all 15 application tables, each a non-negative safe integer; the three policy-history counts must match their corresponding entries in the complete target count map.
+- Files changed by PR #218: `worker/scripts/test-d1-restore-plan.mjs`, `worker/tests/test-d1-restore-plan.test.mjs`, and `docs/POLICY-CONTROL-PLANE-RELEASE-GATES.md`.
+- Current canonical baselines: Website/Worker `main` = `ff467706a7834bb7a682dc566f7abc02dea31736`; Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. No Android source change was part of PR #217 or #218.
+
+### Post-merge exact-main validation
+| Merge | Website CI | Site tests | Worker tests | Cloudflare Pages main | Workers Build |
+|---|---|---:|---:|---|---|
+| PR #217 / `cb25938` | [run 51841339248](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51841339248) **SUCCESS** | 33/33 | 233/233 | [check 160272764133](https://github.com/berkah-pos/Berkahtigaputeri/runs/160272764133) **SUCCESS** | [check 160272714881](https://github.com/berkah-pos/Berkahtigaputeri/runs/160272714881) **SUCCESS** |
+| PR #218 / `ff46770` | [run 51841382676](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51841382676) **SUCCESS** | 33/33 | 234/234 | [check 160272921495](https://github.com/berkah-pos/Berkahtigaputeri/runs/160272921495) **SUCCESS** | [check 160272946056](https://github.com/berkah-pos/Berkahtigaputeri/runs/160272946056) **SUCCESS** |
+
+- All four post-merge test totals show zero failures. Security-policy validation, Node/npm verification, locked dependency installation, dependency audit, Astro build and production-output validation passed.
+- Pages deployment records: PR #217 `16b6e638-aaf3-4a65-9224-a8d94a8dbea1`; PR #218 `ce86da89-2dd5-436e-8c83-43b24aa31c3e`. These are successful main-branch Pages deployment checks.
+- Workers Build IDs: PR #217 `08de5038-7c39-49a8-b157-64deb290b5fc`; PR #218 `04d511b8-75b1-4b32-9ee5-98f1f077d255`. Build success is not proof that either Worker version was promoted, is active, or received a particular traffic allocation. No such Worker promotion or traffic check/change is claimed.
+
+### Readiness-ledger and PR-state reconciliation
+- PR #217 merged the existing documentation branch with Sections 115 and 116. Section 115 remains the reconciliation for owner-merged PR #216; Section 116 documents PR #218's exact-head source/in-memory guard.
+- PR #218's Section 116 wording that it remained OPEN / UNMERGED was true at that earlier checkpoint and is superseded by this Section 117 merge record. Section 115's earlier owner-review wording for PR #217 is likewise superseded.
+- Current main ledger now contains Sections 106–117, preserving the append-only history.
+- GitHub open-PR inventory after these merges showed no open PRs in either canonical repository at this checkpoint.
+
+### Preserved source PASS and operational gates
+- Prompt 19 source/in-memory restore receipt integrity guard remains **PASS** (PR #216, recorded in Section 115).
+- Complete 15-table target row-count planner guard remains **PASS** (PR #218, recorded in Section 116 and merged by this section).
+- The separate live policy-15 TEST D1 migration/restore/runtime lifecycle remains **NOT_EXECUTED**. Migration 0006 remains staged and `worker/scripts/restore-test-d1.sh` remains fail-closed pending separately reviewed, operation-specific owner authorization and complete live TEST acceptance. CI/in-memory tests do not constitute live D1 restore evidence.
+- Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged, including the owner-confirmed 12-table encrypted archive/authorized TEST restore, Time Travel retention/cadence/measured RPO/RTO, Ed25519 V2 provisioning/validation, and deployed staging E2E. None was repeated.
+- The wider Production decision remains **NO-GO / BLOCKED** until the separately recorded Production release, signed direct-APK/version-ledger/hosting, Admin/TOTP/session, real email delivery, Midtrans Production and physical-device acceptance gates have their required evidence. Direct APK/social-commerce remains the selected distribution approach; Google Play/Play Console is not required by that approach.
+- Android main remains unchanged at `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) and QA clean-install [run 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) remain **SUCCESS** for that exact SHA. The signed Production candidate job was skipped; QA emulator acceptance is not Production signing or five-device physical acceptance.
+
+### Operational impact
+- PR #217 was a readiness-documentation change; PR #218 changed restore-planner source/tests/runbook. Their observed checks include GitHub CI, Cloudflare Pages main deployment and Workers Build pipeline.
+- No Production/TEST D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST Worker session, secret/key operation, Admin/Trial/email/payment operation, manual Worker upload/promotion/rollback/traffic change, APK signing/publication or device action was performed as part of this reconciliation.
+- No historical owner-confirmed gate was rerun. Missing evidence links remain a documentation-reconciliation task only.
+
+**Next owner action:** continue with the next permitted source/documentation gate or separately approve an explicitly scoped operational acceptance. Do not infer live TEST restore or active Worker traffic from these successful CI/build records.
