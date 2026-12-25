@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { activateDuePolicyRevisions, dispatchPendingAdminAlerts, handleAdminRoute } from "../src/admin.ts";
+import { route as workerRoute } from "../src/index.ts";
 import { invalidateLicenseConfigCache, loadLicenseConfig } from "../src/config.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -847,5 +848,115 @@ test("owner alert delivery failure is retained as UNKNOWN and does not reverse a
     assert.equal(after.alert_status, "UNKNOWN");
     assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, applied.revision_number);
     assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
+  } finally { ctx.close(); }
+});
+
+
+test("integrated control-plane lifecycle: preview no-write, apply N+1 runtime read, rollback N+2 runtime read, immutable history", async () => {
+  const ctx = await setup();
+  const publicConfig = async () => {
+    const response = await workerRoute(
+      new Request("https://berkahtigaputeri.co.id/api/config", { method: "GET" }),
+      ctx.env
+    );
+    assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+    return (await response.json()).data;
+  };
+  try {
+    const baseline = await applyBaseline(ctx, 14);
+    assert.equal(baseline.revision_number, 2);
+    const initialRuntime = await publicConfig();
+    assert.equal(initialRuntime.trial_days, 14);
+    assert.equal(initialRuntime.config_source, "D1");
+
+    const beforePreview = {
+      trial_days: ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days,
+      revisions: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count,
+      events: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revision_events").get().count,
+      audit: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action LIKE 'POLICY_REVISION_%'").get().count
+    };
+    const preview = await ctx.call("/api/admin/policies/preview", "POST", {
+      changes: { trial_days: 18 }
+    });
+    assert.equal(preview.status, 200);
+    assert.equal((await preview.json()).data.side_effects, false);
+    assert.deepEqual({
+      trial_days: ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days,
+      revisions: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count,
+      events: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revision_events").get().count,
+      audit: ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action LIKE 'POLICY_REVISION_%'").get().count
+    }, beforePreview);
+
+    const applied = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 18 },
+      expected_revision: baseline.revision_number,
+      idempotency_key: "policy-prompt19-integrated-apply-0001",
+      reason: "Integrated TEST lifecycle applies supported trial setting",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(applied.status, 200, JSON.stringify(await applied.clone().json()));
+    const appliedData = (await applied.json()).data;
+    assert.equal(appliedData.revision_number, baseline.revision_number + 1);
+    const appliedRuntime = await publicConfig();
+    assert.equal(appliedRuntime.trial_days, 18);
+    assert.equal(appliedRuntime.config_source, "D1");
+
+    const afterApply = await ctx.call("/api/admin/policies", "GET");
+    assert.equal(afterApply.status, 200);
+    const currentAfterApply = (await afterApply.json()).data;
+    assert.equal(currentAfterApply.active_revision.revision_number, appliedData.revision_number);
+    assert.equal(currentAfterApply.active_snapshot.policy.trial_days, 18);
+    assert.equal(currentAfterApply.compatibility_config.active.trial_days, 18);
+
+    const historyBeforeRollback = await ctx.call("/api/admin/policies/history", "GET");
+    assert.equal(historyBeforeRollback.status, 200);
+    const historyRows = (await historyBeforeRollback.json()).data.revisions;
+    const historicalSource = historyRows.find(row => row.id === baseline.revision_id);
+    assert.ok(historicalSource?.snapshot?.policy);
+    assert.equal(historicalSource.snapshot.policy.trial_days, 14);
+
+    const rollbackPreview = await ctx.call("/api/admin/policies/preview", "POST", {
+      changes: { trial_days: 14 }
+    });
+    assert.equal(rollbackPreview.status, 200);
+    assert.equal((await rollbackPreview.json()).data.side_effects, false);
+    const rollback = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: appliedData.revision_number,
+      rollback_from_revision_id: historicalSource.id,
+      idempotency_key: "policy-prompt19-integrated-rollback-0001",
+      reason: "Integrated TEST lifecycle restores historical policy",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(rollback.status, 200, JSON.stringify(await rollback.clone().json()));
+    const rollbackData = (await rollback.json()).data;
+    assert.equal(rollbackData.revision_number, appliedData.revision_number + 1);
+    assert.equal(rollbackData.rolled_back_from_revision_id, historicalSource.id);
+
+    const restoredRuntime = await publicConfig();
+    assert.equal(restoredRuntime.trial_days, 14);
+    assert.equal(restoredRuntime.config_source, "D1");
+    const restoredState = await ctx.call("/api/admin/policies", "GET");
+    assert.equal(restoredState.status, 200);
+    const restored = (await restoredState.json()).data;
+    assert.equal(restored.active_revision.revision_number, rollbackData.revision_number);
+    assert.equal(restored.active_snapshot.policy.trial_days, 14);
+    assert.equal(restored.compatibility_config.active.trial_days, 14);
+
+    const finalHistory = await ctx.call("/api/admin/policies/history", "GET");
+    assert.equal(finalHistory.status, 200);
+    const finalData = (await finalHistory.json()).data;
+    const byRevision = new Map(finalData.revisions.map(row => [row.revision_number, row]));
+    assert.equal(byRevision.get(baseline.revision_number).snapshot.policy.trial_days, 14);
+    assert.equal(byRevision.get(appliedData.revision_number).snapshot.policy.trial_days, 18);
+    assert.equal(byRevision.get(rollbackData.revision_number).snapshot.policy.trial_days, 14);
+    assert.equal(byRevision.get(rollbackData.revision_number).snapshot_sha256,
+      byRevision.get(baseline.revision_number).snapshot_sha256);
+    const rollbackEvent = finalData.events.find(event => event.revision_id === rollbackData.revision_id);
+    assert.equal(rollbackEvent.event_type, "ROLLBACK_CREATED");
+    assert.equal(JSON.parse(rollbackEvent.event_payload_json).source_revision_id, historicalSource.id);
+    assert.equal(ctx.DB.sqlite.prepare(
+      "SELECT revision_number FROM policy_active_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+    ).get().revision_number, rollbackData.revision_number);
   } finally { ctx.close(); }
 });
