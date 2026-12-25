@@ -388,3 +388,40 @@ The history endpoint returns each immutable revision's validated snapshot object
 The current-policy endpoint also returns the active snapshot and refuses reads when the compatibility `licence_config` row differs from the active immutable revision. Preview uses the same compatibility-drift guard. Apply rejects a no-op snapshot with `400 NO_POLICY_CHANGE`, avoiding meaningless revision increments.
 
 These are read/validation safeguards only. No migration, D1 operation, Admin write or runtime rollout is performed by this follow-up.
+
+
+## 16. Prompt 17 — scheduled activation and typed feature-flag registry
+
+### 16.1 Scheduled policy API
+
+- `POST /api/admin/policies/schedule` creates a new immutable revision with a UTC `effective_at`; the active pointer and compatibility configuration remain unchanged until the server scheduler activates it.
+- `POST /api/admin/policies/schedule/cancel` appends a terminal `SUPERSEDED` event whose payload identifies `CANCELLED`; it never edits or deletes the scheduled revision.
+- Reschedule requires the exact pending `reschedule_revision_id`. The old schedule receives an append-only `SUPERSEDED` event with `RESCHEDULED` payload, and a new immutable revision is created with the new UTC effective time.
+- Exactly one pending schedule may exist per GLOBAL licensing scope. Immediate apply is blocked while a schedule is pending. After cancellation, revision numbers continue monotonically; active pointer CAS still uses the active revision identity.
+- `effective_at` must be canonical UTC ISO-8601 ending in `Z`, at least one minute in the future and no more than 365 days ahead. Browser timezone and open-tab lifetime are not authoritative.
+- Schedule creation, cancellation and reschedule require Admin session + CSRF, reason, expected revision, idempotency key, owner-alert readiness, and TOTP step-up for sensitive price/trial changes.
+- Same idempotency key + same request digest replays the original schedule/cancel result; different digest conflicts.
+
+### 16.2 Server scheduler and recovery
+
+- Worker Cron retains the daily `0 1 * * *` job and adds a minute-level `* * * * *` policy tick. The daily job also performs a catch-up activation scan.
+- The scheduler compares server UTC time with `effective_at`; a late tick activates due policy at the next successful run and records `late_by_ms`.
+- Activation uses a single D1 batch: exact active-pointer and compatibility-row CAS, compatibility config update, forward-only active pointer, immutable `ACTIVATED` event and PII-minimized audit/owner-alert record.
+- Duplicate scheduler invocations use deterministic per-revision activation idempotency keys and terminal-event checks. Concurrent runs can observe the same due row, but only one inserts the activation event and advances the active pointer.
+- If the active pointer or compatibility row drifted, the schedule is rejected with an immutable `REJECTED` event and owner alert; no partial config/pointer update is committed.
+- Successful activation invalidates the Worker config cache. The next request reloads the newly active policy. No browser or customer device participates in activation.
+
+### 16.3 Typed feature flags
+
+Repository inspection found **no shipped Worker-only feature code path** that is safe to expose as a remotely mutable feature flag at this checkpoint. The typed code-owned registry therefore intentionally contains zero keys. This is safer than inventing a switch without a concrete enforcement point.
+
+- Each future key must declare boolean type/default, risk class, GLOBAL scope, effective rule and exact code enforcement point.
+- Unknown flags always resolve disabled (`UNKNOWN_FAIL_CLOSED`).
+- `trial_enabled` remains a commercial/licensing policy value, not a feature flag.
+- Android POS behavior remains local-first and cannot be remotely toggled. The registry cannot add missing code, bypass authentication/payment/license/signature checks or unlock features absent from an installed APK.
+
+### 16.4 Verification and release boundary
+
+- In-memory SQLite tests cover UTC validation, boundary activation, late cron, duplicate/concurrent scheduler calls, cancellation, reschedule, rollback after activation, cache freshness, idempotency and fail-closed unknown flags.
+- Cron config and Worker source changes are source-only. No Worker deploy, promotion, rollback or traffic change is performed.
+- Migration 0006 remains staged; no D1 query/write/migration/backfill, TEST/Production scheduling or runtime activation is performed by this checkpoint.
