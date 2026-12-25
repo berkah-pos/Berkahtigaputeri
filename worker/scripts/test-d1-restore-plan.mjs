@@ -382,6 +382,9 @@ export function buildTestD1RestorePlan({
     if (matching.length > 1) {
       throw new Error("TEST target has duplicate receipts for this archive; refuse automatic retry.");
     }
+    if (matching.length === 0) {
+      throw new Error("TEST target contains a restore receipt for another or unverifiable archive; refuse initial import.");
+    }
     if (matching.length === 1) {
     const expectedFinalCounts = {
       ...manifest.tables,
