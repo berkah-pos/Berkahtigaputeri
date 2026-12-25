@@ -119,7 +119,7 @@ test("policy TEST backup plan retains all 15 tables and creates a version 2 mani
     const manifest = createTestD1BackupManifest(snapshot, "b".repeat(64));
     assert.equal(manifest.version, 2);
     assert.equal(manifest.schema_generation, "policy-15-table");
-    assert.equal(manifest.policy_schema_objects.length, 13);
+    assert.equal(manifest.policy_schema_objects.length, 14);
     assert.deepEqual(validateBackupManifest(manifest, "b".repeat(64)), {
       source: "TEST",
       tables: 15,

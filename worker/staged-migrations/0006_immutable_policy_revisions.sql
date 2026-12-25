@@ -109,12 +109,27 @@ CREATE TABLE policy_revision_events (
     CHECK (length(trim(reason)) BETWEEN 1 AND 500),
   event_payload_json TEXT NOT NULL DEFAULT '{}'
     CHECK (json_valid(event_payload_json) AND json_type(event_payload_json) = 'object'),
+  idempotency_key TEXT
+    CHECK (idempotency_key IS NULL OR length(trim(idempotency_key)) BETWEEN 1 AND 200),
+  request_sha256 TEXT
+    CHECK (request_sha256 IS NULL OR (
+      length(request_sha256) = 64 AND
+      request_sha256 NOT GLOB '*[^0-9a-f]*'
+    )),
   created_at TEXT NOT NULL,
-  UNIQUE (revision_id, sequence_number)
+  UNIQUE (revision_id, sequence_number),
+  CHECK (
+    (idempotency_key IS NULL AND request_sha256 IS NULL) OR
+    (idempotency_key IS NOT NULL AND request_sha256 IS NOT NULL)
+  )
 );
 
 CREATE INDEX idx_policy_revision_events_order
   ON policy_revision_events(revision_id, sequence_number DESC);
+
+CREATE UNIQUE INDEX idx_policy_revision_events_idempotency_key
+  ON policy_revision_events(idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 CREATE TRIGGER policy_revision_events_next_sequence
 BEFORE INSERT ON policy_revision_events

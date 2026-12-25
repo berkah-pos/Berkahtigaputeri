@@ -290,3 +290,51 @@ No existing backup, restore, RPO/RTO or Production readiness gate is rerun by th
 - Android source and local POS data boundaries are unchanged.
 
 The next engineering checkpoint is backup/restore dual-generation compatibility. Only then can the staged schema become part of the active migration chain.
+
+
+## 14. Prompt 13 schema hardening — idempotency and safe bootstrap contract
+
+The staged migration remains outside `worker/migrations`. This change is still source/test-only and does not authorize applying migration 0006 to TEST or Production.
+
+### 14.1 Immutable idempotency evidence
+
+`policy_revision_events` now carries nullable `idempotency_key` and `request_sha256` fields as a paired value. A partial unique index `idx_policy_revision_events_idempotency_key` enforces one committed event per non-null key without preventing ordinary lifecycle events that do not represent an idempotent apply request.
+
+- Both fields must be NULL or both present.
+- The key is bounded to 1–200 non-whitespace characters.
+- The request digest must be 64 lowercase hexadecimal SHA-256 characters.
+- A repeated key is resolved by reading the existing event and comparing the request digest: same digest returns the recorded outcome; a different digest is a conflict and must not create a second revision.
+- The idempotency key and digest are immutable because the containing event row is immutable.
+- The schema stores no credentials, TOTP, session token or raw customer/installation identifier in the idempotency record.
+
+The index is part of the approved 15-table / six-migration generation's schema-object allowlist; it does not add a sixteenth table. Backup manifest validation must reject a purported policy generation that omits this index or its paired-field constraints.
+
+### 14.2 Compatibility and baseline bootstrap from `licence_config`
+
+Migration 0006 must not rewrite or delete the singleton `licence_config` row. It remains the compatibility active view until the versioned policy service is fully accepted.
+
+The SQL migration deliberately does not invent a baseline revision or a checksum in SQL. SQLite/D1 does not provide the application's canonical JSON serialization contract. The first policy-service initialization must, inside one D1 transaction:
+
+1. Read and validate the existing singleton `licence_config` row using the same typed registry/range rules as the current Worker.
+2. Build the complete schema-version-1 LICENSING/GLOBAL snapshot from all supported fields (including trial, term, grace, reminder, price, cooldown and verification-expiry values); do not use defaults when the row is absent or invalid.
+3. Canonicalize the snapshot using a deterministic, documented key ordering and UTF-8 encoding, then compute SHA-256 in Worker code.
+4. If no active revision exists, insert revision 1, its `DRAFT_CREATED`/bootstrap lifecycle evidence, and the active pointer atomically. If a revision already exists, do not create another baseline.
+5. Keep `licence_config` synchronized as the compatibility view in the same apply transaction until all runtime readers have been migrated and acceptance proves equivalence.
+6. If the row is missing, invalid, the checksum cannot be verified, or the transaction fails, preserve the previous `licence_config` and active pointer; critical operations fail closed and the owner receives a sanitized audit/alert outcome.
+
+Backfill is therefore a deterministic first-use bootstrap, not a fabricated SQL default. It must be covered by Prompt 14's transaction/idempotency tests before any migration is activated.
+
+### 14.3 Schema recovery and migration policy
+
+There is intentionally no destructive down migration for immutable policy history. A policy-value rollback is a new higher-numbered revision whose snapshot copies an earlier validated snapshot; it is not a schema rollback and it does not move the active pointer backwards.
+
+Before any separately authorized TEST migration, retain the already-approved backup evidence and verify the exact source generation, migration history, 15-table allowlist, policy schema-object allowlist, checksum, and foreign-key integrity. If an additive schema migration fails or is only partially present, do not delete revision/event tables or disable immutability triggers. Diagnose read-only, then apply a reviewed forward-repair migration with a higher migration number after testing it against disposable SQLite and separately approved TEST acceptance. A Production migration remains a separate explicit owner decision.
+
+The legacy 12-table / migrations 0001–0005 generation and its historical manifests remain valid. The policy generation remains 15 tables / migrations 0001–0006; schema-object changes are validated independently of table count.
+
+### 14.4 Acceptance status
+
+- Staged SQL and local in-memory SQLite tests only; no Wrangler migration was run.
+- The 12-table `licence_config` compatibility view and existing values are untouched.
+- Migration 0006 remains in `worker/staged-migrations/`; active migrations remain 0001–0005.
+- TEST/Production D1 migration, backfill, config write, Worker deploy/promotion and traffic change are NOT RUN.

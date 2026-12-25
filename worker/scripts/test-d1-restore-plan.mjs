@@ -440,7 +440,7 @@ export function buildTestD1RestorePlan({
     "'0003_midtrans_checkout.sql','0004_child3_config_admin.sql'," +
     "'0005_child04_payload_hash_refund_timestamp.sql'," +
     "'0006_immutable_policy_revisions.sql'))=6 AND " +
-    "(SELECT COUNT(*) FROM sqlite_schema WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*')=13 AND " +
+    "(SELECT COUNT(*) FROM sqlite_schema WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*')=14 AND " +
     "NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='hwid_claims') " +
     "THEN 'SYSTEM' ELSE 'INVALID' END,?,?,?,?,?,?)";
 
