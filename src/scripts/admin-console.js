@@ -116,6 +116,8 @@ function isUnauthorized(error) {
 
 function showAuthScreen(message = "") {
   state.csrf = "";
+  state.policyDraft = null;
+  state.policyPendingApply = null;
   $("#owner-screen").hidden = true;
   $("#auth-screen").hidden = false;
   $("#logout-button").hidden = true;
@@ -662,6 +664,9 @@ function switchAdminView(view) {
 }
 
 async function createPolicyPreview(changes, rollbackFromRevision = null) {
+  if (state.policyPendingApply) {
+    throw new AdminApiError("Ada apply dengan hasil belum terkonfirmasi. Rekonsiliasi atau retry dengan idempotency key yang sama terlebih dahulu.", 409, "POLICY_APPLY_PENDING");
+  }
   const validated = await apiRequest("/api/admin/policies/validate", {
     method: "POST", csrf: true, body: { changes }
   });
@@ -670,6 +675,8 @@ async function createPolicyPreview(changes, rollbackFromRevision = null) {
     method: "POST", csrf: true, body: { changes: validated.normalized_changes }
   });
   renderPolicyPreview(preview, validated.normalized_changes, rollbackFromRevision);
+  if (!rollbackFromRevision) $("#policy-reason").value = "";
+  $("#policy-apply-button").disabled = $("#policy-reason").value.trim().length < 8;
   switchAdminView("policies");
 }
 
