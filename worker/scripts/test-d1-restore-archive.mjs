@@ -179,6 +179,12 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
       active_revisions: allRows(db, POLICY_HISTORY_ORDERED_SELECT.policy_active_revisions)
     };
     const tableCounts = collectCounts(db);
+    const legacyRows = LEGACY_RESTORE_INSERT_ORDER.map(table => {
+      const columns = db.prepare('PRAGMA table_info("' + table + '")').all().map(row => row.name);
+      const rows = db.prepare('SELECT * FROM "' + table + '"').all()
+        .map(row => columns.map(column => row[column]));
+      return { table, columns, rows };
+    });
     const checkedAt = options.restoreTimestampUtc ?? new Date().toISOString();
     if (typeof checkedAt !== "string" || !checkedAt.trim()) {
       throw new Error("A restore planning timestamp is required.");
@@ -188,6 +194,7 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
       encrypted_sha256: options.encryptedSha256,
       legacy_insert_order: [...LEGACY_RESTORE_INSERT_ORDER],
       legacy_insert_sql: legacyStatements.join(";\n"),
+      legacy_rows: legacyRows,
       policy_history: policyHistory,
       table_counts: tableCounts,
       schema_tables: [...POLICY_APPLICATION_TABLES].sort(),
