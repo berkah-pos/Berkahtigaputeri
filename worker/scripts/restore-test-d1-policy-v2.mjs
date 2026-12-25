@@ -149,6 +149,43 @@ function verifyTargetSnapshot(target) {
   return generation;
 }
 
+function verifyImportedSnapshot(plan, snapshot) {
+  verifyTargetSnapshot(snapshot);
+  const expectedCounts = { ...plan.table_counts, audit_log: plan.table_counts.audit_log + 1 };
+  for (const table of POLICY_APPLICATION_TABLES) {
+    if (snapshot.table_counts[table] !== expectedCounts[table]) {
+      throw new Error("RESTORE_POSTCHECK_UNCONFIRMED: read-only TEST row counts do not match the imported archive; do not retry.");
+    }
+  }
+
+  const matching = snapshot.restore_receipts.filter(receipt =>
+    receipt.id === plan.receipt_id &&
+    receipt.action === "TEST_POLICY_ARCHIVE_INITIAL_IMPORT" &&
+    receipt.target_type === "D1_DATABASE" &&
+    receipt.target_id === TEST_D1.id &&
+    receipt.actor_type === "SYSTEM"
+  );
+  if (matching.length !== 1) {
+    throw new Error("RESTORE_POSTCHECK_UNCONFIRMED: exactly one matching append-only restore receipt was not found; do not retry.");
+  }
+  let payload;
+  try { payload = JSON.parse(matching[0].new_value_json); } catch {
+    throw new Error("RESTORE_POSTCHECK_UNCONFIRMED: restore receipt payload is invalid; do not retry.");
+  }
+  if (payload.receipt_role !== "TARGET_V2_IMPORT" ||
+      payload.encrypted_sha256 !== plan.archive_sha256 ||
+      payload.schema_generation !== "policy-15-table" ||
+      payload.policy_revision_count !== plan.table_counts.policy_revisions ||
+      payload.policy_event_count !== plan.table_counts.policy_revision_events) {
+    throw new Error("RESTORE_POSTCHECK_UNCONFIRMED: restore receipt payload does not match the archive; do not retry.");
+  }
+  return Object.freeze({
+    receipt_id: plan.receipt_id,
+    application_table_count: POLICY_APPLICATION_TABLES.length,
+    foreign_key_violations: 0
+  });
+}
+
 function decryptArchive(encryptedPath, outputPath, identityPath) {
   const args = ["--decrypt"];
   if (identityPath) args.push("--identity", identityPath);
@@ -246,11 +283,38 @@ async function main() {
         plan
       })
     }, "restore");
-    process.stdout.write(JSON.stringify({
-      status: result.status,
-      batch_called: result.batch_called,
-      statement_count: result.statement_count
-    }) + "\n");
+
+    if (result.status === "ALREADY_IMPORTED") {
+      process.stdout.write(JSON.stringify({
+        status: result.status,
+        batch_called: false,
+        statement_count: 0,
+        post_restore_reconciliation: "NO_WRITE_RECEIPT_AND_COUNTS_VERIFIED_BY_INITIAL_PREFLIGHT"
+      }) + "\n");
+      return;
+    }
+    if (result.status !== "IMPORTED" || result.batch_called !== true) {
+      throw new Error("RESTORE_OUTCOME_UNCONFIRMED: unexpected restore response; stop and reconcile read-only before any retry.");
+    }
+
+    let postflight;
+    try {
+      postflight = await requestJson(preflightUrl, token, { method: "GET" }, "postflight");
+      const reconciliation = verifyImportedSnapshot(plan, postflight);
+      process.stdout.write(JSON.stringify({
+        status: "IMPORTED",
+        batch_called: true,
+        statement_count: result.statement_count,
+        post_restore_reconciliation: "PASS",
+        receipt_id: reconciliation.receipt_id,
+        application_table_count: reconciliation.application_table_count,
+        foreign_key_violations: reconciliation.foreign_key_violations
+      }) + "\n");
+    } catch (error) {
+      throw new Error("RESTORE_POSTCHECK_UNCONFIRMED: " +
+        (error instanceof Error ? error.message : "read-only reconciliation failed") +
+        " No retry is permitted.");
+    }
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
