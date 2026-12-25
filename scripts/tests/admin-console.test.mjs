@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const page = await readFile(new URL("../../src/pages/admin.astro", import.meta.url), "utf8");
 const script = await readFile(new URL("../../src/scripts/admin-console.js", import.meta.url), "utf8");
+const monitoring = await readFile(new URL("../../src/scripts/admin-monitoring.js", import.meta.url), "utf8");
 const admin = await readFile(new URL("../../worker/src/admin.ts", import.meta.url), "utf8");
 const index = await readFile(new URL("../../worker/src/index.ts", import.meta.url), "utf8");
 const headers = await readFile(new URL("../../public/_headers", import.meta.url), "utf8");
@@ -102,8 +103,8 @@ test("monitoring uses evidence-aware classification helpers for every operationa
   assert.match(script, /summarizeHealthRecord/);
   assert.match(admin, /WHERE action LIKE 'BACKUP_%' ORDER BY created_at DESC LIMIT 10/);
   assert.match(admin, /WHERE action='WORKER_HEALTH' ORDER BY created_at DESC LIMIT 1/);
-  assert.match(script, /Catatan audit historis; bukan heartbeat realtime/);
-  assert.match(script, /event audit tercatat/i);
+  assert.match(monitoring, /Catatan audit historis; bukan heartbeat realtime/);
+  assert.match(monitoring, /event audit tercatat/i);
   assert.match(script, /Tidak ada health record khusus pada audit log/);
 });
 
