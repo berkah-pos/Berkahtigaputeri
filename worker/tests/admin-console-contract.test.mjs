@@ -143,6 +143,14 @@ test("protected admin reads and writes deny requests without a valid session", a
       ["/api/admin/audit", "GET"],
       ["/api/admin/monitoring", "GET"],
       ["/api/admin/config", "GET"],
+      ["/api/admin/policies", "GET"],
+      ["/api/admin/policies/history", "GET"],
+      ["/api/admin/policies/validate", "POST", { changes: { trial_days: 14 } }],
+      ["/api/admin/policies/preview", "POST", { changes: { trial_days: 14 } }],
+      ["/api/admin/policies/apply", "POST", {
+        changes: { trial_days: 14 }, expected_revision: 0,
+        idempotency_key: "policy-auth-test-key-0001", reason: "Test unauthenticated policy write"
+      }],
       ["/api/admin/logout", "POST", {}],
       ["/api/admin/resend", "POST", { license_id: "not-a-real-id" }],
       ["/api/admin/hwid-reset", "POST", { license_id: "x", new_hwid: "a".repeat(64), reason: "test reason", totp: "000000" }],
