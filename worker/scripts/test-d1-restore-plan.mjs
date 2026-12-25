@@ -334,6 +334,23 @@ export function buildTestD1RestorePlan({
       !exactSortedSet(Object.keys(targetCounts), POLICY_HISTORY_TABLES)) {
     throw new Error("TEST restore target policy-history counts are incomplete.");
   }
+  const targetTableCounts = target.table_counts;
+  if (!targetTableCounts || typeof targetTableCounts !== "object" ||
+      Array.isArray(targetTableCounts) ||
+      !exactSortedSet(Object.keys(targetTableCounts), POLICY_APPLICATION_TABLES)) {
+    throw new Error("TEST restore target row counts must cover exactly all 15 application tables.");
+  }
+  for (const table of POLICY_APPLICATION_TABLES) {
+    if (!Number.isSafeInteger(targetTableCounts[table]) || targetTableCounts[table] < 0) {
+      throw new Error("TEST restore target row count is invalid for " + table + ".");
+    }
+  }
+  for (const table of POLICY_HISTORY_TABLES) {
+    if (!Number.isSafeInteger(targetCounts[table]) || targetCounts[table] < 0 ||
+        targetCounts[table] !== targetTableCounts[table]) {
+      throw new Error("TEST restore target policy-history counts do not match the complete 15-table row-count map.");
+    }
+  }
   const receipts = target.restore_receipts;
   if (!Array.isArray(receipts)) {
     throw new Error("TEST restore-receipt preflight is required before planning a v2 import.");
