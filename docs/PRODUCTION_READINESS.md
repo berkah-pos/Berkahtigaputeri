@@ -3825,3 +3825,20 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 - PR #223 and this Section 122 reconciliation are documentation-only; no application/runtime/configuration change was made.
 - No Production/TEST D1 operation, backup/restore, secret/key operation, Admin/Trial/email/payment operation, Worker manual upload/promotion/rollback/traffic change, APK signing/publication or physical-device action was performed.
 - **Next owner action:** review PR #224 after its exact-head checks complete. Do not merge without separate explicit owner authorization.
+
+### Prompt 01 / 02 / 07 — current-main source and Child 07 reconciliation — 26 December 2026
+
+**Result: PASS for the verified documentation/source-map delta.** This does not alter overall Production NO-GO or the 34-scenario acceptance decision.
+
+- Refreshed canonical SHAs: Website/Worker `dcb3ae15a25addd87da56d6a0cb72f5748a64d7d`; Android `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`.
+- Updated existing `docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md`: Section 3 now lists 33 real Worker routes and adds policy routes 26–33 plus state transitions; Section 5 distinguishes PolicyRevisionState and DistributionReleaseState; Section 14 records current callers/APIs/D1/state/tests and the local-only POS boundary. The old 24 December source snapshot is retained as historical.
+- Updated existing `docs/CHILD-07-ACCEPTANCE-MATRIX.json` and `docs/CHILD-07-ACCEPTANCE-REPORT.md`: scenario 34 route count is now 33; current source/CI evidence is linked; acceptance remains BLOCKED. Existing 24 PASS / 9 PARTIAL / 1 NOT_RUN source assessment is not recalculated. Owner-confirmed staging E2E remains `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; no rerun.
+- Current route proof: `worker/tests/index.test.mjs` explicitly asserts 33 unique route entries and is included in Website CI [51844407016](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51844407016).
+- Current Website checks: CI 51844407016 SUCCESS; Pages 160282566595 SUCCESS; Workers Build 160282435770 SUCCESS. Current Android CI 51701682544 SUCCESS; signed-candidate job SKIPPED, not PASS.
+- Prompt 16 was checked against current main and is already complete through merged [PR #189](https://github.com/berkah-pos/Berkahtigaputeri/pull/189): request-time trial duration snapshot, confirmation/resend semantics, legacy NULL fail-closed/audit and issuance SQL correction. Final PR-head CI 51770856745 and PR validation 51770856697 were SUCCESS; no duplicate source change, trial activation or migration was performed.
+- Prompt 13–18 policy lifecycle source and in-memory tests are present. Staged migration 0006 adds three immutable policy tables but remains outside active migrations 0001–0005. Remote TEST policy-15 lifecycle remains `NOT_EXECUTED`; no TEST or Production migration/write/restore was attempted.
+- Preserved without repetition: Production D1 migration run 51346723470 PASS for its exact 12-table scope; owner-confirmed encrypted archive/authorized TEST restore; Time Travel retention/cadence/measured RPO/RTO; Ed25519 V2; deployed staging E2E.
+- Direct customer distribution remains the company-signed APK via Indonesian social-commerce contact and company HTTPS. Google Play/Play Console is not required. The Android version ledger still has `distribution_history_confirmed=false` and blank next approved internal versionCode; no customer-signed APK or hosted object is claimed.
+- No Production/TEST D1 operation, backup/restore, key/secret operation, Admin/TOTP login, payment/email/provider call, Worker upload/promotion/traffic change, APK signing/publication, staging rerun, browser automation or physical-device action was performed.
+
+**Next owner action:** review the updated existing PR #224 after its exact-head CI checks complete. No extra document or PR is being opened for this same reconciliation.
