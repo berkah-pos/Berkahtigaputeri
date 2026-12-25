@@ -425,7 +425,7 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
       encryptedSha256: "b".repeat(64),
       target: after,
       archive: decoded
-    }), /different or unverifiable v2 restore receipt/);
+    }), /policy_revisions must be empty/);
   } finally {
     db.close();
   }
