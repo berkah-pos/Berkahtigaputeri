@@ -69,6 +69,21 @@ test("TEST policy migration overlays staged 0006 while Production remains on leg
   assert.doesNotMatch(productionConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
 });
 
+test("TEST runtime Wrangler config is isolated to the pinned TEST D1 and has no public route", async () => {
+  const testConfig = await read("../wrangler.test.toml");
+  const productionConfig = await read("../wrangler.toml");
+  assert.match(testConfig, /name = "berkah-pos-licensing-test-runtime"/);
+  assert.match(testConfig, /workers_dev = false/);
+  assert.match(testConfig, /binding = "DB"/);
+  assert.match(testConfig, /database_name = "berkah-pos-licensing-test"/);
+  assert.match(testConfig, /database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
+  assert.doesNotMatch(testConfig, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+  assert.doesNotMatch(testConfig, /^routes?\s*=|workers\.dev|workers_dev\s*=\s*true/im);
+  assert.doesNotMatch(testConfig, /RESEND_API_KEY|MIDTRANS|LICENSE_PRIVATE_KEY|ADMIN_TOTP/);
+  assert.match(productionConfig, /database_id = "bb2eb170-a0e0-4efa-b29f-3b1ed61f029c"/);
+  assert.doesNotMatch(productionConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
+});
+
 test("policy-15 TEST restore remains fail-closed until the dedicated atomic RESTORE_DB path is wired", async () => {
   const restore = await read("../scripts/restore-test-d1.sh");
   assert.match(restore, /policy 15-table archives are not yet restorable/);
