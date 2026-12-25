@@ -104,15 +104,20 @@ export async function handleTestRestore(request: Request, env: Env): Promise<Res
     return response({ ok: false, error: { code: "INVALID_RESTORE_REQUEST" } }, 400);
   }
 
+  const confirmation = typeof body.confirmation === "string" ? body.confirmation : "";
   try {
-    // Validate once at the HTTP boundary so malformed requests fail before
-    // preparing statements or touching the TEST D1 binding.
-    validateTestD1RestorePlan(body.plan, body.confirmation);
+    // Validate before preparing statements or touching the TEST D1 binding.
+    validateTestD1RestorePlan(body.plan, confirmation);
+  } catch {
+    return response({ ok: false, error: { code: "RESTORE_PLAN_REJECTED" } }, 422);
+  }
+
+  try {
     const result = await executeTestD1RestoreBatch({
       db: env.RESTORE_DB,
       bindingName: "RESTORE_DB",
       configuredDatabaseId: env.TEST_RESTORE_DATABASE_ID,
-      confirmation: body.confirmation,
+      confirmation,
       plan: body.plan
     });
     return response({ ok: true, data: result });
