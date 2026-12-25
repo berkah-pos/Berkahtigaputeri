@@ -117,16 +117,16 @@ test("migration helpers retain separate Production legacy and TEST policy-15 con
     assert.doesNotMatch(script, /wrangler(?:@[^ ]+)? deploy/);
   }
 
-  assert.match(testScript, /staged-migrations\\/0006_immutable_policy_revisions\\.sql/);
+  assert.ok(testScript.includes("staged-migrations/0006_immutable_policy_revisions.sql"));
   assert.match(testScript, /migration_dir_relative/);
-  assert.match(testScript, /migrations_dir = \\"\\$migration_dir_relative\\"/);
-  assert.match(testScript, /validate-test-d1-policy-schema\\.mjs/);
+  assert.ok(testScript.includes('migrations_dir = "$migration_dir_relative"'));
+  assert.ok(testScript.includes("validate-test-d1-policy-schema.mjs"));
   assert.match(testScript, /APPLY_TEST_POLICY_MIGRATION/);
   assert.match(testScript, /EXPECTED_TEST_D1_ID/);
   assert.match(testScript, /EXPECTED_PRODUCTION_D1_ID/);
   assert.match(testScript, /EXPECTED_QRIS_D1_ID/);
   assert.match(testScript, /15-table/);
-  assert.doesNotMatch(testScript, /migrations_dir = \\"\\$worker_dir\\/migrations\\"/);
+  assert.ok(!testScript.includes('migrations_dir = "$worker_dir/migrations"'));
 
   assert.match(production, /exactly 12 application tables/);
   assert.match(production, /Production D1 migration history verified: 0001 through 0005/);
@@ -137,7 +137,7 @@ test("migration helpers retain separate Production legacy and TEST policy-15 con
   assert.match(workflow, /workflow_dispatch/);
   assert.match(workflow, /APPLY_TEST_POLICY_MIGRATION/);
   assert.match(workflow, /environment: licensing-d1-test-migration/);
-  assert.match(workflow, /refs\\/heads\\/main/);
+  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"));
   assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
   assert.match(workflow, /bb2eb170-a0e0-4efa-b29f-3b1ed61f029c/);
   assert.doesNotMatch(workflow, /wrangler.*deploy/i);
