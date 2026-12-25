@@ -379,3 +379,12 @@ For an existing active history, expected revision `N` creates revision `N+1`. A 
 - Tests cover session/CSRF enforcement, migration-not-active refusal, validation, no-write preview, baseline bootstrap, atomic apply, compatibility update, audit/alert queue, idempotent replay, idempotency-key conflict, stale CAS, missing alert readiness, sensitive-field TOTP and history.
 - Migration 0006 remains staged. No TEST or Production D1 migration/backfill, Admin config write, real alert email, Worker upload/promotion or traffic change is part of this checkpoint.
 - Prompt 15 owns the Admin UI that consumes these routes; Prompt 19 owns integrated TEST-only release acceptance after separate authorization.
+
+
+## 15.5 Prompt 14 follow-up — inspectable verified history snapshots
+
+The history endpoint returns each immutable revision's validated snapshot object in addition to metadata and SHA-256. Before returning it, the Worker parses the canonical JSON, validates the complete typed policy shape and recomputes the digest. A malformed or digest-mismatched history row fails closed instead of being rendered as trusted policy.
+
+The current-policy endpoint also returns the active snapshot and refuses reads when the compatibility `licence_config` row differs from the active immutable revision. Preview uses the same compatibility-drift guard. Apply rejects a no-op snapshot with `400 NO_POLICY_CHANGE`, avoiding meaningless revision increments.
+
+These are read/validation safeguards only. No migration, D1 operation, Admin write or runtime rollout is performed by this follow-up.

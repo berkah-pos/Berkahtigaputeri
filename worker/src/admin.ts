@@ -1097,6 +1097,10 @@ async function policyCurrent(
   const loaded = await loadLicenseConfig(env, Date.now(), true);
   if (!loaded.valid) return error("INVALID_CONFIG", "Konfigurasi aktif tidak valid; policy API ditutup.", 503);
   const state = await readPolicyActive(env);
+  if (state.active && state.snapshot &&
+      canonicalPolicyJson(state.snapshot.policy) !== canonicalPolicyJson(policyValuesFromConfig(loaded.config))) {
+    return error("POLICY_COMPATIBILITY_DRIFT", "Konfigurasi kompatibilitas berbeda dari revision aktif; pembacaan ditutup.", 409);
+  }
   return json({
     initialized: !!state.active,
     active_revision: state.active ? {
@@ -1105,6 +1109,7 @@ async function policyCurrent(
       activated_at: state.active.activated_at,
       snapshot_sha256: state.revision?.snapshot_sha256
     } : null,
+    active_snapshot: state.snapshot,
     compatibility_config: adminLicenseConfig(loaded.config)
   });
 }
@@ -1126,6 +1131,10 @@ async function policyPreview(request: Request, env: AdminEnvironment): Promise<R
   const loaded = await loadLicenseConfig(env, Date.now(), true);
   if (!loaded.valid) return error("INVALID_CONFIG", "Konfigurasi aktif tidak valid; preview ditolak.", 503);
   const state = await readPolicyActive(env);
+  if (state.active && state.snapshot &&
+      canonicalPolicyJson(state.snapshot.policy) !== canonicalPolicyJson(policyValuesFromConfig(loaded.config))) {
+    return error("POLICY_COMPATIBILITY_DRIFT", "Konfigurasi kompatibilitas berbeda dari revision aktif; preview ditutup.", 409);
+  }
   const base = state.snapshot ?? policySnapshot(loaded.config);
   const proposed: PolicySnapshot = {
     schema_version: 1,
@@ -1152,7 +1161,7 @@ async function policyHistory(request: Request, env: AdminEnvironment): Promise<R
   const before = url.searchParams.get("before_revision");
   if (before !== null && !/^[1-9]\d{0,8}$/.test(before)) return error("INVALID_FORMAT", "before_revision tidak valid.", 400);
   const rows = await env.DB.prepare(
-    "SELECT id,revision_number,schema_version,snapshot_sha256,previous_revision_id,actor_type,actor_id,reason," +
+    "SELECT id,revision_number,schema_version,snapshot_json,snapshot_sha256,previous_revision_id,actor_type,actor_id,reason," +
     "created_at,effective_at,expires_at FROM policy_revisions " +
     (before === null ? "" : "WHERE revision_number<? ") +
     "ORDER BY revision_number DESC LIMIT ?"
@@ -1164,7 +1173,17 @@ async function policyHistory(request: Request, env: AdminEnvironment): Promise<R
     (before === null ? "" : "WHERE r.revision_number<? ") +
     "ORDER BY r.revision_number DESC,e.sequence_number DESC LIMIT ?"
   ).bind(...(before === null ? [limit * 10] : [Number(before), limit * 10])).all<Record<string, unknown>>();
-  return json({ revisions: rows.results, events: events.results, limit });
+  const revisions = await Promise.all(rows.results.map(async row => {
+    let parsed: unknown;
+    try { parsed = JSON.parse(row.snapshot_json); } catch { throw new Error("POLICY_SNAPSHOT_INVALID"); }
+    const policy = policySnapshotPolicy(parsed);
+    if (!policy || await sha256(row.snapshot_json) !== row.snapshot_sha256) {
+      throw new Error("POLICY_SNAPSHOT_INVALID");
+    }
+    const { snapshot_json: _snapshotJson, ...metadata } = row;
+    return { ...metadata, snapshot: { schema_version: 1, policy } };
+  }));
+  return json({ revisions, events: events.results, limit });
 }
 async function policyApply(
   request: Request,
@@ -1251,6 +1270,9 @@ async function policyApply(
     schema_version: 1,
     policy: { ...baselineSnapshot.policy, ...validated.changes }
   };
+  if (canonicalPolicyJson(nextSnapshot) === canonicalPolicyJson(baselineSnapshot)) {
+    return error("NO_POLICY_CHANGE", "Perubahan tidak mengubah nilai kebijakan aktif.", 400);
+  }
   const snapshotJson = canonicalPolicyJson(nextSnapshot);
   const snapshotSha = await sha256(snapshotJson);
   const oldSnapshotJson = canonicalPolicyJson(baselineSnapshot);
