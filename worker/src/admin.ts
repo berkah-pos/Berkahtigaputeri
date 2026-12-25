@@ -16,6 +16,7 @@ import {
 import { addUtcDays } from "./dates.ts";
 import { normalizeEmail, validHwid } from "./validation.ts";
 import type { LicenseConfig } from "./config.ts";
+import { listFeatureFlags } from "./feature-flags.ts";
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -1154,6 +1155,19 @@ async function policyPreview(request: Request, env: AdminEnvironment): Promise<R
     diff
   });
 }
+async function findPendingPolicySchedule(
+  env: AdminEnvironment,
+  activeRevisionId: string
+): Promise<{ id: string; revision_number: number; previous_revision_id: string; effective_at: string } | null> {
+  return env.DB.prepare(
+    "SELECT r.id,r.revision_number,r.previous_revision_id,r.effective_at FROM policy_revisions r " +
+    "WHERE r.previous_revision_id=? AND r.effective_at IS NOT NULL " +
+    "AND EXISTS(SELECT 1 FROM policy_revision_events e WHERE e.revision_id=r.id AND e.event_type='SCHEDULED') " +
+    "AND NOT EXISTS(SELECT 1 FROM policy_revision_events t WHERE t.revision_id=r.id " +
+    "AND t.event_type IN ('ACTIVATED','SUPERSEDED','REJECTED')) " +
+    "ORDER BY r.revision_number DESC LIMIT 1"
+  ).bind(activeRevisionId).first();
+}
 async function policyHistory(request: Request, env: AdminEnvironment): Promise<Response> {
   if (!await policySchemaReady(env)) return error("POLICY_SCHEMA_UNAVAILABLE", "Skema kebijakan belum diaktifkan melalui release terpisah.", 503);
   const url = new URL(request.url);
@@ -1258,11 +1272,20 @@ async function policyApply(
     return error("REVISION_CONFLICT", "Baseline kebijakan belum tersedia atau berubah; muat ulang preview.", 409);
   }
 
+  if (state.active) {
+    const pendingSchedule = await findPendingPolicySchedule(env, state.active.revision_id);
+    if (pendingSchedule) {
+      return error("POLICY_SCHEDULE_PENDING", "Ada policy terjadwal yang belum aktif. Batalkan atau reschedule terlebih dahulu.", 409);
+    }
+  }
   const baselineId = state.active ? state.active.revision_id : base64Url(randomBytes(18));
   const configMatchValues = policyConfigMatchValues(loaded.config);
   const baselineSnapshot = state.snapshot ?? policySnapshot(loaded.config);
   const baseRevisionNumber = state.active?.revision_number ?? 1;
-  const nextNumber = expected + (state.active ? 1 : 2);
+  const maxRevision = await env.DB.prepare(
+    "SELECT COALESCE(MAX(revision_number),0) AS max_revision FROM policy_revisions WHERE domain='LICENSING' AND scope_key='GLOBAL'"
+  ).first<{ max_revision: number }>();
+  const nextNumber = state.active ? Number(maxRevision?.max_revision ?? expected) + 1 : 2;
   const nextId = base64Url(randomBytes(18));
   const eventId = base64Url(randomBytes(18));
   const auditId = base64Url(randomBytes(18));
