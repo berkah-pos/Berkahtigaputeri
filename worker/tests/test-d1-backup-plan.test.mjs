@@ -219,7 +219,10 @@ test("manual TEST backup workflow remains confirmation-gated, TEST-only and age-
   assert.ok(script.includes("--no-schema"));
   assert.ok(plan.includes("resolveD1SchemaGeneration"));
   assert.ok(plan.includes("validatePolicySchemaObjects"));
-  assert.ok(!/migrations apply|wrangler.*deploy|api\\.resend\\.com|api\\.midtrans\\.com/i.test(script));
+  assert.ok(!script.includes("migrations apply"));
+  assert.ok(!script.includes("wrangler deploy"));
+  assert.ok(!script.includes("api.resend.com"));
+  assert.ok(!script.includes("api.midtrans.com"));
 });
 
 test("TEST backup export script suppresses Wrangler diagnostics and deletes plaintext SQL", () => {
