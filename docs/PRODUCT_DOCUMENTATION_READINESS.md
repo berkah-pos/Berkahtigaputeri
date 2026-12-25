@@ -257,3 +257,14 @@ Observed boundaries:
 
 No real Production data was modified or imported, and no Production signing, payment, Worker/D1, backup/restore, RPO/RTO, publication, deployment or traffic operation occurred.
 
+### 14.5. 25 December 2026 — Demo Mode test sequence and licensing boundary
+
+Android `main` uses an isolated demo runtime: Room `berkah-pos-demo.db`, demo preferences `berkah_pos_demo_settings`, separate repository and backup service. Merchant data remains in `berkah-pos.db` / `berkah_pos_settings`; only the app-wide appearance setting is shared. `DemoModeController.enterDemoMode()` seeds the demo database before switching the mode preference; a persistent `MODE DEMO • DATA SINTETIS` banner and `Keluar demo` action identify the active runtime. Reset transactionally clears/reseeds the demo database only.
+
+The deterministic seed has 24 products, six categories, more than 500 synthetic transactions, 120 complete historical days plus three current partial-day transactions, varied stock states and an anomaly example. Current instrumentation test source defines expectations: seed isolation from a separate merchant database, idempotence, Sales Growth Level 1 data, forecast AVAILABLE for seven days, at least 15 eligible stock-coverage products, anomaly candidates and deterministic reset. These source assertions are not a claim of physical-device execution.
+
+**License boundary:** current Android source applies the real `LicenseEnforcingPosRepository` to both production and demo runtimes, and the Cashier navigation route still requires `ACTIVE`/`TRIAL_ACTIVE` plus trusted clock readiness regardless of demo mode. Therefore, on a NOT_ACTIVATED device, the owner can exercise demo catalog/history/dashboard and read-only AI Insight, but Cashier checkout and licensed write operations remain locked. Do not bypass the license gate or inject a test entitlement on the real device. The Settings phrase `Coba seluruh alur POS` overstates what the current unactivated demo session can do; full checkout demo acceptance requires a separate owner-approved decision/valid entitlement.
+
+**Next physical-device test:** Pengaturan → `Mulai demonstrasi AI Insight`; verify the demo banner, seeded product/history data, Sales Growth, seven-day forecast, stock coverage and anomaly candidates. Then use `Keluar demo` and confirm the merchant view remains unchanged. QRIS real payment must not be attempted in Demo Mode. Reset demo only after recording results; it resets demo data, not merchant data.
+
+No license has been issued/activated and no Production data, signing, Worker/D1, payment, backup/restore, RPO/RTO, publication, deployment or traffic was changed as part of this source review.
