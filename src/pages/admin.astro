@@ -217,7 +217,11 @@ import "../styles/global.css";
                   <label id="policy-totp-field" hidden>Kode TOTP ulang untuk perubahan sensitif<input id="policy-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" /></label>
                   <p class="admin-footnote" id="policy-risk-note">Tingkat risiko akan dihitung dari perubahan yang divalidasi Worker.</p>
                   <p class="admin-footnote">Waktu efektif: langsung setelah transaksi apply berhasil. Penjadwalan waktu efektif ditangani checkpoint kebijakan terjadwal terpisah.</p>
-                  <button class="admin-button admin-button--primary" id="policy-apply-button" type="submit" disabled>Terapkan revision baru</button>
+                  <button class="admin-button admin-button--primary" id="policy-apply-button" type="submit" disabled>Terapkan revision baru sekarang</button>
+                  <label>Waktu efektif (zona waktu browser; Worker menyimpan UTC)<input id="policy-effective-at" type="datetime-local" /></label>
+                  <button class="admin-button admin-button--secondary" id="policy-schedule-button" type="button" disabled>Jadwalkan revision</button>
+                  <button class="admin-button admin-button--quiet" id="policy-cancel-schedule-button" type="button" hidden>Konfirmasi pembatalan schedule</button>
+                  <p class="admin-footnote" id="policy-schedule-message" role="status" aria-live="polite"></p>
                 </form>
                 <div id="policy-apply-message" class="admin-inline-message" role="status" aria-live="polite"></div>
               </article>
@@ -229,6 +233,11 @@ import "../styles/global.css";
                 <p class="admin-footnote">Pilih “Preview rollback” untuk membandingkan snapshot historis dengan revision aktif. Tidak ada perubahan sebelum owner menekan Apply.</p>
               </article>
             </div>
+            <article class="admin-panel">
+              <div class="admin-section-heading"><h3>Code-owned feature flags</h3><span id="policy-feature-flag-count" class="admin-muted">—</span></div>
+              <div id="policy-feature-flags" class="admin-event-list"><p class="admin-empty">Registry belum dimuat.</p></div>
+              <p class="admin-footnote">Registry hanya memuat flag dengan enforcement point di kode yang sudah shipped. Flag tidak dapat menambah fitur, melewati auth/payment/license/signature, atau mengubah perilaku POS Android secara remote.</p>
+            </article>
             <article class="admin-panel admin-policy-events-panel">
               <div class="admin-section-heading"><h3>Lifecycle events</h3><span id="policy-event-count" class="admin-muted">—</span></div>
               <div id="policy-event-rows" class="admin-event-list"><p class="admin-empty">Event belum dimuat.</p></div>
