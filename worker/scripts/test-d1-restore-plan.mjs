@@ -250,14 +250,14 @@ function makePolicyInsert(table, row) {
 
 function extractLegacyInsertTable(statement) {
   const match = statement.match(
-    /^INSERT\\s+INTO\\s+(?:"((?:[^"]|"")*)"|\\x60([^\\x60]+)\\x60|\\[([^\\]]+)\\]|([A-Za-z_][A-Za-z0-9_]*))(?=\\s|\\()/i
+    /^INSERT\s+INTO\s+(?:"((?:[^"]|"")*)"|\x60([^\x60]+)\x60|\[([^\]]+)\]|([A-Za-z_][A-Za-z0-9_]*))(?=\s|\()/i
   );
   if (!match) {
     throw new Error("V2 archive legacy section may contain only plain INSERT INTO statements.");
   }
   const suffix = statement.slice(match[0].length);
-  if (!/^(?:\\s*\\([^;]*\\))?\\s+VALUES\\s*\\(/i.test(suffix) &&
-      !/^\\s+DEFAULT\\s+VALUES$/i.test(suffix)) {
+  if (!/^(?:\s*\([^;]*\))?\s+VALUES\s*\(/i.test(suffix) &&
+      !/^\s+DEFAULT\s+VALUES$/i.test(suffix)) {
     throw new Error("V2 archive INSERT must use VALUES or DEFAULT VALUES; INSERT SELECT is not allowed.");
   }
   return (match[1] ?? match[2] ?? match[3] ?? match[4]).replaceAll('""', '"');
