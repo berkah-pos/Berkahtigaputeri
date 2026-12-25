@@ -321,10 +321,16 @@ test("policy API fails closed when migration 0006 is not active and history retu
       totp: totp(ctx.totpSecret)
     });
     assert.equal(apply.status, 200);
+    const current = await ctx.call("/api/admin/policies", "GET");
+    assert.equal(current.status, 200);
+    const currentBody = (await current.json()).data;
+    assert.equal(currentBody.initialized, true);
+    assert.equal(currentBody.active_snapshot.policy.trial_days, 14);
     const history = await ctx.call("/api/admin/policies/history", "GET");
     assert.equal(history.status, 200);
     const body = (await history.json()).data;
     assert.deepEqual(body.revisions.map(row => row.revision_number), [2, 1]);
+    assert.equal(body.revisions[0].snapshot.policy.trial_days, 14);
     assert.equal(body.events.length, 2);
     assert.equal(body.events[0].idempotency_key, "policy-apply-history-0001");
   } finally { ctx.close(); }
@@ -350,5 +356,22 @@ test("policy API requires CSRF and blocks legacy direct config writes after the 
     assert.equal((await legacyWrite.json()).error.code, "POLICY_API_REQUIRED");
     assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, before);
     assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
+  } finally { ctx.close(); }
+});
+
+test("policy apply rejects no-op revisions without creating baseline or changing compatibility state", async () => {
+  const ctx = await setup();
+  try {
+    const response = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 7 },
+      expected_revision: 0,
+      idempotency_key: "policy-apply-noop-test-0001",
+      reason: "Owner submitted unchanged policy",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, "NO_POLICY_CHANGE");
+    assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 7);
   } finally { ctx.close(); }
 });
