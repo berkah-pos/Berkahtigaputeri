@@ -101,7 +101,7 @@ jobs:
             --production-database-id "$PRODUCTION_D1_DATABASE_ID" \
             --worker-dir "$worker_dir" \
             --config "$config" \
-            --output-dir "$RUNNER_TEMP" \
+            --output-dir "$RUNNER_TEMP/berkah-pos-test-backup-$GITHUB_RUN_ID" \
             --run-id "$GITHUB_RUN_ID")"
           node - "$result_json" "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" <<'NODE'
           const fs = require("node:fs");
@@ -116,8 +116,8 @@ jobs:
             throw new Error("TEST backup exporter returned incomplete generation evidence.");
           }
           fs.appendFileSync(process.argv[3],
-            "encrypted_file=" + result.encrypted_file + "\\n" +
-            "manifest_file=" + result.manifest_file + "\\n");
+            "encrypted_file=" + result.encrypted_file + "\n" +
+            "manifest_file=" + result.manifest_file + "\n");
           const summary = [
             "## Encrypted TEST D1 backup",
             "- Target: berkah-pos-licensing-test",
@@ -130,7 +130,7 @@ jobs:
             "- Plaintext SQL: deleted before artifact upload",
             "- Scope: TEST only; Production and QRIS were not exported",
             "- Artifact retention: 7 days (temporary restore checkpoint)"
-          ].join("\\n") + "\\n";
+          ].join("\n") + "\n";
           fs.appendFileSync(process.argv[4], summary);
           console.log("TEST backup created for " + result.schema_generation +
             "; " + result.table_count + " tables; manifest v" + result.manifest_version + ".");
@@ -150,6 +150,5 @@ jobs:
       - name: Remove temporary encrypted backup files
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.sql.age"
-          rm -f "$RUNNER_TEMP/berkah-pos-test-d1-$GITHUB_RUN_ID.manifest.json"
+          rm -rf "$RUNNER_TEMP/berkah-pos-test-backup-$GITHUB_RUN_ID"
           rm -f "$GITHUB_WORKSPACE/worker/.wrangler-test-backup-$GITHUB_RUN_ID.toml"
