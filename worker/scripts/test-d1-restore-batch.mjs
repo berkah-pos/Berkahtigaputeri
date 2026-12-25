@@ -12,7 +12,7 @@ export async function executeTestD1RestoreBatch({
       !db || typeof db.prepare !== "function" || typeof db.batch !== "function" ||
       plan?.target_database_id !== EXPECTED_TEST_D1_ID ||
       plan?.atomic_transport !== "RESTORE_DB.batch") {
-    throw new Error("Refusing restore: only the separately configured TEST-only RESTORE_DB binding may execute this plan.");
+    throw new Error("Refusing restore: only the separately configured isolated TEST-only RESTORE_DB binding may execute this plan.");
   }
 
   if (plan.mode === "ALREADY_IMPORTED") {
