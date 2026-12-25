@@ -14,6 +14,7 @@ import { buildTestD1RestorePlan, POLICY_HISTORY_TABLES } from "../scripts/test-d
 import { executeTestD1RestoreBatch } from "../scripts/test-d1-restore-batch.mjs";
 import { LEGACY_RESTORE_COLUMNS } from "../scripts/test-d1-restore-contract.mjs";
 import { handleTestRestore, readLimitedRequestBody } from "../src/test-restore.ts";
+import { verifyTargetSnapshot } from "../scripts/restore-test-d1-policy-v2.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const archiveSha = "a".repeat(64);
@@ -979,3 +980,42 @@ test("RESTORE_DB preflight returns no target details to unauthenticated or misco
   }
 });
 
+
+
+test("local restore runner rejects incomplete or inconsistent policy-history count preflight", async () => {
+  const db = openDatabase();
+  try {
+    const adapter = d1ReadOnlyAdapter(db);
+    const token = "unit-test-restore-token-".padEnd(48, "x");
+    const response = await handleTestRestore(
+      new Request("http://127.0.0.1:8788/__test/restore/v2/preflight", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token }
+      }),
+      {
+        RESTORE_DB: adapter,
+        TEST_RESTORE_DATABASE_ID: TEST_D1.id,
+        TEST_RESTORE_TOKEN: token
+      }
+    );
+    assert.equal(response.status, 200);
+    const snapshot = (await response.json()).data;
+    assert.doesNotThrow(() => verifyTargetSnapshot(snapshot));
+    assert.throws(() => verifyTargetSnapshot({
+      ...snapshot,
+      policy_table_counts: {
+        ...snapshot.policy_table_counts,
+        policy_revisions: snapshot.policy_table_counts.policy_revisions + 1
+      }
+    }), /policy-history counts/);
+    const incomplete = { ...snapshot.policy_table_counts };
+    delete incomplete.policy_active_revisions;
+    assert.throws(() => verifyTargetSnapshot({
+      ...snapshot,
+      policy_table_counts: incomplete
+    }), /policy-history counts/);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
