@@ -543,12 +543,70 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
     assert.equal(retryResult.batch_called, false);
     assert.equal(adapter.calls, beforeCalls);
 
+    const tamperedReceiptTarget = structuredClone(after);
+    const matchingReceipt = tamperedReceiptTarget.restore_receipts.find(
+      receipt => receipt.id === "TEST-RESTORE-V2:" + archiveSha
+    );
+    assert.ok(matchingReceipt, "exact-archive restore receipt must be present in the target snapshot");
+    matchingReceipt.new_value_json = JSON.stringify({
+      receipt_role: "TARGET_V2_IMPORT",
+      encrypted_sha256: archiveSha,
+      schema_generation: "policy-15-table",
+      policy_revision_count: 999,
+      policy_event_count: 3
+    });
+    assert.throws(() => buildTestD1RestorePlan({
+      manifest: makeManifest(db, decoded.table_counts),
+      encryptedSha256: archiveSha,
+      target: tamperedReceiptTarget,
+      archive: decoded
+    }), /restore receipt for another or unverifiable archive/);
+
     assert.throws(() => buildTestD1RestorePlan({
       manifest: makeManifest(db, decoded.table_counts, "c".repeat(64)),
       encryptedSha256: "c".repeat(64),
       target: after,
       archive: { ...decoded, encrypted_sha256: "c".repeat(64) }
-    }), /policy_revisions must be empty/);
+    }), /restore receipt for another or unverifiable archive/);
+  } finally {
+    db.close();
+  }
+});
+
+test("restore planner refuses any unmatched or unverifiable prior receipt before initial import", () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const target = targetSnapshot(db);
+    target.restore_receipts = [{
+      id: "TEST-RESTORE-V2:" + "b".repeat(64),
+      actor_type: "SYSTEM",
+      action: "TEST_POLICY_ARCHIVE_INITIAL_IMPORT",
+      target_type: "D1_DATABASE",
+      target_id: TEST_D1.id,
+      new_value_json: JSON.stringify({
+        receipt_role: "TARGET_V2_IMPORT",
+        encrypted_sha256: "b".repeat(64),
+        schema_generation: "policy-15-table",
+        policy_revision_count: 2,
+        policy_event_count: 3
+      })
+    }];
+
+    assert.throws(
+      () => makePlan(db, { archive: decoded, target }),
+      /restore receipt for another or unverifiable archive/
+    );
+
+    target.restore_receipts[0].id = "TEST-RESTORE-V2:" + archiveSha;
+    target.restore_receipts[0].new_value_json = JSON.stringify({
+      receipt_role: "WRONG_ROLE",
+      encrypted_sha256: archiveSha
+    });
+    assert.throws(
+      () => makePlan(db, { archive: decoded, target }),
+      /restore receipt for another or unverifiable archive/
+    );
   } finally {
     db.close();
   }
