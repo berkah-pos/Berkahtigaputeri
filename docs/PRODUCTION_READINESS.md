@@ -3856,3 +3856,15 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 - The other open PR checkpoints remain distinct: [PR #225](https://github.com/berkah-pos/Berkahtigaputeri/pull/225) current source/API documentation and validator pin (exact-head checks SUCCESS); [Android PR #174](https://github.com/berkah-pos/btp/pull/174) Demo Mode disclosure correction (Android emulator instrumentation and clean strict dependency verification still IN_PROGRESS).
 
 **Next owner action:** review PR #226 after its exact-head Worker CI/PR validation and Pages checks are terminal; do not merge without separate owner authorization.
+
+### PROMPT-03 — initial exact-head source/test validation PASS — 26 December 2026
+
+**Checkpoint: PASS for source head `f64ee4a7db5a5d3be6d30e7d39afe0acb05cc25e`; ledger-only final evidence append follows on this branch and will be revalidated.**
+
+- Website CI [run 51851393459](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393459): **SUCCESS**.
+- PR validation [run 51851393249](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393249): **SUCCESS**.
+- Cloudflare Pages preview [check 160304989494](https://github.com/berkah-pos/Berkahtigaputeri/runs/160304989494): **SUCCESS**.
+- These checks validated Worker source and tests, including the new partial refund success/failure-injection cases. The tests use in-memory SQLite; no remote D1 was touched.
+- PR [#226](https://github.com/berkah-pos/Berkahtigaputeri/pull/226) remains OPEN / UNMERGED. No merge or production action was performed.
+
+This evidence append changes only `docs/PRODUCTION_READINESS.md`; the resulting final PR head requires fresh exact-head validation before the PR can be considered fully verified.
