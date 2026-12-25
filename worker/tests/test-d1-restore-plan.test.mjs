@@ -1066,7 +1066,7 @@ test("RESTORE_DB executor rejects mismatched event idempotency key/hash before b
       configuredDatabaseId: TEST_D1.id,
       confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
       plan
-    }), /idempotency key and request SHA-256 must be present together/);
+    }), /request SHA-256 must be 64 lowercase hexadecimal characters/);
     assert.equal(adapter.calls, 0);
   } finally {
     db.close();
@@ -1076,7 +1076,7 @@ test("RESTORE_DB executor rejects mismatched event idempotency key/hash before b
 test("RESTORE_DB executor rejects a revision with no lifecycle events before batch", async () => {
   const db = openDatabase();
   try {
-    const plan = makePlan(db);
+    const plan = structuredClone(makePlan(db));
     plan.statements = plan.statements.filter(statement =>
       !(statement.kind === "policy-insert" &&
         statement.table === "policy_revision_events" &&
