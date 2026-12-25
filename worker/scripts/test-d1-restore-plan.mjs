@@ -13,6 +13,7 @@ import { splitSqlStatements } from "./d1-rest-test.mjs";
 import {
   LEGACY_RESTORE_DELETE_ORDER,
   LEGACY_RESTORE_INSERT_ORDER,
+  LEGACY_RESTORE_COLUMNS,
   POLICY_HISTORY_TABLES,
   POLICY_RESTORE_INSERT_ORDER,
   POLICY_HISTORY_COLUMNS,
@@ -225,10 +226,12 @@ function makeLegacyInsertStatements(archive, expectedSqlStatements) {
     const table = LEGACY_RESTORE_INSERT_ORDER[index];
     const entry = entries[index];
     if (!entry || entry.table !== table || !Array.isArray(entry.columns) ||
-        !Array.isArray(entry.rows)) {
-      throw new Error("V2 archive legacy row snapshot is out of order or malformed.");
+        !Array.isArray(entry.rows) ||
+        !exactSortedSet(entry.columns, LEGACY_RESTORE_COLUMNS[table]) ||
+        JSON.stringify(entry.columns) !== JSON.stringify(LEGACY_RESTORE_COLUMNS[table])) {
+      throw new Error("V2 archive legacy row snapshot is out of order or does not match the exact migration columns.");
     }
-    const sql = makeParameterizedInsertSql(table, entry.columns);
+    const sql = makeParameterizedInsertSql(table, LEGACY_RESTORE_COLUMNS[table]);
     for (const row of entry.rows) {
       if (!Array.isArray(row) || row.length !== entry.columns.length) {
         throw new Error("V2 archive legacy row does not match its column list.");
@@ -488,6 +491,7 @@ export function buildTestD1RestorePlan({
     target_database_name: TEST_D1.name,
     target_database_id: TEST_D1.id,
     schema_generation: "policy-15-table",
+    table_counts: { ...manifest.tables },
     delete_tables: [...LEGACY_RESTORE_DELETE_ORDER],
     immutable_tables: [...POLICY_HISTORY_TABLES],
     policy_insert_order: [...POLICY_RESTORE_INSERT_ORDER],
