@@ -147,7 +147,7 @@ export function validatePolicySchemaObjects(objects) {
     ["policy_revision_events", /request_sha256\s+IS\s+NOT\s+NULL/i],
     ["idx_policy_revision_events_idempotency_key", /ON\s+policy_revision_events\s*\(\s*idempotency_key\s*\)/i],
     ["idx_policy_revision_events_idempotency_key", /WHERE\s+idempotency_key\s+IS\s+NOT\s+NULL/i],
-    ["json_valid\s*\(\s*event_payload_json\s*\)/i],
+    ["policy_revision_events", /json_valid\\s*\\(\\s*event_payload_json\\s*\\)/i],
     ["policy_active_revisions", /PRIMARY\s+KEY\s*\(\s*domain\s*,\s*scope_key\s*\)/i],
     ["policy_active_revisions", /FOREIGN\s+KEY\s*\(\s*revision_id\s*,\s*domain\s*,\s*scope_key\s*,\s*revision_number\s*\)/i],
     ["policy_revisions_immutable_update", /BEFORE\s+UPDATE\s+ON\s+policy_revisions/i],
