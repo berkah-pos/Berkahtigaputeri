@@ -2777,3 +2777,20 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Remaining gates:** owner/reviewer code review of PR #182; separately designed and reviewed isolated TEST Worker endpoint/binding; separate explicit owner authorization before any actual TEST restore; and a later guarded change only after those gates. PR #182 remains **OPEN / UNMERGED**.
 
 **Timestamp:** 25 Dec 2026, 16:36:45 GMT+7 (Asia/Jakarta). **Next owner action:** review PR #182 as source-only; do not merge or execute a restore as part of this checkpoint.
+
+
+---
+
+## 89. DCP-TEST-RESTORE-V2-RESET-01 — PR #182 merge reconciliation — 25 December 2026
+
+**Status:** **PASS — source design and in-memory validation merged. Operational v2 restore remains not executed and not authorized.**
+
+- **Historical correction:** Section 88 recorded the observation immediately before PR #182 merged: Website `main` was then `726bf280dab2f5702d1860fc784a4ccb034430c3`, and PR #182 was still open. Preserve that section as its point-in-time record; this section supersedes only the subsequent merge/main status.
+- **Owner-side merge observed:** GitHub records [PR #182](https://github.com/berkah-pos/Berkahtigaputeri/pull/182) as merged at `2026-12-25T09:36:13Z`. Merge commit / Website `main`: [`51c95bdff7f9411b7abf8aea90dcd00c8912d625`](https://github.com/berkah-pos/Berkahtigaputeri/commit/51c95bdff7f9411b7abf8aea90dcd00c8912d625); commit author shown as `Andisatriawan`. This assistant did not call the merge API or perform a merge.
+- **Post-merge CI on exact main SHA:** Website CI [run 51764059813](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51764059813): **SUCCESS**. Logs report 31 site acceptance tests and 174 Worker tests passed, zero failures. PR-head checks also passed: Website CI [run 51763773495](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51763773495) and PR validation [run 51763773487](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51763773487), each with the same test totals and zero failures.
+- **Merged source scope:** only `worker/scripts/test-d1-restore-archive.mjs`, `worker/scripts/test-d1-restore-batch.mjs`, `worker/scripts/test-d1-restore-plan.mjs`, and `worker/tests/test-d1-restore-plan.test.mjs` changed. No `worker/src` runtime file, Wrangler config, active/staged migration file, or `worker/scripts/restore-test-d1.sh` was changed by PR #182. Active migrations remain 0001–0005; 0006 remains staged.
+- **Deployment boundary:** the PR's Cloudflare Pages preview was successful ([preview](https://67e08c82.berkahtigaputeri.pages.dev)). No independent evidence of the post-merge Pages Production deployment or a Cloudflare Workers Build/version/traffic event was available in this reconciliation; no promotion or active-version change is inferred.
+- **Production/TEST impact:** no TEST, Production or QRIS D1 read/write/migration/backup/export/restore/reset; no workflow dispatch; no Worker upload/deployment/promotion/rollback/traffic change by this assistant; no Admin/Trial/email/payment/key/secret/Android build/signing/APK/device operation. Existing owner-confirmed operational PASS states remain unchanged and were not repeated.
+- **Next gate:** design and owner-review a separately isolated TEST-only Worker endpoint/binding, then obtain explicit owner authorization before any actual TEST restore. The existing shell v2 restore refusal remains in force until a later guarded change receives separate review and acceptance.
+
+**Timestamp:** 25 Dec 2026, 16:38:40 GMT+7 (Asia/Jakarta). **Owner action:** approve or decline the separate isolated TEST endpoint/binding design; no restore operation is requested by this entry.
