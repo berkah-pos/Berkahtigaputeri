@@ -94,7 +94,17 @@ function makeArchiveSql({ includePolicy = true } = {}) {
     "INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at) " +
       "VALUES('archive-order','archive-customer','MONTHLY',99900,'IDR','PENDING','2026-12-25T08:00:00Z','2026-12-25T08:00:00Z');",
     "INSERT INTO customers(id,store_name,email,whatsapp,hwid,trial_issued_at,created_at,updated_at) " +
-      "VALUES('archive-customer','Archive Shop','archive@example.test','', '" + customerHwid + "',NULL,'2026-12-25T08:00:00Z','2026-12-25T08:00:00Z');"
+      "VALUES('archive-customer','Archive Shop','archive@example.test','', '" + customerHwid + "',NULL,'2026-12-25T08:00:00Z','2026-12-25T08:00:00Z');",
+    insertSql("audit_log", {
+      id: "TEST-RESTORE-V2:" + "b".repeat(64),
+      actor_type: "SYSTEM",
+      actor_id: "TEST_RESTORE",
+      action: "TEST_POLICY_ARCHIVE_INITIAL_IMPORT",
+      target_type: "D1_DATABASE",
+      target_id: TEST_D1.id,
+      new_value_json: JSON.stringify({ encrypted_sha256: "b".repeat(64) }),
+      created_at: "2026-12-25T08:03:00Z"
+    })
   ];
   if (!includePolicy) return legacyRows.join("\n");
   const shuffledPolicyRows = [
@@ -172,8 +182,8 @@ function makeManifest(db, counts = archiveCounts(), digest = archiveSha) {
   return {
     version: 2,
     schema_generation: "policy-15-table",
-    database_name: PRODUCTION_D1.name,
-    database_id: PRODUCTION_D1.id,
+    database_name: TEST_D1.name,
+    database_id: TEST_D1.id,
     created_at_utc: stamp,
     schema_tables: [...POLICY_APPLICATION_TABLES].sort(),
     migrations: [...POLICY_REQUIRED_MIGRATIONS],
@@ -364,7 +374,7 @@ test("one atomic D1 batch imports snapshot, retains triggers and records a retry
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM orders WHERE id='archive-order'").get().n, 1);
     assert.equal(db.prepare("SELECT revision_id FROM policy_active_revisions").get().revision_id, "policy-rev-2");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM policy_revision_events").get().n, 3);
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='TEST_POLICY_ARCHIVE_INITIAL_IMPORT'").get().n, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='TEST_POLICY_ARCHIVE_INITIAL_IMPORT'").get().n, 2);
     assert.equal(
       db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger' AND name LIKE 'policy_%'").get().n,
       8
