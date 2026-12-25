@@ -127,7 +127,7 @@ function insertSql(table, row) {
     ") VALUES (" + columns.map(column => sqlLiteral(row[column])).join(", ") + ");";
 }
 
-function makeArchiveSql({ includePolicy = true } = {}) {
+function makeArchiveSql({ includePolicy = true, idempotencyKey = null, requestSha256 = null } = {}) {
   const legacyRows = [
     "INSERT INTO orders(id,customer_id,term,amount_rupiah,currency,payment_status,created_at,updated_at) " +
       "VALUES('archive-order','archive-customer','MONTHLY',99900,'IDR','PENDING','2026-12-25T08:00:00Z','2026-12-25T08:00:00Z');",
@@ -145,13 +145,16 @@ function makeArchiveSql({ includePolicy = true } = {}) {
     })
   ];
   if (!includePolicy) return legacyRows.join("\n");
+  const archiveEvents = events.map((row, index) => index === 0
+    ? { ...row, idempotency_key: idempotencyKey, request_sha256: requestSha256 }
+    : row);
   const shuffledPolicyRows = [
-    insertSql("policy_revision_events", events[1]),
+    insertSql("policy_revision_events", archiveEvents[1]),
     insertSql("policy_active_revisions", active[0]),
     insertSql("policy_revisions", rev2),
-    insertSql("policy_revision_events", events[2]),
+    insertSql("policy_revision_events", archiveEvents[2]),
     insertSql("policy_revisions", rev1),
-    insertSql("policy_revision_events", events[0])
+    insertSql("policy_revision_events", archiveEvents[0])
   ];
   return [...legacyRows, ...shuffledPolicyRows].join("\n");
 }
@@ -1021,3 +1024,106 @@ test("local restore runner rejects incomplete or inconsistent policy-history cou
     db.close();
   }
 });
+
+test("policy-15 archive decoder and restore plan preserve event idempotency key and request digest", () => {
+  const db = openDatabase();
+  try {
+    const idempotencyKey = "policy-restore-preserve-idempotency-0001";
+    const requestSha256 = "c".repeat(64);
+    const decoded = decode(db, makeArchiveSql({ idempotencyKey, requestSha256 }));
+    const archivedEvent = decoded.policy_history.events.find(row => row.id === "event-r1-1");
+    assert.equal(archivedEvent.idempotency_key, idempotencyKey);
+    assert.equal(archivedEvent.request_sha256, requestSha256);
+
+    const plan = makePlan(db, { archive: decoded });
+    const insert = plan.statements.find(statement =>
+      statement.kind === "policy-insert" &&
+      statement.table === "policy_revision_events" &&
+      statement.params[0] === "event-r1-1"
+    );
+    assert.ok(insert);
+    assert.equal(insert.params[8], idempotencyKey);
+    assert.equal(insert.params[9], requestSha256);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB executor rejects mismatched event idempotency key/hash before batch", async () => {
+  const db = openDatabase();
+  try {
+    const plan = makePlan(db);
+    const statement = plan.statements.find(item =>
+      item.kind === "policy-insert" && item.table === "policy_revision_events"
+    );
+    assert.ok(statement);
+    statement.params[8] = "idempotency-without-request-digest";
+    statement.params[9] = null;
+    const adapter = d1Adapter(db);
+    await assert.rejects(executeTestD1RestoreBatch({
+      db: adapter,
+      bindingName: "RESTORE_DB",
+      configuredDatabaseId: TEST_D1.id,
+      confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+      plan
+    }), /idempotency key and request SHA-256 must be present together/);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB executor rejects a revision with no lifecycle events before batch", async () => {
+  const db = openDatabase();
+  try {
+    const plan = makePlan(db);
+    plan.statements = plan.statements.filter(statement =>
+      !(statement.kind === "policy-insert" &&
+        statement.table === "policy_revision_events" &&
+        statement.params[1] === "policy-rev-2")
+    );
+    plan.statement_count = plan.statements.length;
+    plan.total_bound_values = plan.statements.reduce((sum, statement) => sum + statement.params.length, 0);
+    plan.table_counts.policy_revision_events -= 1;
+    const receipt = plan.statements.find(statement => statement.kind === "restore-receipt");
+    const payload = JSON.parse(receipt.params[5]);
+    payload.policy_event_count -= 1;
+    receipt.params[5] = JSON.stringify(payload);
+
+    const adapter = d1Adapter(db);
+    await assert.rejects(executeTestD1RestoreBatch({
+      db: adapter,
+      bindingName: "RESTORE_DB",
+      configuredDatabaseId: TEST_D1.id,
+      confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+      plan
+    }), /at least one lifecycle event/);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("RESTORE_DB executor rejects unsupported policy snapshot schema version before batch", async () => {
+  const db = openDatabase();
+  try {
+    const plan = makePlan(db);
+    const revisionInsert = plan.statements.find(statement =>
+      statement.kind === "policy-insert" && statement.table === "policy_revisions"
+    );
+    assert.ok(revisionInsert);
+    revisionInsert.params[4] = 2;
+    const adapter = d1Adapter(db);
+    await assert.rejects(executeTestD1RestoreBatch({
+      db: adapter,
+      bindingName: "RESTORE_DB",
+      configuredDatabaseId: TEST_D1.id,
+      confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+      plan
+    }), /LICENSING\/GLOBAL schema/);
+    assert.equal(adapter.calls, 0);
+  } finally {
+    db.close();
+  }
+});
+
