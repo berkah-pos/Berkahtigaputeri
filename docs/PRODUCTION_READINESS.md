@@ -3198,3 +3198,35 @@ Prompt 18 may proceed after Prompt 17 is owner-reviewed/merged, using isolated/i
 - All prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain unchanged.
 
 **Single owner action:** review PR #201 after the ledger-inclusive exact-head checks finish; no TEST workflow dispatch or merge is performed by the agent.
+
+---
+
+## 105. PROMPT-20 — one-time owner-approved Trial preflight — owner action pending — 25 December 2026
+
+**Gate:** **OWNER-ONLY / PRE-FLIGHT NOT COMPLETE.** Prior owner approval remains recorded; no Trial request or confirmation was performed by the agent. Do not infer that the previously approved request remains unused merely because the current conversation lacks a device result.
+
+### Prior approval and current evidence
+- Original owner approval for exactly one seven-day Trial request on the already-entered account/device: [Issue #134 comment #8056274281](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8056274281), recorded 25 December 2026. It does not authorize a second account/device, retry, resend or Agent-submitted request.
+- Last explicit execution-state note: [Issue #134 comment #8066179881](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8066179881) said the request had not been submitted as of the Prompt 18 merge checkpoint (19:31 WIB). No later Trial-specific device result, pending-state receipt or confirmation result is present in the accessible Issue #134 comments at this checkpoint.
+- No authorized direct TEST/Production D1 status read was performed; the existence of a pending verification row or a consumed HWID trial is therefore **not independently known**.
+- Read-only `GET /api/config` and `GET /api/health` could not be retrieved from the agent environment. Current live `trial_enabled`, `trial_days`, database/config health and `WORKER_VERSION` are not claimed.
+- Historical owner screenshot [comment #8056151372](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8056151372) showed Worker Version 76 at 100% traffic at screenshot time only. Later Workers Build checks are build records, not evidence of current active Worker Version, source mapping or routing percentage.
+- Current Android source [`LicenseActivationApi.kt`](https://github.com/berkah-pos/btp/blob/main/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseActivationApi.kt), blob `447f1bda7cd96177097a4b4de89a82ee674553e5`, fixes the licensing base URL to `https://berkahtigaputeri.co.id`. QA Preview therefore sends licensing actions to Production even when its local POS/Demo data is synthetic.
+- Current Website/Worker source [`worker/src/index.ts`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/index.ts), blob `407e5b936367d86a66e8f098869650068a17090a`, snapshots `trial_days` and `verification_expiry_minutes` on accepted pending trial request; confirmation validates and uses that stored snapshot. This is source evidence, not proof of current active Worker code.
+
+### Owner preflight and stop conditions
+Before any owner request, verify in owner-controlled interfaces:
+1. The approved original account/device has no existing pending verification and no consumed Trial. Use the existing read-only status/owner view; do not expose email/HWID in Issue #134 or chat.
+2. The actual active licensing Worker Version and traffic percentage in Cloudflare, and its source/build mapping includes the approved Prompt 16 trial snapshot fix. A build or historical screenshot is insufficient.
+3. Production config reads `trial_enabled=true` and `trial_days=7`; stop if it is disabled, not seven days, invalid or unreadable.
+4. Worker health reports database/configuration available and the owner inbox/provider can receive one expected verification email. Do not send a test email.
+5. Owner understands the request itself is a Production data write and may send one real verification email.
+
+Only if those conditions pass may the owner decide to tap **Mulai Trial 7 Hari** exactly once on the already-approved device/account. Expected result is `PENDING_VERIFICATION`; stop immediately after the first response. Do not double-tap, resend, retry after timeout/ambiguity, change account/device or clear app data.
+
+The request creates a pending verification record and email-outbox item with accepted offer snapshots; it does not itself issue the Trial or consume the one-time entitlement. Email-link GET is read-only. The explicit confirmation POST is a separate owner decision that consumes the HWID Trial and can issue/send a signed Trial license. Confirm only after an authorized owner view verifies the pending `trial_days_snapshot=7`.
+
+### What was not performed
+No Trial request POST, pending-row query, resend, email, confirmation, signed license issue, payment, key/secret, Worker deployment/promotion/rollback/traffic, D1 query/write/migration, backup/restore, APK/signing/publication or device operation was performed.
+
+**Single owner action:** check the already-approved account/device status plus current active Worker and live seven-day config through owner-controlled interfaces, then provide only the masked status/preflight outcome; do not submit or repeat a request until that state is known.
