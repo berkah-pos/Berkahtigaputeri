@@ -107,7 +107,7 @@ test("migration helpers retain separate Production legacy and TEST policy-15 con
       "0001_initial.sql", "0002_email_outbox_delivery_metadata.sql",
       "0003_midtrans_checkout.sql", "0004_child3_config_admin.sql",
       "0005_child04_payload_hash_refund_timestamp.sql"
-    ]) assert.match(script, new RegExp(migration.replace(".", "\\\\.")));
+    ]) assert.ok(script.includes(migration), "Missing migration source " + migration);
     assert.match(script, /admin_auth/);
     assert.match(script, /verification_tokens/);
     assert.match(script, /licence_config/);
