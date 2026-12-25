@@ -112,7 +112,7 @@ test("policy-generation preflight validates all 15 tables, migrations, schema ob
   assert.deepEqual(manifest.schema_tables, [...POLICY_APPLICATION_TABLES].sort());
   assert.deepEqual(manifest.migrations, [...POLICY_REQUIRED_MIGRATIONS]);
   assert.deepEqual(Object.keys(manifest.tables), [...POLICY_APPLICATION_TABLES].sort());
-  assert.equal(manifest.policy_schema_objects.length, 13);
+  assert.equal(manifest.policy_schema_objects.length, 14);
   assert.equal(manifest.foreign_key_violations, 0);
 });
 
