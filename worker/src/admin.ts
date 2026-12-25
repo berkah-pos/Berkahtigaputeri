@@ -1208,7 +1208,7 @@ async function policyApply(
   const body = await requestJson(request);
   const required = ["changes", "expected_revision", "idempotency_key", "reason"];
   const keys = Object.keys(body);
-  if (keys.some(key => !required.includes(key) && key !== "totp") ||
+  if (keys.some(key => !required.includes(key) && key !== "totp" && key !== "rollback_from_revision_id") ||
       required.some(key => !Object.hasOwn(body, key))) {
     return error("INVALID_FORMAT", "Data apply kebijakan tidak lengkap.", 400);
   }
@@ -1217,6 +1217,13 @@ async function policyApply(
       !/^[A-Za-z0-9._:-]{16,200}$/.test(body.idempotency_key) ||
       typeof body.reason !== "string" || body.reason.trim().length < 8 || body.reason.length > 500) {
     return error("INVALID_FORMAT", "Revision, idempotency key atau alasan tidak valid.", 400);
+  }
+  const rollbackFromRevisionId = body.rollback_from_revision_id === undefined
+    ? null : body.rollback_from_revision_id;
+  if (rollbackFromRevisionId !== null &&
+      (typeof rollbackFromRevisionId !== "string" || rollbackFromRevisionId.trim().length < 1 ||
+       rollbackFromRevisionId.length > 128)) {
+    return error("INVALID_FORMAT", "Sumber revision rollback tidak valid.", 400);
   }
   const validated = normalizedPolicyChanges(body.changes);
   if (validated.error || !Object.keys(validated.changes).length) {
@@ -1235,7 +1242,8 @@ async function policyApply(
   const requestSha = await sha256(canonicalPolicyJson({
     expected_revision: body.expected_revision,
     reason: body.reason.trim(),
-    changes: validated.changes
+    changes: validated.changes,
+    rollback_from_revision_id: rollbackFromRevisionId
   }));
   const existing = await env.DB.prepare(
     "SELECT revision_id,request_sha256 FROM policy_revision_events WHERE idempotency_key=?"
@@ -1278,6 +1286,16 @@ async function policyApply(
       return error("POLICY_SCHEDULE_PENDING", "Ada policy terjadwal yang belum aktif. Batalkan atau reschedule terlebih dahulu.", 409);
     }
   }
+  let rollbackSource: Awaited<ReturnType<typeof readPolicyRevision>> = null;
+  if (rollbackFromRevisionId !== null) {
+    if (!state.active || expected < 1) {
+      return error("ROLLBACK_BASELINE_REQUIRED", "Rollback memerlukan active revision.", 409);
+    }
+    rollbackSource = await readPolicyRevision(env, rollbackFromRevisionId);
+    if (!rollbackSource || rollbackSource.revision.revision_number >= expected) {
+      return error("ROLLBACK_SOURCE_INVALID", "Sumber rollback harus berupa revision historis yang lebih lama.", 400);
+    }
+  }
   const baselineId = state.active ? state.active.revision_id : base64Url(randomBytes(18));
   const configMatchValues = policyConfigMatchValues(loaded.config);
   const baselineSnapshot = state.snapshot ?? policySnapshot(loaded.config);
@@ -1296,12 +1314,26 @@ async function policyApply(
   if (canonicalPolicyJson(nextSnapshot) === canonicalPolicyJson(baselineSnapshot)) {
     return error("NO_POLICY_CHANGE", "Perubahan tidak mengubah nilai kebijakan aktif.", 400);
   }
+  if (rollbackSource &&
+      canonicalPolicyJson(nextSnapshot) !== canonicalPolicyJson(rollbackSource.snapshot)) {
+    return error("ROLLBACK_SNAPSHOT_MISMATCH", "Perubahan apply tidak sama dengan snapshot historis yang dipilih.", 400);
+  }
+  const eventType = rollbackSource ? "ROLLBACK_CREATED" : "ACTIVATED";
+  const auditAction = rollbackSource ? "POLICY_REVISION_ROLLED_BACK" : "POLICY_REVISION_APPLIED";
+  const eventPayloadJson = rollbackSource
+    ? canonicalPolicyJson({
+        source_revision_id: rollbackSource.revision.id,
+        source_revision_number: rollbackSource.revision.revision_number,
+        source_snapshot_sha256: rollbackSource.revision.snapshot_sha256
+      })
+    : "{}";
   const snapshotJson = canonicalPolicyJson(nextSnapshot);
   const snapshotSha = await sha256(snapshotJson);
   const oldSnapshotJson = canonicalPolicyJson(baselineSnapshot);
   const alertPayload = {
-    action: "POLICY_REVISION_APPLIED",
+    action: auditAction,
     revision_id: nextId,
+    rollback_from_revision_id: rollbackSource?.revision.id ?? null,
     revision_number: nextNumber,
     snapshot_sha256: snapshotSha,
     actor: session.id,
@@ -1344,8 +1376,9 @@ async function policyApply(
     env.DB.prepare(
       "INSERT INTO policy_revision_events(id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
       "event_payload_json,idempotency_key,request_sha256,created_at) " +
-      "SELECT ?,?,1,'ACTIVATED','ADMIN',?,?,'{}',?,?,? WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
-    ).bind(eventId, nextId, session.id, body.reason.trim(), body.idempotency_key, requestSha, now, nextId),
+      "SELECT ?,?,1,?,'ADMIN',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM policy_revisions WHERE id=?)"
+    ).bind(eventId, nextId, eventType, session.id, body.reason.trim(), eventPayloadJson,
+      body.idempotency_key, requestSha, now, nextId),
     env.DB.prepare(
       "UPDATE licence_config SET trial_days=?,monthly_days=?,annual_days=?,grace_days=?," +
       "reminder_paid_days=?,reminder_trial_days=?,price_monthly=?,price_annual=?,hwid_reset_cooldown_days=?," +
@@ -1370,9 +1403,9 @@ async function policyApply(
     env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,old_value_json,new_value_json," +
       "ip_mask,user_agent_hash,alert_payload_json,alert_status,created_at) " +
-      "SELECT ?,'ADMIN',?,'POLICY_REVISION_APPLIED','POLICY_REVISION',?,?,?,?,?,?,'PENDING',? " +
+      "SELECT ?,'ADMIN',?,?,'POLICY_REVISION',?,?,?,?,?,?,'PENDING',? " +
       "WHERE EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=?)"
-    ).bind(auditId, session.id, nextId, oldSnapshotJson, snapshotJson,
+    ).bind(auditId, session.id, auditAction, nextId, oldSnapshotJson, snapshotJson,
       identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, nextId)
   );
   try {
