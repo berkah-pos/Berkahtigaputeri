@@ -367,7 +367,9 @@ export function buildTestD1RestorePlan({
       typeof row?.new_value_json === "string" &&
       (() => {
         try {
-          return JSON.parse(row.new_value_json).encrypted_sha256 === encryptedSha256;
+          const payload = JSON.parse(row.new_value_json);
+          return payload.encrypted_sha256 === encryptedSha256 &&
+            payload.receipt_role === "TARGET_V2_IMPORT";
         } catch {
           return false;
         }
@@ -413,6 +415,7 @@ export function buildTestD1RestorePlan({
 
   const legacyInserts = validateLegacyInsertSql(archive.legacy_insert_sql ?? "");
   const receiptPayload = JSON.stringify({
+    receipt_role: "TARGET_V2_IMPORT",
     encrypted_sha256: encryptedSha256,
     schema_generation: "policy-15-table",
     policy_revision_count: revisions.rows.length,
