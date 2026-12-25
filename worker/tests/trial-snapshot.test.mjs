@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { route } from "../src/index.ts";
 import { decryptEnvelope } from "../src/crypto.ts";
@@ -55,8 +56,8 @@ class TestDatabase {
 const vectors = JSON.parse(readFileSync(new URL("../../test-vectors.json", import.meta.url), "utf8"));
 const derPrefixSpki = Buffer.from("302a300506032b6570032100", "hex");
 const derPrefixPkcs8 = Buffer.from("302e020100300506032b657004220420", "hex");
-const key1 = (() => {
-  const vector = vectors.ed25519_keys["1"];
+const key2 = (() => {
+  const vector = vectors.ed25519_keys["2"];
   const seed = Buffer.from(vector.seed_hex_test_only, "hex");
   const rawPublic = Buffer.from(vector.public_key_raw_base64url, "base64url");
   return {
@@ -64,14 +65,18 @@ const key1 = (() => {
     publicKey: Buffer.concat([derPrefixSpki, rawPublic]).toString("base64")
   };
 })();
+const key2Fingerprint = createHash("sha256")
+  .update(Buffer.from(key2.publicKey, "base64"))
+  .digest("hex");
 const OUTBOX_KEY = Buffer.alloc(32, 2).toString("base64");
 const envFor = DB => ({
   DB,
   EMAIL_VERIFICATION_PEPPER: Buffer.alloc(32, 1).toString("base64"),
   EMAIL_OUTBOX_ENCRYPTION_KEY: OUTBOX_KEY,
-  LICENSE_ACTIVE_KEY_VERSION: "1",
-  LICENSE_PRIVATE_KEY_PKCS8_BASE64_V1: key1.privateKey,
-  LICENSE_PUBLIC_KEY_SPKI_BASE64_V1: key1.publicKey
+  LICENSE_ACTIVE_KEY_VERSION: "2",
+  LICENSE_PRIVATE_KEY_PKCS8_BASE64_V2: key2.privateKey,
+  LICENSE_PUBLIC_KEY_SPKI_BASE64_V2: key2.publicKey,
+  LICENSE_PUBLIC_KEY_SHA256_V2: key2Fingerprint
 });
 const request = (path, method = "GET", body, headers = {}) => new Request(
   "https://berkahtigaputeri.co.id" + path,
