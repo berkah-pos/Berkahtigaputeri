@@ -21,7 +21,9 @@ test("console calls only existing Worker admin endpoint contracts", () => {
   for (const path of [
     "/api/admin/enroll/start", "/api/admin/enroll/confirm", "/api/admin/login", "/api/admin/logout",
     "/api/admin/licenses", "/api/admin/audit", "/api/admin/monitoring", "/api/admin/config",
-    "/api/admin/resend", "/api/admin/hwid-reset", "/api/admin/clock-recovery"
+    "/api/admin/resend", "/api/admin/hwid-reset", "/api/admin/clock-recovery",
+    "/api/admin/policies", "/api/admin/policies/history", "/api/admin/policies/validate",
+    "/api/admin/policies/preview", "/api/admin/policies/apply"
   ]) {
     assert.ok(script.includes(path), "UI endpoint " + path);
     assert.ok(admin.includes('path === "' + path + '"') || admin.includes('path === "' + path + '"') ||
@@ -98,4 +100,37 @@ test("missing persisted backup and Worker heartbeat events stay UNKNOWN in Admin
   assert.match(script, /const backupState = latestBackup \? \(backupFailed \? "FAILED" : "RECORDED"\) : "UNKNOWN"/);
   assert.match(script, /setStatus\(\$\("#health-status"\), "UNKNOWN", "neutral"\)/);
   assert.match(script, /Tidak ada health record khusus pada audit log/);
+});
+
+test("policy lifecycle UI uses authenticated validate/preview/apply/history routes and rollback-as-new-revision", () => {
+  for (const path of [
+    "/api/admin/policies", "/api/admin/policies/history",
+    "/api/admin/policies/validate", "/api/admin/policies/preview", "/api/admin/policies/apply"
+  ]) assert.ok(script.includes(path), "policy UI endpoint " + path);
+  for (const selector of [
+    'id="view-policies"', 'id="policy-preview-details"', 'id="policy-history-rows"',
+    'id="policy-apply-form"', 'id="policy-totp"', 'id="policy-active-checksum"'
+  ]) assert.ok(page.includes(selector), "policy lifecycle UI " + selector);
+  assert.match(script, /Preview rollback/);
+  assert.match(script, /Rollback as new revision from #/);
+  assert.match(script, /SCHEDULED/);
+  assert.match(script, /SUPERSEDED/);
+  assert.match(script, /REJECTED/);
+  assert.match(script, /ACTIVE/);
+  assert.match(script, /idempotencyKey: newPolicyIdempotencyKey\(\)/);
+  assert.match(script, /Coba lagi dengan idempotency key yang sama/);
+  assert.match(script, /error\.code === "REVISION_CONFLICT"/);
+  assert.match(script, /error\.code === "OWNER_ALERT_UNAVAILABLE"/);
+  assert.doesNotMatch(script, /apiRequest\("\/api\/admin\/config"[\s\S]{0,160}method: "PUT"/);
+});
+
+test("policy UI keeps TOTP transient and renders policy data with text nodes under no-store CSP", () => {
+  assert.match(script, /cache:\s*"no-store"/);
+  assert.match(script, /headers\.set\("X-CSRF-Token", state\.csrf\)/);
+  assert.match(script, /\$\("#policy-totp"\)\.value = ""/);
+  assert.match(script, /const totp = \$\("#policy-totp"\)\.value\.trim\(\)/);
+  assert.doesNotMatch(script, /\b(?:localStorage|sessionStorage|indexedDB)\b/);
+  assert.doesNotMatch(script, /\.innerHTML\s*=/);
+  assert.doesNotMatch(page, /\sstyle=/);
+  assert.match(page, /name="robots" content="noindex, nofollow, noarchive, nosnippet"/);
 });

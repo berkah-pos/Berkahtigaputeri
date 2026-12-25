@@ -14,7 +14,12 @@ const state = {
   auditLimit: 50,
   licenses: [],
   config: null,
-  configInvalid: false
+  configInvalid: false,
+  policy: null,
+  policyHistory: [],
+  policyRevisions: [],
+  policyDraft: null,
+  policyPendingApply: null
 };
 
 class AdminApiError extends Error {
@@ -111,6 +116,9 @@ function isUnauthorized(error) {
 
 function showAuthScreen(message = "") {
   state.csrf = "";
+  state.policyDraft = null;
+  state.policyPendingApply = null;
+  if ($("#policy-totp")) $("#policy-totp").value = "";
   $("#owner-screen").hidden = true;
   $("#auth-screen").hidden = false;
   $("#logout-button").hidden = true;
@@ -457,9 +465,7 @@ function renderConfig(data) {
   setStatus($("#config-state"), "VALID", "success");
   $("#config-updated-at").textContent = active.updated_at ? "Updated " + formatTime(active.updated_at) : "Waktu update tidak tersedia";
   $("#config-form button[type=submit]").disabled = false;
-  $("#config-totp-field").hidden = true;
-  $("#config-totp").required = false;
-  $("#config-totp").value = "";
+  
 }
 
 function invalidateConfig(message) {
@@ -469,8 +475,7 @@ function invalidateConfig(message) {
   setStatus($("#config-state"), "BLOCKED", "danger");
   $("#config-updated-at").textContent = "Pemeriksaan konfigurasi gagal.";
   $("#config-form button[type=submit]").disabled = true;
-  $("#config-totp-field").hidden = true;
-  $("#config-totp").required = false;
+  
   showMessage("#config-message", message || "Konfigurasi tidak valid atau tidak tersedia.", "error");
 }
 
@@ -483,6 +488,218 @@ async function loadConfig() {
     invalidateConfig(error.message || "Konfigurasi gagal dimuat.");
     handleProtectedError(error);
   }
+}
+
+function policyValuesEqual(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function policyStatusForRevision(revision, currentId, events) {
+  if (revision.id === currentId) return { label: "ACTIVE", kind: "success" };
+  if (Array.isArray(events) && events.some(event => event.revision_id === revision.id && event.event_type === "REJECTED")) {
+    return { label: "REJECTED", kind: "danger" };
+  }
+  if (revision.effective_at && new Date(revision.effective_at).getTime() > Date.now()) {
+    return { label: "SCHEDULED", kind: "warning" };
+  }
+  return { label: "SUPERSEDED", kind: "neutral" };
+}
+
+function renderPolicyCurrent(data) {
+  state.policy = data;
+  const active = data?.active_revision;
+  $("#policy-active-revision").textContent = active ? "#" + active.revision_number : "REVISION 0";
+  $("#policy-active-time").textContent = active?.activated_at ? formatTime(active.activated_at) : "Baseline belum diinisialisasi";
+  $("#policy-active-checksum").textContent = active?.snapshot_sha256 ? shortIdentifier(active.snapshot_sha256) : "—";
+  setStatus($("#policy-schema-state"), data?.initialized ? "READY" : "BASELINE NEEDED", data?.initialized ? "success" : "warning");
+  $("#policy-schema-detail").textContent = data?.initialized
+    ? "Immutable revision aktif"
+    : "Baseline dibuat secara atomik saat apply pertama";
+  if (state.policyPendingApply && active && active.revision_number > state.policyPendingApply.expectedRevision) {
+    const committed = state.policyHistory.some(event => event.idempotency_key === state.policyPendingApply.idempotency_key);
+    if (committed) {
+      state.policyPendingApply = null;
+      state.policyDraft = null;
+      $("#policy-reason").disabled = false;
+      $("#policy-reason").value = "";
+      $("#policy-preview-details").replaceChildren();
+      $("#policy-draft-state").textContent = "NONE";
+      $("#policy-apply-button").disabled = true;
+      $("#policy-apply-button").textContent = "Terapkan revision baru";
+      showMessage("#policy-apply-message", "Apply sebelumnya telah tercatat. Status revision berhasil direkonsiliasi.", "success");
+    } else {
+      state.policyPendingApply = null;
+      state.policyDraft = null;
+      $("#policy-reason").disabled = false;
+      $("#policy-reason").value = "";
+      $("#policy-preview-details").replaceChildren();
+      $("#policy-draft-state").textContent = "NONE";
+      $("#policy-apply-button").disabled = true;
+      $("#policy-apply-button").textContent = "Terapkan revision baru";
+      showMessage("#policy-apply-message", "Revision berubah sejak percobaan sebelumnya. Draft lama dibatalkan; buat preview baru.", "error");
+    }
+  }
+}
+
+function renderPolicyPreview(preview, changes, rollbackFromRevision = null) {
+  state.policyDraft = {
+    changes,
+    expectedRevision: Number(preview.expected_revision),
+    rollbackFromRevision
+  };
+  $("#policy-preview-details").replaceChildren();
+  const rows = Array.isArray(preview.diff) ? preview.diff : [];
+  for (const item of rows) {
+    const row = makeElement("div", undefined, "admin-event");
+    const copy = makeElement("div");
+    copy.append(makeElement("strong", configLabels[item.key] || item.key));
+    copy.append(makeElement("small", configValueText(item.before) + "  →  " + configValueText(item.after)));
+    row.append(copy);
+    $("#policy-preview-details").append(row);
+  }
+  if (!rows.length) {
+    $("#policy-preview-details").append(makeElement("p", "Tidak ada perubahan.", "admin-empty"));
+  }
+  const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
+    .some(key => Object.hasOwn(changes, key));
+  setStatus($("#policy-risk-status"), sensitive ? "STEP-UP REQUIRED" : "STANDARD", sensitive ? "warning" : "success");
+  $("#policy-risk-note").textContent = sensitive
+    ? "Perubahan harga/trial memerlukan TOTP ulang pada saat apply."
+    : "Perubahan ini tidak memerlukan TOTP step-up tambahan.";
+  $("#policy-totp-field").hidden = !sensitive;
+  $("#policy-totp").required = sensitive;
+  $("#policy-totp").value = "";
+  $("#policy-preview-empty").textContent = rollbackFromRevision
+    ? "Preview rollback ke revision #" + rollbackFromRevision + ". Apply akan membuat revision baru; riwayat lama tetap utuh."
+    : "Preview dibuat oleh Worker dan tidak menulis konfigurasi atau audit.";
+  $("#policy-draft-state").textContent = "PREVIEW READY";
+  $("#policy-effective-time").textContent = "Efektif langsung setelah commit";
+  $("#policy-apply-button").disabled = !rows.length || $("#policy-reason").value.trim().length < 8;
+  $("#policy-apply-button").textContent = "Terapkan revision baru";
+  $("#policy-reason").disabled = false;
+  showMessage("#policy-apply-message", "");
+}
+
+function renderPolicyHistory(history) {
+  state.policyHistory = Array.isArray(history?.events) ? history.events : [];
+  const rows = Array.isArray(history?.revisions) ? history.revisions : [];
+  state.policyRevisions = rows;
+  const body = $("#policy-history-rows");
+  body.replaceChildren();
+  if (!rows.length) {
+    const row = makeElement("tr");
+    const cell = makeElement("td", "Belum ada revision. Apply pertama akan membuat baseline dari konfigurasi tervalidasi.", "admin-empty");
+    cell.colSpan = 8;
+    row.append(cell);
+    body.append(row);
+  } else {
+    const currentId = state.policy?.active_revision?.id || null;
+    for (const revision of rows) {
+      const status = policyStatusForRevision(revision, currentId, state.policyHistory);
+      const row = makeElement("tr");
+      row.append(makeElement("td", "#" + revision.revision_number));
+      const statusCell = makeElement("td");
+      const badge = makeElement("span", status.label, "admin-status admin-status--" + status.kind);
+      statusCell.append(badge);
+      row.append(statusCell);
+      row.append(makeElement("td", String(revision.actor_type || "UNKNOWN") + " · " + shortIdentifier(revision.actor_id)));
+      row.append(makeElement("td", formatTime(revision.created_at)));
+      row.append(makeElement("td", revision.reason || "—"));
+      row.append(makeElement("td", shortIdentifier(revision.snapshot_sha256)));
+      row.append(makeElement("td", revision.effective_at ? formatTime(revision.effective_at) : "Immediate after apply"));
+      const action = makeElement("td");
+      if (revision.id !== currentId && revision.snapshot?.policy) {
+        const button = makeElement("button", "Preview rollback", "admin-button admin-button--secondary");
+        button.type = "button";
+        button.dataset.action = "policy-rollback";
+        button.dataset.revisionId = revision.id;
+        action.append(button);
+      } else {
+        action.append(makeElement("span", "—", "admin-muted"));
+      }
+      row.append(action);
+      body.append(row);
+    }
+  }
+  $("#policy-history-count").textContent = rows.length + " revision";
+  const events = state.policyHistory;
+  const eventList = $("#policy-event-rows");
+  eventList.replaceChildren();
+  if (!events.length) {
+    eventList.append(makeElement("p", "Belum ada lifecycle event.", "admin-empty"));
+  } else {
+    for (const event of events) {
+      const row = makeElement("div", undefined, "admin-event");
+      const copy = makeElement("div");
+      copy.append(makeElement("strong", String(event.event_type || "UNKNOWN") + " · revision " + shortIdentifier(event.revision_id)));
+      copy.append(makeElement("small", formatTime(event.created_at) + " · " + String(event.actor_type || "SYSTEM") + " · " + String(event.reason || "—")));
+      row.append(copy);
+      eventList.append(row);
+    }
+  }
+  $("#policy-event-count").textContent = events.length + " event";
+}
+
+async function loadPolicyLifecycle() {
+  try {
+    const [current, history] = await Promise.all([
+      apiRequest("/api/admin/policies"),
+      apiRequest("/api/admin/policies/history?limit=100")
+    ]);
+    renderPolicyHistory(history);
+    renderPolicyCurrent(current);
+    if (!state.policyDraft) {
+      $("#policy-draft-state").textContent = "NONE";
+      $("#policy-preview-details").replaceChildren();
+      $("#policy-preview-empty").textContent = "Buat draft dari tab Draft konfigurasi atau pilih revision lama untuk preview rollback.";
+      $("#policy-apply-button").disabled = true;
+      setStatus($("#policy-risk-status"), "NO PREVIEW", "neutral");
+    }
+  } catch (error) {
+    state.policy = null;
+    state.policyHistory = [];
+    state.policyRevisions = [];
+    $("#policy-active-revision").textContent = "UNKNOWN";
+    $("#policy-active-checksum").textContent = "—";
+    setStatus($("#policy-schema-state"), error.code === "POLICY_SCHEMA_UNAVAILABLE" ? "NOT ACTIVE" : "UNKNOWN", "warning");
+    $("#policy-schema-detail").textContent = error.message || "Policy API belum tersedia.";
+    $("#policy-history-rows").replaceChildren(makeElement("tr"));
+    const cell = makeElement("td", "Policy history tidak tersedia. Skema/versioned API belum aktif atau sesi perlu login ulang.", "admin-empty");
+    cell.colSpan = 7;
+    $("#policy-history-rows").firstChild.append(cell);
+    $("#policy-apply-button").disabled = true;
+    if (isUnauthorized(error)) expireSession();
+    else showMessage("#policy-apply-message", error.message || "Policy lifecycle gagal dimuat.", "error");
+  }
+}
+
+function switchAdminView(view) {
+  $(".admin-tabs button").forEach(item => item.classList.toggle("is-active", item.dataset.view === view));
+  $(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
+}
+
+async function createPolicyPreview(changes, rollbackFromRevision = null) {
+  if (state.policyPendingApply) {
+    throw new AdminApiError("Ada apply dengan hasil belum terkonfirmasi. Rekonsiliasi atau retry dengan idempotency key yang sama terlebih dahulu.", 409, "POLICY_APPLY_PENDING");
+  }
+  const validated = await apiRequest("/api/admin/policies/validate", {
+    method: "POST", csrf: true, body: { changes }
+  });
+  if (!validated?.valid) throw new AdminApiError("Worker menolak perubahan policy.", 400, "INVALID_CONFIG");
+  const preview = await apiRequest("/api/admin/policies/preview", {
+    method: "POST", csrf: true, body: { changes: validated.normalized_changes }
+  });
+  renderPolicyPreview(preview, validated.normalized_changes, rollbackFromRevision);
+  if (!rollbackFromRevision) $("#policy-reason").value = "";
+  $("#policy-apply-button").disabled = $("#policy-reason").value.trim().length < 8;
+  switchAdminView("policies");
+}
+
+function newPolicyIdempotencyKey() {
+  if (globalThis.crypto?.randomUUID) return "policy-ui-" + globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(24);
+  globalThis.crypto.getRandomValues(bytes);
+  return "policy-ui-" + Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function readConfigChanges() {
@@ -516,21 +733,9 @@ function readConfigChanges() {
   return changes;
 }
 
-function updateConfigTotpVisibility() {
-  if (!state.config) return;
-  try {
-    const changes = readConfigChanges();
-    const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"].some(key => Object.hasOwn(changes, key));
-    $("#config-totp-field").hidden = !sensitive;
-    $("#config-totp").required = sensitive;
-  } catch {
-    $("#config-totp-field").hidden = true;
-    $("#config-totp").required = false;
-  }
-}
 
 async function loadAll() {
-  await Promise.all([loadMonitoring(), loadLicenses(), loadAudit(), loadConfig()]);
+  await Promise.all([loadMonitoring(), loadLicenses(), loadAudit(), loadConfig(), loadPolicyLifecycle()]);
 }
 
 function showOwnerScreen() {
@@ -765,35 +970,154 @@ $("#copy-recovery-token-button").addEventListener("click", async () => {
   }
 });
 
-$("#config-fields").addEventListener("input", updateConfigTotpVisibility);
-$("#config-fields").addEventListener("change", updateConfigTotpVisibility);
 $("#config-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (state.configInvalid || !state.config) return;
-  const form = event.currentTarget;
   try {
     const changes = readConfigChanges();
     if (!Object.keys(changes).length) {
-      showMessage("#config-message", "Tidak ada perubahan untuk disimpan.");
+      showMessage("#config-message", "Tidak ada perubahan untuk dipreview.");
       return;
     }
-    const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"].some(key => Object.hasOwn(changes, key));
-    const totp = $("#config-totp").value;
-    if (sensitive && !/^\d{6}$/.test(totp)) throw new Error("Masukkan TOTP ulang enam digit untuk perubahan sensitif.");
-    const result = await apiRequest("/api/admin/config", {
-      method: "PUT",
-      csrf: true,
-      body: { changes, totp: sensitive ? totp : "" }
-    });
-    if (!result?.config?.active || !result?.config?.ranges) throw new Error("Konfigurasi tersimpan tetapi respons validasi tidak lengkap.");
-    renderConfig(result.config);
-    showMessage("#config-message", "Konfigurasi diperbarui. Audit ID: " + shortIdentifier(result.audit_id) + " · Alert: " + String(result.alert_status || "UNKNOWN"));
-    await Promise.all([loadAudit(), loadMonitoring()]);
+    await createPolicyPreview(changes);
+    showMessage("#config-message", "Validasi berhasil. Periksa diff dan risiko pada tab Kebijakan & revisi sebelum Apply.");
   } catch (error) {
-    $("#config-totp").value = "";
-    showMessage("#config-message", error.message || "Perubahan konfigurasi gagal.", "error");
+    showMessage("#config-message", error.message || "Validasi atau preview policy gagal.", "error");
     if (isUnauthorized(error)) expireSession();
-    if (error.code === "INVALID_CONFIG") invalidateConfig("Worker menolak konfigurasi. Tidak ada nilai default yang diterapkan.");
+    if (error.code === "REVISION_CONFLICT" || error.code === "POLICY_COMPATIBILITY_DRIFT") {
+      await loadPolicyLifecycle();
+    }
+  }
+});
+
+
+$("#policy-refresh-button").addEventListener("click", async () => {
+  await Promise.all([loadPolicyLifecycle(), loadConfig()]);
+});
+
+$("#policy-reason").addEventListener("input", () => {
+  const pending = state.policyPendingApply;
+  const changedPendingReason = pending && $("#policy-reason").value.trim() !== pending.reason;
+  $("#policy-apply-button").disabled = !state.policyDraft ||
+    $("#policy-reason").value.trim().length < 8 ||
+    Boolean(changedPendingReason);
+});
+
+$("#policy-apply-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!state.policyDraft) return;
+  const reason = $("#policy-reason").value.trim();
+  if (reason.length < 8 || reason.length > 500) {
+    showMessage("#policy-apply-message", "Alasan wajib 8–500 karakter.", "error");
+    return;
+  }
+  if (!state.policyPendingApply) {
+    state.policyPendingApply = {
+      idempotencyKey: newPolicyIdempotencyKey(),
+      expectedRevision: state.policyDraft.expectedRevision,
+      changes: state.policyDraft.changes,
+      reason
+    };
+  } else if (
+    state.policyPendingApply.expectedRevision !== state.policyDraft.expectedRevision ||
+    !policyValuesEqual(state.policyPendingApply.changes, state.policyDraft.changes) ||
+    state.policyPendingApply.reason !== reason
+  ) {
+    showMessage("#policy-apply-message", "Hasil percobaan sebelumnya belum diketahui. Gunakan draft dan alasan yang sama untuk retry dengan idempotency key yang sama.", "error");
+    return;
+  }
+
+  const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
+    .some(key => Object.hasOwn(state.policyPendingApply.changes, key));
+  const totp = $("#policy-totp").value.trim();
+  if (sensitive && !/^\\d{6}$/.test(totp)) {
+    showMessage("#policy-apply-message", "Masukkan TOTP enam digit untuk perubahan sensitif.", "error");
+    return;
+  }
+  const pending = state.policyPendingApply;
+  const body = {
+    changes: pending.changes,
+    expected_revision: pending.expectedRevision,
+    idempotency_key: pending.idempotencyKey,
+    reason: pending.reason,
+    ...(sensitive ? { totp } : {})
+  };
+  $("#policy-totp").value = "";
+  $("#policy-apply-button").disabled = true;
+  try {
+    const result = await apiRequest("/api/admin/policies/apply", {
+      method: "POST", csrf: true, body
+    });
+    state.policyPendingApply = null;
+    state.policyDraft = null;
+    $("#policy-reason").value = "";
+    $("#policy-reason").disabled = false;
+    $("#policy-totp-field").hidden = true;
+    $("#policy-totp").required = false;
+    $("#policy-draft-state").textContent = "NONE";
+    $("#policy-preview-details").replaceChildren();
+    $("#policy-preview-empty").textContent = "Revision #" + result.revision_number + " berhasil dicatat.";
+    showMessage("#policy-apply-message",
+      "Revision #" + result.revision_number + " berhasil dicatat. Alert owner: " + String(result.alert_status || "UNKNOWN") + (result.replayed ? " · hasil retry terkonfirmasi." : ""),
+      "success");
+    await Promise.all([loadPolicyLifecycle(), loadConfig(), loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    if (isUnauthorized(error)) {
+      state.policyPendingApply = null;
+      expireSession();
+    } else if (error.code === "REVISION_CONFLICT" || error.code === "IDEMPOTENCY_CONFLICT") {
+      state.policyPendingApply = null;
+      state.policyDraft = null;
+      $("#policy-reason").disabled = false;
+      $("#policy-apply-button").disabled = true;
+      showMessage("#policy-apply-message", "Revision berubah atau idempotency conflict. Tidak ada retry otomatis; muat ulang status dan buat preview baru.", "error");
+      await loadPolicyLifecycle();
+    } else if (error.code === "NETWORK_ERROR" || error.code === "OWNER_ALERT_UNAVAILABLE") {
+      $("#policy-reason").disabled = true;
+      $("#policy-apply-button").disabled = false;
+      $("#policy-apply-button").textContent = "Coba lagi dengan idempotency key yang sama";
+      showMessage("#policy-apply-message",
+        error.code === "NETWORK_ERROR"
+          ? "Hasil request belum dapat dipastikan. Jangan buat request baru; masukkan ulang TOTP bila diminta lalu gunakan Coba lagi dengan key yang sama."
+          : "Apply tidak disimpan karena alert owner belum siap. Setelah owner memperbaiki provider, retry akan memakai idempotency key yang sama.",
+        "error");
+    } else {
+      state.policyPendingApply = null;
+      $("#policy-reason").disabled = false;
+      $("#policy-apply-button").disabled = false;
+      showMessage("#policy-apply-message", error.message || "Apply policy gagal.", "error");
+    }
+  }
+});
+
+$("#policy-history-rows").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-action=policy-rollback]");
+  if (!button) return;
+  const historyRows = state.policyRevisions || [];
+  const selected = historyRows.find(item => item.id === button.dataset.revisionId);
+  const target = selected?.snapshot?.policy;
+  const current = state.policy?.active_snapshot?.policy || state.config?.active;
+  if (!target || !current) {
+    showMessage("#policy-apply-message", "Snapshot historis atau konfigurasi aktif tidak tersedia; rollback preview dibatalkan.", "error");
+    return;
+  }
+  const changes = {};
+  for (const key of Object.keys(configLabels)) {
+    if (!policyValuesEqual(target[key], current[key])) changes[key] = target[key];
+  }
+  if (!Object.keys(changes).length) {
+    showMessage("#policy-apply-message", "Revision terpilih sudah sama dengan policy aktif. Tidak ada rollback yang diperlukan.", "error");
+    return;
+  }
+  try {
+    await createPolicyPreview(changes, selected.revision_number);
+    $("#policy-reason").value = "Rollback as new revision from #" + selected.revision_number;
+    $("#policy-apply-button").disabled = false;
+    showMessage("#policy-apply-message", "Rollback hanya dipreview. Apply akan membuat revision baru dan mempertahankan seluruh history lama.", "success");
+  } catch (error) {
+    showMessage("#policy-apply-message", error.message || "Rollback preview gagal.", "error");
+    if (isUnauthorized(error)) expireSession();
+    if (error.code === "REVISION_CONFLICT") await loadPolicyLifecycle();
   }
 });
 
@@ -804,4 +1128,7 @@ window.addEventListener("pagehide", () => {
   state.recoveryCodes = null;
   state.licenseToken = "";
   state.recoveryToken = "";
+  state.policyPendingApply = null;
+  state.policyDraft = null;
+  if ($("#policy-totp")) $("#policy-totp").value = "";
 });
