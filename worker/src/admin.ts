@@ -1325,7 +1325,7 @@ async function policyApply(
     env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,old_value_json,new_value_json," +
       "ip_mask,user_agent_hash,alert_payload_json,alert_status,created_at) " +
-      "SELECT ?,'ADMIN',?,'POLICY_REVISION_APPLIED','POLICY_REVISION',?,?,?,?,?,'PENDING',? " +
+      "SELECT ?,'ADMIN',?,'POLICY_REVISION_APPLIED','POLICY_REVISION',?,?,?,?,?,?,'PENDING',? " +
       "WHERE EXISTS(SELECT 1 FROM policy_active_revisions WHERE revision_id=?)"
     ).bind(auditId, session.id, nextId, oldSnapshotJson, snapshotJson,
       identity.ipMask, identity.userAgentHash, JSON.stringify(alertPayload), now, nextId)
