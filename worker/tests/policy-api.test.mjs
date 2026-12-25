@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { handleAdminRoute } from "../src/admin.ts";
+import { activateDuePolicyRevisions, handleAdminRoute } from "../src/admin.ts";
+import { loadLicenseConfig } from "../src/config.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -373,5 +374,203 @@ test("policy apply rejects no-op revisions without creating baseline or changing
     assert.equal((await response.json()).error.code, "NO_POLICY_CHANGE");
     assert.equal(ctx.DB.sqlite.prepare("SELECT COUNT(*) AS count FROM policy_revisions").get().count, 0);
     assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 7);
+  } finally { ctx.close(); }
+});
+
+
+async function applyBaseline(ctx, trialDays = 14) {
+  const response = await ctx.call("/api/admin/policies/apply", "POST", {
+    changes: { trial_days: trialDays },
+    expected_revision: 0,
+    idempotency_key: "policy-baseline-" + String(trialDays).padStart(4, "0"),
+    reason: "Owner approved baseline policy",
+    totp: totp(ctx.totpSecret)
+  });
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+  return (await response.json()).data;
+}
+
+test("scheduled policy activates at the UTC effective boundary, updates compatibility config and is idempotent", async () => {
+  const ctx = await setup();
+  try {
+    const active = await applyBaseline(ctx, 14);
+    const effectiveAt = new Date(Date.now() + 120_000).toISOString();
+    const scheduleBody = {
+      changes: { trial_days: 21 },
+      expected_revision: active.revision_number,
+      effective_at: effectiveAt,
+      idempotency_key: "policy-schedule-boundary-0001",
+      reason: "Owner scheduled trial duration change",
+      totp: totp(ctx.totpSecret)
+    };
+    const scheduled = await ctx.call("/api/admin/policies/schedule", "POST", scheduleBody);
+    assert.equal(scheduled.status, 200, JSON.stringify(await scheduled.clone().json()));
+    const scheduledData = (await scheduled.json()).data;
+    assert.equal(scheduledData.revision_number, 3);
+    assert.equal(scheduledData.effective_at, effectiveAt);
+
+    assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, 2);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
+
+    const blocked = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 28 },
+      expected_revision: 2,
+      idempotency_key: "policy-apply-during-schedule-0001",
+      reason: "Attempt immediate change during schedule",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(blocked.status, 409);
+    assert.equal((await blocked.json()).error.code, "POLICY_SCHEDULE_PENDING");
+
+    const beforeBoundary = await activateDuePolicyRevisions(ctx.env, new Date(Date.parse(effectiveAt) - 1).toISOString());
+    assert.equal(beforeBoundary.activated, 0);
+    const cached = await loadLicenseConfig(ctx.env, Date.now(), true);
+    assert.equal(cached.config.trial_days, 14);
+
+    const atBoundary = await activateDuePolicyRevisions(ctx.env, effectiveAt);
+    assert.equal(atBoundary.activated, 1);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, 3);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 21);
+    const fresh = await loadLicenseConfig(ctx.env, Date.parse(effectiveAt));
+    assert.equal(fresh.config.trial_days, 21);
+
+    const activatedEvents = ctx.DB.sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM policy_revision_events WHERE revision_id=? AND event_type='ACTIVATED'"
+    ).get(scheduledData.revision_id).count;
+    assert.equal(activatedEvents, 1);
+    const repeated = await activateDuePolicyRevisions(ctx.env, new Date(Date.parse(effectiveAt) + 60_000).toISOString());
+    assert.equal(repeated.activated, 0);
+    assert.equal(ctx.DB.sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM policy_revision_events WHERE revision_id=? AND event_type='ACTIVATED'"
+    ).get(scheduledData.revision_id).count, 1);
+  } finally { ctx.close(); }
+});
+
+test("schedule cancellation is append-only and prevents later activation", async () => {
+  const ctx = await setup();
+  try {
+    const active = await applyBaseline(ctx, 14);
+    const effectiveAt = new Date(Date.now() + 120_000).toISOString();
+    const scheduled = await ctx.call("/api/admin/policies/schedule", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: active.revision_number,
+      effective_at: effectiveAt,
+      idempotency_key: "policy-schedule-cancel-0001",
+      reason: "Owner scheduled trial duration change",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(scheduled.status, 200);
+    const scheduleId = (await scheduled.json()).data.revision_id;
+    const cancel = await ctx.call("/api/admin/policies/schedule/cancel", "POST", {
+      schedule_revision_id: scheduleId,
+      expected_revision: active.revision_number,
+      idempotency_key: "policy-cancel-schedule-0001",
+      reason: "Owner cancelled planned trial update",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(cancel.status, 200, JSON.stringify(await cancel.clone().json()));
+    const terminal = ctx.DB.sqlite.prepare(
+      "SELECT event_type,event_payload_json FROM policy_revision_events WHERE revision_id=? ORDER BY sequence_number DESC LIMIT 1"
+    ).get(scheduleId);
+    assert.equal(terminal.event_type, "SUPERSEDED");
+    assert.equal(JSON.parse(terminal.event_payload_json).action, "CANCELLED");
+
+    const afterDue = await activateDuePolicyRevisions(ctx.env, new Date(Date.parse(effectiveAt) + 60_000).toISOString());
+    assert.equal(afterDue.activated, 0);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, 2);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
+  } finally { ctx.close(); }
+});
+
+test("reschedule supersedes the old immutable revision and activates only the replacement", async () => {
+  const ctx = await setup();
+  try {
+    const active = await applyBaseline(ctx, 14);
+    const oldEffective = new Date(Date.now() + 120_000).toISOString();
+    const first = await ctx.call("/api/admin/policies/schedule", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: active.revision_number,
+      effective_at: oldEffective,
+      idempotency_key: "policy-schedule-reschedule-0001",
+      reason: "Owner scheduled first effective time",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(first.status, 200);
+    const oldId = (await first.json()).data.revision_id;
+
+    const newEffective = new Date(Date.now() + 240_000).toISOString();
+    const replacement = await ctx.call("/api/admin/policies/schedule", "POST", {
+      changes: { trial_days: 30 },
+      expected_revision: active.revision_number,
+      effective_at: newEffective,
+      idempotency_key: "policy-schedule-reschedule-0002",
+      reason: "Owner moved scheduled effective time",
+      reschedule_revision_id: oldId,
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(replacement.status, 200, JSON.stringify(await replacement.clone().json()));
+    const replacementData = (await replacement.json()).data;
+    assert.equal(replacementData.revision_number, 4);
+    assert.equal(replacementData.rescheduled_from_revision_id, oldId);
+
+    const oldTerminal = ctx.DB.sqlite.prepare(
+      "SELECT event_payload_json FROM policy_revision_events WHERE revision_id=? AND event_type='SUPERSEDED'"
+    ).get(oldId);
+    assert.equal(JSON.parse(oldTerminal.event_payload_json).action, "RESCHEDULED");
+
+    const oldBoundary = await activateDuePolicyRevisions(ctx.env, new Date(Date.parse(oldEffective) + 60_000).toISOString());
+    assert.equal(oldBoundary.activated, 0);
+    const newBoundary = await activateDuePolicyRevisions(ctx.env, newEffective);
+    assert.equal(newBoundary.activated, 1);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, 4);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 30);
+  } finally { ctx.close(); }
+});
+
+test("scheduled policy rejects non-canonical UTC timestamps and idempotency-key collisions", async () => {
+  const ctx = await setup();
+  try {
+    const active = await applyBaseline(ctx, 14);
+    const invalid = await ctx.call("/api/admin/policies/schedule", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: active.revision_number,
+      effective_at: new Date(Date.now() + 120_000).toISOString().replace("Z", "+07:00"),
+      idempotency_key: "policy-schedule-invalid-time-0001",
+      reason: "Owner scheduled trial duration",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).error.code, "INVALID_EFFECTIVE_TIME");
+
+    const effectiveAt = new Date(Date.now() + 120_000).toISOString();
+    const body = {
+      changes: { trial_days: 21 },
+      expected_revision: active.revision_number,
+      effective_at: effectiveAt,
+      idempotency_key: "policy-schedule-idempotency-0001",
+      reason: "Owner scheduled trial duration",
+      totp: totp(ctx.totpSecret)
+    };
+    const first = await ctx.call("/api/admin/policies/schedule", "POST", body);
+    assert.equal(first.status, 200);
+    const replay = await ctx.call("/api/admin/policies/schedule", "POST", body);
+    assert.equal(replay.status, 200);
+    assert.equal((await replay.json()).data.replayed, true);
+    const conflict = await ctx.call("/api/admin/policies/schedule", "POST", {
+      ...body, effective_at: new Date(Date.now() + 180_000).toISOString()
+    });
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json()).error.code, "IDEMPOTENCY_CONFLICT");
+  } finally { ctx.close(); }
+});
+
+test("feature flag registry endpoint is authenticated and unknown flags fail closed", async () => {
+  const ctx = await setup();
+  try {
+    const response = await ctx.call("/api/admin/policies/feature-flags", "GET");
+    assert.equal(response.status, 200);
+    const data = (await response.json()).data;
+    assert.deepEqual(data.registry, []);
+    assert.equal(data.unknown_flags_fail_closed, true);
   } finally { ctx.close(); }
 });
