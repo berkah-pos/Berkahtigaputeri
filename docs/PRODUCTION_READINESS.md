@@ -3708,3 +3708,43 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 - No Production/TEST D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST Worker session, secret/key operation, Admin/Trial/email/payment operation, manual Worker upload/promotion/rollback/traffic change, APK signing/publication or physical-device action was performed.
 - **Next owner action:** review the new documentation-only PR for Section 119 after exact-head checks pass. Do not merge it without explicit owner authorization. Do not infer active Worker traffic or live TEST restore from CI/build records.
 
+---
+
+## 120. PROMPT-21 — owner merge reconciliation for PR #221 — 26 December 2026
+
+**Checkpoint:** **PASS — PR #221 was reviewed as a documentation-only append, all exact-head checks completed SUCCESS, and the owner-authorized merge completed. All three post-merge checks on the resulting Website/Worker `main` SHA are SUCCESS.** This section appends the result without rewriting prior checkpoints.
+
+### Review and merge evidence
+- **PR #221** — [docs(readiness): reconcile owner merge of PR 220](https://github.com/berkah-pos/Berkahtigaputeri/pull/221). Reviewed exact diff: one file only, `docs/PRODUCTION_READINESS.md`; Section 119 appended (38 additions, zero deletions); no source/runtime changes.
+- Canonical Issue #134 gate: **PROMPT-21 — readiness-ledger evidence reconciliation**, with owner progress recorded in [Issue #134 final PR #221 checkpoint](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8075656790).
+- PR head before merge: [`0cd9f8f6c98abf3a44786ce22896384124472d3a`](https://github.com/berkah-pos/Berkahtigaputeri/commit/0cd9f8f6c98abf3a44786ce22896384124472d3a). Base Website `main`: [`a1051042d11613c589c721872c727d1ff5877fba`](https://github.com/berkah-pos/Berkahtigaputeri/commit/a1051042d11613c589c721872c727d1ff5877fba).
+- Exact-head Website CI [run 51842471445](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51842471445): **SUCCESS**.
+- Exact-head pull-request validation [run 51842471448](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51842471448): **SUCCESS**.
+- Exact-head Cloudflare Pages preview [check 160276564734](https://github.com/berkah-pos/Berkahtigaputeri/runs/160276564734): **SUCCESS**.
+- PR #221 merged at `2026-12-25T20:24:15Z` = **26 December 2026, 03:24:15 WIB**. Merge commit / current Website-Worker `main`: [`f7c3ab5cccf2eabd58f24c2c0b914e75590c28ac`](https://github.com/berkah-pos/Berkahtigaputeri/commit/f7c3ab5cccf2eabd58f24c2c0b914e75590c28ac).
+- The PR body was clarified to include Issue #134, the PROMPT-21 gate, scope, artifact impact and exact-head evidence. This metadata-only update did not change the source/head SHA.
+
+### Post-merge exact-main validation
+| Check | Run / check | Result |
+|---|---|---|
+| Website CI on exact merge SHA `f7c3ab5...` | [run 51843108022](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51843108022) | **SUCCESS** |
+| Cloudflare Pages main | [check 160278400119](https://github.com/berkah-pos/Berkahtigaputeri/runs/160278400119) | **SUCCESS** |
+| Workers Build: `berkah-pos-licensing` | [check 160278230340](https://github.com/berkah-pos/Berkahtigaputeri/runs/160278230340) | **SUCCESS** |
+
+- Website CI passed security-policy validation, Node/npm verification, locked dependency installation, dependency audit, Astro build and production-output validation.
+- Pages deployment record: `a12a47e8-4407-489a-9487-5c47630f957b`.
+- Workers Build record: `af143d4f-683c-45d5-a29f-dccc004b502a`. A successful build is not proof of Worker version promotion, active-version state or traffic allocation. No such promotion or traffic change is claimed.
+
+### Ledger and readiness reconciliation
+- Sections 115–119 remain intact. Section 119 is now part of canonical Website `main`; this Section 120 records the subsequent PR #221 merge and exact-main results.
+- PRs #217, #218, #219, #220 and #221 are **MERGED**. Their individual documentation/source guards and validations remain recorded as PASS in the corresponding sections.
+- Current canonical baseline at this checkpoint: Website/Worker `main` = `f7c3ab5cccf2eabd58f24c2c0b914e75590c28ac`; Android `main` remains `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`, unchanged.
+- Wider Production remains **NO-GO / BLOCKED** pending separately recorded direct signed APK/version-ledger/hosting, Admin/TOTP/session, real email delivery, Midtrans Production and physical-device acceptance evidence. Direct APK through Indonesian local social-commerce channels remains the selected distribution model; Google Play/Play Console is not required.
+- Live policy-15 TEST D1 lifecycle remains **NOT_EXECUTED**. Prompt 19 source/in-memory guard and 15-table target row-count planner guard remain **PASS**; CI does not constitute live TEST restore evidence.
+- Previous PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged, including owner-confirmed encrypted archive/authorized TEST restore, Time Travel retention/cadence/measured RPO/RTO, Ed25519 V2 provisioning/validation and deployed staging E2E. None was repeated.
+
+### Operational impact and next action
+- PR #221 was documentation-only; its exact-head and exact-main validation checks passed.
+- No Production/TEST D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST Worker session, secret/key operation, Admin/Trial/email/payment operation, manual Worker upload/promotion/rollback/traffic change, APK signing/publication or physical-device action was performed.
+- **Next owner action:** review this documentation-only PR for Section 120 after all exact-head checks pass. Do not merge it without separate explicit owner authorization. Do not infer active Worker traffic or live TEST restore from CI/build records.
+
