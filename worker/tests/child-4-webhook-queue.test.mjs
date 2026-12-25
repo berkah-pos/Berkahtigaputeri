@@ -225,6 +225,38 @@ test("authoritative settlement issues one license and one email outbox entry", a
   } finally { DB.close(); }
 });
 
+
+test("partial refund metadata rolls back atomically if its refund timestamp write fails", async () => {
+  const DB = new SqliteD1();
+  try {
+    const env = envFor(DB);
+    seedOrder(DB, "order-queue-123", "PAID");
+    DB.sqlite.exec(
+      "CREATE TRIGGER reject_partial_refund_timestamp BEFORE UPDATE OF refund_at ON orders " +
+      "WHEN NEW.refund_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'simulated refund timestamp write failure'); END"
+    );
+    const event = notification({
+      transaction_status: "partial_refund",
+      refund_amount: "25000.00",
+      refund_chargeback_id: "refund-atomic-001",
+      refunds: [{ refund_chargeback_id: "refund-atomic-001", created_at: "2026-12-20 11:30:00" }]
+    });
+    const queued = await acceptMidtransWebhook(env, event, Date.parse(NOW));
+    await dispatchForTest(env, 10, statusFetcher({ ...event }), Date.parse(NOW));
+
+    const order = DB.sqlite.prepare(
+      "SELECT payment_state,refund_amount,refund_at FROM orders WHERE id=?"
+    ).get(event.order_id);
+    assert.equal(order.payment_state, "NEEDS_MANUAL_REVIEW");
+    assert.equal(order.refund_amount, null);
+    assert.equal(order.refund_at, null);
+    assert.equal(
+      DB.sqlite.prepare("SELECT processing_status FROM webhook_events WHERE event_key=?").get(queued.event_key).processing_status,
+      "NEEDS_MANUAL_REVIEW"
+    );
+  } finally { DB.close(); }
+});
+
 test("partial refund after payment requires manual review and creates a pending owner alert", async () => {
   const DB = new SqliteD1();
   try {
@@ -233,11 +265,18 @@ test("partial refund after payment requires manual review and creates a pending 
     const event = notification({
       transaction_status: "partial_refund",
       refund_amount: "25000.00",
-      refund_chargeback_id: "refund-001"
+      refund_chargeback_id: "refund-001",
+      refunds: [{ refund_chargeback_id: "refund-001", created_at: "2026-12-20 11:30:00" }]
     });
     const queued = await acceptMidtransWebhook(env, event, Date.parse(NOW));
     await dispatchForTest(env, 10, statusFetcher({ ...event }), Date.parse(NOW));
-    assert.equal(DB.sqlite.prepare("SELECT payment_state FROM orders WHERE id=?").get(event.order_id).payment_state, "NEEDS_MANUAL_REVIEW");
+    const reviewedOrder = DB.sqlite.prepare(
+      "SELECT payment_state,refund_amount,refund_at,provider_transaction_time FROM orders WHERE id=?"
+    ).get(event.order_id);
+    assert.equal(reviewedOrder.payment_state, "NEEDS_MANUAL_REVIEW");
+    assert.equal(reviewedOrder.refund_amount, 25000);
+    assert.equal(reviewedOrder.refund_at, "2026-12-20T04:30:00.000Z");
+    assert.equal(reviewedOrder.provider_transaction_time, "2026-12-20T04:30:00.000Z");
     const audit = DB.sqlite.prepare(
       "SELECT action,alert_status,alert_payload_json FROM audit_log WHERE id=?"
     ).get("MIDTRANS-REVIEW:" + queued.event_key);

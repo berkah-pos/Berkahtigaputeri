@@ -362,6 +362,7 @@ async function markPaymentManualReview(
     paymentMethod?: string | null;
     providerTime?: string | null;
     refundAmount?: number | null;
+    refundAt?: string | null;
   } = {},
   preserveTerminal = false
 ): Promise<string> {
@@ -370,11 +371,11 @@ async function markPaymentManualReview(
     env.DB.prepare(
       "UPDATE orders SET payment_state=?,provider_status=?,provider_transaction_id=COALESCE(provider_transaction_id,?)," +
       "payment_method=COALESCE(?,payment_method),provider_transaction_time=COALESCE(?,provider_transaction_time)," +
-      "refund_amount=COALESCE(?,refund_amount),updated_at=? WHERE id=? AND payment_state=?"
+      "refund_amount=COALESCE(?,refund_amount),refund_at=COALESCE(?,refund_at),updated_at=? WHERE id=? AND payment_state=?"
     ).bind(
       nextState, providerStatus, providerValues.transactionId ?? null,
       providerValues.paymentMethod ?? null, providerValues.providerTime ?? null,
-      providerValues.refundAmount ?? null, now, order.id, order.payment_state
+      providerValues.refundAmount ?? null, providerValues.refundAt ?? null, now, order.id, order.payment_state
     ),
     env.DB.prepare(
       "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,old_value_json,new_value_json," +
@@ -512,7 +513,7 @@ async function processVerifiedMidtransStatus(
       env, order, eventKey, providerStatus,
       "Conflicting Midtrans status arrived after a terminal refund or chargeback; terminal order state was preserved.",
       now,
-      { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount },
+      { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount, refundAt: refundTime },
       true
     );
     return { status: "NEEDS_MANUAL_REVIEW", duplicate: true };
@@ -523,11 +524,8 @@ async function processVerifiedMidtransStatus(
       env, order, eventKey, providerStatus,
       "Partial refund or partial chargeback requires owner review; automatic renewal is blocked.",
       now,
-      { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount }
+      { transactionId, paymentMethod, providerTime: refundTime ?? providerTransactionTime, refundAmount, refundAt: refundTime }
     );
-    await env.DB.prepare(
-      "UPDATE orders SET refund_amount=COALESCE(?,refund_amount),refund_at=COALESCE(?,refund_at) WHERE id=?"
-    ).bind(refundAmount, refundTime, order.id).run();
     return { status: next };
   }
 

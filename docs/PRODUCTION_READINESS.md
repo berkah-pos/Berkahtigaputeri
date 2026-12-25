@@ -3884,3 +3884,30 @@ The first PR-head Website CI / PR validation attempt for PR #225 failed within `
 - No Production/TEST D1, backup/restore, RPO/RTO, key operation, staging rerun, provider/payment/email, Worker promotion/traffic, signing/publication or physical-device operation occurred.
 
 **Next owner action:** review PR #225 for merge; no merge was performed by this agent.
+
+## 123. PROMPT-03 — PR #226 conflict resolution and evidence reconciliation — 26 December 2026
+
+**Checkpoint:** Conflict on PR #226 is resolved in the feature branch by retaining the latest owner-merged Website/Worker `main` readiness ledger through Section 122 and appending this Section 123. The PR remains OPEN / UNMERGED. Exact-head validation of the conflict-resolution commit is pending.
+
+### Conflict diagnosis
+- PR #226 was originally opened against Website/Worker main `39f3fc585950067f561a30603635d811f77b8796`. Since then, owner-merged PRs #225, #227 and #228 advanced `main` to `aebec3cd10dc929f979cb040324d53a1723c9910`.
+- The three main commits are `fb8cddf15a2f580379b049c054de6f11c09b2898` (PR #225), `8d787202d9e96f85334159e7cd59c70271e5e45e` (PR #227), and `aebec3cd10dc929f979cb040324d53a1723c9910` (PR #228).
+- The only overlapping changed path between current `main` and PR #226 was `docs/PRODUCTION_READINESS.md`. `worker/src/payments.ts` and `worker/tests/child-4-webhook-queue.test.mjs` have the same blob IDs on the old base and current `main` (`80c6fef73cf3e27e793cc71c8afb84b57a90063f` and `694573dfd8575386ec62d7d97eadf75e9dae84ff` respectively); therefore their PR changes do not conflict with intervening main commits.
+
+### Resolution performed
+- Replaced the branch's readiness-ledger content with the latest `main` ledger (`docs/PRODUCTION_READINESS.md` main blob `7f47e52dc4cbd800fdb93ee718fd2d91e1610b48`), preserving all prior Sections 1–122 and the merged #225/#227/#228 records.
+- Appended this Section 123 rather than choosing either side's competing end-of-file append. This retains the prior main readiness history and carries forward the PR #226 finding, implementation, regression coverage, exact previous-head validation evidence and operational-impact boundary.
+- Preserved PR #226's `worker/src/payments.ts` change: partial refund `refund_amount` and `refund_at` now commit in the same D1 batch as manual-review state, provider metadata and audit; separate follow-up UPDATE is removed.
+- Preserved `worker/tests/child-4-webhook-queue.test.mjs` normal partial-refund timestamp test and in-memory SQLite failure-injection test.
+- No conflict markers, main-history deletion, source/test rollback, or force-push was used. The existing feature branch and commit history are retained.
+
+### PR #226 source/test validation evidence before this ledger-only resolution
+- Earlier source/test head `f64ee4a7db5a5d3be6d30e7d39afe0acb05cc25e`: Website CI [51851393459](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393459), PR validation [51851393249](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851393249), and Pages preview [160304989494](https://github.com/berkah-pos/Berkahtigaputeri/runs/160304989494): all **SUCCESS**.
+- Prior final code/test + ledger head `feeb8cc79c78fb00586d346785f22064b2023122`: Website CI [51851551235](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851551235), PR validation [51851551257](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51851551257), and Pages preview [160305469564](https://github.com/berkah-pos/Berkahtigaputeri/runs/160305469564): all **SUCCESS**. These runs validate that prior exact head, not the new conflict-resolution commit.
+- New conflict-resolution commit: exact-head Website CI, PR validation and Pages preview must be inspected after GitHub reports the new PR head. No PASS is claimed for the new head until terminal results are recorded.
+
+### Operational impact and preserved gates
+- Documentation merge reconciliation plus the already-reviewed Worker source/test change only. No schema migration or remote D1 access; no live Midtrans/provider, customer payment/email, license issuance, Production/TEST operation, backup/restore, RPO/RTO, key/secret, staging, Worker deploy/promotion/traffic, APK signing/publication or physical-device action.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses and Sections 1–122 remain preserved. Overall Production remains **NO-GO / BLOCKED**.
+
+**Next owner action:** review PR #226 after all checks on the new conflict-resolution head pass. Do not merge without separate explicit owner authorization.
