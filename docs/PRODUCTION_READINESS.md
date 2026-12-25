@@ -3010,3 +3010,35 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 **Next checkpoint:** Prompt 14 — authenticated policy validation/preview/apply/history APIs with expected-revision CAS and idempotent atomic transactions. Local/in-memory only; no D1 migration or Production mutation.
 
 **Single owner action:** review the Prompt 14 implementation PR after CI; no merge or migration activation is requested here.
+
+
+---
+
+## 99. PROMPT-14 — policy API implementation, owner merge and verified history follow-up — 25 December 2026
+
+**Gate:** **PASS — authenticated policy API core merged; verified-history follow-up has source/CI PASS and awaits owner merge.** This does not activate migration 0006 or authorize D1 writes.
+
+### Core API PR #192 — merged
+- Owner merged [PR #192](https://github.com/berkah-pos/Berkahtigaputeri/pull/192) at `2026-12-25T11:18:39Z` (18:18:39 WIB).
+- Merge commit / Website-Worker main: [`75382df3501cd9cf41c26b351ee4a380067fe8ce`](https://github.com/berkah-pos/Berkahtigaputeri/commit/75382df3501cd9cf41c26b351ee4a380067fe8ce).
+- Pre-merge exact-head Website CI [run 51776565855](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51776565855) and PR validation [run 51776565874](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51776565874) **SUCCESS**; Cloudflare Pages PR preview [3456c4d5.berkahtigaputeri.pages.dev](https://3456c4d5.berkahtigaputeri.pages.dev) **SUCCESS**.
+- Post-merge Website CI [run 51776719896 (#743)](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51776719896) **SUCCESS**; security-policy, dependency install/audit, Astro build and production-output validation passed.
+- Cloudflare Pages main deployment [check 160067071174](https://github.com/berkah-pos/Berkahtigaputeri/runs/160067071174) **SUCCESS**, deployment `6bc492e4-973c-4620-a981-0cdf2e0ba53d`.
+- Cloudflare Workers Build [check 160066733756](https://github.com/berkah-pos/Berkahtigaputeri/runs/160066733756) **SUCCESS**, build `267faa7f-de1f-4bf6-827f-f4b760fbb279`. This is build evidence only; active Worker version/traffic was not independently verified.
+
+### Follow-up PR #193 — source and CI PASS, awaiting owner merge
+- [PR #193](https://github.com/berkah-pos/Berkahtigaputeri/pull/193), branch `fix/prompt14-policy-history-snapshots-20261225`, exact head `3d0c5d464c20c2ae7492588cdf0d6762848c4f65`, remains OPEN / UNMERGED.
+- History now returns the validated immutable snapshot object after canonical JSON shape and SHA-256 verification.
+- Current and preview endpoints expose the active snapshot and fail closed on compatibility-row drift.
+- No-op apply is rejected with `NO_POLICY_CHANGE`.
+- [Website CI run 51776957184](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51776957184) and [PR validation run 51776957187](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51776957187) **SUCCESS**, each 31/31 site tests and 191/191 Worker tests, zero failures.
+- Cloudflare Pages PR preview [5b322444.berkahtigaputeri.pages.dev](https://5b322444.berkahtigaputeri.pages.dev) **SUCCESS**.
+- Issue #134 final follow-up evidence: comment `8064558717`.
+
+### Operational boundary and next checkpoint
+- Migration `0006_immutable_policy_revisions.sql` remains staged; active Wrangler migrations remain 0001–0005.
+- No TEST/Production D1 query/write/migration/backfill/backup/restore, real Admin config write, email, payment, key/secret, Worker manual deploy/promotion/rollback/traffic, APK/signing/device or staging operation occurred.
+- All prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain preserved.
+- **Next checkpoint:** Prompt 15 — Admin policy preview/history/rollback UI, consuming the authenticated policy APIs. No migration activation or Production/TEST operation is authorized.
+
+**Single owner action:** review PR #193 and merge only after owner approval; do not activate migration 0006.
