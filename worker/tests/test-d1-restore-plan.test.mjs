@@ -543,6 +543,21 @@ test("same archive retry is a read-only no-op; a different archive refuses", asy
     assert.equal(retryResult.batch_called, false);
     assert.equal(adapter.calls, beforeCalls);
 
+    const tamperedReceiptTarget = structuredClone(after);
+    tamperedReceiptTarget.restore_receipts[0].new_value_json = JSON.stringify({
+      receipt_role: "TARGET_V2_IMPORT",
+      encrypted_sha256: archiveSha,
+      schema_generation: "policy-15-table",
+      policy_revision_count: 999,
+      policy_event_count: 3
+    });
+    assert.throws(() => buildTestD1RestorePlan({
+      manifest: makeManifest(db, decoded.table_counts),
+      encryptedSha256: archiveSha,
+      target: tamperedReceiptTarget,
+      archive: decoded
+    }), /restore receipt for another or unverifiable archive/);
+
     assert.throws(() => buildTestD1RestorePlan({
       manifest: makeManifest(db, decoded.table_counts, "c".repeat(64)),
       encryptedSha256: "c".repeat(64),
