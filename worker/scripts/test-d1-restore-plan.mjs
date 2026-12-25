@@ -425,6 +425,40 @@ export function buildTestD1RestorePlan({
   if (typeof restoreTimestamp !== "string" || !restoreTimestamp.trim()) {
     throw new Error("A restore execution timestamp is required for the append-only audit receipt.");
   }
+  const receiptSql =
+    "INSERT INTO audit_log(" +
+    "id,actor_type,actor_id,action,target_type,target_id,new_value_json,created_at" +
+    ") VALUES(?,CASE WHEN " +
+    "(SELECT COUNT(*) FROM policy_revisions)=0 AND " +
+    "(SELECT COUNT(*) FROM policy_revision_events)=0 AND " +
+    "(SELECT COUNT(*) FROM policy_active_revisions)=0 AND " +
+    "(SELECT COUNT(*) FROM sqlite_schema WHERE type='table' " +
+    "AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations')=15 AND " +
+    "(SELECT COUNT(*) FROM d1_migrations)=6 AND " +
+    "(SELECT COUNT(*) FROM d1_migrations WHERE name IN (" +
+    "'0001_initial.sql','0002_email_outbox_delivery_metadata.sql'," +
+    "'0003_midtrans_checkout.sql','0004_child3_config_admin.sql'," +
+    "'0005_child04_payload_hash_refund_timestamp.sql'," +
+    "'0006_immutable_policy_revisions.sql'))=6 AND " +
+    "(SELECT COUNT(*) FROM sqlite_schema WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*')=13 AND " +
+    "NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='hwid_claims') " +
+    "THEN 'SYSTEM' ELSE 'INVALID' END,?,?,?,?,?,?)";
+
+  const restoreReceipt = {
+    kind: "restore-receipt",
+    table: "audit_log",
+    sql: receiptSql,
+    params: [
+      receiptId,
+      "TEST_RESTORE",
+      "TEST_POLICY_ARCHIVE_INITIAL_IMPORT",
+      "D1_DATABASE",
+      TEST_D1.id,
+      receiptPayload,
+      restoreTimestamp
+    ]
+  };
+
   const statements = [
     ...LEGACY_RESTORE_DELETE_ORDER.map(table => ({
       kind: "legacy-delete",
@@ -432,25 +466,14 @@ export function buildTestD1RestorePlan({
       sql: 'DELETE FROM "' + table + '"',
       params: []
     })),
+    // This conditional receipt is the in-transaction compare-and-swap guard.
+    // If policy history or the approved schema changed after read-only preflight,
+    // the CHECK constraint rejects actor_type=INVALID and D1 rolls back the batch.
+    restoreReceipt,
     ...legacyInserts.map(sql => ({ kind: "legacy-insert", sql, params: [] })),
     ...revisions.rows.map(row => makePolicyInsert("policy_revisions", row)),
     ...events.map(row => makePolicyInsert("policy_revision_events", row)),
-    ...active.map(row => makePolicyInsert("policy_active_revisions", row)),
-    {
-      kind: "restore-receipt",
-      table: "audit_log",
-      sql: "INSERT INTO audit_log(id,actor_type,actor_id,action,target_type,target_id,new_value_json,created_at) VALUES(?,?,?,?,?,?,?,?)",
-      params: [
-        receiptId,
-        "SYSTEM",
-        "TEST_RESTORE",
-        "TEST_POLICY_ARCHIVE_INITIAL_IMPORT",
-        "D1_DATABASE",
-        TEST_D1.id,
-        receiptPayload,
-        restoreTimestamp
-      ]
-    }
+    ...active.map(row => makePolicyInsert("policy_active_revisions", row))
   ];
 
   let totalBoundValues = 0;
