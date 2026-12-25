@@ -1,7 +1,7 @@
 # BERKAH POS — Versioned Agent Prompt Releases
 
 **Canonical evidence register:** [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134)  
-**Current prompt release:** **v1.1.0**  
+**Latest prompt release candidate:** **v1.2.0** (pending PR review/merge)  
 **Release family:** prompt/documentation releases only; not Android application releases.
 
 ## Release history
@@ -9,16 +9,18 @@
 | Version | Date | Status | Distribution policy | Prompt files |
 |---|---|---|---|---:|
 | [v1.0.0](releases/v1.0.0/README.md) | 2026-12-24 | Historical / superseded | Play publication deferred; source, tests, CI and docs continue without Play Console payment | 10 (00–09) |
-| [v1.1.0](releases/v1.1.0/README.md) | 2026-12-24 | **Current** | No Google Play publication planned; direct signed APK through approved Indonesian social-commerce channels | 12 (00–11) |
+| [v1.1.0](releases/v1.1.0/README.md) | 2026-12-24 | Historical / carried forward | No Google Play publication planned; direct signed APK through approved Indonesian social-commerce channels | 12 (00–11) |
+| [v1.2.0](releases/v1.2.0/README.md) | 2026-12-25 | **Release candidate** | Dynamic Business Control Plane, immutable/recoverable policy changes and continuous checkpoints | 22 (00–21) |
 
 ## Canonical prompt source files
 
 - [v1.0.0 combined prompt source](releases/v1.0.0/COMBINED.md)
-- [v1.1.0 combined prompt source — current](releases/v1.1.0/COMBINED.md)
+- [v1.1.0 combined prompt source](releases/v1.1.0/COMBINED.md)
+- [v1.2.0 combined prompt source — release candidate](releases/v1.2.0/COMBINED.md)
 
 Each combined source preserves individual prompts under their original Prompt 00–09 / 00–11 headings. The original ZIP packages and separate combined companions are also archived in the ChatGPT Library under `/BERKAH POS/Prompt Releases/`; the GitHub combined files are the agent-readable source of record here.
 
-## Current distribution decision — v1.1.0
+## Current distribution decision — carried forward from v1.1.0
 
 - Google Play Store publication, Play Console account/payment, listing, Play Billing and Play submission are outside the approved company plan.
 - The intended customer deliverable is a **signed APK** served from a company-controlled HTTPS download location.
@@ -43,8 +45,15 @@ Each combined source preserves individual prompts under their original Prompt 00
 |---|---|---|
 | v1.0.0 | `9b78c08f7b8a5f47b318fcc39d7f910c0c60c9c7cf24bcb0c653c4b8ae35b25b` | `ae6148b3ed4023f302357c359306cf598b58909fe98f3d125b3ae268d7249233` |
 | v1.1.0 | `66756672ff8b6df9945044d107d66e4147c912a7af433525d13a7ce31a6dba88` | `e981b46027af0051d24d06899c23b8beea93aae83a49fb746b96eaffc9cd08f0` |
+| v1.2.0 | `f7aad80fc31276a70e79fc4ef4ae1c6f533532696f4619bbf82af776743309c4` | `891f16649320bd2dcc6b23fc617feba947f87b484432f21184edcbb3b612b983` |
 
 Per-file checksums and release manifests are stored inside each release directory. The ZIP hashes refer to the downloadable original packages; do not regenerate or replace historical releases without a new version.
+
+## v1.2.0 additions
+- Prompts 12–21 add Admin owner acceptance, immutable policy revisions, preview/apply, rollback, snapshot semantics, scheduled policies, TEST acceptance and continuous Issue #134 recording.
+- Existing Prompts 00–11 are carried forward unchanged from v1.1.0.
+- [v1.2.0 release README](releases/v1.2.0/README.md)
+- [v1.2.0 release notes](releases/v1.2.0/RELEASE-NOTES.md)
 
 ## Related records
 
