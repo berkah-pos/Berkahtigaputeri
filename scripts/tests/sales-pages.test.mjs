@@ -94,9 +94,9 @@ test("direct APK installation guidance stops on Android security or developer-ve
 
 test("privacy page discloses the third-party QR image request and metadata processing", async () => {
   const page = await readFile(new URL("../../src/pages/kebijakan-privasi.astro", import.meta.url), "utf8");
-  assert.match(page, /api\\.qrserver\\.com/);
-  assert.match(page, /parameter <code>data<\\/code>/);
-  assert.match(page, /alamat IP\\/host, referer/);
-  assert.match(page, /goqr\\.me\\/privacy-safety-security/);
-  assert.match(page, /Pengunjung tetap dapat menggunakan tombol unduh resmi tanpa memindai kode QR/);
+  assert.ok(page.includes("api.qrserver.com"));
+  assert.ok(page.includes("parameter <code>data</code>"));
+  assert.ok(page.includes("alamat IP/host, referer"));
+  assert.ok(page.includes("goqr.me/privacy-safety-security"));
+  assert.ok(page.includes("Pengunjung tetap dapat menggunakan tombol unduh resmi tanpa memindai kode QR"));
 });
