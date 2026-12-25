@@ -151,6 +151,13 @@ export function decodePolicyV2ArchiveSql(sql, options = {}) {
     db.exec("PRAGMA foreign_keys = OFF");
     db.exec("BEGIN");
     try {
+      // Migrations may seed application rows (notably licence_config and
+      // audit_log). A decoded archive must represent only rows present in the
+      // encrypted archive, so clear those migration-created rows before replay.
+      // Reverse the parent-first insert list to use child-first delete order.
+      for (const table of [...LEGACY_RESTORE_INSERT_ORDER].reverse()) {
+        db.exec('DELETE FROM "' + table + '"');
+      }
       for (const statement of [...legacyStatements, ...policyStatements]) {
         db.exec(statement);
       }
