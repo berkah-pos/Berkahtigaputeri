@@ -131,6 +131,17 @@ function openDatabase({ seedExistingLegacy = false } = {}) {
   }
   db.exec("DROP TABLE hwid_claims");
   db.exec(read("../staged-migrations/0006_immutable_policy_revisions.sql"));
+  db.exec("CREATE TABLE d1_migrations(name TEXT PRIMARY KEY)");
+  for (const name of [
+    "0001_initial.sql",
+    "0002_email_outbox_delivery_metadata.sql",
+    "0003_midtrans_checkout.sql",
+    "0004_child3_config_admin.sql",
+    "0005_child04_payload_hash_refund_timestamp.sql",
+    "0006_immutable_policy_revisions.sql"
+  ]) {
+    db.prepare("INSERT INTO d1_migrations(name) VALUES(?)").run(name);
+  }
 
   if (seedExistingLegacy) {
     db.prepare(
@@ -340,7 +351,8 @@ test("restore planner builds one TEST-only batch with legacy deletes and ordered
         "policy_active_revisions"
       ]
     );
-    assert.equal(restorePlan.statements.at(-1).kind, "restore-receipt");
+    assert.equal(restorePlan.statements.slice(0, 12).every(x => x.kind === "legacy-delete"), true);
+    assert.equal(restorePlan.statements[12].kind, "restore-receipt");
     assert.ok(!restorePlan.statements.some(x => POLICY_HISTORY_TABLES.includes(x.table) && x.kind === "legacy-delete"));
     assert.ok(!restorePlan.statements.some(x => /DELETE FROM "policy_/.test(x.sql)));
     assert.equal(restorePlan.requires_explicit_owner_confirmation, true);
@@ -381,6 +393,47 @@ test("one atomic D1 batch imports snapshot, retains triggers and records a retry
     );
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("one-batch compare-and-swap guard rejects policy history added after preflight", async () => {
+  const db = openDatabase({ seedExistingLegacy: true });
+  try {
+    const decoded = decode(db);
+    const restorePlan = makePlan(db, { archive: decoded });
+
+    // Simulate a concurrent policy writer after the read-only preflight and
+    // before the restore transaction begins.
+    const lateRevision = revision("concurrent-revision", 99, null, 30);
+    db.prepare(
+      "INSERT INTO policy_revisions(" +
+      "id,domain,scope_key,revision_number,schema_version,snapshot_json,snapshot_sha256," +
+      "previous_revision_id,actor_type,actor_id,reason,created_at,effective_at,expires_at" +
+      ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).run(
+      lateRevision.id, lateRevision.domain, lateRevision.scope_key,
+      lateRevision.revision_number, lateRevision.schema_version,
+      lateRevision.snapshot_json, lateRevision.snapshot_sha256,
+      lateRevision.previous_revision_id, lateRevision.actor_type,
+      lateRevision.actor_id, lateRevision.reason, lateRevision.created_at,
+      lateRevision.effective_at, lateRevision.expires_at
+    );
+
+    const adapter = d1Adapter(db);
+    await assert.rejects(executeTestD1RestoreBatch({
+      db: adapter,
+      bindingName: "RESTORE_DB",
+      configuredDatabaseId: TEST_D1.id,
+      confirmation: "RESTORE_TEST_V2_INITIAL_IMPORT",
+      plan: restorePlan
+    }), /CHECK constraint failed/);
+
+    assert.equal(adapter.calls, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM customers WHERE id='old-customer'").get().n, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM customers WHERE id='archive-customer'").get().n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM policy_revisions WHERE id='concurrent-revision'").get().n, 1);
   } finally {
     db.close();
   }
