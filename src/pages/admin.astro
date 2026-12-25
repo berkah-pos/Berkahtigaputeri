@@ -192,7 +192,6 @@ import "../styles/global.css";
             <div class="admin-callout admin-callout--warning"><strong>Draft saja — belum diterapkan</strong><p>Perubahan hanya divalidasi dan dipreview di server. Apply dan rollback sebagai revision baru dilakukan dari tab Kebijakan &amp; revisi. Harga dan perubahan trial sensitif memerlukan TOTP ulang saat apply.</p></div>
             <form id="config-form" class="admin-panel admin-form">
               <div id="config-fields" class="admin-config-grid"><p class="admin-empty">Konfigurasi belum dimuat.</p></div>
-              <label id="config-totp-field" hidden>TOTP ulang untuk perubahan sensitif<input id="config-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" /></label>
               <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Validasi &amp; pratinjau</button></div>
             </form>
             <p class="admin-footnote">Konfigurasi invalid tidak diganti otomatis dengan default. Dalam kondisi tersebut, perubahan dinonaktifkan sampai owner memperbaiki sumber konfigurasi D1 melalui prosedur terotorisasi.</p>
