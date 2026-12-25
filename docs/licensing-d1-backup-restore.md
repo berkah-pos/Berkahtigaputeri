@@ -192,3 +192,95 @@ The existing v2 restore refusal remains in force. Supporting the creation of a
 15-table encrypted TEST archive does not make it restorable. The controlled
 immutable-history reset/restore design and its isolated tests remain a separate
 acceptance gate.
+
+## Controlled version-2 TEST restore design — source-only, not yet enabled
+
+The source design for a policy 15-table / migrations 0001–0006 archive is intentionally
+separate from the current `restore-test-d1.sh` path. The current shell restore
+continues to reject manifest v2 before decryption and before any D1 request.
+
+### Eligibility and one-time import semantics
+
+A future v2 restore may be planned only when all of the following are true:
+
+1. The encrypted archive SHA-256 matches its version-2 manifest and the decoded
+   archive is tied to that same digest.
+2. The target is exactly `berkah-pos-licensing-test` with the pinned TEST D1 UUID,
+   and its schema/migration pair is exactly the policy 15-table / 0001–0006
+   generation. Production and QRIS targets are refused.
+3. Foreign-key checks are clean, legacy HWID finalization is complete, and the
+   policy schema objects/triggers match the approved immutable schema.
+4. `policy_revisions`, `policy_revision_events`, and
+   `policy_active_revisions` are all empty for an initial import. Existing
+   policy history is never cleared or replaced.
+5. A read-only restore-receipt lookup establishes whether this exact encrypted
+   archive has already been imported. A matching receipt plus matching table
+   counts returns a no-op; a different/unverifiable receipt or nonempty history
+   without the matching receipt refuses and requires a separately approved clean
+   TEST target.
+
+### Deterministic import order and invariants
+
+The in-memory shadow decoder loads the archive into a local SQLite database with
+the staged policy schema, validates foreign keys, and extracts the three policy
+history tables in deterministic order. It also normalizes legacy inserts into
+foreign-key parent-first order. The target plan deletes only the 12 legacy
+application tables in child-first order; it never deletes, updates, replaces,
+or ignores policy revision/event rows.
+
+Policy rows are inserted in one deterministic order:
+
+1. Revisions by ascending `revision_number`, so every predecessor already exists.
+2. Events by revision then contiguous `sequence_number`, starting from 1.
+3. The active revision pointer last, after its referenced revision exists.
+4. One append-only `audit_log` receipt keyed by
+   `TEST-RESTORE-V2:<encrypted_sha256>`.
+
+Rollback remains a new higher-numbered policy revision; the restore plan never
+rewinds the active pointer or drops an immutability trigger.
+
+### Atomic transport requirement
+
+The intended executor is exactly one `RESTORE_DB.batch(preparedStatements)`
+call, using Cloudflare's D1 `D1Database.batch()` transaction contract. The
+source contains no REST `/query` fallback, no chunking and no trigger bypass.
+The restore batch must preserve foreign-key enforcement; data is ordered so
+parent rows precede children rather than depending on a deferred-FK pragma.
+
+The REST `/query` multi-statement batch path is not accepted as the atomicity
+transport for this design because the public REST documentation does not state
+the same all-or-nothing guarantee and the Cloudflare developer-platform
+clarification request remains unresolved.
+
+### Explicit implementation and operational boundaries
+
+- This is currently a pure planner, local shadow archive decoder, and
+  TEST-binding executor contract with in-memory SQLite tests.
+- No dedicated TEST-only Worker entry point or `RESTORE_DB` binding is created,
+  configured, deployed or invoked by this checkpoint.
+- No TEST or Production D1 schema/table/row/receipt was queried or changed.
+- No archive was decrypted/exported/restored; no backup or restore workflow was
+  dispatched; no migration was applied.
+- The existing v2 restore refusal in `restore-test-d1.sh` remains in force.
+  This source design does not authorize enabling it.
+- Batch size and row-value guards are conservative application limits, not a
+  claim about Cloudflare's published hard maximums.
+- Any uncertain result from a future authorized batch must be reconciled by
+  read-only receipt and row-count inspection before considering a retry.
+
+### Remaining acceptance gates
+
+Before v2 restore can be enabled, the project still needs:
+
+1. Successful in-memory tests proving that the one-batch executor preserves
+   existing legacy rows on synthetic failure and preserves all policy
+   immutability/sequence/forward-only triggers on success.
+2. CI success for the restore planner/decoder/executor and regression tests.
+3. A separately reviewed, TEST-only Worker endpoint and dedicated
+   `RESTORE_DB` binding pinned to the TEST D1 UUID, with owner confirmation.
+4. A separately owner-approved operational TEST restore acceptance.
+5. A later guarded change to the current shell restore boundary. Do not implement
+   or run that change until the preceding gates are accepted.
+
+No migration 0006 activation, Production operation, Worker promotion, traffic
+change, payment/email/Trial action or Android/APK action is part of this design.
