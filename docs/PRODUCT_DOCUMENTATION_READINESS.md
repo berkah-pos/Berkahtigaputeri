@@ -209,3 +209,62 @@ No current QA APK has passed emulator first-launch validation or been provided f
 **Current status:** Android `main` remains `9ac3fc1ec4bf504f45eff7f9556b3eb71835c4a9`; no new QA workflow run or current QA APK exists. The Termux dispatch must be retried only after owner merges PR #173. Then verify GitHub workflow metadata displays `BERKAH POS QA Clean-Install Preview`, the exact CLI command returns a fresh `workflow_dispatch` run, and the run completes AVD boot, clean install, first launch and upload before claiming an APK is available.
 
 No Production release ledger, signing/key, Worker/D1, payment, staging, backup/restore, RPO/RTO, physical device, publication or traffic state changed. The broader product/Production analysis in this report remains the earlier 24 December review and was not re-audited as part of this QA workflow repair.
+
+
+### 14.2. 25 December 2026 — owner QA workflow dispatch accepted (run #37 in progress)
+
+The owner merged Android [PR #173](https://github.com/berkah-pos/btp/pull/173), which repairs the malformed QA workflow YAML and restores its manual `workflow_dispatch` trigger. Website documentation PR [#168](https://github.com/berkah-pos/Berkahtigaputeri/pull/168) is also merged.
+
+The owner then ran `gh workflow run qa-apk.yml --repo berkah-pos/btp --ref main -f clean_install_only=true` in Termux. GitHub accepted it and created [run ID 51701815006 / run #37](https://github.com/berkah-pos/btp/actions/runs/51701815006), event `workflow_dispatch`, branch `main`, source SHA `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. GitHub workflow metadata now resolves its display name as `BERKAH POS QA Clean-Install Preview`.
+
+At the first live checkpoint, setup, current-main checkout, clean-install-only acknowledgement, QA-only version validation, JDK/SDK/Gradle setup, strict dependency check and separate QA signing identity setup were **SUCCESS**. The `Build QA Preview with strict dependency verification` step was still **IN_PROGRESS**. APK identity verification, Android 10 emulator, clean install, first launch and artifact upload had not yet run. No current QA APK artifact was available at the checkpoint.
+
+Post-merge Android CI #1211 / [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) and Website CI #645 / [run 51701733931](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51701733931) are **SUCCESS** on their respective main SHAs.
+
+**Current gate:** workflow dispatch recovery PASS; QA build/emulator/install/first launch/artifact acceptance remains IN_PROGRESS until run #37 terminates successfully and uploads `berkah-pos-qa-clean-install-37`. Do not use a stale QA APK as a substitute.
+
+No Production release, signing, ledger, Worker/D1, payments, staging, backup/restore, RPO/RTO, customer APK publication, deployment or traffic was changed. The QA APK must be validated via BUILD-METADATA and SHA256SUMS before owner installation.
+
+
+### 14.3. 25 December 2026 — QA run #37 successful and verified artifact available
+
+Owner successfully dispatched QA Clean-Install Preview on main. [Run #37 / ID 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) completed **SUCCESS** on source SHA d2a84b4dbf2f7a03c7ba5f3004c500add8844318. All required steps passed: QA build/signature/identity validation, Android 10/API29 emulator creation and boot, clean install, first launch, and upload. Failure-only diagnostic steps were SKIPPED because the run succeeded.
+
+Artifact berkah-pos-qa-clean-install-37 (ID 17815566402, 30,252,533 bytes) contains:
+- BERKAH-POS-QA.apk — 31,323,235 bytes; SHA-256 c75746d2ec41f0bf0982cd308568c0277097305664df09516e0aa45d65596a24.
+- BUILD-METADATA.txt — Application ID id.co.berkahtigaputeri.btp, QA-only versionCode 1, versionName 0.1.0-qa-preview, source SHA above, min SDK 24, clean-install-only, Production ledger not used.
+- INSTALL-TEST-RESULT.txt — Android 10/API29, clean install PASS, first launch PASS, no fatal runtime exception.
+- INSTALL-GUIDE.txt and SHA256SUMS.
+
+GitHub artifact digest is SHA-256 749ff7011e5e1d749c3541c0082f54a8531e7897733b08307df31de677152671. The downloaded archive passed ZIP integrity checks, its computed digest matched GitHub, and the APK SHA256SUMS verification returned OK. Workflow logs confirm apksigner verify --verbose --print-certs passed and the QA signer certificate SHA-256 matched the expected protected android-qa fingerprint.
+
+QA and Production have the same Application ID but different signing certificates; the QA APK is clean-install-only and cannot update or coexist with Production. Do not uninstall Production or clear business data to make QA fit; install only on a device without the Production package and use test data.
+
+**Current status:** current-source QA APK and emulator clean-install/first launch are PASS; owner physical-device preview remains pending. No Production signing/release, release-ledger change, Worker/D1, payment, staging, backup/restore, RPO/RTO or traffic operation occurred.
+
+
+### 14.4. 25 December 2026 — owner physical-device installation and initial navigation confirmed
+
+The owner reports the installation process ran very well and supplied five screenshots from the installed QA app (Ringkasan, Produk, Kasir, Riwayat and Pengaturan). This confirms a successful physical-device installation/open and initial screen rendering/navigation: `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+
+Observed boundaries:
+- Dashboard shows local-device source and empty initial counters (0 confirmed transactions, 0 products, 0 low-stock, 0 pending QRIS).
+- Product catalog and transaction history are empty, as expected on a clean QA install; the screenshots do not show creation of sample/product/sales data.
+- Cashier is visibly locked with “BERKAH POS belum diaktivasi” and a link to license activation. Therefore cashier checkout and sales are **not yet functionally verified**.
+- Settings shows Light Premium theme and AI Insight demo mode explaining that its demo database is separate from the main business database; the screenshots show the launch button but do not demonstrate that AI mode was started or tested.
+
+**Physical-device preview gate:** install/open PASS; initial navigation/rendering PASS. Product CRUD, sales/checkout, activation, reporting, QRIS reconciliation and AI Insight operation remain not verified by these screenshots. Automated emulator install/first launch PASS from run #37 remains independent evidence.
+
+No real Production data was modified or imported, and no Production signing, payment, Worker/D1, backup/restore, RPO/RTO, publication, deployment or traffic operation occurred.
+
+### 14.5. 25 December 2026 — Demo Mode test sequence and licensing boundary
+
+Android `main` uses an isolated demo runtime: Room `berkah-pos-demo.db`, demo preferences `berkah_pos_demo_settings`, separate repository and backup service. Merchant data remains in `berkah-pos.db` / `berkah_pos_settings`; only the app-wide appearance setting is shared. `DemoModeController.enterDemoMode()` seeds the demo database before switching the mode preference; a persistent `MODE DEMO • DATA SINTETIS` banner and `Keluar demo` action identify the active runtime. Reset transactionally clears/reseeds the demo database only.
+
+The deterministic seed has 24 products, six categories, more than 500 synthetic transactions, 120 complete historical days plus three current partial-day transactions, varied stock states and an anomaly example. Current instrumentation test source defines expectations: seed isolation from a separate merchant database, idempotence, Sales Growth Level 1 data, forecast AVAILABLE for seven days, at least 15 eligible stock-coverage products, anomaly candidates and deterministic reset. These source assertions are not a claim of physical-device execution.
+
+**License boundary:** current Android source applies the real `LicenseEnforcingPosRepository` to both production and demo runtimes, and the Cashier navigation route still requires `ACTIVE`/`TRIAL_ACTIVE` plus trusted clock readiness regardless of demo mode. Therefore, on a NOT_ACTIVATED device, the owner can exercise demo catalog/history/dashboard and read-only AI Insight, but Cashier checkout and licensed write operations remain locked. Do not bypass the license gate or inject a test entitlement on the real device. The Settings phrase `Coba seluruh alur POS` overstates what the current unactivated demo session can do; full checkout demo acceptance requires a separate owner-approved decision/valid entitlement.
+
+**Next physical-device test:** Pengaturan → `Mulai demonstrasi AI Insight`; verify the demo banner, seeded product/history data, Sales Growth, seven-day forecast, stock coverage and anomaly candidates. Then use `Keluar demo` and confirm the merchant view remains unchanged. QRIS real payment must not be attempted in Demo Mode. Reset demo only after recording results; it resets demo data, not merchant data.
+
+No license has been issued/activated and no Production data, signing, Worker/D1, payment, backup/restore, RPO/RTO, publication, deployment or traffic was changed as part of this source review.
