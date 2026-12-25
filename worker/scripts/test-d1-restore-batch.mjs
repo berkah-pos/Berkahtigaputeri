@@ -3,6 +3,7 @@ import {
   LEGACY_RESTORE_DELETE_ORDER,
   LEGACY_RESTORE_INSERT_ORDER,
   LEGACY_RESTORE_TABLES,
+  LEGACY_RESTORE_COLUMNS,
   POLICY_HISTORY_TABLES,
   POLICY_RESTORE_INSERT_ORDER,
   POLICY_HISTORY_COLUMNS,
@@ -152,8 +153,12 @@ function validateInitialImportPlan(plan) {
         throw new Error("Restore legacy inserts are not in parent-first table order.");
       }
       lastLegacyTableIndex = tableIndex;
-      const expectedSql = makeParameterizedInsertSql(statement.table, statement.columns);
-      if (statement.sql !== expectedSql || statement.params.length !== statement.columns.length) {
+      const expectedColumns = LEGACY_RESTORE_COLUMNS[statement.table];
+      if (!expectedColumns || !exactArray(statement.columns, expectedColumns)) {
+        throw new Error("Restore legacy insert column list is not the exact approved migration schema.");
+      }
+      const expectedSql = makeParameterizedInsertSql(statement.table, expectedColumns);
+      if (statement.sql !== expectedSql || statement.params.length !== expectedColumns.length) {
         throw new Error("Restore legacy insert must use only a fixed table/column list and bound values.");
       }
       continue;
