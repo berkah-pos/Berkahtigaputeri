@@ -18,8 +18,12 @@ const state = {
   policy: null,
   policyHistory: [],
   policyRevisions: [],
+  policyFeatureFlags: [],
   policyDraft: null,
-  policyPendingApply: null
+  policyPendingApply: null,
+  policyRescheduleRevisionId: null,
+  policyPendingSchedule: null,
+  policyCancelDraft: null
 };
 
 class AdminApiError extends Error {
@@ -496,10 +500,20 @@ function policyValuesEqual(left, right) {
 
 function policyStatusForRevision(revision, currentId, events) {
   if (revision.id === currentId) return { label: "ACTIVE", kind: "success" };
+  const terminal = Array.isArray(events)
+    ? events.find(event => event.revision_id === revision.id && event.event_type === "SUPERSEDED")
+    : null;
+  if (terminal) {
+    let action = "";
+    try { action = JSON.parse(terminal.event_payload_json || "{}").action || ""; } catch {}
+    if (action === "CANCELLED") return { label: "CANCELLED", kind: "neutral" };
+    if (action === "RESCHEDULED") return { label: "RESCHEDULED", kind: "neutral" };
+  }
   if (Array.isArray(events) && events.some(event => event.revision_id === revision.id && event.event_type === "REJECTED")) {
     return { label: "REJECTED", kind: "danger" };
   }
-  if (revision.effective_at && new Date(revision.effective_at).getTime() > Date.now()) {
+  if (revision.effective_at && new Date(revision.effective_at).getTime() > Date.now() &&
+      Array.isArray(events) && events.some(event => event.revision_id === revision.id && event.event_type === "SCHEDULED")) {
     return { label: "SCHEDULED", kind: "warning" };
   }
   return { label: "SUPERSEDED", kind: "neutral" };
