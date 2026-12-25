@@ -1,0 +1,12 @@
+# Isolated TEST-only Worker runtime configuration.
+# Do not deploy this config. Use only for an owner-approved remote dev session
+# after the pinned TEST D1 has passed the separate policy-15 migration gate.
+name = "berkah-pos-licensing-test-runtime"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+workers_dev = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "berkah-pos-licensing-test"
+database_id = "c482177c-fcbf-4082-abcc-f8e868a4347b"
