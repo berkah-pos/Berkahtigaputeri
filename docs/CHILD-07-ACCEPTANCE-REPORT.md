@@ -205,3 +205,19 @@ No staging or Production deployment, D1 write, backup/restore, RPO/RTO drill, ke
 - Policy lifecycle API/UI and regression tests are source/in-memory PASS. Migration 0006 remains staged, so remote TEST policy lifecycle is NOT_EXECUTED. Prompt 16 trial snapshot semantics are already implemented and merged in PR #189; no reimplementation or live trial is needed.
 - Direct distribution remains signed APK through Indonesian social-commerce contact and company HTTPS; Google Play/Play Console is not required. Android Developer Verification remains a separate Prompt 11 policy gate. No full D1–D5 device acceptance, signed customer APK or hosted APK object is claimed.
 - No Production/TEST mutation, backup/restore, RPO/RTO drill, key operation, live payment/email, signing/publication, staging rerun, Worker promotion/traffic or physical-device action was performed.
+
+---
+
+## Current-main evidence refresh — 26 December 2026, 05:29 WIB
+
+This refresh replaces only the previous Website/Worker source snapshot and related CI/build references above. The acceptance outcome, original 34 requirements and previously owner-confirmed workstreams remain unchanged.
+
+- Website/Worker `main`: [`b35b15e90f8e09234668434171e4f7b6d0b93cc2`](https://github.com/berkah-pos/Berkahtigaputeri/commit/b35b15e90f8e09234668434171e4f7b6d0b93cc2).
+- Exact-main Website CI [run 51857604202](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857604202): **SUCCESS**. Security-policy validation, locked npm install, `npm audit --audit-level=high` (**0 vulnerabilities**), Astro build and `check:site` all completed successfully.
+- Exact-main Cloudflare Pages [check 160329634021](https://github.com/berkah-pos/Berkahtigaputeri/runs/160329634021): **SUCCESS**, build `6ab078d8-e602-4deb-bc58-3e9f75860c08`.
+- Exact-main Workers Build [check 160324914741](https://github.com/berkah-pos/Berkahtigaputeri/runs/160324914741): **SUCCESS**, build `c15b224e-095e-421c-b6c7-ab2f933f65cb`. Active Worker promotion, active traffic and deployed source-SHA mapping remain **UNVERIFIED**; a Workers Build success is not deployment/traffic proof.
+- Android `main` remains [`d2a84b4dbf2f7a03c7ba5f3004c500add8844318`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318). Its current-main evidence remains [CI run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) **SUCCESS** for source/unit/lint/release-bundle and clean strict dependency verification; signed candidate is SKIPPED. QA emulator run [51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) remains clean-install/first-launch evidence only.
+- The Worker route inventory remains exactly **33 unique method/path entries**, and scenario 34 remains source/test **PASS** on the current main. The current matrix and report preserve 24 PASS / 9 PARTIAL / 1 NOT_RUN source classifications, 0 acceptance PASS, 0 acceptance FAIL and **34 acceptance BLOCKED**; no percentage-coverage inference is made.
+- D1–D5 remain **BLOCKED / NOT_PROVIDED**. Owner-confirmed staging E2E, 12-table encrypted archive + authorized TEST restore, Time Travel retention/cadence/measured RPO/RTO and Ed25519 V2 remain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; no operation was repeated.
+- Remote TEST policy-15 lifecycle remains **NOT_EXECUTED**. No Production/TEST D1 operation, backup/restore, key/secret action, staging deployment, provider/email/payment call, APK signing/publication, Worker promotion/traffic change or device action was performed.
+
