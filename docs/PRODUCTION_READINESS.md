@@ -3984,3 +3984,37 @@ The first PR-head Website CI / PR validation attempt for PR #225 failed within `
 - Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Overall Production remains **NO-GO / BLOCKED**.
 
 **Next owner action:** review the documentation-only PR carrying Section 125 after its exact-head validation; no further action on PR #229 is required.
+
+## 126. PROMPT-21 — owner merge reconciliation for PR #230 — 26 December 2026
+
+**Checkpoint:** **PASS — PR #230 was merged by the repository owner; Section 125 is now on Website/Worker `main`, and all exact-main post-merge checks completed SUCCESS.** This append-only section preserves Sections 1–125.
+
+### Owner merge evidence
+- **PR #230** — [docs(readiness): reconcile owner merge of PR 229](https://github.com/berkah-pos/Berkahtigaputeri/pull/230).
+- Owner merge actor: `Andisatriawan` (`merged_by` from the GitHub PR record). Merge time: `2026-12-25T22:29:16Z` = **26 December 2026, 05:29:16 WIB**.
+- Exact PR head: [`d6d5361103c9383fc41de2bf76625859b455b3b8`](https://github.com/berkah-pos/Berkahtigaputeri/commit/d6d5361103c9383fc41de2bf76625859b455b3b8); base before merge: [`5b6706499fae78f48b65c414c736ab13f09f02e0`](https://github.com/berkah-pos/Berkahtigaputeri/commit/5b6706499fae78f48b65c414c736ab13f09f02e0).
+- Merge commit and verified Website/Worker `main`: [`b35b15e90f8e09234668434171e4f7b6d0b93cc2`](https://github.com/berkah-pos/Berkahtigaputeri/commit/b35b15e90f8e09234668434171e4f7b6d0b93cc2).
+- PR #230 changed exactly one file: `docs/PRODUCTION_READINESS.md` (+35 / -1). Section 125 was appended to record PR #229 owner merge while preserving Sections 1–124. No runtime source changed.
+
+### Exact PR-head validation before merge
+- Website CI [run 51857426484](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857426484): **SUCCESS**.
+- PR validation [run 51857426502](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857426502): **SUCCESS**.
+- Exact-head check-run list for PR #230 contains those two checks only. No Cloudflare Pages preview check was reported for this documentation-only PR; no preview result is claimed.
+
+### Post-merge exact-main validation
+| Check | Run / record | Result |
+|---|---|---|
+| Website CI on merge SHA | [run 51857604202](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857604202) | **SUCCESS** |
+| Cloudflare Pages | [check 160324992177](https://github.com/berkah-pos/Berkahtigaputeri/runs/160324992177) — build `09ea11f2-f7a4-4f61-8941-5fbff9694828` | **SUCCESS** |
+| Workers Build: `berkah-pos-licensing` | [check 160324914741](https://github.com/berkah-pos/Berkahtigaputeri/runs/160324914741) — build `c15b224e-095e-421c-b6c7-ab2f933f65cb` | **SUCCESS** |
+
+- Website CI completed the static-site validation job successfully on the merge SHA.
+- Pages check is successful for this merge commit. Workers Build SUCCESS is a build result only; it does **not** establish active Worker version promotion, Production traffic allocation, or live provider acceptance. None is claimed.
+
+### Ledger and operational impact
+- Sections 1–125 remain intact; Section 126 records PR #230 owner merge and exact post-merge results.
+- PR #230 was documentation-only. No Worker/Android runtime source, database schema/data, secrets/keys, payment, email, APK, release ledger values, or deployment configuration changed.
+- No Production/TEST D1 operation, backup/restore, RPO/RTO, key operation, Admin/TOTP, live payment/email, Worker traffic/promotion, APK signing/publication, staging, or physical-device operation was performed.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Overall Production remains **NO-GO / BLOCKED**.
+
+**Next owner action:** review the documentation-only PR carrying Section 126 after its exact-head validation; no further action on PR #230 is required.
