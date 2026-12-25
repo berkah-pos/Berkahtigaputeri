@@ -13,13 +13,47 @@ import { decodePolicyV2ArchiveSql } from "../scripts/test-d1-restore-archive.mjs
 import { buildTestD1RestorePlan, POLICY_HISTORY_TABLES } from "../scripts/test-d1-restore-plan.mjs";
 import { executeTestD1RestoreBatch } from "../scripts/test-d1-restore-batch.mjs";
 import { LEGACY_RESTORE_COLUMNS } from "../scripts/test-d1-restore-contract.mjs";
-import { handleTestRestore } from "../src/test-restore.ts";
+import { handleTestRestore, readLimitedRequestBody } from "../src/test-restore.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const archiveSha = "a".repeat(64);
 const customerHwid = "1".repeat(64);
 const oldHwid = "2".repeat(64);
 const stamp = "2026-12-25T09:00:00.000Z";
+
+test("TEST restore request reader cancels oversized streams before buffering the full payload", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("1234"));
+      controller.enqueue(new TextEncoder().encode("5678"));
+    },
+    cancel() {
+      cancelled = true;
+    }
+  });
+  const request = new Request("http://127.0.0.1:8788/__test/restore/v2", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: stream,
+    duplex: "half"
+  });
+  await assert.rejects(readLimitedRequestBody(request, 5), /PAYLOAD_TOO_LARGE/);
+  assert.equal(cancelled, true);
+});
+
+test("TEST restore request reader accepts valid UTF-8 only within the byte budget", async () => {
+  const request = new Request("http://127.0.0.1:8788/__test/restore/v2", {
+    method: "POST",
+    body: new TextEncoder().encode("aman")
+  });
+  assert.equal(await readLimitedRequestBody(request, 4), "aman");
+  const invalidUtf8 = new Request("http://127.0.0.1:8788/__test/restore/v2", {
+    method: "POST",
+    body: new Uint8Array([0xc3, 0x28])
+  });
+  await assert.rejects(readLimitedRequestBody(invalidUtf8, 4), /INVALID_BODY_ENCODING/);
+});
 
 function hash(value) {
   return createHash("sha256").update(value, "utf8").digest("hex");
