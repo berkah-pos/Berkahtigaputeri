@@ -3520,3 +3520,40 @@ Section 113 accurately recorded PR #211's owner merge and post-merge evidence, b
 - Prompt 19 source/in-memory acceptance remains **PASS**. The live TEST D1 migration/restore/runtime lifecycle remains a distinct unexecuted gate. Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged.
 
 **Single owner action:** review this documentation-only Section 114 reconciliation PR; keep all remote TEST migration/restore actions separate and operation-specifically authorized.
+
+
+---
+
+## 115. PROMPT-19 / PROMPT-21 — PR #216 owner merge and post-merge restore receipt integrity reconciliation — 26 December 2026
+
+**Gate:** **PASS — unmatched/unverifiable prior restore receipts now fail closed in the source/in-memory TEST restore planner; exact-head and post-merge CI, Pages and Workers Build succeeded. Live TEST D1 restore remains unexecuted.**
+
+### Owner merge and source
+- Owner merged [PR #216](https://github.com/berkah-pos/Berkahtigaputeri/pull/216) at `2026-12-25T19:40:12Z` = **26 December 2026, 02:40:12 WIB**, `merged_by=Andisatriawan`.
+- Merge commit / Website-Worker `main`: [`2c26c5e1aeec49c0ed447be6b1e2f1bc0f9e75f9`](https://github.com/berkah-pos/Berkahtigaputeri/commit/2c26c5e1aeec49c0ed447be6b1e2f1bc0f9f9).
+- PR source head `aa0717513595102172dd082580dbadc038bce1ef`; base `6dfbaf23d35bbc42c4db7894be853ff890a7465e`.
+- Three files changed (+75 / -2): `worker/scripts/test-d1-restore-plan.mjs`, `worker/tests/test-d1-restore-plan.test.mjs`, and `docs/POLICY-CONTROL-PLANE-RELEASE-GATES.md`.
+- Initial restore now rejects any prior receipt that cannot be verified as the exact archive receipt. A same-archive `ALREADY_IMPORTED` result requires exact archive SHA, target, schema generation, revision/event row counts and all-table count reconciliation. Regression tests cover a different-archive receipt, malformed or reused receipt identity, and tampered policy counts while preserving a valid same-archive no-write retry.
+- The correction to the existing test fixture targets the exact receipt ID for the archive under test rather than a different historical audit receipt. The prior receipt history is retained; no unrelated receipt is deleted.
+
+### Exact PR-head verification
+- Website CI [run 51837839266](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51837839266) **SUCCESS**: **33/33 site** and **233/233 Worker tests**, zero failures.
+- PR validation [run 51837839278](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51837839278) **SUCCESS** on the same source head: **33/33 site** and **233/233 Worker tests**, zero failures.
+- Cloudflare Pages PR preview [check 160261550519](https://github.com/berkah-pos/Berkahtigaputeri/runs/160261550519) **SUCCESS**, preview only.
+
+### Exact merge-SHA verification
+- Post-merge Website CI [run 51837910077](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51837910077) **SUCCESS** on `2c26c5e1aeec49c0ed447be6b1e2f1bc0f9e75f9`: **33/33 site** and **233/233 Worker tests**, zero failures. Security-policy validation, supported Node/npm, locked dependency install, dependency audit, Astro build and production output validation passed.
+- Cloudflare Pages main deployment [check 160261818859](https://github.com/berkah-pos/Berkahtigaputeri/runs/160261818859) **SUCCESS**, deployment record `2300c848-a7e0-47aa-a0f7-d7c1e9a6729b`, latest commit `2c26c5e`.
+- Cloudflare Workers Build [check 160261729350](https://github.com/berkah-pos/Berkahtigaputeri/runs/160261729350) **SUCCESS**, build ID `1e67f11b-1472-44bf-81a1-6c37a9217eb5`, build Version ID `e57b4784-ee48-4e23-b242-e2c31a105f4c`. This is build evidence only; active Worker source/version mapping and traffic were not inspected or changed.
+
+### Current baselines
+- Website/Worker `main`: `2c26c5e1aeec49c0ed447be6b1e2f1bc0f9e75f9`.
+- Android `main`: `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; no Android source change.
+- PR #215's Section 114 reconciliation is already merged. Earlier Sections 106–114 and prior PASS / `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain preserved.
+
+### Preserved operational boundaries
+- PR #216 was source/test/documentation only. No TEST/Production D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST Worker session, local restore token generation, Admin/Trial/email/payment, key/secret value, Worker manual upload/promotion/rollback/traffic, APK/signing/publication or device operation occurred.
+- Migration 0006 remains staged; Production Worker entrypoint/config/migrator/route manifest are unchanged. `worker/scripts/restore-test-d1.sh` remains fail-closed for policy-15.
+- Prompt 19 live TEST migration/restore/runtime acceptance remains a separate, unexecuted gate requiring operation-specific owner authorization. Source/in-memory PASS does not imply live TEST D1 acceptance.
+
+**Single owner action:** review this documentation-only Section 115 reconciliation PR after exact-head checks pass; do not dispatch the TEST migration/restore or start the remote TEST Worker under this documentation checkpoint.
