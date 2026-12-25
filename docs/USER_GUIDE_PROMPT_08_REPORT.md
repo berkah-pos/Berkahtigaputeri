@@ -130,3 +130,16 @@ No Android source, manifest, database, permission, dependency, website route str
 This guide follows Android \`main\` source commit \`8811c7bfc3e08192826746192d18b45e5fae0422\`. Source being merged into Android \`main\` does not by itself prove that every currently distributed Android build contains these features. The guide preserves the current website release-availability caveat and does not add a Google Play listing URL or claim a public release.
 
 No browser-based visual inspection was performed, in accordance with repository policy. Website build and static validation must be reported from the actual pull request workflow. Cloudflare Pages preview/deployment status must be read from its actual pull request check; no deployment success is assumed in this report.
+
+## Correction — Demo Mode entitlement boundary — 26 December 2026
+
+The original Prompt 08 report documents the synthetic dataset and isolated database behavior. The customer-facing guide must not imply that selecting Demo Mode grants unlicensed cashier/checkout access.
+
+Current Android source was rechecked:
+- `PosNavigation.kt` renders the Cashier screen only when the real entitlement is `ACTIVE` or `TRIAL_ACTIVE` and `clockWriteReady` is true.
+- `LicenseFeatureGate` keeps view/report/backup features read-only but default-denies POS writes unless a real active/trial entitlement and trusted-clock readiness are present.
+- Demo Mode selects a separate Room database/preferences set; it does not manufacture a licence or bypass the gate.
+
+The public `/panduan/` page is corrected in [PR #227](https://github.com/berkah-pos/Berkahtigaputeri/pull/227): the text now describes the synthetic dashboard/catalog/history/analytics preview and explains that Kasir, checkout and POS write operations remain locked without a genuine qualifying licence and trusted clock. A static acceptance regression test verifies these statements and rejects the prior overbroad wording.
+
+This correction does not change Android runtime behavior, licensing logic, Demo Mode isolation, backup/restore, or merchant data.
