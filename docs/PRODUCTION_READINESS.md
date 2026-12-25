@@ -2794,3 +2794,21 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - **Next gate:** design and owner-review a separately isolated TEST-only Worker endpoint/binding, then obtain explicit owner authorization before any actual TEST restore. The existing shell v2 restore refusal remains in force until a later guarded change receives separate review and acceptance.
 
 **Timestamp:** 25 Dec 2026, 16:38:40 GMT+7 (Asia/Jakarta). **Owner action:** approve or decline the separate isolated TEST endpoint/binding design; no restore operation is requested by this entry.
+
+
+---
+
+## 90. Readiness PR #183 — owner merge reconciliation — 25 December 2026
+
+**Status:** **PASS — append-only readiness documentation merged to Website/Worker `main`.** This records documentation completion only; it does not change the operational D1 restore gate.
+
+- **Owner merge observed:** GitHub records [PR #183](https://github.com/berkah-pos/Berkahtigaputeri/pull/183) as merged at `2026-12-25T09:41:29Z`. Merge commit and Website/Worker `main`: [`9a3bdcef31d949fa10ce0515eafdcd929d76cb76`](https://github.com/berkah-pos/Berkahtigaputeri/commit/9a3bdcef31d949fa10ce0515eafdcd929d76cb76). PR #183 changed only `docs/PRODUCTION_READINESS.md` (+35 lines, no deletions). The merge commit author is recorded as `Andisatriawan`; this assistant did not call the merge API or perform a merge.
+- **Post-merge Website CI:** [run 51764714513](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51764714513) **SUCCESS** on exact merge SHA. Job log reports 31 site acceptance tests and 174 Worker tests passed, zero failures.
+- **Pre-merge validation remains recorded:** [Website CI 51764378193](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51764378193) and [PR validation 51764378196](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51764378196) both **SUCCESS**, each with 31 site acceptance tests and 174 Worker tests, zero failures. [Cloudflare Pages PR preview](https://d77f646d.berkahtigaputeri.pages.dev) succeeded on the PR head. This is a preview and not evidence of a separate post-merge Production Pages deployment.
+- **Current repository baseline at reconciliation:** Website/Worker `main` = `9a3bdcef31d949fa10ce0515eafdcd929d76cb76`; Android `main` = `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`. Android CI [run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) is **SUCCESS** for the inspected Android main commit.
+- **Prior Section 89 clarification:** Section 89 preserves the pre-merge record in which PR #183 was open. This Section 90 supersedes only that PR/repository status; earlier gate history and source test evidence remain unchanged.
+- **Operational effect:** PR #183 only commits readiness documentation. No TEST, Production or QRIS D1 query/write/migration/backup/export/restore/reset; no workflow dispatch; no Worker upload/build/deploy/promotion/rollback/traffic change; no Admin, Trial, payment, email, key/secret, Android build/signing/APK publication or device operation was performed as part of this merge reconciliation.
+- **Restore gate unchanged:** PR #182's source-only restore planner/decoder/executor and in-memory tests remain merged. Migration 0006 remains staged, active Wrangler migrations remain 0001–0005, and the v2 shell restore refusal remains active. A dedicated isolated TEST Worker endpoint/binding still needs separate design/review and owner authorization; any actual TEST restore requires separate explicit authorization.
+- **Status preservation:** all prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. No completed Production backup/restore, RPO/RTO, key, staging, payment, email, APK or traffic operation was repeated.
+
+**Timestamp:** 25 Dec 2026, 16:43:01 GMT+7 (Asia/Jakarta). **Next owner action:** review the isolated TEST-only endpoint/binding design when presented; do not run a TEST restore or activate migration 0006 under this documentation checkpoint.
