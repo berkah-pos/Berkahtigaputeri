@@ -321,7 +321,7 @@ test("policy API fails closed when migration 0006 is not active and history retu
       totp: totp(ctx.totpSecret)
     });
     assert.equal(apply.status, 200);
-    const history = await ctx.call("/api/admin/policies/history?limit=10", "GET");
+    const history = await ctx.call("/api/admin/policies/history", "GET");
     assert.equal(history.status, 200);
     const body = (await history.json()).data;
     assert.deepEqual(body.revisions.map(row => row.revision_number), [2, 1]);
