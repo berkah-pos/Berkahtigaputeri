@@ -61,7 +61,16 @@ const SOURCE_FILES = Object.freeze({
   productionD1Rest: "worker/scripts/production-d1-rest.mjs",
   localProductionBackup: "worker/scripts/local-production-d1-backup.mjs",
   restoreScript: "worker/scripts/restore-test-d1.sh",
-  backupManifest: "worker/scripts/backup-manifest.mjs"
+  backup: "worker/scripts/production-d1-backup.mjs",
+  backupManifest: "worker/scripts/backup-manifest.mjs",
+  backupSchemaTests: "worker/tests/production-d1-backup.test.mjs",
+  backupMigrationTests: "worker/tests/migration.test.mjs",
+  restoreSqlHelper: "worker/scripts/d1-rest-test.mjs",
+  stagedPolicyMigration: "worker/staged-migrations/0006_immutable_policy_revisions.sql",
+  testBackupWorkflow: ".github/workflows/licensing-d1-test-backup.yml",
+  testBackupPlan: "worker/scripts/test-d1-backup-plan.mjs",
+  testBackupExporter: "worker/scripts/test-d1-backup-export.mjs",
+  testBackupPlanTests: "worker/tests/test-d1-backup-plan.test.mjs"
 });
 
 async function readRepoFile(path) {
@@ -275,6 +284,57 @@ export async function runSourcePreflight() {
       files.restoreScript.includes("backup-manifest.mjs") &&
       files.restoreScript.includes(TEST_D1.id),
     "Source checks the read-only D1 Time Travel bookmark workflow, explicitly confirmed age-encrypted local export, SHA-256 manifest and TEST-only restore target; no R2 or GitHub artifact storage is used."
+  ));
+
+
+  const schemaV2RestoreGuardIndex = files.restoreScript.indexOf("policy 15-table archives are not yet restorable");
+  const decryptIndex = files.restoreScript.indexOf("age --decrypt");
+  checks.push(check(
+    "dual-generation-backup-validation",
+    files.backup.includes("LEGACY_APPLICATION_TABLES") &&
+      files.backup.includes("POLICY_APPLICATION_TABLES") &&
+      files.backup.includes("resolveD1SchemaGeneration") &&
+      files.backup.includes("validatePolicySchemaObjects") &&
+      files.backupManifest.includes("manifest.version === 1") &&
+      files.backupManifest.includes("manifest.version === 2") &&
+      files.productionD1Rest.includes("generation.application_tables") &&
+      files.localProductionBackup.includes("snapshot.schema_generation") &&
+      files.restoreSqlHelper.includes("APPROVED_TABLE_GENERATIONS") &&
+      files.restoreSqlHelper.includes("options.allowedTables") &&
+      files.backupSchemaTests.includes("policy-generation preflight validates all 15 tables") &&
+      files.backupMigrationTests.includes("approved schema-generation allowlists"),
+    "Source supports exact legacy 12-table/0001-0005 and policy 15-table/0001-0006 detection, manifest v1/v2 validation, generation-scoped export allowlists and isolated regression tests."
+  ));
+  checks.push(check(
+    "policy-archive-restore-fail-closed",
+    schemaV2RestoreGuardIndex >= 0 &&
+      decryptIndex > schemaV2RestoreGuardIndex &&
+      files.restoreScript.includes("manifest.version !== 1") &&
+      files.restoreScript.includes("Object.keys(manifest.tables ?? {}).length !== 12") &&
+      files.restoreSqlHelper.includes("LEGACY_APPLICATION_TABLES") &&
+      !files.restoreScript.includes("DELETE FROM policy_revisions") &&
+      files.stagedPolicyMigration.includes("policy_revisions_immutable_delete"),
+    "Legacy 12-table TEST restore remains supported. Policy 15-table archive restore is refused before decryption or any TEST D1 query/write until a dedicated immutable-history reset contract is reviewed."
+  ));
+
+
+  checks.push(check(
+    "dual-generation-test-backup-source",
+    files.testBackupWorkflow.includes("workflow_dispatch:") &&
+      files.testBackupWorkflow.includes("inputs.confirm_test_backup == 'EXPORT_TEST_BACKUP'") &&
+      files.testBackupWorkflow.includes("test-d1-backup-export.mjs") &&
+      !/schedule:|push:|pull_request:/.test(files.testBackupWorkflow) &&
+      files.testBackupExporter.includes("EXPORT_TEST_BACKUP") &&
+      files.testBackupExporter.includes("TEST_D1.id") &&
+      files.testBackupExporter.includes("PRODUCTION_D1.id") &&
+      files.testBackupExporter.includes("QRIS_D1_ID") &&
+      files.testBackupExporter.includes("buildTestD1BackupPlan") &&
+      files.testBackupExporter.includes("createTestD1BackupManifest") &&
+      files.testBackupExporter.includes("validateRestoreSql") &&
+      files.testBackupPlan.includes("resolveD1SchemaGeneration") &&
+      files.testBackupPlan.includes("validatePolicySchemaObjects") &&
+      files.testBackupPlanTests.includes("policy TEST backup plan retains all 15 tables"),
+    "Manual TEST backup source detects only the exact 12-table/v1 or 15-table/v2 generation, exports its allowlist, writes the matching manifest and remains explicit-confirmation/TEST-only."
   ));
 
   const wranglerMatch = files.wrangler.match(/LICENSE_PUBLIC_KEY_SPKI_BASE64\s*=\s*"([^"]+)"/);

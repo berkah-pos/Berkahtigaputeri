@@ -157,3 +157,19 @@ test("Production runtime prerequisites remain OWNER-BLOCKED until independent ow
   assert.equal(byId.get("ed25519-v2-fingerprint-gate")?.status, "SOURCE-VERIFIED");
   assert.equal(byId.get("repository-default-key-state")?.status, "SOURCE-VERIFIED");
 });
+
+test("readiness source recognizes dual-generation backup validation and deliberately fail-closed policy restore", async () => {
+  const results = await runSourcePreflight();
+  const byId = new Map(results.map(result => [result.id, result]));
+  assert.equal(byId.get("dual-generation-backup-validation")?.status, "SOURCE-VERIFIED");
+  assert.equal(byId.get("policy-archive-restore-fail-closed")?.status, "SOURCE-VERIFIED");
+  assert.equal(byId.get("dual-generation-test-backup-source")?.status, "SOURCE-VERIFIED");
+
+  // Runtime TEST readiness remains bound to the currently established legacy
+  // 12-table / 0001-0005 environment until migration 0006 is separately applied.
+  const liveTestResults = await validateTestSnapshot(validSnapshot());
+  assert.equal(byId.get("migration-files-0001-0005")?.status, "SOURCE-VERIFIED");
+  assert.equal(liveTestResults.find(item => item.id === "test-d1-schema")?.status, "TEST-VERIFIED");
+  assert.equal(liveTestResults.find(item => item.id === "test-d1-migrations")?.status, "TEST-VERIFIED");
+});
+

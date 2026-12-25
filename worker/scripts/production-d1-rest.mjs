@@ -1,7 +1,8 @@
 import {
-  APPLICATION_TABLES,
+  LEGACY_APPLICATION_TABLES,
+  LEGACY_REQUIRED_MIGRATIONS,
   PRODUCTION_D1,
-  REQUIRED_MIGRATIONS,
+  resolveD1SchemaGeneration,
   validateProductionD1Snapshot
 } from "./production-d1-backup.mjs";
 
@@ -118,6 +119,9 @@ export async function collectProductionD1Snapshot(options = {}) {
     env,
     fetchImpl
   );
+  const schemaTables = schemaRows.map(row => row.name);
+  const migrations = migrationRows.map(row => row.name);
+  const generation = resolveD1SchemaGeneration(schemaTables, migrations);
   const columns = await queryRows("PRAGMA table_info(orders);", env, fetchImpl);
   const orderTable = await queryRows(
     "SELECT sql FROM sqlite_schema WHERE type='table' AND name='orders';",
@@ -130,7 +134,14 @@ export async function collectProductionD1Snapshot(options = {}) {
     fetchImpl
   );
   const foreignKeys = await queryRows("PRAGMA foreign_key_check;", env, fetchImpl);
-  const countSql = "SELECT " + APPLICATION_TABLES.map(name =>
+  const policySchemaObjects = generation.id === "policy-15-table"
+    ? await queryRows(
+      "SELECT type,name,sql FROM sqlite_schema WHERE name GLOB 'policy_*' OR name GLOB 'idx_policy_*' ORDER BY type,name;",
+      env,
+      fetchImpl
+    )
+    : [];
+  const countSql = "SELECT " + generation.application_tables.map(name =>
     '(SELECT COUNT(*) FROM "' + name + '") AS "' + name + '"'
   ).join(", ") + ";";
   const countRows = await queryRows(countSql, env, fetchImpl);
@@ -141,22 +152,25 @@ export async function collectProductionD1Snapshot(options = {}) {
   if (refundIndex.length !== 1 || typeof refundIndex[0].sql !== "string") {
     throw new Error("Production D1 migration 0005 refund index could not be read.");
   }
-  if (countRows.length !== 1 || Object.keys(countRows[0]).length !== APPLICATION_TABLES.length) {
-    throw new Error("Production D1 row-count query did not return exactly 12 table counts.");
+  if (countRows.length !== 1 || Object.keys(countRows[0]).length !== generation.application_tables.length) {
+    throw new Error("Production D1 row-count query did not return exactly " +
+      generation.application_tables.length + " table counts.");
   }
 
   const snapshot = {
-    schema_tables: schemaRows.map(row => row.name),
-    migrations: migrationRows.map(row => row.name),
+    schema_tables: schemaTables,
+    migrations,
     orders_columns: columns.map(row => row.name),
     orders_sql: orderTable[0].sql,
     refund_index_sql: refundIndex[0].sql,
     foreign_key_violations: foreignKeys,
-    table_counts: Object.fromEntries(APPLICATION_TABLES.map(name => [name, countRows[0][name]]))
+    table_counts: Object.fromEntries(generation.application_tables.map(name => [name, countRows[0][name]])),
+    ...(generation.id === "policy-15-table" ? { policy_schema_objects: policySchemaObjects } : {})
   };
 
   return {
     ...validateProductionD1Snapshot(snapshot),
+    schema_generation: generation.id,
     table_counts_verified: true
   };
 }
@@ -164,6 +178,10 @@ export async function collectProductionD1Snapshot(options = {}) {
 export async function getProductionD1ExportUrl(options = {}) {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
+  const generation = resolveD1SchemaGeneration(
+    options.schema_tables ?? LEGACY_APPLICATION_TABLES,
+    options.migrations ?? LEGACY_REQUIRED_MIGRATIONS
+  );
   const timeoutMs = options.timeoutMs ?? 30 * 60 * 1000;
   const pollIntervalMs = options.pollIntervalMs ?? 2_000;
   const startedAt = Date.now();
@@ -177,7 +195,7 @@ export async function getProductionD1ExportUrl(options = {}) {
         dump_options: {
           compatibility: "d1",
           no_schema: true,
-          tables: [...APPLICATION_TABLES]
+          tables: [...generation.application_tables]
         }
       })
     },
@@ -223,14 +241,22 @@ export async function getProductionD1ExportUrl(options = {}) {
 
   return {
     signed_url: result.result.signed_url,
-    filename: result.result.filename ?? "production-d1-export.sql"
+    filename: result.result.filename ?? "production-d1-export.sql",
+    schema_generation: generation.id,
+    tables: [...generation.application_tables]
   };
 }
 
-export function expectedProductionBackupTables() {
-  return [...APPLICATION_TABLES].sort();
+export function expectedProductionBackupTables(
+  schemaTables = LEGACY_APPLICATION_TABLES,
+  migrations = LEGACY_REQUIRED_MIGRATIONS
+) {
+  return [...resolveD1SchemaGeneration(schemaTables, migrations).application_tables].sort();
 }
 
-export function expectedProductionBackupMigrations() {
-  return [...REQUIRED_MIGRATIONS];
+export function expectedProductionBackupMigrations(
+  schemaTables = LEGACY_APPLICATION_TABLES,
+  migrations = LEGACY_REQUIRED_MIGRATIONS
+) {
+  return [...resolveD1SchemaGeneration(schemaTables, migrations).required_migrations];
 }

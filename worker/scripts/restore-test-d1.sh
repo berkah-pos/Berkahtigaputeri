@@ -47,6 +47,23 @@ trap cleanup EXIT INT TERM
 started_at="$(date +%s)"
 
 node "$script_dir/backup-manifest.mjs" "$BACKUP_MANIFEST" "$ENCRYPTED_BACKUP"
+
+# The policy-generation manifest can be verified and archived, but this restore
+# path remains legacy-only until a reviewed TEST reset contract is implemented
+# for the immutable policy revision/event tables. Refuse before any D1 write.
+node - "$BACKUP_MANIFEST" <<'NODE'
+const fs = require("node:fs");
+const manifest = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+if (manifest.version !== 1 ||
+    (manifest.schema_generation && manifest.schema_generation !== "legacy-12-table") ||
+    Object.keys(manifest.tables ?? {}).length !== 12) {
+  throw new Error(
+    "Refusing restore: policy 15-table archives are not yet restorable. " +
+    "A separate TEST-only immutable-policy reset contract must be implemented and accepted first."
+  );
+}
+NODE
+
 echo "Decrypting encrypted backup locally..."
 if [[ -n "${AGE_IDENTITY_FILE:-}" ]]; then
   age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$sql_file" "$ENCRYPTED_BACKUP"

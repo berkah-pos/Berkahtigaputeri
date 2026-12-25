@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { validateRestoreSql } from "../scripts/d1-rest-test.mjs";
+import { POLICY_APPLICATION_TABLES } from "../scripts/production-d1-backup.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -226,7 +227,7 @@ test("daily Production check uses D1 Time Travel and the local archive stays enc
   assert.match(workflow, /production-d1-time-travel-check\.mjs/);
   assert.match(workflow, /CLOUDFLARE_D1_READONLY_PRODUCTION_API_TOKEN/);
   assert.doesNotMatch(workflow, /R2_|AWS_|age|upload-artifact|wrangler.*export/i);
-  assert.match(rest, /tables: \[\.\.\.APPLICATION_TABLES\]/);
+  assert.match(rest, /tables: \[\.\.\.generation\.application_tables\]/);
   assert.match(localBackup, /--confirm-production-export/);
   assert.match(localBackup, /"--encrypt"/);
   assert.match(localBackup, /"--passphrase"/);
@@ -282,41 +283,47 @@ test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 
   assert.ok(helper.includes("https://api.cloudflare.com/client/v4/accounts/"));
   assert.ok(helper.includes("/d1/database/") && helper.includes("/query"));
   assert.match(helper, /Restore SQL contains a statement other than INSERT or DELETE/);
-  assert.match(helper, /outside the 12-table allowlist/);
+  assert.ok(helper.includes("allowedTables.size +"));
+  assert.ok(helper.includes("-table allowlist:"));
+  assert.match(helper, /APPROVED_TABLE_GENERATIONS/);
+  assert.match(helper, /EXPECTED_TEST_D1_ID/);
   assert.match(helper, /CLOUDFLARE_API_TOKEN/);
   assert.match(helper, /Cloudflare D1 TEST API request failed/);
   assert.doesNotMatch(helper, /EXPECTED_PRODUCTION_D1_ID|EXPECTED_QRIS_D1_ID/);
 });
 
 
-test("manual TEST backup workflow is isolated, age-encrypted, and never exports Production D1", () => {
-  const workflow = read("../../.github/workflows/licensing-d1-test-backup.yml");
-  assert.match(workflow, /confirm_test_backup/);
-  assert.match(workflow, /EXPORT_TEST_BACKUP/);
-  assert.match(workflow, /environment: licensing-d1-test-migration/);
-  assert.match(workflow, /berkah-pos-licensing-test/);
-  assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
-  assert.match(workflow, /AGE_BACKUP_RECIPIENT/);
-  assert.ok(workflow.includes("go install filippo.io/age/cmd/...@v1.4.0"));
-  assert.match(workflow, /age --encrypt/);
-  assert.ok(workflow.includes('database_id = "$TEST_D1_DATABASE_ID"'));
-  assert.ok(workflow.includes('--config "$config" --remote'));
-  assert.ok(workflow.includes('migrations_dir = "$worker_dir/migrations"'));
-  assert.match(workflow, /retention-days: 7/);
-  assert.match(workflow, /encrypted_sha256/);
-  assert.match(workflow, /0005_child04_payload_hash_refund_timestamp\.sql/);
-  assert.match(workflow, /order_payload_hash/);
-  assert.match(workflow, /refund_at/);
-  assert.match(workflow, /idx_orders_refund_at/);
-  assert.match(workflow, /database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
-  assert.doesNotMatch(workflow, /D1_DATABASE_NAME: berkah-pos-licensing-prod/);
-  assert.match(workflow, /d1 export "\$TEST_D1_DATABASE_NAME"/);
-  assert.ok(workflow.includes("--remote --skip-confirmation --no-schema"));
-  assert.ok(workflow.includes("AS customers, (SELECT COUNT(*) FROM orders) AS orders"));
-  assert.doesNotMatch(workflow, /count_sql=.*UNION ALL/);
-  assert.doesNotMatch(workflow, /d1 export "\$D1_DATABASE_NAME"/);
-  assert.doesNotMatch(workflow, /age --decrypt/);
-  assert.doesNotMatch(workflow, /R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
+test("manual TEST backup workflow is generation-aware, confirmation-gated and TEST-only", async () => {
+  const workflow = await read("../../.github/workflows/licensing-d1-test-backup.yml");
+  const exporter = await read("../scripts/test-d1-backup-export.mjs");
+  const plan = await read("../scripts/test-d1-backup-plan.mjs");
+  assert.ok(workflow.includes("workflow_dispatch:"));
+  assert.ok(workflow.includes("inputs.confirm_test_backup == 'EXPORT_TEST_BACKUP'"));
+  assert.ok(workflow.includes("refs/heads/main"));
+  assert.ok(workflow.includes("environment: licensing-d1-test-migration"));
+  assert.ok(workflow.includes("c482177c-fcbf-4082-abcc-f8e868a4347b"));
+  assert.ok(workflow.includes("test-d1-backup-export.mjs"));
+  assert.ok(workflow.includes("CONFIRM_TEST_BACKUP"));
+  assert.ok(workflow.includes("age 1.4.0"));
+  assert.ok(workflow.includes("retention-days: 7"));
+  assert.ok(workflow.includes("steps.export.outputs.encrypted_file"));
+  assert.ok(workflow.includes("steps.export.outputs.manifest_file"));
+  assert.ok(!/schedule:|push:|pull_request:/.test(workflow));
+  assert.ok(exporter.includes("EXPORT_TEST_BACKUP"));
+  assert.ok(exporter.includes("TEST_D1.id"));
+  assert.ok(exporter.includes("PRODUCTION_D1.id"));
+  assert.ok(exporter.includes("QRIS_D1_ID"));
+  assert.ok(exporter.includes("buildTestD1BackupPlan"));
+  assert.ok(exporter.includes("createTestD1BackupManifest"));
+  assert.ok(exporter.includes("validateRestoreSql"));
+  assert.ok(exporter.includes("--skip-confirmation"));
+  assert.ok(exporter.includes("--no-schema"));
+  assert.ok(plan.includes("resolveD1SchemaGeneration"));
+  assert.ok(plan.includes("validatePolicySchemaObjects"));
+  assert.ok(!exporter.includes("migrations apply"));
+  assert.ok(!exporter.includes("wrangler deploy"));
+  assert.ok(!exporter.includes("api.resend.com"));
+  assert.ok(!exporter.includes("api.midtrans.com"));
 });
 
 test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row counts", () => {
@@ -343,3 +350,26 @@ test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row 
   assert.match(restore, /EXPECTED_QRIS_D1_ID/);
   assert.doesNotMatch(restore, /wrangler(?:@[^ ]+)? deploy/);
 });
+
+test("restore SQL validator supports only explicit approved schema-generation allowlists", () => {
+  const policySql = [
+    "DELETE FROM policy_revision_events;",
+    "INSERT INTO policy_revisions(id) VALUES ('revision-1');"
+  ].join("\n");
+  assert.throws(
+    () => validateRestoreSql(policySql),
+    /outside the 12-table allowlist/
+  );
+  const validated = validateRestoreSql(policySql, { allowedTables: POLICY_APPLICATION_TABLES });
+  assert.deepEqual(validated.tables, ["policy_revision_events", "policy_revisions"]);
+  assert.equal(validated.schema_table_count, 15);
+  assert.throws(
+    () => validateRestoreSql("DELETE FROM orders;", { allowedTables: [...POLICY_APPLICATION_TABLES, "unapproved_table"] }),
+    /not an approved schema generation/
+  );
+  assert.throws(
+    () => validateRestoreSql("DROP TABLE policy_revisions;", { allowedTables: POLICY_APPLICATION_TABLES }),
+    /other than INSERT or DELETE/
+  );
+});
+

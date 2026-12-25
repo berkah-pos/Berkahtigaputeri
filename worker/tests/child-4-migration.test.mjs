@@ -48,7 +48,7 @@ test("receipt token is stored only as a hash on the order and is not a separate 
   assert.doesNotMatch(final, /CREATE TABLE receipt_tokens/);
 });
 
-test("Production Time Travel check and local encrypted archive retain the exact final 12-table allowlist", async () => {
+test("Production Time Travel and local encrypted archive support the two approved schema generations", async () => {
   const workflow = await read("../../.github/workflows/licensing-d1-backup.yml");
   const localBackup = await read("../scripts/local-production-d1-backup.mjs");
   const rest = await read("../scripts/production-d1-rest.mjs");
@@ -62,7 +62,10 @@ test("Production Time Travel check and local encrypted archive retain the exact 
     "customers","orders","licenses","verification_tokens","reminders_log","audit_log",
     "licence_config","admin_auth","webhook_events","admin_sessions","email_outbox","clock_recovery_tokens"
   ]) assert.ok(allowlist.includes('"' + table + '"'), "Production allowlist is missing " + table);
-  assert.match(rest, /tables: \[\.\.\.APPLICATION_TABLES\]/);
+  assert.match(rest, /tables: \[\.\.\.generation\.application_tables\]/);
+  assert.match(allowlist, /LEGACY_APPLICATION_TABLES/);
+  assert.match(allowlist, /POLICY_APPLICATION_TABLES/);
+  assert.match(allowlist, /resolveD1SchemaGeneration/);
   assert.match(localBackup, /--confirm-production-export/);
   assert.match(localBackup, /"--encrypt"/);
   assert.match(localBackup, /validateBackupManifest/);
