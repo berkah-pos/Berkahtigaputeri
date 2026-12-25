@@ -205,3 +205,12 @@ The restore POST must carry `Authorization: Bearer <TEST_RESTORE_TOKEN>`, JSON c
 - The existing exact same-archive path remains a read-only `ALREADY_IMPORTED` result after exact receipt and all-table row-count checks. Duplicate matching receipts remain a hard refusal.
 - Regression tests cover a different archive receipt and a malformed same-ID receipt. They use only the in-memory SQLite shadow DB and do not call remote D1 or `RESTORE_DB.batch()`.
 - This change does not authorize or execute a remote TEST restore; `restore-test-d1.sh` stays fail-closed until the operation-specific owner approval and complete remote lifecycle acceptance.
+
+
+### Complete TEST target row-count preflight — source/in-memory follow-up
+
+- `buildTestD1RestorePlan` now requires the read-only target snapshot to contain exactly all 15 approved application-table row counts, each a non-negative safe integer, before it can plan an initial import or an `ALREADY_IMPORTED` result.
+- The three separately reported policy-history counts must exactly equal the corresponding values in the complete 15-table count map. Missing tables, invalid/negative counts, or internally inconsistent policy counts fail before batch planning.
+- This mirrors the local runner's target preflight validation inside the planner itself, so alternate callers cannot bypass it by constructing a partial target object.
+- In-memory regression tests cover a missing legacy table count, a negative row count, and a mismatch between policy-history and total table-count maps.
+- No remote TEST/Production D1 was queried or changed. The TEST migration workflow and remote restore remain unexecuted and owner-authorized separately.
