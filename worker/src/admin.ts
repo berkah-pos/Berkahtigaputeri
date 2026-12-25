@@ -1830,7 +1830,7 @@ export async function activateDuePolicyRevisions(
       const activationEvent = await env.DB.prepare(
         "SELECT id FROM policy_revision_events WHERE idempotency_key=?"
       ).bind(activationKey).first<{ id: string }>();
-      if (active?.revision_id === row.id && activationEvent) {
+      if (active?.revision_id === row.id && activationEvent?.id === eventId) {
         invalidateLicenseConfigCache(env.DB);
         activated++;
       } else {
