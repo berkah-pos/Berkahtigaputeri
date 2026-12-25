@@ -5,13 +5,12 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
   POLICY_APPLICATION_TABLES,
-  POLICY_HISTORY_TABLES,
   POLICY_REQUIRED_MIGRATIONS,
   TEST_D1,
   PRODUCTION_D1
 } from "../scripts/production-d1-backup.mjs";
 import { decodePolicyV2ArchiveSql } from "../scripts/test-d1-restore-archive.mjs";
-import { buildTestD1RestorePlan } from "../scripts/test-d1-restore-plan.mjs";
+import { buildTestD1RestorePlan, POLICY_HISTORY_TABLES } from "../scripts/test-d1-restore-plan.mjs";
 import { executeTestD1RestoreBatch } from "../scripts/test-d1-restore-batch.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
