@@ -29,10 +29,10 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-**Snapshot Android main yang diverifikasi pada 24 Desember 2026:**
-- Commit: [`a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8`](https://github.com/berkah-pos/btp/commit/a2db57fbd80d4fc6ddf74f2e1a2d8a0c526694c8).
-- Git tree: `ccab43faeef15fec58f34b1094b04abdf8d63d8c`.
-- Android CI #1199 selesai **SUCCESS** pada merge commit tersebut: [workflow run #1199](https://github.com/berkah-pos/btp/actions/runs/51577702691). Ini adalah hasil CI source Android, bukan bukti signed customer APK, hosting APK, atau acceptance perangkat fisik. Release candidate signing/publication tetap gate terpisah.
+**Snapshot Android main yang diverifikasi pada 26 Desember 2026:**
+- Commit: [`d2a84b4dbf2f7a03c7ba5f3004c500add8844318`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318).
+- Git tree: `1a8582914c775bab7a6f7346f23d2d41c6d28dbf`.
+- Android CI run `51701682544` selesai **SUCCESS** pada Android main tersebut: [workflow run](https://github.com/berkah-pos/btp/actions/runs/51701682544). Ini adalah hasil CI source Android, bukan bukti signed customer APK, hosting APK, atau acceptance perangkat fisik. Release candidate signing/publication tetap gate terpisah.
 - Source main memakai Room schema v8 dengan migrasi yang diuji pada workflow yang relevan.
 
 Source Android pada snapshot tersebut mencakup:
@@ -71,9 +71,16 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 - Signed release AAB/APK, keamanan keystore Production, publikasi aplikasi, dan uji pada lima perangkat fisik tidak dibuktikan oleh Android CI #1171.
 - **Status distribusi pengguna diperiksa terpisah.** Merge source ke Android `main` tidak otomatis menerbitkan versi aplikasi baru. Distribusi yang dipilih adalah direct Production Signed APK melalui HTTPS perusahaan; Google Play/Play Console/Play Billing bukan bagian dari jalur ini. Social-commerce adalah kanal penemuan, komunikasi, dan koordinasi order, bukan host binary. Jangan menampilkan tautan unduhan sebelum release ledger, APK final, checksum, dan dua manifest versi tervalidasi.
 
+
+## Current source and API baseline — 26 December 2026
+
+**Website/Worker current main:** [`39f3fc585950067f561a30603635d811f77b8796`](https://github.com/berkah-pos/Berkahtigaputeri/commit/39f3fc585950067f561a30603635d811f77b8796); Website CI [run 51848985853](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51848985853) **SUCCESS**. Cloudflare Pages and Workers Build checks on the same commit completed SUCCESS; this does not establish active Worker promotion or traffic.
+
+**Worker API inventory:** 33 unique method/path entries, enforced by `worker/tests/index.test.mjs`; `GET /version.json` is an alias of `GET /api/version`, not route 34. The current inventory includes eight Admin policy lifecycle/feature-flag endpoints. The immutable policy-history migration 0006 remains staged and is not part of the active 12-table migration chain; source route presence is not evidence of remote TEST/Production schema availability.
+
 ## Peta dependensi dan traceability end-to-end
 
-Dokumentasi source yang memetakan 25 route Worker, 12 tabel D1 final, call-site website/Android/admin/provider/cron, state domains, sequence flows, boundary Room-versus-D1, dan requirement-to-test traceability tersedia di [docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md](docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md). Dokumen dipin ke commit website dan Android yang terverifikasi serta memisahkan source/test evidence dari acceptance dan Production runtime evidence yang belum tersedia.
+Dokumentasi source yang memetakan 33 route Worker, 12 tabel D1 aktif, call-site website/Android/admin/provider/cron, state domains, sequence flows, boundary Room-versus-D1, dan requirement-to-test traceability tersedia di [docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md](docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md). Dokumen dipin ke commit website dan Android yang terverifikasi serta memisahkan source/test evidence dari acceptance dan Production runtime evidence yang belum tersedia.
 
 ## Branch dan alur kerja
 
@@ -100,7 +107,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 ## Penjualan social-commerce Indonesia dan distribusi direct APK
 
 - [Blueprint Penjualan Social-Commerce Indonesia dan Distribusi Direct APK](docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md)
-- [Kontrak route Worker terkini — 25 route source manifest](docs/licensing-api.md)
+- [Kontrak route Worker terkini — 33 route source manifest](docs/licensing-api.md)
 - [Proses Release dan Distribusi Direct APK Android](https://github.com/berkah-pos/btp/blob/main/docs/RELEASE_PROCESS.md)
 - [Kajian Android Developer Verification Indonesia — Prompt 11](docs/ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md)
 - Kanal social-commerce digunakan untuk promosi, kontak, dan koordinasi; checkout/order resmi dan sumber binary kanonis tetap website/domain HTTPS perusahaan.
