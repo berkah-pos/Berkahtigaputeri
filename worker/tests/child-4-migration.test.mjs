@@ -114,7 +114,7 @@ test("TEST restore runner uses loopback-only preflight, encrypted local decode a
   const config = await read("../wrangler.test-restore.toml");
   const runner = await read("../scripts/restore-test-d1-policy-v2.mjs");
   const contract = await read("../scripts/test-d1-restore-contract.mjs");
-  assert.match(endpoint, /__test\\/restore\\/v2\\/preflight/);
+  assert.match(endpoint, /__test\/restore\/v2\/preflight/);
   assert.match(endpoint, /async function readOnlyPreflight/);
   assert.match(endpoint, /RESTORE_PREFLIGHT_UNAVAILABLE/);
   assert.match(config, /binding = "RESTORE_DB"/);
