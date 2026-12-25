@@ -224,10 +224,14 @@ test("manual TEST backup workflow remains confirmation-gated, TEST-only and age-
 
 test("TEST backup export script suppresses Wrangler diagnostics and deletes plaintext SQL", () => {
   const script = read("../scripts/test-d1-backup-export.mjs");
-  assert.match(script, /TEST D1 \+ label \+ " failed/);
-  assert.match(script, /plaintext will be removed/);
-  assert.match(script, /rm\(rawPath/);
-  assert.match(script, /if \(!completed\)/);
-  assert.match(script, /validateBackupManifest/);
-  assert.match(script, /CLOUDFLARE_API_TOKEN/);
+  assert.ok(script.includes('throw new Error("TEST D1 " + label + " failed.");'));
+  assert.ok(script.includes("temporary plaintext will be removed"));
+  assert.ok(script.includes("await rm(rawPath"));
+  assert.ok(script.includes("if (!completed)"));
+  assert.ok(script.includes("validateBackupManifest"));
+  assert.ok(script.includes("CLOUDFLARE_API_TOKEN"));
+  assert.ok(!script.includes("migrations apply"));
+  assert.ok(!script.includes("wrangler deploy"));
+  assert.ok(!script.includes("api.resend.com"));
+  assert.ok(!script.includes("api.midtrans.com"));
 });
