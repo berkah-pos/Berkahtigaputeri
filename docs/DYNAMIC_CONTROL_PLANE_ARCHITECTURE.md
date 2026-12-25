@@ -1,0 +1,230 @@
+# BERKAH POS — Dynamic Business Control Plane Architecture
+
+**Version:** 1.0  
+**Decision date:** 25 December 2026  
+**Status:** Owner-directed architecture contract; implementation and Production acceptance remain staged  
+**Runtime:** Cloudflare Worker `berkah-pos-licensing` + D1; private static owner console `/admin/`
+
+## 1. Decision
+
+BERKAH POS must not require a Worker or website redeployment for routine business-policy changes that the shipped software already knows how to evaluate.
+
+Adopt an **owner-controlled, data-driven Dynamic Business Control Plane**:
+
+1. Owner changes supported policy values through the private Admin Console.
+2. The Worker validates and persists the change in D1.
+3. Runtime handlers resolve the effective policy from D1 using bounded caching and fresh reads at critical transaction boundaries.
+4. Each commercial operation records the policy snapshot/revision it used.
+5. Every change is attributable, auditable, reviewable and recoverable.
+
+**No deployment for an existing supported setting.** A code release remains necessary to add a new evaluator, API, database structure, algorithm, security mechanism or Android client capability.
+
+D1 must never store arbitrary executable JavaScript, SQL, shell commands or unrestricted expressions. It stores typed values/rules that shipped code explicitly understands.
+
+## 2. Existing implementation verified
+
+The project already has the foundation; it must be completed rather than rebuilt.
+
+| Component | Current source |
+|---|---|
+| Owner interface | `src/pages/admin.astro` |
+| Browser logic | `src/scripts/admin-console.js` |
+| Worker configuration | `worker/src/config.ts` |
+| Worker Admin routes | `worker/src/admin.ts` |
+| Operations guide | `docs/ADMIN_CONSOLE.md` |
+
+Implemented contracts include:
+- `GET /api/admin/config` and `PUT /api/admin/config`;
+- singleton D1 row `licence_config`;
+- typed `LicenseConfig`, allowlisted keys and server-side ranges;
+- password/PBKDF2, TOTP, server-side session, CSRF and secure cookies;
+- step-up TOTP for price/trial-sensitive changes;
+- audit old/new values and owner-alert queue;
+- Worker runtime config loading with a 60-second cache and forced refresh on selected critical paths;
+- invalid/missing config marked invalid; defaults are not valid Production policy.
+
+Current configurable keys are `trial_enabled`, `trial_days`, `monthly_days`, `annual_days`, `grace_days`, `reminder_paid_days`, `reminder_trial_days`, `price_monthly`, `price_annual`, `hwid_reset_cooldown_days`, and `verification_expiry_minutes`.
+
+Changing one of these existing values through the owner console is a D1 policy operation, not a Worker source deployment.
+
+## 3. Dynamic decisions versus software releases
+
+| Change | Control | Redeploy? |
+|---|---|---|
+| Existing trial enablement/duration | D1 policy config | No |
+| Existing monthly/annual price or term | D1 policy config | No |
+| Existing grace/reminder/cooldown values | D1 policy config | No |
+| Existing backend capability toggle | Typed feature flag enforced by owning service | No |
+| Threshold/eligibility parameter understood by shipped evaluator | Typed D1 policy | No |
+| New rule/evaluator not supported by shipped code | Code + tests | Yes |
+| New route, schema, algorithm or authorization/security control | Code/schema release | Yes |
+| Feature absent from installed offline Android APK | Signed Android release | Yes |
+| Worker traffic, signer/key, release identity | Separate release/security gate | Explicit operation |
+
+The control plane governs licensing, commercial and explicitly approved operational metadata only. It does not become a cloud POS database: products, stock, sales, transactions and reports remain in local Android Room storage.
+
+## 4. Target policy model
+
+### 4.1 Code-owned typed registry
+
+Every dynamic decision must have a code-owned descriptor containing:
+- stable key/domain and type;
+- valid range/allowed values;
+- scope (global by default);
+- risk class and required authentication/approval;
+- effective-time semantics;
+- snapshot-at-transaction or live-evaluation semantics;
+- cache/freshness requirement;
+- enforcement point and test coverage.
+
+The Admin UI should render supported settings from this registry. Unknown keys remain rejected server-side. Adding support for a new policy *kind* may require one engineering release; changing its value afterwards does not.
+
+### 4.2 Immutable policy revisions
+
+Add immutable full-snapshot revisions. Each revision stores:
+- revision ID/number, schema version, policy domain and scope;
+- complete validated snapshot and canonical checksum;
+- prior revision ID;
+- actor, reason, created/approved timestamps;
+- optional effective/expiry timestamps;
+- state: `DRAFT`, `VALIDATED`, `SCHEDULED`, `ACTIVE`, `SUPERSEDED` or `REJECTED`.
+
+Keep `licence_config` as the compatibility active view for existing Worker handlers while revision history is introduced. Do not rewrite old revision rows.
+
+### 4.3 Change lifecycle
+
+`DRAFT → VALIDATE → PREVIEW DIFF → OWNER APPROVAL → APPLY/SCHEDULE → ACTIVE → SUPERSEDED`
+
+- Preview displays old/new values, ranges, risk, effective time and snapshot/live impact; it performs no write.
+- Apply uses an expected active revision to reject stale-console overwrites.
+- Idempotency prevents duplicate submissions after retry.
+- Revision, active view and audit record commit atomically.
+- Scheduled changes activate from server-side effective time; no browser must remain open.
+- Rollback copies a prior snapshot into a **new revision**. History is append-only.
+
+### 4.4 Feature flags
+
+Flags may gate only code paths already shipped. Each flag has a code-defined key, owner, default, scope, risk and server enforcement point.
+
+Flags cannot add absent code, bypass signed licensing/entitlements, disable payment verification/security, or unlock an Android capability absent from the installed offline APK. Flags are not a substitute for authorization.
+
+## 5. Policy evaluation semantics
+
+Every key declares when its value takes effect.
+
+- **Snapshot policy:** copy the resolved value/revision into the operation record at the agreed boundary. Later admin changes do not silently reprice or rewrite existing orders, licenses or pending accepted requests.
+- **Live policy:** resolve at evaluation time only where the product contract explicitly permits existing records to be affected.
+- **Kill switch:** blocks admission of new operations. It does not silently revoke already accepted pending operations; emergency revocation is a separate audited owner action.
+
+Initial recommended semantics:
+- price and plan term snapshot at order creation;
+- trial eligibility checked at request acceptance;
+- trial duration and verification expiry snapshot with the pending verification request; issuance consumes that snapshot;
+- `trial_enabled=false` blocks new requests but does not silently revoke accepted pending verifications;
+- issued licenses retain their issued terms; future changes do not mutate them.
+
+This removes ambiguity between a value displayed when a user requests a trial and the value eventually issued.
+
+## 6. Cache and consistency contract
+
+Current config cache TTL is 60 seconds. Invalidation in one Worker isolate is not a global cross-isolate invalidation mechanism.
+
+Target rules:
+- normal display/read paths may use a documented bounded cache;
+- trial acceptance, email verification/issuance, order creation, payment settlement and other critical state transitions use a fresh policy read or validated revision;
+- every operation records its policy snapshot/revision;
+- missing/corrupt/unsupported config or D1 outage fails closed; default fallback is never treated as authorized Production config;
+- Admin UI exposes active revision, last update, effective time and stale-data warning.
+
+## 7. Security, audit and data boundaries
+
+- The owner console is the supported operator write path; no manual Production D1 edits for routine policy changes.
+- Preserve password + TOTP, CSRF, HttpOnly/Secure/SameSite cookies, session expiry/revocation and server-side validation.
+- Sensitive price, trial, entitlement and feature activation changes require step-up authentication. Higher-impact actions may require a second approver if company governance adds one.
+- Audit actor, reason, old/new snapshot, revision, effective time, approval class and notification status.
+- Owner alerts remain idempotent/retryable; provider failures are visible. Never expose credentials or secret material.
+- TEST and Production use separate D1 bindings and operator evidence.
+- No email, TOTP seed, recovery code, API token, private key, full HWID or password in policy payloads/audit/browser storage/chat.
+
+## 8. Verified gaps to close
+
+| Gap | Required closure |
+|---|---|
+| Production Admin enrollment/login/protected read-write/session/logout not owner-accepted | Complete owner-controlled `/admin/` operational acceptance |
+| No immutable full policy revision history | Add revision table and active revision pointer |
+| No preview/scheduling/rollback workflow | Add preview, effective time and rollback-as-new-revision |
+| No optimistic concurrency guard | Add expected revision and conflict response |
+| Fixed config allowlist | Add code-owned typed policy registry; keep unknown keys rejected |
+| Isolate-local cache invalidation | Expose revision/freshness and force refresh on critical operations |
+| Snapshot semantics not comprehensive | Store terms/revision with accepted orders and pending verification operations |
+| Only limited dynamic kill switches | Add typed feature-flag registry for existing code paths only |
+
+## 9. Delivery and acceptance plan
+
+### Phase A — Owner-controlled operational acceptance
+1. Verify required Production secrets through official Cloudflare secret management without displaying their values.
+2. Complete first-owner enrollment only if no ACTIVE owner exists.
+3. Owner logs in to `/admin/` using the owner's own password/authenticator.
+4. Verify protected config read, monitoring and audit.
+5. Perform a separately approved low-impact configuration write through the UI; verify audit/alert and no unintended customer-facing effect.
+6. Verify session expiry and logout revocation.
+7. No manual SQL and no credential sharing with agents.
+
+### Phase B — Versioned policy core
+1. D1 migration for immutable revisions and active revision.
+2. Typed policy registry, canonical snapshot/checksum, expected-revision conflict and idempotent writes.
+3. Preview, history and rollback-as-new-revision.
+4. Optional effective-time scheduling with deterministic Worker-side evaluation.
+5. Tests for concurrent edits, malformed values, cache staleness, rollback and fail-closed behavior.
+
+### Phase C — Coverage
+1. Complete licensing/commercial decision coverage.
+2. Add feature flags for existing backend capabilities.
+3. Add per-product/per-tenant scope only where explicitly required and supported.
+4. Keep POS transactions/catalog/inventory local; no cloud sync.
+
+### Phase D — Production acceptance
+- Owner auth and protected read/write accepted.
+- TEST and Production isolation proven.
+- Expected revision is resolved by Worker.
+- Orders/verification/licenses store the policy revision/snapshot used.
+- No supported policy value requires redeployment.
+- New code/schema/security/client capabilities continue through separate release gates.
+
+### Acceptance matrix
+
+| Scenario | Expected result |
+|---|---|
+| Change existing price | Future orders use new value; no redeploy |
+| Change trial duration | New requests use new duration; accepted pending requests keep their snapshot |
+| Disable trial | New requests blocked after fresh read; accepted pending requests retain defined terms |
+| Invalid value | Rejected; active revision unchanged |
+| Stale browser revision | Conflict; no overwrite |
+| Preview only | No D1 mutation |
+| Scheduled change | Activates by server time, not browser presence |
+| Rollback | New revision restores prior snapshot; history retained |
+| D1 unavailable/corrupt | Critical operation fails closed |
+| Flag for code not shipped | Rejected/unknown |
+| Feature absent from installed APK | Cannot be enabled remotely |
+| POS transaction data | Remains local; no Worker/D1 transfer |
+
+## 10. Owner approval and operational boundary
+
+The owner has stated that they accept responsibility for the owner-controlled operational-acceptance steps required to prove the existing control plane. This authorizes preparation and guidance for those acceptance steps.
+
+It does not authorize disclosure of secrets, arbitrary Production writes, manual SQL, Worker promotion/rollback, traffic changes, payments, refunds or customer-facing actions outside their separately recorded approval. Every such separately gated action retains its own scope and evidence requirements.
+
+The previously approved one-time Trial request remains separate and has not been submitted by this architecture decision.
+
+## 11. Non-goals
+
+- No cloud storage/sync of Android POS transactions, products, stock or reports.
+- No arbitrary code execution or unrestricted policy expressions in D1.
+- No remote AI, Firebase or telemetry.
+- No Play Store/Play Console dependency.
+- No automatic Worker deployment when a supported policy value changes.
+- No downgrade of prior PASS or `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states.
+
+## 12. Decision summary
+
+Adopt this Dynamic Business Control Plane as the long-term BERKAH POS operating contract. Complete owner acceptance of the existing D1-backed Admin Console, then evolve it into immutable, versioned, previewable and rollback-capable policies. Routine supported business decisions become data changes; software capability changes remain controlled releases.
