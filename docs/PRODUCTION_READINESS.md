@@ -3472,3 +3472,51 @@ No Trial request POST, pending-row query, resend, email, confirmation, signed li
 - Prompt 19 source/in-memory PASS is preserved; real TEST migration/restore/runtime acceptance remains unexecuted. Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` gates remain unchanged.
 
 **Single owner action:** review [PR #212](https://github.com/berkah-pos/Berkahtigaputeri/pull/212) after its updated exact-head checks complete; do not start remote TEST runtime or invoke TEST restore under this reconciliation.
+
+
+---
+
+## 114. PROMPT-21 — correction and consolidated owner-merge reconciliation for PR #210–#213 — 26 December 2026
+
+**Checkpoint:** **PASS — owner merges #210–#213 and all exact post-merge Website CI / Pages / Workers Build checks are reconciled.** This section is append-only and corrects the then-open/pending wording preserved in Section 113 for PR #212.
+
+### Owner merges and source provenance
+- **PR #210** — owner merged at `2026-12-25T19:19:33Z` (**26 December 2026, 02:19:33 WIB**), `merged_by=Andisatriawan`; merge SHA [`4d507ac4912df9baa1f40575856cc3ab13bd98a7`](https://github.com/berkah-pos/Berkahtigaputeri/commit/4d507ac4912df9baa1f40575856cc3ab13bd98a7). Documentation-only readiness-ledger update for Section 112.
+- **PR #211** — owner merged at `2026-12-25T19:19:53Z` (**02:19:53 WIB**), `merged_by=Andisatriawan`; merge SHA [`33d574f081b2a70c99efcf582261e3b14b92be3a`](https://github.com/berkah-pos/Berkahtigaputeri/commit/33d574f081b2a70c99efcf582261e3b14b92be3a). Five source/test/documentation files preserve immutable policy event idempotency fields, validate supported snapshot version/lineage/event integrity and add regression coverage.
+- **PR #212** — owner merged at `2026-12-25T19:24:39Z` (**02:24:39 WIB**), `merged_by=Andisatriawan`; merge SHA [`558d724c59e6771c0801f3a60250867183e6a176`](https://github.com/berkah-pos/Berkahtigaputeri/commit/558d724c59e6771c0801f3a60250867183e6a176). Four files (+9 / -2) explicitly declare only `TEST_RESTORE_TOKEN` in `[secrets].required` for the isolated TEST restore Wrangler config, test the contract, and document the unexecuted remote-development limitation.
+- **PR #213** — owner merged at `2026-12-25T19:26:36Z` (**02:26:36 WIB**), `merged_by=Andisatriawan`; merge SHA [`6dfbaf23d35bbc42c4db7894be853ff890a7465e`](https://github.com/berkah-pos/Berkahtigaputeri/commit/6dfbaf23d35bbc42c4db7894be853ff890a7465e). Documentation-only readiness reconciliation (+31 / 0), appending Section 113.
+
+### Exact post-merge verification
+
+| Owner merge | Website CI | Site tests | Worker tests | Cloudflare Pages | Workers Build |
+|---|---|---:|---:|---|---|
+| PR #210 / `4d507ac` | [#793](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51835463288) **SUCCESS** | 33/33 | 228/228 | [check 160254080277](https://github.com/berkah-pos/Berkahtigaputeri/runs/160254080277) **SUCCESS** | [check 160253854069](https://github.com/berkah-pos/Berkahtigaputeri/runs/160253854069) **SUCCESS** |
+| PR #211 / `33d574f` | [#794](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51835500270) **SUCCESS** | 33/33 | 232/232 | [check 160254520810](https://github.com/berkah-pos/Berkahtigaputeri/runs/160254520810) **SUCCESS** | [check 160254057633](https://github.com/berkah-pos/Berkahtigaputeri/runs/160254057633) **SUCCESS** |
+| PR #212 / `558d724` | [#797](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51836077942) **SUCCESS** | 33/33 | 232/232 | [check 160256059196](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256059196) **SUCCESS** | [check 160255846044](https://github.com/berkah-pos/Berkahtigaputeri/runs/160255846044) **SUCCESS** |
+| PR #213 / `6dfbaf2` | [#799](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51836316323) **SUCCESS** | 33/33 | 232/232 | [check 160256690332](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256690332) **SUCCESS** | [check 160256611566](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256611566) **SUCCESS** |
+
+All four post-merge CI runs completed with zero failures. Each build/deployment check is separately identified; a Workers Build does **not** prove that its version was promoted or became active.
+
+### Exact PR-head evidence for Prompt 19 follow-ups
+- PR #212 final head `588b5c121b18857511850b3b92e33152062f2538`: Website CI [run 51835971868](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51835971868) and PR validation [run 51835971861](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51835971861) both **SUCCESS** with 33/33 site and 232/232 Worker tests, zero failures. Cloudflare Pages preview [check 160255564446](https://github.com/berkah-pos/Berkahtigaputeri/runs/160255564446) **SUCCESS**.
+- PR #213 final head `f262bec32141953ffb895ae2c534bd5637403546`: Website CI [run 51836119892](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51836119892) and PR validation [run 51836119782](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51836119782) both **SUCCESS**. Cloudflare Pages preview [check 160256211206](https://github.com/berkah-pos/Berkahtigaputeri/runs/160256211206) **SUCCESS**.
+
+### Correction to Section 113
+Section 113 accurately recorded PR #211's owner merge and post-merge evidence, but its then-current “PR #212 open / checks pending” wording was superseded shortly afterwards:
+- PR #212 was owner-merged at 02:24:39 WIB, and its corrected final head passed both required test workflows (33/33 site +232/232 Worker, zero failures) and Pages preview.
+- Its first head had one failed assertion that incorrectly prohibited the **secret name** `TEST_RESTORE_TOKEN` from appearing in the Wrangler config. The final assertion allows only the declared required secret name and separately rejects committed secret values; no token value was generated, read or committed by the source change.
+- PR #213 then owner-merged at 02:26:36 WIB. This Section 114 supersedes only the stale pending/open wording in Section 113; no historical entry is deleted or rewritten.
+
+### Current repository baselines
+- Website/Worker `main`: `6dfbaf23d35bbc42c4db7894be853ff890a7465e`.
+- Android `main`: `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; no Android source change in PRs #210–#213.
+- At the time of this reconciliation there are no open PRs in the Website/Worker repository.
+
+### Preserved operational boundaries
+- PRs #210–#213 caused only their reviewed source/documentation changes and automatic Git-integration checks. No Production/TEST D1 query/write/migration/backup/restore/reset, TEST workflow dispatch, remote TEST runtime, local restore-token generation, Admin/Trial/email/payment, key/secret operation, Worker manual upload/promotion/rollback/traffic change, APK/signing/publication or device operation occurred.
+- Migration 0006 remains staged, not in the active Production migration directory. Production Worker entrypoint/config/migrator/route manifest remain unchanged.
+- `wrangler.test-restore.toml` now declares the required token name only; this is static configuration evidence, not proof of a remote preview session or remote D1 connectivity. No `TEST_RESTORE_TOKEN` value was created or transmitted.
+- `worker/scripts/restore-test-d1.sh` remains fail-closed for policy-15 archives pending separately reviewed, explicitly owner-authorized remote TEST lifecycle acceptance.
+- Prompt 19 source/in-memory acceptance remains **PASS**. The live TEST D1 migration/restore/runtime lifecycle remains a distinct unexecuted gate. Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged.
+
+**Single owner action:** review this documentation-only Section 114 reconciliation PR; keep all remote TEST migration/restore actions separate and operation-specifically authorized.
