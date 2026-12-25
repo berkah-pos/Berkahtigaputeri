@@ -645,6 +645,36 @@ test("nonempty immutable history without a matching receipt refuses before a bat
   }
 });
 
+test("restore planner requires exact safe row counts for all 15 TEST target tables", () => {
+  const db = openDatabase();
+  try {
+    const decoded = decode(db);
+    const complete = targetSnapshot(db);
+    const missing = structuredClone(complete);
+    delete missing.table_counts.orders;
+    assert.throws(
+      () => makePlan(db, { archive: decoded, target: missing }),
+      /exactly all 15 application tables/
+    );
+
+    const invalid = structuredClone(complete);
+    invalid.table_counts.orders = -1;
+    assert.throws(
+      () => makePlan(db, { archive: decoded, target: invalid }),
+      /row count is invalid for orders/
+    );
+
+    const inconsistent = structuredClone(complete);
+    inconsistent.policy_table_counts.policy_revision_events = 1;
+    assert.throws(
+      () => makePlan(db, { archive: decoded, target: inconsistent }),
+      /policy-history counts do not match/
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test("restore planner rejects non-TEST target, wrong generation, foreign-key failures and legacy gaps", () => {
   const db = openDatabase();
   try {
