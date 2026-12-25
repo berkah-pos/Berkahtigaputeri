@@ -4,6 +4,7 @@ export async function executeTestD1RestoreBatch({
   db,
   bindingName,
   configuredDatabaseId,
+  confirmation,
   plan
 }) {
   if (bindingName !== "RESTORE_DB" ||
@@ -30,6 +31,11 @@ export async function executeTestD1RestoreBatch({
       plan.statements.length === 0 ||
       plan.statements.length !== plan.statement_count) {
     throw new Error("Restore plan is incomplete or not executable.");
+  }
+
+  if (plan.requires_explicit_owner_confirmation !== true ||
+      confirmation !== "RESTORE_TEST_V2_INITIAL_IMPORT") {
+    throw new Error("Explicit owner confirmation is required for the one-time TEST v2 initial import.");
   }
 
   const prepared = plan.statements.map(statement => {
