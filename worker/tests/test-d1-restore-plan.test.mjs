@@ -185,7 +185,10 @@ function makeManifest(db, counts = archiveCounts(), digest = archiveSha) {
 }
 
 function decode(db, sqlText = makeArchiveSql()) {
-  return decodePolicyV2ArchiveSql(sqlText, { restoreTimestampUtc: stamp });
+  return decodePolicyV2ArchiveSql(sqlText, {
+    encryptedSha256: archiveSha,
+    restoreTimestampUtc: stamp
+  });
 }
 
 function makePlan(db, options = {}) {
@@ -273,6 +276,14 @@ test("local shadow decoder extracts and deterministically orders unsorted policy
     assert.equal(decoded.foreign_key_violations.length, 0);
     assert.equal(decoded.policy_schema_objects.length, 13);
     assert.match(decoded.legacy_insert_sql, /INSERT INTO orders/);
+    assert.ok(decoded.legacy_insert_sql.indexOf("INSERT INTO customers") <
+      decoded.legacy_insert_sql.indexOf("INSERT INTO orders"));
+    assert.equal(decoded.encrypted_sha256, archiveSha);
+    assert.deepEqual(decoded.legacy_insert_order, [
+      "customers", "orders", "licenses", "verification_tokens",
+      "email_outbox", "reminders_log", "audit_log", "admin_auth",
+      "webhook_events", "admin_sessions", "clock_recovery_tokens", "licence_config"
+    ]);
     assert.doesNotMatch(decoded.legacy_insert_sql, /INSERT INTO policy_/);
   } finally {
     db.close();
@@ -282,11 +293,13 @@ test("local shadow decoder extracts and deterministically orders unsorted policy
 test("shadow decoder refuses schema mutations, DELETEs, conflict suppression and unapproved tables", () => {
   const db = openDatabase();
   try {
-    assert.throws(() => decodePolicyV2ArchiveSql("DROP TABLE policy_revisions;", { restoreTimestampUtc: stamp }), /plain INSERT INTO/);
-    assert.throws(() => decodePolicyV2ArchiveSql("DELETE FROM customers;", { restoreTimestampUtc: stamp }), /plain INSERT INTO/);
-    assert.throws(() => decodePolicyV2ArchiveSql("INSERT OR IGNORE INTO customers(id) VALUES('c');", { restoreTimestampUtc: stamp }), /plain INSERT INTO/);
-    assert.throws(() => decodePolicyV2ArchiveSql("INSERT INTO unapproved_table(id) VALUES('x');", { restoreTimestampUtc: stamp }), /unapproved application table/);
-    assert.throws(() => decodePolicyV2ArchiveSql("INSERT INTO customers(id) SELECT id FROM audit_log;", { restoreTimestampUtc: stamp }), /INSERT must use VALUES/);
+    const options = { encryptedSha256: archiveSha, restoreTimestampUtc: stamp };
+    assert.throws(() => decodePolicyV2ArchiveSql("DROP TABLE policy_revisions;", options), /plain INSERT INTO/);
+    assert.throws(() => decodePolicyV2ArchiveSql("DELETE FROM customers;", options), /plain INSERT INTO/);
+    assert.throws(() => decodePolicyV2ArchiveSql("INSERT OR IGNORE INTO customers(id) VALUES('c');", options), /plain INSERT INTO/);
+    assert.throws(() => decodePolicyV2ArchiveSql("INSERT INTO unapproved_table(id) VALUES('x');", options), /unapproved application table/);
+    assert.throws(() => decodePolicyV2ArchiveSql("INSERT INTO customers(id) SELECT id FROM audit_log;", options), /INSERT must use VALUES/);
+    assert.throws(() => decodePolicyV2ArchiveSql("INSERT INTO customers(id) VALUES('x');", { restoreTimestampUtc: stamp }), /Encrypted archive SHA-256 is required/);
   } finally {
     db.close();
   }
@@ -303,11 +316,12 @@ test("restore planner builds one TEST-only batch with legacy deletes and ordered
     assert.equal(restorePlan.rollback_or_trigger_bypass, false);
     assert.equal(restorePlan.repeatable_on_same_target, "SAME_ARCHIVE_RECEIPT_RETURNS_NOOP");
     assert.deepEqual(restorePlan.delete_tables, [
-      "email_outbox", "reminders_log", "webhook_events", "verification_tokens",
-      "clock_recovery_tokens", "admin_sessions", "audit_log", "licenses",
-      "orders", "customers", "admin_auth", "licence_config"
+      "reminders_log", "email_outbox", "licenses", "orders", "verification_tokens",
+      "customers", "webhook_events", "clock_recovery_tokens", "admin_sessions",
+      "audit_log", "admin_auth", "licence_config"
     ]);
-    assert.equal(restorePlan.statements[0].sql, "PRAGMA defer_foreign_keys = ON");
+    assert.equal(restorePlan.statements[0].kind, "legacy-delete");
+    assert.ok(!restorePlan.statements.some(x => /^PRAGMA\\b/i.test(x.sql)));
     assert.deepEqual(
       restorePlan.statements.filter(x => x.kind === "policy-insert").map(x => x.table),
       [
@@ -353,7 +367,7 @@ test("one atomic D1 batch imports snapshot, retains triggers and records a retry
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='TEST_POLICY_ARCHIVE_INITIAL_IMPORT'").get().n, 1);
     assert.equal(
       db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger' AND name LIKE 'policy_%'").get().n,
-      7
+      8
     );
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally {
