@@ -43,6 +43,7 @@ class D1 {
       this.sqlite.exec("COMMIT");
       return results;
     } catch (error) {
+      this.lastBatchError = String(error);
       this.sqlite.exec("ROLLBACK");
       throw error;
     }
@@ -177,7 +178,10 @@ test("policy apply bootstraps revision 1 and atomically commits revision 2, comp
       totp: totp(ctx.totpSecret)
     };
     const response = await ctx.call("/api/admin/policies/apply", "POST", body);
-    assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+    assert.equal(response.status, 200, JSON.stringify({
+      response: await response.clone().json(),
+      batchError: ctx.DB.lastBatchError ?? null
+    }));
     const result = (await response.json()).data;
     assert.equal(result.revision_number, 2);
     assert.equal(result.replayed, false);
