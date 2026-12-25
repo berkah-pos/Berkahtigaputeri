@@ -293,34 +293,35 @@ test("TEST D1 REST helper pins the endpoint and restricts restore SQL to the 12 
 });
 
 
-test("manual TEST backup workflow is isolated, age-encrypted, and never exports Production D1", () => {
-  const workflow = read("../../.github/workflows/licensing-d1-test-backup.yml");
-  assert.match(workflow, /confirm_test_backup/);
-  assert.match(workflow, /EXPORT_TEST_BACKUP/);
+test("manual TEST backup workflow is generation-aware, confirmation-gated and TEST-only", async () => {
+  const workflow = await read("../../.github/workflows/licensing-d1-test-backup.yml");
+  const exporter = await read("../scripts/test-d1-backup-export.mjs");
+  const plan = await read("../scripts/test-d1-backup-plan.mjs");
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /inputs\\.confirm_test_backup == 'EXPORT_TEST_BACKUP'/);
+  assert.match(workflow, /refs\\/heads\\/main/);
   assert.match(workflow, /environment: licensing-d1-test-migration/);
-  assert.match(workflow, /berkah-pos-licensing-test/);
   assert.match(workflow, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
-  assert.match(workflow, /AGE_BACKUP_RECIPIENT/);
-  assert.ok(workflow.includes("go install filippo.io/age/cmd/...@v1.4.0"));
-  assert.match(workflow, /age --encrypt/);
-  assert.ok(workflow.includes('database_id = "$TEST_D1_DATABASE_ID"'));
-  assert.ok(workflow.includes('--config "$config" --remote'));
-  assert.ok(workflow.includes('migrations_dir = "$worker_dir/migrations"'));
+  assert.match(workflow, /test-d1-backup-export\\.mjs/);
+  assert.match(workflow, /CONFIRM_TEST_BACKUP/);
+  assert.match(workflow, /age 1\\.4\\.0/);
   assert.match(workflow, /retention-days: 7/);
-  assert.match(workflow, /encrypted_sha256/);
-  assert.match(workflow, /0005_child04_payload_hash_refund_timestamp\.sql/);
-  assert.match(workflow, /order_payload_hash/);
-  assert.match(workflow, /refund_at/);
-  assert.match(workflow, /idx_orders_refund_at/);
-  assert.match(workflow, /database_id: "c482177c-fcbf-4082-abcc-f8e868a4347b"/);
-  assert.doesNotMatch(workflow, /D1_DATABASE_NAME: berkah-pos-licensing-prod/);
-  assert.match(workflow, /d1 export "\$TEST_D1_DATABASE_NAME"/);
-  assert.ok(workflow.includes("--remote --skip-confirmation --no-schema"));
-  assert.ok(workflow.includes("AS customers, (SELECT COUNT(*) FROM orders) AS orders"));
-  assert.doesNotMatch(workflow, /count_sql=.*UNION ALL/);
-  assert.doesNotMatch(workflow, /d1 export "\$D1_DATABASE_NAME"/);
-  assert.doesNotMatch(workflow, /age --decrypt/);
-  assert.doesNotMatch(workflow, /R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY/);
+  assert.match(workflow, /steps\\.export\\.outputs\\.encrypted_file/);
+  assert.match(workflow, /steps\\.export\\.outputs\\.manifest_file/);
+  assert.doesNotMatch(workflow, /schedule:|push:|pull_request:/);
+  assert.match(exporter, /EXPORT_TEST_BACKUP/);
+  assert.match(exporter, /TEST_D1\\.id/);
+  assert.match(exporter, /PRODUCTION_D1\\.id/);
+  assert.match(exporter, /QRIS_D1_ID/);
+  assert.match(exporter, /buildTestD1BackupPlan/);
+  assert.match(exporter, /createTestD1BackupManifest/);
+  assert.match(exporter, /validateRestoreSql/);
+  assert.match(exporter, /--skip-confirmation/);
+  assert.match(exporter, /--no-schema/);
+  assert.match(plan, /resolveD1SchemaGeneration/);
+  assert.match(plan, /POLICY_APPLICATION_TABLES|POLICY_REQUIRED_MIGRATIONS/);
+  assert.match(plan, /manifest_version/);
+  assert.doesNotMatch(exporter, /migrations apply|wrangler.*deploy|api\\.resend\\.com|api\\.midtrans\\.com/i);
 });
 
 test("TEST restore verifies manifest identity, encrypted SHA-256 and all 12 row counts", () => {
