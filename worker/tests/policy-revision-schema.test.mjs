@@ -52,16 +52,25 @@ function insertRevision(db, {
   return snapshotJson;
 }
 
-function insertEvent(db, revisionId, sequenceNumber, eventType = "DRAFT_CREATED") {
+function insertEvent(
+  db,
+  revisionId,
+  sequenceNumber,
+  eventType = "DRAFT_CREATED",
+  { idempotencyKey = null, requestSha256 = null } = {}
+) {
   db.prepare(
     "INSERT INTO policy_revision_events(" +
-    "id,revision_id,sequence_number,event_type,actor_type,actor_id,reason,created_at" +
-    ") VALUES(?,?,?,?,'ADMIN','owner-1','Recorded by migration test',?)"
+    "id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+    "idempotency_key,request_sha256,created_at" +
+    ") VALUES(?,?,?,?,'ADMIN','owner-1','Recorded by migration test',?,?,?)"
   ).run(
     "event-" + revisionId + "-" + sequenceNumber,
     revisionId,
     sequenceNumber,
     eventType,
+    idempotencyKey,
+    requestSha256,
     "2026-12-25T00:01:00.000Z"
   );
 }
@@ -239,6 +248,51 @@ test("policy events and active pointers cannot reference missing revisions", () 
       "INSERT INTO policy_active_revisions(domain,scope_key,revision_id,revision_number,activated_at,updated_at) " +
       "VALUES('LICENSING','GLOBAL','missing-revision',1,'2026-12-25','2026-12-25')"
     ).run());
+  } finally {
+    db.close();
+  }
+});
+
+test("policy apply events persist unique idempotency keys bound to a request digest", () => {
+  const db = databaseWithLegacySchema();
+  try {
+    insertRevision(db, { id: "rev-1", revisionNumber: 1 });
+    const requestHash = "a".repeat(64);
+    insertEvent(db, "rev-1", 1, "APPROVED", {
+      idempotencyKey: "apply-licensing-global-0001",
+      requestSha256: requestHash
+    });
+
+    const stored = db.prepare(
+      "SELECT idempotency_key,request_sha256 FROM policy_revision_events WHERE revision_id='rev-1'"
+    ).get();
+    assert.equal(stored.idempotency_key, "apply-licensing-global-0001");
+    assert.equal(stored.request_sha256, requestHash);
+
+    assert.throws(() => insertEvent(db, "rev-1", 2, "APPROVED", {
+      idempotencyKey: "apply-licensing-global-0001",
+      requestSha256: requestHash
+    }), /UNIQUE constraint failed/);
+
+    assert.throws(() => db.prepare(
+      "INSERT INTO policy_revision_events(" +
+      "id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+      "idempotency_key,request_sha256,created_at" +
+      ") VALUES('bad-idempotency','rev-1',2,'APPROVED','ADMIN','owner-1','bad pair','key-only',NULL,'2026-12-25')"
+    ).run(), /CHECK constraint failed/);
+
+    assert.throws(() => db.prepare(
+      "INSERT INTO policy_revision_events(" +
+      "id,revision_id,sequence_number,event_type,actor_type,actor_id,reason," +
+      "idempotency_key,request_sha256,created_at" +
+      ") VALUES('bad-digest','rev-1',2,'APPROVED','ADMIN','owner-1','bad digest','bad-hash','zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz','2026-12-25')"
+    ).run(), /CHECK constraint failed/);
+
+    insertEvent(db, "rev-1", 2, "VALIDATED");
+    insertEvent(db, "rev-1", 3, "PREVIEWED");
+    assert.equal(db.prepare(
+      "SELECT COUNT(*) AS count FROM policy_revision_events WHERE revision_id='rev-1'"
+    ).get().count, 3);
   } finally {
     db.close();
   }
