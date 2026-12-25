@@ -13,7 +13,7 @@ test("public Demo Mode guide states the real entitlement and trusted-clock bound
 });
 
 test("public Demo Mode guide describes the available synthetic read-only preview", () => {
-  assert.match(guide, /dashboard, katalog, dan histori transaksi sintetis/);
+  assert.match(guide, /dashboard, katalog, histori transaksi sintetis/);
   assert.match(guide, /AI Insight Level 1–2/);
   assert.match(guide, /Kasir\/checkout serta operasi tulis tetap memerlukan lisensi asli yang valid dan jam tepercaya/);
 });
