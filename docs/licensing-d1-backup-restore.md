@@ -159,7 +159,7 @@ Existing version-1 manifests and historical 12-table archives remain valid witho
 
 ### Migration activation boundary
 
-Migration 0006 remains under `worker/staged-migrations`, outside the active Wrangler `migrations` directory. Active migrations remain 0001–0005. The existing guarded migration scripts, scheduled/manual TEST backup workflow, and Production-readiness preflight remain pinned to the legacy generation until their own dual-generation compatibility changes are reviewed. Do not apply migration 0006 to TEST or Production as part of this code change.
+Migration 0006 remains under `worker/staged-migrations`, outside the active Wrangler `migrations` directory. Active migrations remain 0001–0005. The guarded migration scripts and Production-readiness live-TEST snapshot remain pinned to the legacy generation. The manual TEST backup workflow is now source-capable for both exact generations, but remains owner-dispatched and has not been run by this change. The TEST restore remains legacy-only. Do not apply migration 0006 to TEST or Production as part of this code change.
 
 The code change is limited to validation logic and test fixtures. It does not query or change D1, run a backup/restore, perform a migration, or change Worker traffic.
 
