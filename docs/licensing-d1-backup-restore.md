@@ -162,3 +162,33 @@ Existing version-1 manifests and historical 12-table archives remain valid witho
 Migration 0006 remains under `worker/staged-migrations`, outside the active Wrangler `migrations` directory. Active migrations remain 0001–0005. The existing guarded migration scripts, scheduled/manual TEST backup workflow, and Production-readiness preflight remain pinned to the legacy generation until their own dual-generation compatibility changes are reviewed. Do not apply migration 0006 to TEST or Production as part of this code change.
 
 The code change is limited to validation logic and test fixtures. It does not query or change D1, run a backup/restore, perform a migration, or change Worker traffic.
+
+### Manual TEST backup workflow — generation-aware source
+
+The manually dispatched TEST backup workflow now uses
+`worker/scripts/test-d1-backup-export.mjs` and the shared
+`worker/scripts/test-d1-backup-plan.mjs` contract. It detects the exact current
+TEST D1 table list and migration history, then exports only the allowlist for
+that generation:
+
+- Legacy 12-table / 0001–0005 produces a version-1 manifest.
+- Policy 15-table / 0001–0006 produces a version-2 manifest with policy schema
+  object evidence.
+
+The workflow still requires the explicit `EXPORT_TEST_BACKUP` input, runs only
+from `main` under the dedicated TEST environment, verifies the pinned TEST
+identity and account, uses the configured age public recipient, deletes
+plaintext SQL before upload, and retains the encrypted temporary artifact for
+seven days. The exporter refuses mixed/unapproved generations, validates
+order-hash/refund constraints and foreign keys, verifies the selected export
+statements against the exact generation allowlist, and validates the final
+manifest digest before returning artifact paths.
+
+**No workflow dispatch is part of this code change.** The manual workflow remains
+an owner-triggered operation; no TEST or Production D1 query/export/backup,
+restore, migration, or Worker operation was performed to validate this source.
+
+The existing v2 restore refusal remains in force. Supporting the creation of a
+15-table encrypted TEST archive does not make it restorable. The controlled
+immutable-history reset/restore design and its isolated tests remain a separate
+acceptance gate.
