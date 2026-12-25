@@ -224,3 +224,20 @@ Post-merge Android CI #1211 / [run 51701682544](https://github.com/berkah-pos/bt
 **Current gate:** workflow dispatch recovery PASS; QA build/emulator/install/first launch/artifact acceptance remains IN_PROGRESS until run #37 terminates successfully and uploads `berkah-pos-qa-clean-install-37`. Do not use a stale QA APK as a substitute.
 
 No Production release, signing, ledger, Worker/D1, payments, staging, backup/restore, RPO/RTO, customer APK publication, deployment or traffic was changed. The QA APK must be validated via BUILD-METADATA and SHA256SUMS before owner installation.
+
+
+### 14.3. 25 December 2026 — QA run #37 successful and verified artifact available
+
+Owner successfully dispatched QA Clean-Install Preview on main. [Run #37 / ID 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) completed **SUCCESS** on source SHA d2a84b4dbf2f7a03c7ba5f3004c500add8844318. All required steps passed: QA build/signature/identity validation, Android 10/API29 emulator creation and boot, clean install, first launch, and upload. Failure-only diagnostic steps were SKIPPED because the run succeeded.
+
+Artifact berkah-pos-qa-clean-install-37 (ID 17815566402, 30,252,533 bytes) contains:
+- BERKAH-POS-QA.apk — 31,323,235 bytes; SHA-256 c75746d2ec41f0bf0982cd308568c0277097305664df09516e0aa45d65596a24.
+- BUILD-METADATA.txt — Application ID id.co.berkahtigaputeri.btp, QA-only versionCode 1, versionName 0.1.0-qa-preview, source SHA above, min SDK 24, clean-install-only, Production ledger not used.
+- INSTALL-TEST-RESULT.txt — Android 10/API29, clean install PASS, first launch PASS, no fatal runtime exception.
+- INSTALL-GUIDE.txt and SHA256SUMS.
+
+GitHub artifact digest is SHA-256 749ff7011e5e1d749c3541c0082f54a8531e7897733b08307df31de677152671. The downloaded archive passed ZIP integrity checks, its computed digest matched GitHub, and the APK SHA256SUMS verification returned OK. Workflow logs confirm apksigner verify --verbose --print-certs passed and the QA signer certificate SHA-256 matched the expected protected android-qa fingerprint.
+
+QA and Production have the same Application ID but different signing certificates; the QA APK is clean-install-only and cannot update or coexist with Production. Do not uninstall Production or clear business data to make QA fit; install only on a device without the Production package and use test data.
+
+**Current status:** current-source QA APK and emulator clean-install/first launch are PASS; owner physical-device preview remains pending. No Production signing/release, release-ledger change, Worker/D1, payment, staging, backup/restore, RPO/RTO or traffic operation occurred.
