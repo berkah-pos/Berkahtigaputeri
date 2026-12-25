@@ -1,6 +1,4 @@
 import {
-  LEGACY_APPLICATION_TABLES,
-  POLICY_APPLICATION_TABLES,
   PRODUCTION_D1,
   TEST_D1,
   resolveD1SchemaGeneration,
