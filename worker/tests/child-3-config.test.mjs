@@ -91,6 +91,14 @@ test("public config contains date-safe server time and admin config distinguishe
   const adminData = adminLicenseConfig(loaded);
   assert.ok(adminData.classifications.snapshot.includes("price_monthly"));
   assert.ok(adminData.classifications.snapshot.includes("trial_days_at_verification"));
+  assert.ok(adminData.classifications.snapshot.includes("trial_days_at_request_acceptance"));
+  assert.ok(adminData.classifications.snapshot.includes("verification_expiry_minutes_at_request_acceptance"));
   assert.ok(adminData.classifications.live.includes("grace_days"));
   assert.ok(adminData.classifications.live.includes("trial_enabled"));
+  assert.equal(adminData.classifications.boundaries.trial_request_acceptance.mode,"LIVE_GATE_THEN_SNAPSHOT");
+  assert.deepEqual(adminData.classifications.boundaries.trial_request_acceptance.live_gate,["trial_enabled"]);
+  assert.deepEqual(adminData.classifications.boundaries.trial_request_acceptance.snapshot,["trial_days_snapshot","verification_expiry_minutes_snapshot"]);
+  assert.equal(adminData.classifications.boundaries.verification_resend.mode,"PRESERVE_SNAPSHOT");
+  assert.equal(adminData.classifications.boundaries.trial_confirmation.mode,"SNAPSHOT");
+  assert.equal(adminData.classifications.boundaries.license_status_evaluation.mode,"LIVE");
 });
