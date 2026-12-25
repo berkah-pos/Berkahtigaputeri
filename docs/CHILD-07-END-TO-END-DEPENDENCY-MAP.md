@@ -1,13 +1,13 @@
 # Peta Dependensi End-to-End BERKAH POS
 
-**Refresh current-main:** 24 Desember 2026 — Prompt 02.  
-**Website/Worker current main:** `berkah-pos/Berkahtigaputeri@31dcf4c430766189604cc970e9842746fbfbe4af`.  
-**Android current main:** `berkah-pos/btp@cf4493cacb1bf98d5ef1a806456954c5a8e14f02`.  
-**Route inventory:** 25 `WORKER_ROUTE_MANIFEST` entries; `GET /version.json` is an alias for `GET /api/version`, not a 26th route.  
-**D1 final schema:** 12 application tables after migrations `0001`–`0005` and the already-validated legacy finalizer.  
+**Refresh current-main:** 26 Desember 2026 — Prompt 01, 02 and 07 reconciliation.  
+**Website/Worker current main:** `berkah-pos/Berkahtigaputeri@dcb3ae15a25addd87da56d6a0cb72f5748a64d7d`.  
+**Android current main:** `berkah-pos/btp@d2a84b4dbf2f7a03c7ba5f3004c500add8844318`.  
+**Route inventory:** 33 unique `WORKER_ROUTE_MANIFEST` entries; `GET /version.json` is an alias for `GET /api/version`, not a 34th route.  
+**D1 active schema:** 12 application tables after migrations `0001`–`0005`; staged migration `0006` adds three policy-history tables (15-table target) but is not active and has not been applied to remote TEST/Production.  
 **Decision:** source dependency map refreshed; direct APK/customer distribution and external Production acceptance remain separate evidence gates. This is not a release authorization.
 
-> **Versioning note:** Sections 1–12 retain the 23 December map and its source snapshot as historical context. Their stale source SHAs and time-bound operational conclusions are superseded for current decisions by Section 13. Do not rewrite old history or use those old SHAs as current-main evidence. The latest Issue #134 statuses and the current direct-APK ledger remain authoritative for readiness decisions.
+> **Versioning note:** Sections 1–12 retain their historical snapshots. Section 13 is the 24 December current-main snapshot and is now historical; Section 14 is the current 26 December reconciliation. Older source SHAs and time-bound operational observations are not current-main evidence. Issue #134 and the current direct-APK version ledger remain authoritative for readiness decisions.
 
 ## 1. Ringkasan arsitektur dan status
 
@@ -21,32 +21,37 @@
 | Pembayaran online | Midtrans Snap + webhook + GET Status | Browser redirect bukan bukti PAID; Worker memverifikasi signature dan status provider. |
 | Operasional | Worker scheduled handler + GitHub Actions | Cron untuk retry/outbox/reminder; D1 recovery no-R2 terdiri dari read-only Time Travel bookmark checks serta local encrypted archive dan TEST-only restore yang dikelola owner; terpisah dari backup POS Android. |
 
-Status CI pada snapshot:
-- Website CI #439 (run `51202798297`) and #471 (run `51350471344`) both completed SUCCESS; #471 is on current main `eb31866…`. [CI #439](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51202798297) · [CI #471](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51350471344)
-- Cloudflare Pages and Workers Build checks on PR #106 completed SUCCESS, but active Worker promotion/traffic and revision-to-source mapping remain UNVERIFIED. Worker Build ID `b892367b-a42f-46ae-9cca-369755ee7cb2`; Version ID `b984c9e4-d88b-4938-b981-bbf061b885b3`.
-- Production D1 migration #12 and Time Travel check #5 completed SUCCESS for their separate scopes: migration/schema/finalizer/config/FK and read-only Production identity/backend/bookmark respectively. [Migration #12](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) · [Time Travel #5](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51295413670)
-- Android current main HEAD is `43c5abe…`; CI #1177 succeeded on source SHA `490e017…`, but the signed AAB job was SKIPPED on push. This is not signed release or physical-device evidence. [Android CI #1177](https://github.com/berkah-pos/btp/actions/runs/51191293419)
-- Child 07 checkpoint PR #111 preserves all 34 scenarios: code evidence 24 PASS/9 PARTIAL/1 NOT_RUN; acceptance 34/34 BLOCKED. [PR #111](https://github.com/berkah-pos/Berkahtigaputeri/pull/111)
+Status CI and evidence pada current-main 26 Desember 2026:
+- Website/Worker exact-main [Website CI run 51844407016](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51844407016) **SUCCESS**. Exact-commit [Cloudflare Pages check 160282566595](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282566595) and [Workers Build check 160282435770](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282435770) are also **SUCCESS**. Workers Build is not proof of active-version promotion or traffic.
+- Android exact-main [CI run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) **SUCCESS** for unit/lint/release-bundle quality and strict dependency verification. The signed direct-APK candidate job was **SKIPPED**, not PASS.
+- Current Worker route manifest contains **33 unique method/path entries**. `worker/tests/index.test.mjs` asserts the count, uniqueness, the eight policy endpoints and exclusion of the `/version.json` alias. This test is included in Website CI.
+- Production D1 migration run [51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) remains **PASS for its exact scope**: migrations 0001–0005, 12 application tables, configuration/finalizer and zero FK violations. No migration was repeated.
+- Child 07 has 34 scenarios and remains **34/34 acceptance BLOCKED**. The 26 December correction changes the route count in scenario 34 only; prior code classifications are preserved. Owner-confirmed deployed staging E2E remains evidence-reconciliation-only and is not rerun.
 
-## 2. Navigasi source yang dipin
+## 2. Navigasi source yang dipin — current main 26 Desember 2026
 
-| Komponen | File/rentang |
+| Komponen | Current main source / blob SHA |
 |---|---|
-| Worker router, route manifest, alias | [index.ts L107–218, L219–340, L341–573, L575–610, L615–665](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/index.ts#L107-L665) |
-| Order/payment/receipt/refund | [payments.ts L111–337, L403–760](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/payments.ts#L111-L760) |
-| Midtrans provider | [midtrans.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/midtrans.ts) |
-| Webhook queue | [midtrans-events.ts L136–299](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/midtrans-events.ts#L136-L299) |
-| Trial batch | [trial-issuance.ts L17–87](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/trial-issuance.ts#L17-L87) |
-| Admin | [admin.ts L216–566, L582–973](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/admin.ts#L216-L973) |
-| Config/reminders/outbox | [config.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/config.ts) · [reminders.ts L36–149](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/reminders.ts#L36-L149) · [outbox.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/outbox.ts) · [outbox-dispatch.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/outbox-dispatch.ts) |
-| D1 migration chain | [0001](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0001_initial.sql) · [0002](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0002_email_outbox_delivery_metadata.sql) · [0003](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0003_midtrans_checkout.sql) · [0004](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0004_child3_config_admin.sql) · [0005](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0005_child04_payload_hash_refund_timestamp.sql) |
-| Website callers | [beli.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/pages/beli.astro) · [harga.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/pages/harga.astro) · [sales-pages.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/scripts/sales-pages.js) · [admin-console.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/src/scripts/admin-console.js) |
-| Android state/API/manager/gate | [LicenseModels.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/domain/licensing/LicenseModels.kt) · [LicenseActivationApi.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseActivationApi.kt) · [LicenseClockApi.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseClockApi.kt) · [LicenseManager.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt) · [LicenseFeatureGate.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/domain/licensing/LicenseFeatureGate.kt) |
-| Android repo/update/backup | [LicenseEnforcingPosRepository.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/repository/LicenseEnforcingPosRepository.kt) · [AppUpdateManager.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/update/AppUpdateManager.kt) · [BerkahPosDatabase.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/local/BerkahPosDatabase.kt) · [PosBackupService.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/backup/PosBackupService.kt) · [SettingsViewModel.kt](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/ui/settings/SettingsViewModel.kt) |
+| Website / Worker main | [dcb3ae15a25addd87da56d6a0cb72f5748a64d7d](https://github.com/berkah-pos/Berkahtigaputeri/commit/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d) |
+| Android main | [d2a84b4dbf2f7a03c7ba5f3004c500add8844318](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318) |
+| Worker router + 33-route manifest | [worker/src/index.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/index.ts) — `407e5b936367d86a66e8f098869650068a17090a` |
+| Worker order/payment | [worker/src/payments.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/payments.ts) — `80c6fef73cf3e27e793cc71c8afb84b57a90063f` |
+| Midtrans / webhook lifecycle | [midtrans.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/midtrans.ts) — `ade9fa7dc9962a2c44a93b3e26e71fbdfcf4e121`; [midtrans-events.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/midtrans-events.ts) — `af3e40134e09ec28bb81c1dce85bbb5563adaa65` |
+| Trial issue / accepted snapshot | [trial-issuance.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/trial-issuance.ts) — `08b0f4b7cdc87e372e33159d6ecc13352df674fb` |
+| Admin policy/API | [admin.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/admin.ts) — `6ddcdcd99eb5e08706a32e891fd86cd76b7458a0`; [admin-console.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/src/scripts/admin-console.js) — `8f1e610653a42f6d93f783ec6ff6e96f2a77e8c0` |
+| Feature flag registry | [feature-flags.ts](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/feature-flags.ts) — `66a4c337cbf7e5c3a6bff7ce0eba05ad9632f37d` |
+| Immutable policy schema / tests | [staged migration 0006](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/staged-migrations/0006_immutable_policy_revisions.sql) — `69aa5f3e89e27ae019397049f76ca846bf8c5c7b`; [policy-api.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/tests/policy-api.test.mjs) — `58023ac55f93166efb28e0c7676ca21e37744a2d`; [policy-revision-schema.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/tests/policy-revision-schema.test.mjs) — `0dffe39e21e23e91583f9657605dbbcec3f7d54c` |
+| Worker route regression test | [worker/tests/index.test.mjs](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/tests/index.test.mjs) — `6bd6b90b36ae9c330a283fbed1a4990472c273ba` |
+| Website checkout / APK page | [beli.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/src/pages/beli.astro) — `547fb66f9ba0a2252b6822df0c10849c0f5caeba`; [harga.astro](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/src/pages/harga.astro) — `3193de69f5593686aba0eca44f78da03652ff6ca`; [sales-pages.js](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/src/scripts/sales-pages.js) — `2982300e45d513c73e0376a1724159cb7df55037` |
+| Android activation/state | [LicenseActivationApi.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseActivationApi.kt) — `447f1bda7cd96177097a4b4de89a82ee674553e5`; [LicenseClockApi.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseClockApi.kt) — `bb92e362f482570a9ea90a9ad939046dddb6e8c3`; [LicenseModels.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/domain/licensing/LicenseModels.kt) — `b68176547b6d6782ad02e6ad1f7565fd278c8412` |
+| Android orchestration / update / POS boundary | [ActivationViewModel.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/ui/licensing/ActivationViewModel.kt) — `f5fa1c95ce75a76c44542597cd150f5317e28acb`; [LicenseManager.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt) — `4e88bfe88a7e058d6b7c3fc6b9f8edd70618c09d`; [AppUpdateManager.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/update/AppUpdateManager.kt) — `755074a15c0116e32fef26d715d017029c8f693c` |
+| Android local repository/database/release ledger | [LicenseEnforcingPosRepository.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/repository/LicenseEnforcingPosRepository.kt) — `80f62c18fca51ea2b2b357d50071d126d318ced6`; [BerkahPosDatabase.kt](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/local/BerkahPosDatabase.kt) — `9fad22931b5ee6974f82d26c67b6507825b95f03`; [release/version-ledger.properties](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/release/version-ledger.properties) — `936e3270ca24ed9481fcfb1df223238c0ef0a626` |
 
-## 3. Kontrak lintas-route dan inventaris tepat 25 route
+All source references above are pinned to the current main commits shown in rows 1–2. Historical source links in Sections 1 and 13 are not current-main references.
 
-Sumber kebenaran daftar method/path adalah WORKER_ROUTE_MANIFEST di index.ts. Manifest memiliki **tepat 25 entry**. GET /version.json memakai handler GET /api/version dan merupakan alias, bukan route ke-26. [Router + manifest L532–610](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/src/index.ts#L532-L610)
+## 3. Kontrak lintas-route dan inventaris tepat 33 route
+
+Sumber kebenaran daftar method/path adalah WORKER_ROUTE_MANIFEST di current Worker index.ts. Manifest memiliki **tepat 33 entry unik**. GET /version.json memakai handler GET /api/version dan merupakan alias, bukan route ke-34. [Manifest current main](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/src/index.ts#L644-L677) dan [regression test yang mengunci 33 route](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/tests/index.test.mjs#L70-L85).
 
 Aturan umum source:
 - JSON body harus Content-Type application/json, dibatasi 8 KiB; handler exactKeys menolak property ekstra.
@@ -84,6 +89,15 @@ Aturan umum source:
 | 25 | PUT /api/admin/config | Admin UI → admin.ts:679–733,953 | Session+CSRF; exact changes/totp; ranges; reauth TOTP for sensitive price/trial; alert dependency. | R/W licence_config + audit_log; invalidate config cache. | Updated config/audit ID; 400 validation, 401 TOTP, 503 alert dependency. Tests: child-3-config, admin-console-contract. |
 
 
+| 26 | GET /api/admin/policies | Admin Console policy panel → admin-console.js loadPolicyLifecycle() → admin.ts policyCurrent() | Admin session; schema gate; validates active snapshot checksum and compatibility config. | Read policy_revisions / policy_active_revisions / licence_config; no writes. | Active revision/snapshot/config or fail-closed 503/409. Tests: policy-api.test.mjs, admin-console-contract.test.mjs. |
+| 27 | GET /api/admin/policies/history | Admin Console loadPolicyLifecycle() → admin.ts policyHistory() | Admin session; bounded limit/before_revision. | Read policy_revisions + policy_revision_events; snapshot shape and SHA-256 are verified; no writes. | Immutable revision/event history; corrupt schema/checksum fails closed. Tests: policy-api.test.mjs, policy-revision-schema.test.mjs. |
+| 28 | POST /api/admin/policies/validate | Admin Console policy draft → admin.ts policyValidate() | Admin session + CSRF; exact changes object; typed/range validation. | No policy D1 writes. | Returns normalized allowed changes or validation error; no revision created. Test: policy-api.test.mjs. |
+| 29 | POST /api/admin/policies/preview | Admin Console preview → admin.ts policyPreview() | Admin session + CSRF; exact changes object; schema/config and compatibility drift fail closed. | Reads active policy/config only; no revision/config/audit write. | side_effects=false, expected revision, current/proposed snapshots and diff. Test: policy-api.test.mjs. |
+| 30 | POST /api/admin/policies/apply | Admin Console Apply / rollback → admin.ts policyApply() | Admin session + CSRF; expected_revision, idempotency_key, reason; price/trial-sensitive changes require password + TOTP step-up; owner alert config/schema required. | Atomic batch writes immutable revision/event, compatibility licence_config, active pointer and audit_log; config cache invalidated. | CAS/idempotency safe; rollback creates a new ROLLBACK_CREATED revision and never erases history. Tests: policy-api.test.mjs. |
+| 31 | POST /api/admin/policies/schedule | Admin Console Schedule / reschedule → admin.ts policySchedule() | Admin session + CSRF; expected revision, canonical UTC effective_at (1 minute–365 days ahead), idempotency key/reason; sensitive changes require TOTP. | Atomic insert immutable scheduled revision + SCHEDULED event + audit; active pointer/config unchanged until UTC cron. | Returns revision and effective time; cron activates at/after UTC boundary after CAS/drift checks. Tests: policy-api.test.mjs. |
+| 32 | POST /api/admin/policies/schedule/cancel | Admin Console Cancel schedule → admin.ts policyCancelSchedule() | Admin session + CSRF; schedule revision ID, expected active revision, idempotency key/reason; owner alert config required. | Append SUPERSEDED event with CANCELLED payload + audit; active config/pointer unchanged. | Idempotent cancellation; stale/missing/terminal schedule rejected. Tests: policy-api.test.mjs. |
+| 33 | GET /api/admin/policies/feature-flags | Admin Console policy panel → admin.ts policyFeatureFlags() | Admin session; read-only. | Reads code-owned registry; no D1 mutation. | Registry currently empty; unknown flags fail closed. Android POS is not remotely toggled. Tests: policy-api.test.mjs and feature-flag source tests. |
+
 ### 3.1 Status awal → akhir per route
 
 Tabel berikut membuat transisi state eksplisit. Untuk route read-only, "tidak berubah" berarti handler tidak menulis state domain terkait. Untuk route yang membuat resource async, status queue bukan bukti email/provider sudah berhasil.
@@ -116,6 +130,15 @@ Tabel berikut membuat transisi state eksplisit. Untuk route read-only, "tidak be
 | 24 | GET /api/admin/config | licence_config pada state saat ini | Tidak ada perubahan; config dan metadata source dibaca. |
 | 25 | PUT /api/admin/config | licence_config pada nilai sebelumnya; request admin tervalidasi | Field yang diizinkan berubah dalam batch; audit old/new ditulis; cache invalidated; alert masuk queue bila diperlukan. Request gagal validasi/TOTP tidak mengubah config. |
 
+| 26 | GET /api/admin/policies | Admin session valid; policy schema available | No mutation; reads active pointer, validated snapshot and compatibility config; drift/corruption fails closed. |
+| 27 | GET /api/admin/policies/history | Immutable revisions/events exist or history is empty | No mutation; returns bounded history only after typed snapshot/checksum validation. |
+| 28 | POST /api/admin/policies/validate | Admin session/CSRF valid; untrusted change payload | No D1 state change; returns normalized values or validation error. |
+| 29 | POST /api/admin/policies/preview | Current policy/config and expected revision known | No writes; returns side_effects=false and deterministic proposed diff. |
+| 30 | POST /api/admin/policies/apply | Active revision N (or uninitialized baseline), expected_revision + idempotency key + reason | Atomic commit of immutable N+1, event, compatibility config, active pointer and audit. Historical rollback is also a new revision; old revisions remain intact. |
+| 31 | POST /api/admin/policies/schedule | Active revision N; future canonical UTC effective time; no conflicting pending schedule | Creates immutable scheduled N+1 and audit; active N remains until Worker cron activates at/after due time with conflict/drift checks. |
+| 32 | POST /api/admin/policies/schedule/cancel | Pending schedule references active N; expected revision matches | Appends SUPERSEDED/CANCELLED event and audit; current config/pointer remains N. |
+| 33 | GET /api/admin/policies/feature-flags | Admin session valid; code-owned registry | No mutation; current registry is empty and unknown keys resolve disabled/fail-closed. |
+
 ## 4. D1 application tables — tepat 12 pada schema final
 
 Migration 0004 renames legacy trial_verifications → verification_tokens and reminders → reminders_log. Migration 0005 adds order payload hash/refund timestamp columns, not another table. Legacy hwid_claims is removed by finalizer; receipt_tokens and request_rate_limit_events are not final tables.
@@ -137,25 +160,34 @@ Migration 0004 renames legacy trial_verifications → verification_tokens and re
 
 **Relasi non-FK:** audit_log.target_id, webhook_events.order_id, reminders_log.outbox_idempotency_key digunakan untuk lookup/correlation. Jangan menyebutnya foreign key hanya karena berisi ID/key.
 
-## 5. Empat state domain harus tetap terpisah
+## 5. Six state domains must remain distinct
 
 ### 5.1 `LicenseState` — Android entitlement
 
-Dari LicenseModels.kt nilainya: NOT_FOUND, TRIAL_ACTIVE, ACTIVE, EXPIRED_GRACE, EXPIRED, INVALID, CLOCK_TAMPERED. Alias kompatibilitas lama seperti HWID_MISMATCH, SIGNATURE_INVALID, HWID_UNAVAILABLE, CLOCK_ROLLBACK bukan enum state mandiri. LicenseManager menghitung status dari canonical payload, Ed25519 signature, key version, HWID, trusted clock dan grace. Status bersumber dari lisensi lokal dan clock lokal terenkripsi. [LicenseManager L283–396](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt#L283-L396)
+Dari LicenseModels.kt nilainya: NOT_FOUND, TRIAL_ACTIVE, ACTIVE, EXPIRED_GRACE, EXPIRED, INVALID, CLOCK_TAMPERED. Alias kompatibilitas lama seperti HWID_MISMATCH, SIGNATURE_INVALID, HWID_UNAVAILABLE, CLOCK_ROLLBACK bukan enum state mandiri. LicenseManager menghitung status dari canonical payload, Ed25519 signature, key version, HWID, trusted clock dan grace. Status bersumber dari lisensi lokal dan clock lokal terenkripsi. [LicenseManager current main](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt)
 
 ### 5.2 `ActivationFlowState` — progress flow aktivasi
 
-Hanya PENDING_VERIFICATION dan TRIAL_ALREADY_USED pada LicenseModels.kt. ActivationViewModel.activationFlowStateFor memetakan response service menjadi status progress UI. Bukan status entitlement/pembayaran. [ActivationViewModel L416–424](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/ui/licensing/ActivationViewModel.kt#L416-L424)
+Hanya PENDING_VERIFICATION dan TRIAL_ALREADY_USED pada LicenseModels.kt. ActivationViewModel.activationFlowStateFor memetakan response service menjadi status progress UI. Bukan status entitlement/pembayaran. [ActivationViewModel current main](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/ui/licensing/ActivationViewModel.kt)
 
 ### 5.3 `DeviceCondition` — kondisi device
 
-Nilai yang dideklarasikan saat snapshot adalah HWID_UNAVAILABLE. Ketika provider HWID gagal, LicenseManager mengembalikan status INVALID dan deviceCondition HWID_UNAVAILABLE. Bukan LicenseState baru. [LicenseManager L316–327](https://github.com/berkah-pos/btp/blob/490e017b91de4236fe3ea8466a1f60a98e8b8b56/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt#L316-L327)
+Nilai yang dideklarasikan saat snapshot adalah HWID_UNAVAILABLE. Ketika provider HWID gagal, LicenseManager mengembalikan status INVALID dan deviceCondition HWID_UNAVAILABLE. Bukan LicenseState baru. [LicenseManager current main](https://github.com/berkah-pos/btp/blob/d2a84b4dbf2f7a03c7ba5f3004c500add8844318/app/src/main/java/id/berkahtigaputeri/basicpos/data/licensing/LicenseManager.kt)
 
 ### 5.4 `OrderPaymentState` — D1 commercial payment state
 
-**Tidak ditemukan enum Kotlin OrderPaymentState di berkah-pos/btp/main; identifier search menghasilkan 0 hasil.** Canonical state adalah kolom orders.payment_state Worker D1: PENDING, PAID, EXPIRED, CANCELLED, DENIED, REFUNDED, CHARGEBACK, PARTIAL_REFUND, PARTIAL_CHARGEBACK, NEEDS_MANUAL_REVIEW. Migration 0004 mendefinisikan CHECK constraint. orders.payment_status adalah kolom kompatibilitas yang berbeda dan tidak boleh menggantikan payment_state. [Migration 0004 L9–22](https://github.com/berkah-pos/Berkahtigaputeri/blob/eb31866ca19d39f037470012dec2f002d00eb4d7/worker/migrations/0004_child3_config_admin.sql#L9-L22)
+**Tidak ditemukan enum Kotlin OrderPaymentState di berkah-pos/btp/main; identifier search menghasilkan 0 hasil.** Canonical state adalah kolom orders.payment_state Worker D1: PENDING, PAID, EXPIRED, CANCELLED, DENIED, REFUNDED, CHARGEBACK, PARTIAL_REFUND, PARTIAL_CHARGEBACK, NEEDS_MANUAL_REVIEW. Migration 0004 mendefinisikan CHECK constraint. orders.payment_status adalah kolom kompatibilitas yang berbeda dan tidak boleh menggantikan payment_state. [Migration 0004 current main](https://github.com/berkah-pos/Berkahtigaputeri/blob/dcb3ae15a25addd87da56d6a0cb72f5748a64d7d/worker/migrations/0004_child3_config_admin.sql)
 
 State pendukung terpisah: LicenseServiceStatus (response API activation) dan LicenseClockStatus (trusted clock health). Keduanya bukan payment/license state yang sama.
+
+
+### 5.5 `PolicyRevisionState` — derived Admin policy lifecycle
+
+`PolicyRevisionState` is not a persisted Kotlin/Worker enum. Admin UI derives the label from `policy_active_revisions` plus `policy_revision_events`: ACTIVE when the active pointer matches; SCHEDULED for a future SCHEDULED event with no terminal event; CANCELLED or RESCHEDULED from a SUPERSEDED event payload; REJECTED from a REJECTED event; otherwise SUPERSEDED. A rollback is a new immutable ROLLBACK_CREATED revision, not a destructive rewind. Source: current Worker admin.ts and admin-console.js; test: policy-api.test.mjs.
+
+### 5.6 `DistributionReleaseState` — direct-APK evidence track only
+
+This is documentation / release-ledger evidence, not a runtime enum. The Android version ledger is the source of truth for monotonic customer distribution versionCode. Current ledger has `distribution_history_confirmed=false` and a blank `next_approved_version_code`; CI validation versionCode 1 is not a customer release. Keep signed APK, signer continuity, checksum, company HTTPS hosting, manifest and device acceptance separate. Google Play / Play Console is not a product requirement under the chosen direct-APK model. Android Developer Verification remains a separate Prompt 11 policy gate.
 
 ## 6. Android call-sites dan boundary sinkronisasi
 
@@ -623,7 +655,7 @@ No Production D1 query/export/restore/migration, provider payment/email, secret/
 **Kesimpulan:** peta source 25 route Worker, 12 tabel D1, caller website/Android/admin/provider/cron, state boundaries, sequence flows, Room-vs-D1 data boundary dan requirement-to-test traceability sudah didefinisikan. Source/test evidence cukup untuk navigasi dan audit kode; end-to-end operational/Production acceptance tetap terpisah dan belum dinyatakan lulus.
 
 
-## 13. Current-main refresh — Prompt 02 (24 December 2026)
+## 13. Historical current-main refresh — Prompt 02 snapshot (24 December 2026)
 
 ### 13.1 Exact source baseline and current source references
 
@@ -868,3 +900,119 @@ The older 23 December status prose in Sections 10–12 must not be copied as the
 No Production request, D1 write/query/export/restore/migration, RPO/RTO operation, key operation, staging deployment/retest, live payment, email delivery, signing dispatch, APK publication/hosting, Worker upload/promotion, traffic change, physical-device action or merge was performed in this prompt.
 
 **Conclusion:** current-main source mapping is refreshed and the two business/application flows are explicitly separated. Source/test contracts are traceable; the manual social-commerce handoff and the actual signed-APK host/artifact remain evidence gaps, not guessed implementation. The next readiness actions are the separately scoped prompts and owner-controlled release gates, not a repeat of any completed Production work.
+
+---
+
+## 14. Current-main reconciliation — Prompts 01, 02 and 07 — 26 December 2026
+
+### 14.1 Exact canonical baseline
+
+| Component | Verified current baseline |
+|---|---|
+| Website / Worker | `berkah-pos/Berkahtigaputeri` main `dcb3ae15a25addd87da56d6a0cb72f5748a64d7d` |
+| Android | `berkah-pos/btp` main `d2a84b4dbf2f7a03c7ba5f3004c500add8844318` |
+| Worker router | `worker/src/index.ts` blob `407e5b936367d86a66e8f098869650068a17090a`; manifest lines 644–677 |
+| Route-count regression | `worker/tests/index.test.mjs` blob `6bd6b90b36ae9c330a283fbed1a4990472c273ba`; test lines 70–85 asserts 33 unique entries |
+| Admin policy implementation / UI | `worker/src/admin.ts` blob `6ddcdcd99eb5e08706a32e891fd86cd76b7458a0`; `src/scripts/admin-console.js` blob `8f1e610653a42f6d93f783ec6ff6e96f2a77e8c0` |
+| Policy lifecycle tests | `policy-api.test.mjs` blob `58023ac55f93166efb28e0c7676ca21e37744a2d`; schema test blob `0dffe39e21e23e91583f9657605dbbcec3f7d54c` |
+| Trial snapshot fix | `worker/src/trial-issuance.ts` blob `08b0f4b7cdc87e372e33159d6ecc13352df674fb`; Prompt 16 PR #189 is merged |
+| Android release ledger | `release/version-ledger.properties` blob `936e3270ca24ed9481fcfb1df223238c0ef0a626` |
+
+The route inventory is **33** method/path entries. The eight new Admin policy endpoints are rows 26–33 in Section 3. `GET /version.json` is an alias of `GET /api/version`, not a manifest entry. The route inventory test explicitly asserts length 33, uniqueness and inclusion of all eight policy endpoints. This corrects the previous 25-route snapshot; it does not add or invent runtime routes.
+
+### 14.2 Commerce, activation and local POS boundaries
+
+- Indonesian social-commerce discovery and customer contact are a manual handoff. No first-party social-platform order, payment or webhook route is identified in current source.
+- The website paid-license checkout uses `POST /api/order` with Idempotency-Key, Worker price/config snapshots and Midtrans Snap. Provider redirect is not settlement; the Worker webhook/async GET Status path is authoritative. Receipt/license email follows durable outbox state.
+- Trial activation is separate from paid order: request-time snapshots are persisted in verification_tokens, a one-time email verification is confirmed, and signed .btplic content is imported locally by Android.
+- The public APK manifest is environment-backed through `/api/version` and alias `/version.json`; the release ledger and company HTTPS object are separate distribution dependencies. No current signed Production APK or hosted object was verified in this checkpoint.
+- Android POS products, stock, sales, transactions, cashier activity, purchases, expenses, QRIS statements/reconciliation and reports stay in Room on device. No Worker route accepts or persists those records.
+
+### 14.3 Versioned policy-control-plane lifecycle
+
+Current source/tests cover this sequence. Admin policy handlers use the existing Admin session; state-changing POST requests use CSRF; sensitive price/trial changes require password/TOTP step-up.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Owner as Authorized Admin
+  participant UI as Admin Console
+  participant W as Licensing Worker
+  participant D as Licensing D1
+  participant C as UTC cron
+  Owner->>UI: Read active revision and history
+  UI->>W: GET policies + GET history
+  W->>D: Read active pointer, immutable snapshots/events and compatibility config
+  D-->>W: Current revision N and verified snapshot
+  Owner->>UI: Edit typed policy values
+  UI->>W: POST validate
+  W-->>UI: Normalized changes; no write
+  UI->>W: POST preview
+  W->>D: Read current revision/config
+  W-->>UI: side_effects=false, expected N and deterministic diff
+  Owner->>UI: Confirm reason and Apply
+  UI->>W: POST apply + expected_revision + idempotency_key
+  W->>D: Atomic N+1 revision/event/config/pointer/audit batch
+  W-->>UI: New revision and snapshot checksum
+  opt schedule
+    Owner->>UI: Schedule future canonical UTC effective time
+    UI->>W: POST schedule
+    W->>D: Append scheduled revision/event/audit; active N stays
+    C->>D: At or after due UTC boundary, CAS and activate once
+    D-->>C: Atomic compatibility config + active pointer + ACTIVATED event
+  end
+  opt rollback
+    Owner->>UI: Preview historical snapshot and Apply
+    UI->>W: POST apply with rollback_from_revision_id
+    W->>D: Append N+2 ROLLBACK_CREATED revision; keep earlier history
+  end
+  UI->>W: GET history
+  W-->>UI: Immutable revisions/events and verified checksums
+```
+
+**Schema boundary:** migrations 0001–0005 are the active, previously validated 12-table commercial/licensing schema. `worker/staged-migrations/0006_immutable_policy_revisions.sql` adds `policy_revisions`, `policy_revision_events` and `policy_active_revisions` as a 15-table target. Migration 0006 remains staged only and is not in the active migration chain or applied to remote TEST/Production by this work. `policy-api.test.mjs` and `policy-revision-schema.test.mjs` use in-memory SQLite; their PASS does not equal remote TEST acceptance.
+
+The feature-flag endpoint returns a code-owned registry that is intentionally empty. Unknown flags fail closed. `trial_enabled` is part of the versioned licensing policy, not a generic feature flag; Android POS behavior cannot be remotely toggled.
+
+### 14.4 Prompt 16 trial snapshot semantics — already completed; preserve PASS
+
+Prompt 16 is not an outstanding task. [PR #189](https://github.com/berkah-pos/Berkahtigaputeri/pull/189) merged with source head `f15fe6a7953eaec34d13a0f7ba8d7dd2e0ed8636` and merge commit `7690dd6e66422be7364c6395b77577594902e856`. It persists accepted trial_days_snapshot at request time, confirms using the accepted snapshot rather than re-reading current trial_days, preserves snapshots on resend, fails closed/audits legacy pending NULL or invalid snapshots, and fixes the trial license INSERT mapping. Regression tests cover policy changes, trial disablement after acceptance, resend, replay, concurrency, expiry, legacy NULL/invalid rows and LIVE grace semantics. Final PR-head Website CI `51770856745` and PR validation `51770856697` both passed. Current main includes the implementation; no repeat or migration is needed.
+
+### 14.5 Current CI and operational evidence
+
+| Gate | Exact evidence | Result and scope |
+|---|---|---|
+| Website / Worker current-main CI | [Run 51844407016](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51844407016) | **SUCCESS** — security-policy validation, locked install, dependency audit, Astro build and check:site (site acceptance + Worker tests). |
+| Cloudflare Pages exact-main check | [Check 160282566595](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282566595) | **SUCCESS** — build `b6651ccd-18bd-48bf-b452-846e44c5e128`. |
+| Workers Build exact-main check | [Check 160282435770](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282435770) | **SUCCESS** — build `85e5e6eb-98a3-463c-8891-5bd95e6c2ceb`; not proof of active version, promotion or traffic. |
+| Android current-main CI | [Run 51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) | **SUCCESS** — unit/lint/release-bundle and strict dependency verification; signed candidate job **SKIPPED**, not PASS. |
+| Android QA Clean-Install Preview | [Run #37 / 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) | **SUCCESS** — Android 10/API 29 emulator clean install and first launch only; not a customer-signed APK or five-device acceptance. |
+| Production D1 migration | [Run 51346723470](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51346723470) | **PASS — exact prior scope only:** migrations 0001–0005, 12 application tables, config/finalizer and zero FK violations. Do not repeat. |
+
+### 14.6 Prompt 01 discrepancy and readiness matrix
+
+| Gate | Preserved status | Proof class / validity | Next action |
+|---|---|---|---|
+| Website/Worker source and CI | **PASS — source/CI scope** | Agent-verified current main SHA `dcb3ae15a25addd87da56d6a0cb72f5748a64d7d`; CI 51844407016; Pages and Workers Build checks SUCCESS for the same commit. | No extra build required for this source snapshot; active Worker traffic is not inferred. |
+| Android source and CI | **PASS — source/CI scope** | Agent-verified current main SHA `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; CI 51701682544. Signed job SKIPPED. | Preserve; do not dispatch signing for evidence. |
+| Worker API route inventory | **PASS — 33 unique routes** | Agent-verified manifest and explicit `index.test.mjs` assertion within current Website CI. Previous 25 count is corrected. | Maintain this source-derived inventory on future route changes. |
+| Prompt 13–18 policy source lifecycle | **PASS — source/in-memory CI only** | Worker policy API, Admin UI, immutable snapshot/CAS/scheduling/rollback and regression tests present. Migration 0006 is staged only. | Remote TEST lifecycle remains separate; no claim of TEST/Production acceptance. |
+| Prompt 16 trial snapshots | **PASS — merged PR #189** | Request-time snapshot persistence, confirmation/resend semantics, legacy NULL fail-closed/audit and in-memory regression tests. | No repeat. |
+| Production D1 migration | **PASS — exact scope** | Run 51346723470 verifies 0001–0005, 12 tables/config/finalizer/FK. | Preserve; no migration rerun. |
+| Production encrypted archive + authorized TEST restore | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` | Owner-confirmed; original evidence links remain to be reconciled. | Link original evidence only; no new export/restore. |
+| Time Travel retention/cadence/measured RPO/RTO | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` | Owner-confirmed; not expired merely by this report. | Link original evidence only; no drill/configuration repeat. |
+| Ed25519 V2 provision/validation | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` | Owner-confirmed. | Link public fingerprint/shared-vector evidence only; no key operation. |
+| Deployed staging E2E | `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` | Owner-confirmed Issue #134 comment 8029521563; missing per-row links are a documentation gap, not proof of non-execution. | Reconcile original deployment/run/report references; do not redeploy or repeat provider flows. |
+| Remote TEST policy-15 lifecycle | **NOT_EXECUTED** | No remote TEST apply N+1 → runtime read → rollback N+2 → history acceptance was executed. Staged migration 0006 is not applied by this work. | Requires separately approved TEST-only operation when prerequisites are satisfied. |
+| Active Worker version / traffic | **NOT REVERIFIED on 26 December** | Version 76 at 100% remains a historical owner-supplied snapshot; Workers Build is not active deployment proof. | Use read-only evidence only if release freshness requires it; no promotion/traffic action. |
+| Admin/TOTP/session live acceptance | **NOT EVIDENCED** | Source and automated tests exist; no owner credential or live Admin session was used. | Owner performs any separately required acceptance; never share credentials/TOTP. |
+| Real email delivery / Midtrans Production | **NOT EVIDENCED** | Adapter/provider logic and tests are not real send/settlement evidence. | Owner-only acceptance if required; no provider operation performed. |
+| Direct signed APK distribution | **BLOCKED — release artefact/hosting ledger unconfirmed** | Version ledger has `distribution_history_confirmed=false` and blank `next_approved_version_code`; signed APK, signer digest and company HTTPS APK object are not verified. | Owner supplies/approves the internal monotonic version code and historical release reference when release is intended. No Play Console. |
+| Google Play / Play Console | **NOT REQUIRED** | Owner-selected distribution is direct signed APK through Indonesian social-commerce contact and company HTTPS. | Android Developer Verification remains a separate Prompt 11 policy gate. |
+| Full D1–D5 device acceptance | **NOT PROVIDED** | Limited owner install/navigation/Demo Mode evidence and QA emulator evidence are not the full five-device matrix or all app feature acceptance. | Only genuinely untested product flows need future evidence; do not repeat installation already completed. |
+
+### 14.7 Explicit non-actions and conclusion
+
+No Production or remote TEST D1 query/write/migration/backup/restore/reset; no RPO/RTO drill; no secret/key operation; no live Admin credential/TOTP; no payment/email/provider operation; no APK signing/publication/hosting; no physical-device action; no Worker upload/promotion/rollback/traffic change; no browser automation; no PR merge.
+
+Prompts 01/02/07 current-main reconciliation is **PASS for the verified source/evidence delta**: both main SHAs are refreshed, the 33-route discrepancy is corrected, the policy and licensing flows are mapped to actual source/tests, Child 07 scenario 34 now matches the route manifest, and historical completion states remain intact. This does not change the overall Production **NO-GO / BLOCKED** decision.

@@ -1,6 +1,6 @@
 {
   "schema": "berkah-pos-child07-acceptance/v3",
-  "reviewed_at_utc": "2026-12-24",
+  "reviewed_at_utc": "2026-12-26",
   "target_repositories": [
     "berkah-pos/btp",
     "berkah-pos/Berkahtigaputeri"
@@ -21,29 +21,32 @@
       "FAIL": 0,
       "BLOCKED": 34
     },
-    "note": "Code status is a source/automated-test assessment, not a coverage percentage. All 34 acceptance outcomes remain BLOCKED."
+    "note": "Code status is a source/automated-test assessment, not a coverage percentage. All 34 acceptance outcomes remain BLOCKED. The 26 December targeted current-main reconciliation updates repository/CI evidence and corrects scenario 34 route count from 25 to 33; the 24 PASS / 9 PARTIAL / 1 NOT_RUN source classifications are retained from the prior full matrix review and are not recalculated here."
   },
   "evidence_snapshot": {
     "android": {
       "repository": "berkah-pos/btp",
-      "main_sha": "c7a4201f7296134343edccfc70d7fc3ade21e76e",
-      "workflow_run": 51553430586,
+      "main_sha": "d2a84b4dbf2f7a03c7ba5f3004c500add8844318",
+      "workflow_run": 51701682544,
       "result": "SUCCESS",
-      "url": "https://github.com/berkah-pos/btp/actions/runs/51553430586",
-      "scope": "Current main. Unit tests/lint/release-bundle checks and clean strict dependency verification passed. Signed direct-APK candidate and Room schema-baseline write jobs were SKIPPED, not PASS.",
-      "ci_source_sha": "c7a4201f7296134343edccfc70d7fc3ade21e76e"
+      "url": "https://github.com/berkah-pos/btp/actions/runs/51701682544",
+      "scope": "Current main. Unit tests, lint, release-bundle checks and clean strict dependency verification passed. Signed direct-APK release candidate job was SKIPPED, not PASS.",
+      "ci_source_sha": "d2a84b4dbf2f7a03c7ba5f3004c500add8844318",
+      "qa_preview_run": 51701815006,
+      "qa_preview_result": "SUCCESS — Android 10/API 29 emulator clean install and first launch only; QA artifact is not a customer Production-signed APK."
     },
     "worker": {
       "repository": "berkah-pos/Berkahtigaputeri",
-      "main_sha": "36411c9ea0002f8ae8bceed5fd2b7f2578b5e72a",
-      "latest_main_ci": 51556319911,
+      "main_sha": "dcb3ae15a25addd87da56d6a0cb72f5748a64d7d",
+      "latest_main_ci": 51844407016,
       "latest_main_ci_result": "SUCCESS",
-      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51556319911",
-      "static_job": 159340312874,
-      "static_job_result": "SUCCESS",
-      "code_snapshot_sha": "36411c9ea0002f8ae8bceed5fd2b7f2578b5e72a",
-      "code_snapshot_note": "Since the previous Child 07 snapshot, Worker runtime change in the compared range is the Admin monitoring read-path fix from PR #148 (new_value_json/created_at, UNKNOWN/null preserved); its regression tests are merged and current Website CI #597 passed. Other reviewed changes in the range are documentation/workflow/release records. Current Worker index.ts and the Child 04 payment/licensing source are unchanged in the compared range.",
-      "latest_main_ci_scope": "Website CI #597 passed Actions security policy, locked npm install, npm audit --audit-level=high, Astro build, site validation, acceptance tests and Worker tests. It does not prove Production promotion or customer release."
+      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51844407016",
+      "code_snapshot_sha": "dcb3ae15a25addd87da56d6a0cb72f5748a64d7d",
+      "route_manifest_count": 33,
+      "route_inventory_test": "PASS — worker/tests/index.test.mjs asserts exactly 33 unique method/path entries and excludes GET /version.json alias.",
+      "route_inventory_test_blob": "6bd6b90b36ae9c330a283fbed1a4990472c273ba",
+      "code_snapshot_note": "Current-main reconciliation 26 December 2026. The Worker route manifest contains 33 unique entries, including eight authenticated policy lifecycle/feature-flag routes. Prompt 16 trial request-time snapshot semantics are already merged in PR #189 and are retained as PASS. Policy lifecycle tests use in-memory SQLite; remote TEST D1 lifecycle remains NOT_EXECUTED.",
+      "latest_main_ci_scope": "Website CI 51844407016 passed security-policy validation, Node/npm verification, locked install, dependency audit, Astro build and check:site. check:site invokes site validation, acceptance tests and Worker tests. It does not prove remote TEST/Production acceptance or active Worker promotion."
     },
     "child04_test": {
       "run": 50815933678,
@@ -83,16 +86,19 @@
       "scope": "Owner-verified migrations 0001–0005, guarded legacy-HWID finalizer, exactly 12 application tables, valid singleton licence_config, zero FK violations. Not backup/restore or release evidence."
     },
     "cloudflare_build": {
-      "website_commit": "eb31866ca19d39f037470012dec2f002d00eb4d7",
+      "website_commit": "dcb3ae15a25addd87da56d6a0cb72f5748a64d7d",
       "pages_check": "SUCCESS",
-      "pages_external_id": "8a47d099-dda1-4ce2-9512-a83d00e5b67b",
+      "pages_check_id": 160282566595,
+      "pages_external_id": "b6651ccd-18bd-48bf-b452-846e44c5e128",
+      "pages_check_url": "https://github.com/berkah-pos/Berkahtigaputeri/runs/160282566595",
       "workers_build": "SUCCESS",
       "worker_name": "berkah-pos-licensing",
-      "build_id": "b892367b-a42f-46ae-9cca-369755ee7cb2",
-      "version_id": "b984c9e4-d88b-4938-b981-bbf061b885b3",
+      "workers_check_id": 160282435770,
+      "build_id": "85e5e6eb-98a3-463c-8891-5bd95e6c2ceb",
       "active_promotion": "UNVERIFIED",
       "active_traffic": "UNVERIFIED",
-      "active_revision_source_sha": "UNVERIFIED"
+      "active_revision_source_sha": "UNVERIFIED",
+      "note": "Exact-main Pages and Workers Build checks succeeded for the merge SHA. Workers Build is not proof of active deployment/version promotion or traffic."
     }
   },
   "quality_gates": [
@@ -1314,22 +1320,22 @@
     },
     {
       "id": 34,
-      "requirement": "Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 25 routes",
+      "requirement": "Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 33 routes",
       "applicability": "Staging Worker/Midtrans/email",
       "repository_component": "Worker / website",
       "steps": [
         "Exercise synthetic order idempotency, settlement renewal, outbox timeout/retry and Worker route inventory."
       ],
       "data_or_test_vector": "Synthetic order IDs, idempotency keys, settlement and outbox retry events.",
-      "expected_result": "Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 25 routes.",
+      "expected_result": "Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 33 unique method/path routes. GET /version.json remains an alias, not an extra route.",
       "code_status": "PASS",
       "evidence": [
-        "Current Worker index.ts WORKER_ROUTE_MANIFEST contains exactly 25 method/path entries (lines 575–600); GET /version.json is an alias of GET /api/version, not an additional entry.",
-        "Worker route inventory and Child 04 tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and deduplication."
+        "Current Worker main worker/src/index.ts WORKER_ROUTE_MANIFEST contains exactly 33 method/path entries. worker/tests/index.test.mjs lines 70–85 asserts manifest length 33, uniqueness, all eight policy endpoints and excludes the /version.json alias.",
+        "The route-inventory test is included in Website CI run 51844407016 SUCCESS. Worker Child 04 tests cover order idempotency, settlement snapshots, outbox UNKNOWN/retry and deduplication."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Code evidence: PASS. Acceptance remains BLOCKED without deployed staging order/settlement/retry and final active Worker route inventory evidence. Owner-confirmed deployed staging E2E: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); original per-row staging evidence references still require reconciliation. Do not rerun.",
+      "notes": "Code evidence: PASS. The source route count is corrected to 33. Do not downgrade or rerun the owner-confirmed deployed staging E2E dimension: OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563). Original per-row staging source/deployment/report references still require reconciliation. Overall scenario acceptance remains BLOCKED until its distinct applicable isolated TEST/Production evidence dimensions are linked and approved; this correction is not a new staging run.",
       "evidence_dimensions": {
         "source_implementation": "PASS",
         "unit_ci": "PASS",
