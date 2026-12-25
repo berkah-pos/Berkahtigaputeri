@@ -2967,3 +2967,26 @@ Website CI [run #593 / 51554799692](https://github.com/berkah-pos/Berkahtigapute
 - Prior PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` workstreams remain preserved and were not repeated.
 
 **Next owner action:** review PR #190 after its latest documentation-inclusive CI and Pages preview complete; do not merge or activate migration 0006 without separate explicit authorization.
+
+
+---
+
+## 97. PROMPT-13 — final PR-head source, test, backup-compatibility and preview verification — 25 December 2026
+
+**Gate status:** **PASS — schema source hardening and exact PR-head automated verification.** PR #190 remains OPEN / UNMERGED for owner review. Migration 0006 remains staged and unapplied.
+
+- **PR:** [#190 — immutable policy revision schema hardening](https://github.com/berkah-pos/Berkahtigaputeri/pull/190).
+- **Base/main SHA:** `7690dd6e66422be7364c6395b77577594902e856`.
+- **Branch:** `feat/prompt13-policy-revision-schema-hardening-20261225`.
+- **Verified head before this ledger addendum:** `3c8d15f243d877f2fd4f596996c4db25f1df4a15`.
+- **[Website CI run 51774785081](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51774785081)** — SUCCESS on that exact head; 31/31 site tests and 183/183 Worker tests passed, zero failures.
+- **[PR validation run 51774785015](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51774785015)** — SUCCESS on the same exact head; 31/31 site tests and 183/183 Worker tests passed, zero failures.
+- Both runs passed security-policy validation, locked dependency installation, dependency audit, Astro build and static-output validation.
+- **Cloudflare Pages PR preview:** SUCCESS; [preview URL](https://8252b54f.berkahtigaputeri.pages.dev), branch preview `https://feat-prompt13-policy-revisio.berkahtigaputeri.pages.dev`. This is a PR preview only, not a main deployment.
+- **Schema result:** 15 application tables remain; the policy schema-object allowlist now validates 14 objects, including the unique idempotency index. Legacy 12-table manifests remain supported. The six previously failing tests were resolved; no failures remain on this exact head.
+- **Files:** staged migration 0006, policy schema tests, backup/restore validators and tests, dynamic control-plane architecture documentation, and this readiness ledger.
+- **Migration boundary:** `worker/staged-migrations/0006_immutable_policy_revisions.sql` remains staged; active Wrangler migrations remain 0001–0005. No D1 access, migration, bootstrap/backfill, backup/export/restore/reset, Production or TEST write was performed.
+- **Other boundaries:** no Worker deployment/promotion/rollback/traffic change; no Admin login/config write, Trial/email/payment, key/secret, APK/signing/device or staging operation. Prior PASS and owner-confirmed completion states remain unchanged.
+- **Prompt 16 correction:** PR #189 is merged at Website main `7690dd6e66422be7364c6395b77577594902e856`; post-merge CI, Pages main deployment and Workers Build evidence are recorded in Issue #134 comment `8063823982`. Section 95's earlier open/unmerged status is superseded by Section 96 and this entry.
+
+**Next owner action:** review PR #190; do not merge it or authorize migration 0006 activation without separate explicit approval.
