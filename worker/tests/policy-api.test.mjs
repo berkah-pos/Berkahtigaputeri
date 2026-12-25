@@ -427,8 +427,11 @@ test("scheduled policy activates at the UTC effective boundary, updates compatib
     const cached = await loadLicenseConfig(ctx.env, Date.now(), true);
     assert.equal(cached.config.trial_days, 14);
 
-    const atBoundary = await activateDuePolicyRevisions(ctx.env, effectiveAt);
-    assert.equal(atBoundary.activated, 1);
+    const concurrentRuns = await Promise.all([
+      activateDuePolicyRevisions(ctx.env, effectiveAt),
+      activateDuePolicyRevisions(ctx.env, effectiveAt)
+    ]);
+    assert.equal(concurrentRuns.reduce((sum, item) => sum + item.activated, 0), 1);
     assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, 3);
     assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 21);
     const fresh = await loadLicenseConfig(ctx.env, Date.parse(effectiveAt));
@@ -443,6 +446,18 @@ test("scheduled policy activates at the UTC effective boundary, updates compatib
     assert.equal(ctx.DB.sqlite.prepare(
       "SELECT COUNT(*) AS count FROM policy_revision_events WHERE revision_id=? AND event_type='ACTIVATED'"
     ).get(scheduledData.revision_id).count, 1);
+
+    const rollback = await ctx.call("/api/admin/policies/apply", "POST", {
+      changes: { trial_days: 14 },
+      expected_revision: 3,
+      idempotency_key: "policy-rollback-after-schedule-0001",
+      reason: "Rollback scheduled policy as a new revision",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(rollback.status, 200);
+    assert.equal((await rollback.json()).data.revision_number, 4);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT revision_number FROM policy_active_revisions").get().revision_number, 4);
+    assert.equal(ctx.DB.sqlite.prepare("SELECT trial_days FROM licence_config WHERE id=1").get().trial_days, 14);
   } finally { ctx.close(); }
 });
 
@@ -572,5 +587,31 @@ test("feature flag registry endpoint is authenticated and unknown flags fail clo
     const data = (await response.json()).data;
     assert.deepEqual(data.registry, []);
     assert.equal(data.unknown_flags_fail_closed, true);
+  } finally { ctx.close(); }
+});
+
+
+test("late cron activates a due policy using server time and records lateness", async () => {
+  const ctx = await setup();
+  try {
+    const active = await applyBaseline(ctx, 14);
+    const effectiveAt = new Date(Date.now() + 60_000).toISOString();
+    const scheduled = await ctx.call("/api/admin/policies/schedule", "POST", {
+      changes: { trial_days: 21 },
+      expected_revision: active.revision_number,
+      effective_at: effectiveAt,
+      idempotency_key: "policy-schedule-late-cron-0001",
+      reason: "Owner scheduled delayed policy",
+      totp: totp(ctx.totpSecret)
+    });
+    assert.equal(scheduled.status, 200);
+    const revisionId = (await scheduled.json()).data.revision_id;
+    const lateNow = new Date(Date.parse(effectiveAt) + 9 * 60_000).toISOString();
+    const result = await activateDuePolicyRevisions(ctx.env, lateNow);
+    assert.equal(result.activated, 1);
+    const event = ctx.DB.sqlite.prepare(
+      "SELECT event_payload_json FROM policy_revision_events WHERE revision_id=? AND event_type='ACTIVATED'"
+    ).get(revisionId);
+    assert.ok(JSON.parse(event.event_payload_json).late_by_ms >= 9 * 60_000);
   } finally { ctx.close(); }
 });
