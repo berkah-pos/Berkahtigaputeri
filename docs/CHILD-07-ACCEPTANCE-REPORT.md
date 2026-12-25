@@ -1,11 +1,12 @@
 # CHILD 07 — Acceptance Report: 34 Scenarios
 
-**Reviewed:** 23 December 2026  
+**Original full-row review:** 23 December 2026  
+**Targeted current-main reconciliation:** 26 December 2026 (route inventory, source baselines and CI links; acceptance classifications preserved)  
 **Decision:** **NO-GO / BLOCKED**  
 **Requirement source:** `05-CHILD07-34-SCENARIO-ACCEPTANCE.md` and the original 34-scenario matrix recovered from historical Child 07 PR #87.  
-**Android current main HEAD:** `43c5abea5070e21ffeaed8cf79a75490d08ff0da`  
+**Android current main HEAD (26 Dec):** `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`  
 **Android CI #1177 source SHA:** `490e017b91de4236fe3ea8466a1f60a98e8b8b56`  
-**Worker/website current main HEAD:** `eb31866ca19d39f037470012dec2f002d00eb4d7`  
+**Worker/website current main HEAD (26 Dec):** `dcb3ae15a25addd87da56d6a0cb72f5748a64d7d`  
 **Implementation source baseline before PR #106 docs-only evidence:** `0d72b9aa6c32113b50b804acb429085ab22d8ae0` (includes PR #104/#105 implementation).
 
 ## Executive result
@@ -15,7 +16,7 @@
 - Worker PR #93 is merged. The current source contains raw response-byte, SHA-256, Content-Type, Cache-Control, X-Content-Type-Options and Referrer-Policy parity assertions for `/api/version` and `/version.json`.
 - Website CI #439 (run `51202798297`) is **SUCCESS** on source SHA `e106e199…`; the earlier executive statement that it failed is incorrect. Website CI #471 (run `51350471344`) is also **SUCCESS** on current main `eb31866…`. Cloudflare Pages and Workers Build checks on PR #106 succeeded, but Worker Build success does not prove active promotion, traffic or source-SHA mapping.
 - Android CI #1177 passed its unit/lint/release-bundle and strict dependency-verification jobs; the Signed release AAB job was skipped as designed on a push event. It is not signed-release evidence.
-- No D1–D5 physical-device records exist. No deployed staging Worker/payment/email end-to-end run exists. TEST backup #6 was an encrypted TEST export, not a restore drill. Production migration #12 and Time Travel #5 succeeded at their distinct scopes; no current-schema local archive or approved TEST restore is evidenced. Run #4 is a retired R2-era workflow.
+- Owner-confirmed deployed staging end-to-end acceptance is recorded as `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` in Issue #134 comment 8029521563. Original row-level staging IDs/report references still need reconciliation; do not redeploy or repeat payment/email/provider flows. Full D1–D5 physical-device acceptance remains separate and incomplete. TEST backup #6 was an encrypted TEST export, not a restore drill. Production migration #12 and Time Travel #5 remain distinct historical evidence scopes; the owner-confirmed archive/authorized TEST restore and measured RPO/RTO workstreams must not be repeated.
 
 **GO LIVE is prohibited while any applicable scenario or prerequisite remains FAIL/BLOCKED.**
 
@@ -87,7 +88,7 @@ The **PASS/FAIL/BLOCKED** column is the acceptance result. The code-only assessm
 | 31 | Clear data/restore and reboot clock rollback retain anchor/HWM; repeat small rollback latches; offline checks respect 15-minute write limit | Android: D1–D5 | Android + Worker | On five phones, clear data/restore/reboot and repeat large/small clock rollback and 15-minute offline write tests. | Synthetic encrypted clock anchor/HWM, test restore state and offline time-series logs. | Anchor/HWM persists over supported restore/reboot paths; rollback latch and 15-minute offline limit hold. | AndroidKeystoreEncryptedClockStoreTest source includes fresh-install, two-hour reboot rollback, cumulative small rollback and 15-minute persistence tests. | BLOCKED | Code evidence: PARTIAL. Instrumentation suite is not recorded as executed; no device evidence after clear-data, restore and reboot sequence. |
 | 32 | High-water mark ahead of server is recoverable only by owner one-time online token | Android + Staging Worker/admin | Android + Worker admin | Create a staging high-water mark ahead of server time; exercise owner-authorized single-use recovery token. | Synthetic recovery request, one-time token and high-water mark fixture. | Only owner-authorized, identity-bound, single-use online token recovers HWM ahead of server. | Child 06 Worker test covers email/HWID-bound hashed single-use recovery token; Android clock-store instrumentation test covers owner-authorized recovery. | BLOCKED | Code evidence: PASS. No integrated staging token issuance→redeem→Android sync proof. |
 | 33 | HWID reset does not extend exp and cannot grant a second trial | Staging Worker/admin + Android | Worker admin + website / Android | Reset a synthetic license HWID with TOTP re-auth; compare original exp, trial state and audit evidence. | Synthetic license/customer/HWID state and TOTP re-auth event. | HWID reset does not extend exp or grant second trial; audit and alert exist. | Child 06 admin tests cover active-through preservation, reset cooldown, trial-used target rejection, audit and alert. | BLOCKED | Code evidence: PASS. No staging owner-operated reset and post-reset license/trial verification. |
-| 34 | Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 25 routes | Staging Worker/Midtrans/email | Worker / website | Exercise synthetic order idempotency, settlement renewal, outbox timeout/retry and Worker route inventory. | Synthetic order IDs, idempotency keys, settlement and outbox retry events. | Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 25 routes. | Child 04 Worker tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and dedupe; route inventory test asserts exactly 25 method/path routes. | BLOCKED | Code evidence: PASS. No end-to-end staged paid order/renewal/retry and no final deployed Worker route inventory check. |
+| 34 | Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 33 routes | Staging Worker/Midtrans/email | Worker / website | Exercise synthetic order idempotency, settlement renewal, outbox timeout/retry and Worker route inventory. | Synthetic order IDs, idempotency keys, settlement and outbox retry events. | Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 33 unique routes. | Child 04 Worker tests cover idempotency, settlement snapshots, outbox UNKNOWN/retry and dedupe; current index.test.mjs asserts 33 unique method/path routes and excludes the /version.json alias; Website CI 51844407016 SUCCESS. | BLOCKED | Code evidence: PASS. Source route inventory is PASS at 33. Deployed staging E2E remains OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY per Issue #134 comment 8029521563; do not rerun. Scenario remains BLOCKED only for unlinked row-specific acceptance evidence/dimensions. |
 
 ## Five physical devices
 
@@ -192,3 +193,15 @@ Owner correction is recorded in [Issue #134 comment 8029521563](https://github.c
 ### Operational impact
 
 No staging or Production deployment, D1 write, backup/restore, RPO/RTO drill, key/secret operation, payment/email/provider call, signed APK build/publication/hosting, physical-device install, Worker promotion or traffic change was performed. The next action is to reconcile original owner-held evidence references, not repeat completed operations.
+
+---
+
+## Current-main delta — 26 December 2026
+
+- Website/Worker current main is `dcb3ae15a25addd87da56d6a0cb72f5748a64d7d`; Website CI [51844407016](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51844407016) **SUCCESS**. Cloudflare Pages [160282566595](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282566595) and Workers Build [160282435770](https://github.com/berkah-pos/Berkahtigaputeri/runs/160282435770) are **SUCCESS** for that merge SHA. Workers Build is not active-version/traffic proof.
+- Android current main is `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`; CI [51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544) **SUCCESS** for unit/lint/release-bundle and strict dependency verification. Signed direct-APK release job was SKIPPED. QA preview run #37 [51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) is emulator clean-install/first-launch evidence only.
+- The exact Worker route manifest is 33 unique method/path entries, not 25. The route test locks this count and excludes `/version.json` as an alias. Scenario 34 is corrected to 33; code assessment counts 24 PASS / 9 PARTIAL / 1 NOT_RUN are carried forward from the 24 December full matrix review and are not recomputed by this targeted delta.
+- Acceptance remains **34/34 BLOCKED** at the complete scenario acceptance layer. This does not reset the owner-confirmed staging E2E workstream; its exact status remains `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` pending only evidence-reference reconciliation. It is not permission to repeat staging operations.
+- Policy lifecycle API/UI and regression tests are source/in-memory PASS. Migration 0006 remains staged, so remote TEST policy lifecycle is NOT_EXECUTED. Prompt 16 trial snapshot semantics are already implemented and merged in PR #189; no reimplementation or live trial is needed.
+- Direct distribution remains signed APK through Indonesian social-commerce contact and company HTTPS; Google Play/Play Console is not required. Android Developer Verification remains a separate Prompt 11 policy gate. No full D1–D5 device acceptance, signed customer APK or hosted APK object is claimed.
+- No Production/TEST mutation, backup/restore, RPO/RTO drill, key operation, live payment/email, signing/publication, staging rerun, Worker promotion/traffic or physical-device action was performed.
