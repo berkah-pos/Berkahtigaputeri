@@ -98,7 +98,7 @@ test("policy-15 TEST restore remains fail-closed until owner-authorized remote l
   assert.match(workerConfig, /workers_dev = false/);
   assert.match(workerConfig, /binding = "RESTORE_DB"/);
   assert.match(workerConfig, /c482177c-fcbf-4082-abcc-f8e868a4347b/);
-  assert.doesNotMatch(workerConfig, /routes\\s*=|bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
+  assert.doesNotMatch(workerConfig, /routes\s*=|bb2eb170-a0e0-4efa-b29f-3b1ed61f029c|3ec94ad0-ed54-413c-82a8-3bc274e68b81/);
 });
 
 test("receipt token is stored only as a hash on the order and is not a separate final table", async () => {
