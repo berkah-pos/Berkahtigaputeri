@@ -135,6 +135,8 @@ jobs:
           console.log("TEST backup created for " + result.schema_generation +
             "; " + result.table_count + " tables; manifest v" + result.manifest_version + ".");
           NODE
+        id: export
+
       - name: Upload encrypted TEST backup artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
