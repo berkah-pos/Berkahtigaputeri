@@ -109,3 +109,16 @@ This source step only makes the TEST migration workflow capable of applying and 
 - No dedicated isolated TEST Worker runtime/harness has been deployed or accepted for end-to-end `/api/config` runtime reads against remote TEST D1.
 - Before any remote TEST write, the owner must separately approve the exact workflow dispatch, environment/target, migration, backup precondition and any reset/restore action. The agent must not dispatch the workflow on the owner's behalf.
 - Production deployment, migration, active Worker version or traffic are unaffected and require separate authorization exactly as in Section 5.
+
+
+## 8. Isolated TEST Worker runtime configuration (source only)
+
+- `worker/wrangler.test.toml` defines a dedicated service name `berkah-pos-licensing-test-runtime` with one D1 binding, `DB`, pinned to TEST UUID `c482177c-fcbf-4082-abcc-f8e868a4347b`.
+- The file contains no Production/QRIS binding, route, worker secret or `workers.dev` hostname and sets `workers_dev = false`. The ordinary Production `worker/wrangler.toml` remains unchanged.
+- Do not use `wrangler deploy` with the test config. After the separate owner-approved TEST migration is verified and before any runtime test, the owner may start a temporary remote-dev session from `worker/` using:
+  ```sh
+  npx wrangler@4.173.1 dev --remote --config wrangler.test.toml --ip 127.0.0.1 --port 8787
+  ```
+- The owner can then perform only the separately approved read-only `GET /api/config` / `GET /api/health` checks through the local forwarded dev address. Do not run policy apply/rollback from this session until the owner has separately approved the exact TEST lifecycle, test Admin credentials/session and TOTP handling.
+- This configuration has not been executed, deployed or used to read/write D1. A passing static test only proves the checked-in config points to TEST and lacks a public deployment route; it does not prove remote connectivity, isolation at runtime, actual TEST config values, or Cloudflare traffic state.
+- The remaining restore prerequisite is unchanged: no remote `RESTORE_DB.batch` endpoint/binding has been activated, and `restore-test-d1.sh` continues to refuse policy-15 archives before any write.
