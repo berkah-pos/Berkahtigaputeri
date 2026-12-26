@@ -32,7 +32,7 @@ The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts
 | POST | `/api/admin/enroll/start` | Owner-admin enrolment start; protected by admin flow and enrollment policy. |
 | POST | `/api/admin/enroll/confirm` | Owner-admin enrolment confirmation. |
 | POST | `/api/admin/login` | Admin authentication. |
-| POST | `/api/admin/recovery/request` | Non-enumerating owner recovery request. Sends a short-lived one-time link only to the Worker-configured owner email; 3 requests/IP/hour. Available only after staged migration 0007 and Worker release. |
+| POST | `/api/admin/recovery/request` | Non-enumerating owner recovery request. Sends a short-lived one-time link only to the Worker-configured owner email; 3 requests/IP/hour, one send per owner-email hash/15 minutes. Available only after staged migration 0007 and Worker release. |
 | POST | `/api/admin/recovery/start` | Consumes the email link once and starts a 15-minute claim that creates an encrypted pending TOTP secret for the owner's new authenticator. |
 | POST | `/api/admin/recovery/confirm` | Confirms new strong password + new TOTP, rotates authenticator/recovery codes, revokes existing Admin sessions, and writes audit/owner alert. Five failed TOTP attempts revoke the claim. |
 | POST | `/api/admin/logout` | Admin session termination. |
