@@ -979,11 +979,11 @@
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Code evidence remains PARTIAL and acceptance remains BLOCKED pending reconciliation of the exact scenario-row manifest/hash, restore report/run, row counts/schema/FK and cadence/RPO/RTO references against the owner-confirmed completion records. The owner-confirmed completed workstream is OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY, not NOT_EXECUTED. Keep the original daily-versus-manual archive cadence wording visible for SSOT reconciliation; do not reinterpret it or repeat any archive/restore/recovery operation.",
+      "notes": "Code evidence remains PARTIAL and acceptance remains BLOCKED pending reconciliation of the exact scenario-row manifest/hash, restore report/run, row counts/schema/FK and cadence/RPO/RTO references against the owner-confirmed completion records. The owner-confirmed completed workstream is OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY, not NOT_EXECUTED. Keep the original daily-versus-manual archive cadence wording visible for SSOT reconciliation; do not reinterpret it or repeat any archive/restore/recovery operation. The matrix isolated_test dimension is intentionally NOT_EVIDENCED until the original TEST restore manifest/report links are attached; the owner-confirmed completion remains preserved in the evidence list, production/workstream status and owner_confirmed_workstreams register.",
       "evidence_dimensions": {
         "source_implementation": "PARTIAL",
         "unit_ci": "PARTIAL",
-        "isolated_test": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
+        "isolated_test": "NOT_EVIDENCED",
         "deployed_staging": "NOT_APPLICABLE",
         "staging_evidence_ref": "NOT_APPLICABLE",
         "production": "OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY",
