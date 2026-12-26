@@ -4456,3 +4456,39 @@ This update is carried on the existing documentation PR, branch `docs/all-prompt
 This checkpoint changed documentation on a feature branch only. **No Production or TEST D1 query/write/migration/archive/restore, Time Travel drill/change, secret/key/TOTP operation, staging deployment/run, Midtrans payment/email/provider call, Admin login/enrollment/session, APK signing/publication/hosting, Worker upload/promotion/traffic change or physical-device operation was performed.** No PR was merged. Active Worker revision-to-source mapping remains UNVERIFIED. Full source classifications were not recalculated.
 
 **Next owner action:** provide the sanitized inventory/evidence for the five distinct Android 10–14 physical devices (model, OS version, RAM and masked acceptance logs) or explicitly record that the five-device gate is still unavailable. Separately, original owner-confirmed staging/archive/restore/RPO/RTO/V2 evidence should be linked from its existing records only; no operational work should be repeated to obtain new proof.
+
+
+## 136. DYNAMIC PRICING — one-step owner save across Website and Android — 26 December 2026
+
+**Gate:** `DYNAMIC_LICENSE_PRICING_SIMPLE_SAVE`  
+**Disposition:** `WEBSITE_ADMIN_SAVE_IMPLEMENTED_AND_EXACT_HEAD_CI_PASS / ANDROID_PUBLIC_CONFIG_CONSUMER_ALREADY_IMPLEMENTED / PR_OPEN_UNMERGED / NO_LIVE_WRITE`. This is a source/automated-test checkpoint; it is not a live Production config change or deployment acceptance.
+
+### Current canonical baselines and PR
+
+- Website/Worker base `main`: `a6114f44251d4a97db1cc1daa1c5173252d84c56`.
+- Android `main`: `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`.
+- Website/Worker implementation PR: [#240 — feat(admin): make licensing prices save directly](https://github.com/berkah-pos/Berkahtigaputeri/pull/240).
+- Branch: `feat/simple-admin-pricing-save-20261226`; initial exact code head `50c08d9aa7969f63bd28d99d721da939251c7448`, parent/base `a6114f44251d4a97db1cc1daa1c5173252d84c56`. PR is OPEN / UNMERGED; no merge was performed.
+- Files changed: `src/pages/admin.astro`, `src/scripts/admin-console.js`, `scripts/tests/admin-console.test.mjs`, `worker/tests/admin-console-contract.test.mjs`, `docs/ADMIN_CONSOLE.md`. No Worker runtime source or Android runtime source was changed.
+
+### Simplified save behavior
+
+- The Owner Admin pricing form has a single **Simpan perubahan** action. While policy migration 0006 is not active, it submits changed values through the existing protected `PUT /api/admin/config` endpoint.
+- The Worker retains server-side range validation, active Owner session, CSRF validation, and fresh six-digit TOTP for `price_monthly`, `price_annual`, `trial_days`, and `trial_enabled`. The configuration update and `CONFIG_CHANGED` audit record are committed in one D1 batch; owner notification is queued with status `PENDING` (not claimed delivered).
+- When migration 0006 is active, the Worker returns `POLICY_API_REQUIRED` before any legacy write. The UI hands the change to the existing validate/preview/revision workflow; the one-step path never bypasses revision control once the immutable revision schema is active.
+- New price/term values apply to new order/request acceptance only. Previously accepted orders, issued licenses, and pending trial requests preserve their captured snapshots. No retroactive repricing/revocation is introduced.
+- Website `/harga/` and Android Licensing consume the same public `GET /api/config`. The Android implementation already exists and was preserved: `PublicLicenseConfig.kt` reads and caches the last valid server config; `ActivationScreen.kt` displays trial, monthly and annual terms/prices; `PublicLicenseConfigTest.kt` covers dynamic values and explicit offline fallback. No new Android permission, backend sync, or Room/POS data change is required.
+
+### Exact-head CI evidence
+
+- Website CI [run 51890120921](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51890120921): **SUCCESS** on PR head `50c08d9aa7969f63bd28d99d721da939251c7448`. Its test logs show **50/50 static-site tests** and **236/236 Worker tests**, including:
+  - `owner pricing settings provide a simple save action with transient TOTP for sensitive values` — PASS.
+  - `owner saves monthly and annual pricing with one protected D1 update and audit` — PASS; the test verifies updated values in the in-memory D1 database and old/new audit values.
+- Pull-request Astro validation [run 51890120933](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51890120933): **SUCCESS** on the same head.
+- These are in-memory/CI results. They do not prove remote TEST D1, live Admin, provider delivery, active Worker source mapping, Cloudflare Production promotion, or current Production values.
+
+### Operational impact and preserved gates
+
+No live Admin login/session/TOTP, secret, TEST or Production D1 query/write/migration, owner notification delivery, customer payment/email/Trial, Worker upload/deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, APK signing/publication, or physical-device operation occurred. Migration 0006 remains under its existing release gate. Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses are unchanged.
+
+**Next owner action:** review PR #240 and authorize its merge. After merge, the website Admin interface can be delivered by the existing Pages Git integration; any live owner save/verification remains with the authorized adult company representative. Do not perform a Production price update merely to produce evidence.
