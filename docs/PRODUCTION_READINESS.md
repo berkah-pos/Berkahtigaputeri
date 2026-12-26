@@ -4926,3 +4926,29 @@ Before another build matrix or toolchain change, inspect the retained original `
 The Termux attempt remains classified separately as not executed because the shell was outside a Git repository and `workerd` rejected Android ARM64. Linux CI #6 is the valid executed dry-run evidence.
 
 **Operational impact:** five credential-free Linux dry-run compilations only. No Cloudflare version upload, Worker deployment, Production traffic change, D1 operation, secret/configuration mutation, payment, email, APK or device operation occurred.
+
+
+## 147. VERSION 76 HISTORICAL UPLOAD-SIZE CORRELATION — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_V76_ARTIFACT_REPRESENTATION_RECONCILIATION`  
+**Disposition:** `DRY_RUN_SIZE_CONSISTENT_WITH_ROUNDED_HISTORICAL_UPLOAD_LOG / CONTENT_V2_SAMPLE_471_BYTES_LARGER / HASH_EQUIVALENCE_NOT_ESTABLISHED`.
+
+The Version 76 historical Cloudflare Build log supplied by the owner reports:
+- `Total Upload: 174.49 KiB`
+- `gzip: 39.01 KiB`
+
+The five current Linux dry-run jobs in workflow #6 each emitted `index.js` at exactly `178675` bytes. That is approximately `174.4873 KiB` when divided by 1024, which rounds to the historical build log's displayed `174.49 KiB`.
+
+This is a size-level correlation between the current reproducible dry-run output and the historical upload-size display. The Cloudflare build log rounds its displayed size to two decimal places and describes total upload size; therefore this correlation is **not** a byte-for-byte hash comparison and does not prove that the historical served `content/v2` file is the same representation.
+
+The separately owner-supplied extracted `content/v2` `index.js` sample remains `179146` bytes, 471 bytes larger than the reproducible dry-run file. Its SHA-256 remains `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`; the dry-run SHA remains `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+
+Interpretation:
+- The rounded historical upload-size field is consistent with the 178,675-byte dry-run output.
+- The 179,146-byte content/v2 extraction is still a distinct sample whose representation/packaging relationship to the Wrangler dry-run output is unresolved.
+- Do not revise either SHA-256 fingerprint, nor claim exact artifact equality based only on rounded KiB values.
+- No additional Wrangler matrix rerun is warranted solely to select among 4.173.1–4.176.1: all five tested versions emitted identical byte count and SHA-256.
+
+Next investigation should inspect the retained original content/v2 extraction and original response structure/headers, and preserve the precise byte slice used for its SHA-256. Compare that with the Wrangler dry-run `index.js` output. Do not retrieve current `content/v2` as a substitute for inactive Version 76; the endpoint behavior described in the current owner evidence returns a newer upload.
+
+This clarification supplements Section 146; it does not upgrade artifact byte equivalence to PASS or alter the recovered version-scoped source mapping. No Production operation was performed.
