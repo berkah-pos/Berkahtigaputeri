@@ -4496,26 +4496,26 @@ No live Admin login/session/TOTP, secret, TEST or Production D1 query/write/migr
 
 ## 137. OWNER ADMIN ACCOUNT RECOVERY V1 — source implementation proposal — 26 December 2026
 
-**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
-**Disposition at this checkpoint:** \`SOURCE_IMPLEMENTED_ON_FEATURE_BRANCH / AUTOMATED_CI_PENDING / PR_PENDING / MIGRATIONS_0006_0007_STAGED / NO_LIVE_OPERATIONS\`. This is a source-and-test implementation proposal, not live Admin acceptance or Production availability.
+**Gate:** `OWNER_ADMIN_ACCOUNT_RECOVERY_V1`  
+**Disposition at this checkpoint:** `SOURCE_IMPLEMENTED_ON_FEATURE_BRANCH / AUTOMATED_CI_PENDING / PR_PENDING / MIGRATIONS_0006_0007_STAGED / NO_LIVE_OPERATIONS`. This is a source-and-test implementation proposal, not live Admin acceptance or Production availability.
 
 ### Baseline reconciliation
 
-- Website/Worker \`main\` baseline: \`6816b2a386fe845398b4b2d9a6bb65fa79f54222\`. This includes merged [PR #240 — simple licensing pricing save](https://github.com/berkah-pos/Berkahtigaputeri/pull/240), merge commit \`6816b2a386fe845398b4b2d9a6bb65fa79f54222\` (merged 26 December 2026, 10:29:09 WIB). This supersedes the earlier Section 136 snapshot that recorded PR #240 as open.
-- Android \`main\`: \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`. No Android source changes are needed for website/Worker owner recovery; Room/POS/offline-first data boundaries remain unchanged.
-- Feature branch: \`feat/admin-account-recovery-v1-20261226\`, based directly on Website/Worker main above. Pre-ledger branch head: \`3d83e96d7cbcc2c5990422063e31171923641e04\`; final PR head will be recorded after append-only ledger and CI checks.
+- Website/Worker `main` baseline: `6816b2a386fe845398b4b2d9a6bb65fa79f54222`. This includes merged [PR #240 — simple licensing pricing save](https://github.com/berkah-pos/Berkahtigaputeri/pull/240), merge commit `6816b2a386fe845398b4b2d9a6bb65fa79f54222` (merged 26 December 2026, 10:29:09 WIB). This supersedes the earlier Section 136 snapshot that recorded PR #240 as open.
+- Android `main`: `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`. No Android source changes are needed for website/Worker owner recovery; Room/POS/offline-first data boundaries remain unchanged.
+- Feature branch: `feat/admin-account-recovery-v1-20261226`, based directly on Website/Worker main above. Pre-ledger branch head: `3d83e96d7cbcc2c5990422063e31171923641e04`; final PR head will be recorded after append-only ledger and CI checks.
 - Existing Admin enrollment already creates ten one-time recovery codes, but the previous source did not provide email account recovery or a redemption flow for those codes. The new route/UI is a separate account recovery channel.
 
 ### Implementation scope
 
 The feature branch adds the following:
 
-1. Login-page **Lupa password atau authenticator?** flow. The request form has no user-controlled email input; delivery targets only the Worker-configured \`OWNER_ALERT_EMAIL\`.
+1. Login-page **Lupa password atau authenticator?** flow. The request form has no user-controlled email input; delivery targets only the Worker-configured `OWNER_ALERT_EMAIL`.
 2. Non-enumerating request response (generic HTTP 202), per-IP limit of three requests/hour, 256-bit random one-time link, 15-minute expiry, and replacement/revocation of an earlier unfinished challenge. The token is in a URL fragment and only its SHA-256 hash is stored.
 3. One-time claim starts a 15-minute recovery session and provisions a new TOTP secret encrypted with the existing Admin TOTP key. The recovery session ID is stored only as a hash.
-4. Confirmation requires a new strong password and six-digit TOTP from the newly enrolled authenticator. Five invalid TOTP attempts revoke the challenge. Success rotates password/TOTP and ten recovery-code hashes, revokes every existing Admin session, records \`ADMIN_CREDENTIALS_RECOVERED\`, queues owner alert, and returns the newly generated recovery codes once.
-5. Three public pre-session Worker routes are added to the proposed manifest: \`POST /api/admin/recovery/request\`, \`POST /api/admin/recovery/start\`, and \`POST /api/admin/recovery/confirm\`. Manifest target increases from 33 to 36 unique method/path entries; \`GET /version.json\` remains an alias outside the manifest.
-6. \`worker/staged-migrations/0007_admin_account_recovery.sql\` adds one table, one-open-request uniqueness, and expiry indexes. It is STAGED ONLY and is ordered after \`0006_immutable_policy_revisions.sql\`. Neither migration is applied by this work.
+4. Confirmation requires a new strong password and six-digit TOTP from the newly enrolled authenticator. Five invalid TOTP attempts revoke the challenge. Success rotates password/TOTP and ten recovery-code hashes, revokes every existing Admin session, records `ADMIN_CREDENTIALS_RECOVERED`, queues owner alert, and returns the newly generated recovery codes once.
+5. Three public pre-session Worker routes are added to the proposed manifest: `POST /api/admin/recovery/request`, `POST /api/admin/recovery/start`, and `POST /api/admin/recovery/confirm`. Manifest target increases from 33 to 36 unique method/path entries; `GET /version.json` remains an alias outside the manifest.
+6. `worker/staged-migrations/0007_admin_account_recovery.sql` adds one table, one-open-request uniqueness, and expiry indexes. It is STAGED ONLY and is ordered after `0006_immutable_policy_revisions.sql`. Neither migration is applied by this work.
 
 ### Automated test scope
 
@@ -4533,10 +4533,10 @@ GitHub Actions terminal results are not claimed in this section until they are r
 
 ### Release and operational boundaries
 
-- Migration 0006 remains staged; migration 0007 is also staged and follows 0006. Do not add 0007 to the active \`worker/migrations/\` chain and do not run any remote migration as part of this PR.
+- Migration 0006 remains staged; migration 0007 is also staged and follows 0006. Do not add 0007 to the active `worker/migrations/` chain and do not run any remote migration as part of this PR.
 - Production owner email/Resend delivery readiness and one-time account recovery acceptance remain owner-controlled/unverified.
 - This work did not log into the Admin Console, test or reset a real owner account, read/write secrets, TOTP or recovery material, send email, call Resend, query/write/migrate TEST or Production D1, deploy/promote Worker code, change traffic, trigger a backup/restore, perform key operations, process payments/trials, sign/publish APKs, or operate physical devices.
-- Existing \`PASS\` and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` states are preserved. Child 07's physical-device, end-to-end, and four owner-confirmed workstream dispositions are not changed by Admin source work.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states are preserved. Child 07's physical-device, end-to-end, and four owner-confirmed workstream dispositions are not changed by Admin source work.
 
 **Next owner action:** review the proposed PR and its CI evidence. Merge only after explicit owner authorization. TEST migration of 0006→0007, Worker deployment/promotion, real email delivery and owner recovery acceptance require separate authorization and readiness checks; none are implied by approval to implement source.
 
@@ -4544,27 +4544,27 @@ GitHub Actions terminal results are not claimed in this section until they are r
 
 ## 138. OWNER ADMIN ACCOUNT RECOVERY V1 — exact-head source and test checkpoint — 26 December 2026, 11:20 WIB
 
-**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
-**Disposition:** \`SOURCE_IMPLEMENTED / EXACT_CODE_HEAD_CI_PASS / PR_OPEN_UNMERGED / PAGES_PREVIEW_IN_PROGRESS / MIGRATIONS_0006_0007_STAGED / NO_LIVE_OPERATIONS\`.
+**Gate:** `OWNER_ADMIN_ACCOUNT_RECOVERY_V1`  
+**Disposition:** `SOURCE_IMPLEMENTED / EXACT_CODE_HEAD_CI_PASS / PR_OPEN_UNMERGED / PAGES_PREVIEW_IN_PROGRESS / MIGRATIONS_0006_0007_STAGED / NO_LIVE_OPERATIONS`.
 
 ### Exact implementation source and repository baselines
 
-- Website/Worker base \`main\`: \`6816b2a386fe845398b4b2d9a6bb65fa79f54222\` (merged pricing PR #240).
-- Android \`main\`: \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`; no Android source change is required for website/Worker account recovery.
+- Website/Worker base `main`: `6816b2a386fe845398b4b2d9a6bb65fa79f54222` (merged pricing PR #240).
+- Android `main`: `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`; no Android source change is required for website/Worker account recovery.
 - Implementation PR: [#241 — feat(admin): add secure owner account recovery v1](https://github.com/berkah-pos/Berkahtigaputeri/pull/241).
-- Branch: \`feat/admin-account-recovery-v1-20261226\`.
-- Exact code/docs head whose recovery source and tests were validated: [\`5117649bf6237b4d7864cf8ad78dde8019bdd9c1\`](https://github.com/berkah-pos/Berkahtigaputeri/commit/5117649bf6237b4d7864cf8ad78dde8019bdd9c1). PR is OPEN / UNMERGED; no merge or Production change.
+- Branch: `feat/admin-account-recovery-v1-20261226`.
+- Exact code/docs head whose recovery source and tests were validated: [`5117649bf6237b4d7864cf8ad78dde8019bdd9c1`](https://github.com/berkah-pos/Berkahtigaputeri/commit/5117649bf6237b4d7864cf8ad78dde8019bdd9c1). PR is OPEN / UNMERGED; no merge or Production change.
 
 ### Recovery behavior and safeguards
 
-- Login screen adds **Lupa password atau authenticator?**. The request form has no email field and uses only Worker-configured \`OWNER_ALERT_EMAIL\`.
+- Login screen adds **Lupa password atau authenticator?**. The request form has no email field and uses only Worker-configured `OWNER_ALERT_EMAIL`.
 - Request response is non-enumerating HTTP 202. Controls: three requests per source IP per hour and one delivery per normalized owner-email SHA-256 hash per 15 minutes. The hashed email target is used for cooldown; a duplicate request from another IP does not revoke an already delivered link.
-- Email link contains a 256-bit random one-time token in URL fragment \`/admin/#recover=…\`, expires after 15 minutes, and only SHA-256 token hash is stored in D1. Starting the link atomically claims it and creates a 15-minute recovery challenge.
-- New pending TOTP secret is encrypted with the existing \`ADMIN_TOTP_ENCRYPTION_KEY\`. Confirm requires new strong password and six-digit TOTP from the new authenticator. Five invalid TOTP attempts revoke the challenge.
-- Success rotates password/TOTP and ten recovery-code hashes, resets login lockout state, revokes all pre-existing Admin sessions, clears the Admin cookie, records \`ADMIN_CREDENTIALS_RECOVERED\`, and queues owner alert. New recovery codes are returned once.
+- Email link contains a 256-bit random one-time token in URL fragment `/admin/#recover=…`, expires after 15 minutes, and only SHA-256 token hash is stored in D1. Starting the link atomically claims it and creates a 15-minute recovery challenge.
+- New pending TOTP secret is encrypted with the existing `ADMIN_TOTP_ENCRYPTION_KEY`. Confirm requires new strong password and six-digit TOTP from the new authenticator. Five invalid TOTP attempts revoke the challenge.
+- Success rotates password/TOTP and ten recovery-code hashes, resets login lockout state, revokes all pre-existing Admin sessions, clears the Admin cookie, records `ADMIN_CREDENTIALS_RECOVERED`, and queues owner alert. New recovery codes are returned once.
 - Browser keeps recovery ID/URI/codes only in page memory, clears the recovery token from browser history after capture, and does not store credentials or recovery material in local/session storage.
 - Three new Worker routes bring proposed source manifest from 33 to 36 unique method/path entries. Historical dependency-map Section 14 remains at its old 33-route snapshot; its later Section 15 records the route delta without rewriting prior evidence.
-- \`worker/staged-migrations/0007_admin_account_recovery.sql\` adds the recovery table and must follow staged migration 0006. Migration 0007 is staged only; it is not in the active \`worker/migrations/\` chain.
+- `worker/staged-migrations/0007_admin_account_recovery.sql` adds the recovery table and must follow staged migration 0006. Migration 0007 is staged only; it is not in the active `worker/migrations/` chain.
 
 ### Exact-code-head automated validation — terminal PASS
 
@@ -4575,7 +4575,7 @@ GitHub Actions terminal results are not claimed in this section until they are r
 
 ### Operational impact and preserved gates
 
-No real Admin login/enrollment/reset, secret/password/TOTP/recovery material access, real Resend/email send, TEST/Production D1 query/write/migration, Worker deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication, or physical-device operation occurred. Provider invocation in CI is mocked. Android remains unchanged. All existing \`PASS\` and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` states, Child 07 status and four owner-confirmed workstreams remain unchanged.
+No real Admin login/enrollment/reset, secret/password/TOTP/recovery material access, real Resend/email send, TEST/Production D1 query/write/migration, Worker deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication, or physical-device operation occurred. Provider invocation in CI is mocked. Android remains unchanged. All existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states, Child 07 status and four owner-confirmed workstreams remain unchanged.
 
 **Next action:** read the same-head Pages preview terminal result, then validate the ledger-append commit's exact-head CI. PR #241 remains subject to owner review and explicit merge authorization. Migration 0006→0007, Worker deployment, live email delivery and actual owner recovery acceptance each require separate approval/readiness checks.
 
@@ -4681,15 +4681,15 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 
 ## 142. CHILD 07 — KISS single-device initial launch scope — 26 December 2026
 
-**Gate:** \`CHILD07_INITIAL_LAUNCH_SCOPE\`  
-**Status:** \`OWNER_APPROVED_SCOPE / FIVE_DEVICE_MATRIX_DEFERRED / PRIMARY_DEVICE_NOT_RUN / INITIAL_LAUNCH_NOT_YET_PASS\`.
+**Gate:** `CHILD07_INITIAL_LAUNCH_SCOPE`  
+**Status:** `OWNER_APPROVED_SCOPE / FIVE_DEVICE_MATRIX_DEFERRED / PRIMARY_DEVICE_NOT_RUN / INITIAL_LAUNCH_NOT_YET_PASS`.
 
 ### Owner decision and prompt override
 
 - Owner approval: [Issue #134 comment #8086296282](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8086296282).
-- Canonical override: \`docs/agent-prompts/CHILD-07-KISS-INITIAL-LAUNCH.md\`.
-- Child 07 report addendum: \`docs/CHILD-07-ACCEPTANCE-REPORT.md\`, “Owner-approved KISS initial launch profile”.
-- The initial limited launch no longer requires five physical Android 10–14 phones. **One real owner-controlled physical phone** is required for the first installation/activation/offline smoke test. D2–D5 are \`DEFERRED_POST_LAUNCH\`, not PASS, and not initial-launch blockers.
+- Canonical override: `docs/agent-prompts/CHILD-07-KISS-INITIAL-LAUNCH.md`.
+- Child 07 report addendum: `docs/CHILD-07-ACCEPTANCE-REPORT.md`, “Owner-approved KISS initial launch profile”.
+- The initial limited launch no longer requires five physical Android 10–14 phones. **One real owner-controlled physical phone** is required for the first installation/activation/offline smoke test. D2–D5 are `DEFERRED_POST_LAUNCH`, not PASS, and not initial-launch blockers.
 - Emulator/CI remains supplementary only; historical QA Preview #51701815006 covered Android 10/API 29 emulator clean-install/first-launch only and is not physical-device evidence.
 - The comprehensive 34-scenario matrix and earlier 34/34 BLOCKED record remain unchanged as historical/full-compatibility evidence. The KISS initial profile is the separate initial limited-launch decision rule.
 
@@ -4705,10 +4705,10 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 
 ### Current evidence and honest status
 
-- Android main \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`; CI #51875107201 passed on code-equivalent SHA \`678c67fcb13763e3a88190f368ae1b1802bb1f97\`; signed direct-APK release job was SKIPPED, not PASS.
+- Android main `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`; CI #51875107201 passed on code-equivalent SHA `678c67fcb13763e3a88190f368ae1b1802bb1f97`; signed direct-APK release job was SKIPPED, not PASS.
 - Website/Worker runtime source merge #241 is in the main ancestry; post-merge Website CI #51900943926 passed 51/51 site and 241/241 Worker tests. Pages/Workers Builds checks passed; active Worker Version/source mapping and traffic remain unverified.
 - The primary physical-device smoke is NOT_RUN in the evidence reviewed. Production Signed APK/official hosted artifact is NOT_EVIDENCED. Live Admin/provider acceptance and active Worker runtime mapping remain NOT_VERIFIED.
-- Owner-confirmed deployed staging E2E, 12-table archive/authorized TEST restore, Time Travel/archive cadence/measured RPO/RTO and Ed25519 V2 remain exactly \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\`; do not repeat.
+- Owner-confirmed deployed staging E2E, 12-table archive/authorized TEST restore, Time Travel/archive cadence/measured RPO/RTO and Ed25519 V2 remain exactly `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; do not repeat.
 
 **Decision:** the five-device requirement is removed as an initial-release blocker. This does not make Child 07 or the initial release PASS: one primary-phone smoke and other essential signed-artifact/runtime/owner acceptance evidence remain outstanding. The next owner action is limited to arranging the one-device smoke and separately authorized release acceptance; D2–D5 are post-launch.
 
