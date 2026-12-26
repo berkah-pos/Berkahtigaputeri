@@ -1,8 +1,8 @@
 # BERKAH POS Worker API — current source contract
 
 **Review date:** 26 December 2026  
-**Canonical source repository:** `berkah-pos/Berkahtigaputeri`, branch `main`  
-**Source SHA reviewed:** `39f3fc585950067f561a30603635d811f77b8796`  
+**Canonical source repository:** `berkah-pos/Berkahtigaputeri`, proposal branch `feat/admin-account-recovery-v1-20261226` (PR pending)  
+**Base `main` SHA:** `6816b2a386fe845398b4b2d9a6bb65fa79f54222`; recovery source is proposed on the feature branch  
 **Implementation source:** `worker/src/index.ts`, `worker/src/payments.ts`, `worker/src/midtrans-events.ts`, `worker/src/config.ts`, and `worker/src/admin.ts`.
 
 This document describes the **merged source route contract**, not a claim that every endpoint is currently configured or available in Production. Live availability depends on the deployed Worker version, D1 binding/schema, route binding, and protected secrets/configuration. No live configuration or endpoint was read or changed for this documentation refresh.
@@ -11,7 +11,7 @@ Canonical website origin for CORS and same-origin browser flows: `https://berkah
 
 ## 1. Current source route manifest
 
-The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts`. The Worker source currently declares the following 33 unique route entries. `GET /version.json` is an alias of `GET /api/version` and is not a manifest entry:
+The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts`. The Worker source currently declares the following 36 unique route entries. `GET /version.json` is an alias of `GET /api/version` and is not a manifest entry:
 
 | Method | Path | Source-backed purpose |
 |---|---|---|
@@ -32,6 +32,9 @@ The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts
 | POST | `/api/admin/enroll/start` | Owner-admin enrolment start; protected by admin flow and enrollment policy. |
 | POST | `/api/admin/enroll/confirm` | Owner-admin enrolment confirmation. |
 | POST | `/api/admin/login` | Admin authentication. |
+| POST | `/api/admin/recovery/request` | Non-enumerating owner recovery request. Sends a short-lived one-time link only to the Worker-configured owner email; 3 requests/IP/hour. Available only after staged migration 0007 and Worker release. |
+| POST | `/api/admin/recovery/start` | Consumes the email link once and starts a 15-minute claim that creates an encrypted pending TOTP secret for the owner's new authenticator. |
+| POST | `/api/admin/recovery/confirm` | Confirms new strong password + new TOTP, rotates authenticator/recovery codes, revokes existing Admin sessions, and writes audit/owner alert. Five failed TOTP attempts revoke the claim. |
 | POST | `/api/admin/logout` | Admin session termination. |
 | GET | `/api/admin/licenses` | Authorized admin licence listing. |
 | POST | `/api/admin/resend` | Authorized admin resend action. |
@@ -50,13 +53,13 @@ The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts
 | POST | `/api/admin/policies/schedule/cancel` | Cancels a pending scheduled revision by appending a `SUPERSEDED` lifecycle event with cancellation payload and audit record. Requires Admin session/CSRF and expected active revision; does not change the currently active configuration. |
 | GET | `/api/admin/policies/feature-flags` | Read-only, code-owned Worker feature-flag registry. Requires an Admin session. Registry is currently empty; unknown flags fail closed. This does not expose a remote switch for Android POS features. |
 
-The source also recognizes `OPTIONS` for permitted same-origin CORS preflight; it is not an application business route. Unknown route/method combinations fail closed. The current `worker/tests/index.test.mjs` regression test asserts exactly 33 unique manifest entries and verifies all eight policy endpoints; it explicitly excludes the `/version.json` alias.
+The source also recognizes `OPTIONS` for permitted same-origin CORS preflight; it is not an application business route. Unknown route/method combinations fail closed. The current `worker/tests/index.test.mjs` regression test asserts exactly 36 unique manifest entries and verifies all eight policy endpoints; it explicitly excludes the `/version.json` alias.
 
 ## 1.1 Versioned policy schema and source/remote boundary
 
 The eight policy routes above are present in the Worker source and are covered by policy API/schema regression tests. They require the Admin session; state-changing POST routes also require CSRF. Sensitive price/trial changes require the existing password/TOTP step-up.
 
-The active D1 migration chain remains `0001`–`0005` with 12 application tables. The immutable policy-history migration `worker/staged-migrations/0006_immutable_policy_revisions.sql` adds three tables (`policy_revisions`, `policy_revision_events`, `policy_active_revisions`) as a 15-table target, but remains staged and outside the active migration chain. Policy lifecycle tests use in-memory SQLite; they do not prove that migration 0006 is installed in remote TEST or Production. Until the separately approved schema release is performed, policy handlers return a fail-closed schema-unavailable response rather than silently falling back to mutable legacy configuration.
+The active D1 migration chain remains `0001`–`0005` with 12 application tables. The immutable policy-history migration `worker/staged-migrations/0006_immutable_policy_revisions.sql` adds three policy tables as a 15-table target and remains staged. Recovery V1 adds a second staged migration `0007_admin_account_recovery.sql` (one additional table) which must follow 0006; neither is part of the active 12-table migration chain. The recovery routes are proposed in the feature branch and are not live. Policy lifecycle tests use in-memory SQLite; they do not prove that migration 0006 is installed in remote TEST or Production. Until the separately approved schema release is performed, policy handlers return a fail-closed schema-unavailable response rather than silently falling back to mutable legacy configuration.
 
 The current code-owned feature-flag registry is intentionally empty; `trial_enabled` is a versioned licensing policy and must not be confused with a generic feature flag. Android POS behavior remains local and cannot be remotely toggled by this registry.
 
