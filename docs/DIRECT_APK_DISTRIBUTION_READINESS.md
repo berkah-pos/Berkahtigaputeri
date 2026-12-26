@@ -219,3 +219,26 @@ Production D1 migration run 51346723470 remains PASS for its exact recorded scop
 This reconciliation performed no signing dispatch, keystore access, APK generation/publication/hosting, physical-device installation, live Admin login, email/payment/provider call, Production/TEST D1 mutation, Worker binding/version/deployment/traffic change or BRI activation/deletion.
 
 **Decision:** direct customer distribution remains NO-GO. The next owner-controlled prerequisite is confirmation of direct-APK distribution history and approval of the next monotonic versionCode. Signed APK/hosting, one-phone smoke and live owner/provider/runtime acceptance remain separate subsequent gates.
+
+
+---
+
+## 11. Owner confirmation — no previous Production/direct APK — 26 December 2026
+
+**Gate:** DIRECT_APK_DISTRIBUTION_HISTORY  
+**Status:** \`OWNER_CONFIRMED_NO_PRIOR_DIRECT_DISTRIBUTION / FIRST_RELEASE_HISTORY_CONFIRMED / NEXT_VERSION_CODE_NOT_YET_APPROVED\`.
+
+The owner explicitly confirmed that BERKAH POS has **never distributed a Production/direct APK**. The durable confirmation is [Issue #134 comment #8090507235](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8090507235).
+
+The Android release-ledger change is proposed in [Android PR #178](https://github.com/berkah-pos/btp/pull/178):
+- \`distribution_history_confirmed=true\`;
+- \`first_release_confirmed=true\`;
+- \`first_release_confirmation_reference\` points to the owner confirmation;
+- all \`last_distributed_*\` fields remain empty;
+- \`next_approved_version_code\` and \`next_version_approval_reference\` remain blank.
+
+The first Production versionCode is expected to be \`1\` by the existing monotonic rule (no previous Production code + 1), but **it is not yet assigned or approved**. The owner confirmation of history is not a signing authorization or release approval. A separate reviewed owner approval must record the exact value \`1\` and its reference before Production signing can pass the release validator.
+
+The CI-only \`ci_validation_version_code=1\` remains unsigned quality-validation input only; it is not a customer version, release approval, signed APK or distribution event.
+
+No signing, APK generation, publication/hosting, physical-device operation, Worker/D1 mutation, payment/email or Production traffic change was performed by this confirmation.
