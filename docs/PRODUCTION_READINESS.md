@@ -4677,3 +4677,38 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 
 **Next owner action:** review PR #242 only after its corrected exact-head CI and Pages preview reach terminal results. Any TEST migration 0006→0007 and Worker runtime/active-version acceptance remain separate owner-authorized operations.
 
+
+
+## 142. CHILD 07 — KISS single-device initial launch scope — 26 December 2026
+
+**Gate:** \`CHILD07_INITIAL_LAUNCH_SCOPE\`  
+**Status:** \`OWNER_APPROVED_SCOPE / FIVE_DEVICE_MATRIX_DEFERRED / PRIMARY_DEVICE_NOT_RUN / INITIAL_LAUNCH_NOT_YET_PASS\`.
+
+### Owner decision and prompt override
+
+- Owner approval: [Issue #134 comment #8086296282](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8086296282).
+- Canonical override: \`docs/agent-prompts/CHILD-07-KISS-INITIAL-LAUNCH.md\`.
+- Child 07 report addendum: \`docs/CHILD-07-ACCEPTANCE-REPORT.md\`, “Owner-approved KISS initial launch profile”.
+- The initial limited launch no longer requires five physical Android 10–14 phones. **One real owner-controlled physical phone** is required for the first installation/activation/offline smoke test. D2–D5 are \`DEFERRED_POST_LAUNCH\`, not PASS, and not initial-launch blockers.
+- Emulator/CI remains supplementary only; historical QA Preview #51701815006 covered Android 10/API 29 emulator clean-install/first-launch only and is not physical-device evidence.
+- The comprehensive 34-scenario matrix and earlier 34/34 BLOCKED record remain unchanged as historical/full-compatibility evidence. The KISS initial profile is the separate initial limited-launch decision rule.
+
+### Essential initial launch checks
+
+1. Current Android and Website/Worker source/CI evidence; do not repeat the entire suite solely for evidence.
+2. Exact Production Signed APK, application ID, signing-certificate continuity, approved internal versionCode, SHA-256 and official HTTPS download.
+3. One real primary-phone smoke: install/launch, HWID v2 availability, valid TEST licence import, basic offline product/stock/test-sale/history/report/restart and local-data privacy.
+4. Preserve server price calculation, immutable order snapshots, authoritative settlement, webhook idempotency and one licence per settled paid order. Existing owner-confirmed staging E2E is evidence-reconciliation-only; no rerun.
+5. One Owner Admin baseline with existing password+TOTP, session/CSRF/lockout, simple config Save and basic audit. Advanced policy/recovery/scheduling/roles/UI are deferred.
+6. Preserve owner-confirmed archive/TEST restore, RPO/RTO and Ed25519 V2 completion; do not repeat.
+7. Authorized adult company representative confirms live owner/provider/runtime/release acceptance separately. No secrets or TOTP in chat.
+
+### Current evidence and honest status
+
+- Android main \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`; CI #51875107201 passed on code-equivalent SHA \`678c67fcb13763e3a88190f368ae1b1802bb1f97\`; signed direct-APK release job was SKIPPED, not PASS.
+- Website/Worker runtime source merge #241 is in the main ancestry; post-merge Website CI #51900943926 passed 51/51 site and 241/241 Worker tests. Pages/Workers Builds checks passed; active Worker Version/source mapping and traffic remain unverified.
+- The primary physical-device smoke is NOT_RUN in the evidence reviewed. Production Signed APK/official hosted artifact is NOT_EVIDENCED. Live Admin/provider acceptance and active Worker runtime mapping remain NOT_VERIFIED.
+- Owner-confirmed deployed staging E2E, 12-table archive/authorized TEST restore, Time Travel/archive cadence/measured RPO/RTO and Ed25519 V2 remain exactly \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\`; do not repeat.
+
+**Decision:** the five-device requirement is removed as an initial-release blocker. This does not make Child 07 or the initial release PASS: one primary-phone smoke and other essential signed-artifact/runtime/owner acceptance evidence remain outstanding. The next owner action is limited to arranging the one-device smoke and separately authorized release acceptance; D2–D5 are post-launch.
+
