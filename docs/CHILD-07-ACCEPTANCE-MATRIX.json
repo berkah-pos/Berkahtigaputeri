@@ -37,16 +37,16 @@
     },
     "worker": {
       "repository": "berkah-pos/Berkahtigaputeri",
-      "main_sha": "dcb3ae15a25addd87da56d6a0cb72f5748a64d7d",
-      "latest_main_ci": 51844407016,
+      "main_sha": "b35b15e90f8e09234668434171e4f7b6d0b93cc2",
+      "latest_main_ci": 51857604202,
       "latest_main_ci_result": "SUCCESS",
-      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51844407016",
-      "code_snapshot_sha": "dcb3ae15a25addd87da56d6a0cb72f5748a64d7d",
+      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857604202",
+      "code_snapshot_sha": "b35b15e90f8e09234668434171e4f7b6d0b93cc2",
       "route_manifest_count": 33,
       "route_inventory_test": "PASS — worker/tests/index.test.mjs asserts exactly 33 unique method/path entries and excludes GET /version.json alias.",
       "route_inventory_test_blob": "6bd6b90b36ae9c330a283fbed1a4990472c273ba",
-      "code_snapshot_note": "Current-main reconciliation 26 December 2026. The Worker route manifest contains 33 unique entries, including eight authenticated policy lifecycle/feature-flag routes. Prompt 16 trial request-time snapshot semantics are already merged in PR #189 and are retained as PASS. Policy lifecycle tests use in-memory SQLite; remote TEST D1 lifecycle remains NOT_EXECUTED.",
-      "latest_main_ci_scope": "Website CI 51844407016 passed security-policy validation, Node/npm verification, locked install, dependency audit, Astro build and check:site. check:site invokes site validation, acceptance tests and Worker tests. It does not prove remote TEST/Production acceptance or active Worker promotion."
+      "code_snapshot_note": "Current-main reconciliation 26 December 2026. Worker route manifest contains 33 unique method/path entries, including eight authenticated policy lifecycle/feature-flag routes. Website/Worker main HEAD b35b15e90f8e09234668434171e4f7b6d0b93cc2; latest main CI 51857604202 passed security-policy validation, locked install, dependency audit, Astro build and check:site. npm audit reported 0 vulnerabilities. Prompt 16 request-time trial snapshot semantics remain merged and PASS. Policy lifecycle tests use in-memory SQLite; remote TEST D1 lifecycle remains NOT_EXECUTED.",
+      "latest_main_ci_scope": "Website CI 51857604202 on exact main SHA b35b15e90f8e09234668434171e4f7b6d0b93cc2 passed security-policy validation, Node/npm verification, locked install, dependency audit (0 vulnerabilities), Astro build and check:site (site validation, acceptance tests and Worker tests). This does not prove remote TEST/Production acceptance or active Worker promotion."
     },
     "child04_test": {
       "run": 50815933678,
@@ -86,19 +86,19 @@
       "scope": "Owner-verified migrations 0001–0005, guarded legacy-HWID finalizer, exactly 12 application tables, valid singleton licence_config, zero FK violations. Not backup/restore or release evidence."
     },
     "cloudflare_build": {
-      "website_commit": "dcb3ae15a25addd87da56d6a0cb72f5748a64d7d",
+      "website_commit": "b35b15e90f8e09234668434171e4f7b6d0b93cc2",
       "pages_check": "SUCCESS",
-      "pages_check_id": 160282566595,
-      "pages_external_id": "b6651ccd-18bd-48bf-b452-846e44c5e128",
-      "pages_check_url": "https://github.com/berkah-pos/Berkahtigaputeri/runs/160282566595",
+      "pages_check_id": 160329634021,
+      "pages_external_id": "6ab078d8-e602-4deb-bc58-3e9f75860c08",
+      "pages_check_url": "https://github.com/berkah-pos/Berkahtigaputeri/runs/160329634021",
       "workers_build": "SUCCESS",
       "worker_name": "berkah-pos-licensing",
-      "workers_check_id": 160282435770,
-      "build_id": "85e5e6eb-98a3-463c-8891-5bd95e6c2ceb",
+      "workers_check_id": 160324914741,
+      "build_id": "c15b224e-095e-421c-b6c7-ab2f933f65cb",
       "active_promotion": "UNVERIFIED",
       "active_traffic": "UNVERIFIED",
       "active_revision_source_sha": "UNVERIFIED",
-      "note": "Exact-main Pages and Workers Build checks succeeded for the merge SHA. Workers Build is not proof of active deployment/version promotion or traffic."
+      "note": "Exact-main Pages and Workers Build checks succeeded for Website/Worker main b35b15e90f8e09234668434171e4f7b6d0b93cc2. Workers Build is not proof of active deployment/version promotion or traffic allocation."
     }
   },
   "quality_gates": [
