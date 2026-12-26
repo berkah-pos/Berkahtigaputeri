@@ -5260,3 +5260,91 @@ The branch is not Android `main` and must not be advertised as an Android mainli
 - QRIS v6 module content comparison: **4/4 exact matches**.
 - QRIS v6 source commit-to-Version deployment link: **established from run #7 logs**.
 - BRI sandbox/merchant onboarding/real-payment release readiness: **not established; remains deferred/disabled**.
+
+
+---
+
+## 152. PROMPT 01 — current-source and KISS initial-release readiness reconciliation — 26 December 2026
+
+**Gate:** PROMPT01_READINESS_EVIDENCE_RECONCILIATION  
+**Disposition:** CURRENT_CANONICAL_BASELINES_REFRESHED / SOURCE_AND_CI_EVIDENCE_RECONCILED / PRODUCTION_BLOCKED / LIMITED_INITIAL_RELEASE_NOT_YET_GO.  
+**Recorded:** 26 December 2026 (WIB). The read-only GitHub connector did not expose a reliable wall-clock minute for this documentation append.
+
+This is a targeted evidence reconciliation, not a new full source audit or operational acceptance run. Historical sections remain unchanged.
+
+### 152.1 Canonical repositories and exact post-merge source/CI evidence
+
+| Repository / evidence | Exact identity | Result and boundary |
+|---|---|---|
+| Website/Worker main | 618f80f4852cb16fabfab71a605bd15f1aff0ba8 | Current main after Website PR #248; provider-neutral QRIS receiving-QR wording. |
+| Website CI | [run 51923870167](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51923870167) | SUCCESS after PR #248 merge. Source/CI evidence only. |
+| Cloudflare Pages | [check 160537376707](https://github.com/berkah-pos/Berkahtigaputeri/runs/160537376707) | SUCCESS for the Website merge check. |
+| Workers Builds | [check 160537377364](https://github.com/berkah-pos/Berkahtigaputeri/runs/160537377364) | SUCCESS as a build check. Detailed check output was unavailable; do not infer Worker Version upload, deployment, promotion, active routing or traffic. |
+| Android main | 35d34e3d7a37ba67d81e7d44ef09d80d81e0e40d | Current main after Android PR #177 merge. |
+| Android post-merge CI | [run 51925964237](https://github.com/berkah-pos/btp/actions/runs/51925964237) | SUCCESS on the exact Android merge commit for unit tests, lint, release-bundle checks and strict dependency verification. Signed direct-APK candidate and Room schema-baseline write jobs were SKIPPED, not PASS. |
+| Android POS/Room instrumentation | [run 51923266484](https://github.com/berkah-pos/btp/actions/runs/51923266484) | SUCCESS on PR head b5b24f8a4036621f8bc43739d38892fe204b33fc, the source snapshot merged by PR #177. Do not relabel this as signed APK or physical-device evidence. |
+
+Android PR #177 changed provider-specific QRIS copy, duplicate compatibility documentation and BRI-branded test fixtures. Website PR #248 removed the remaining BRImo-specific README wording. Neither PR introduced a bank API integration or changed the offline-first POS payment model.
+
+### 152.2 Current initial-release readiness matrix
+
+| Gate | Reconciled status | Evidence boundary / remaining prerequisite |
+|---|---|---|
+| Android source and automated quality | PASS — source/CI scope | Current Android main 35d34e3d… and post-merge CI #51925964237; POS/Room instrumentation passed on merged PR source. Not a signed APK or device result. |
+| Website source and static deployment check | PASS — source/build scope | Website main 618f80f…; CI #51923870167 and Pages check 160537376707 succeeded. Workers Build check #160537377364 is not active Worker runtime/traffic proof. |
+| Application ID / namespace | SOURCE-VERIFIED | Keep id.co.berkahtigaputeri.btp and id.berkahtigaputeri.basicpos unchanged. |
+| Direct-APK distribution history / next versionCode | OWNER-BLOCKED / FAIL-CLOSED | Android release/version-ledger.properties retains distribution_history_confirmed=false, first_release_confirmed=false and empty last-release/next-approved fields. An authorized adult company representative must establish whether any direct APK was previously distributed and approve the next monotonic versionCode through a reviewed ledger change. Do not infer it from CI/QA/AAB/Play history. |
+| Production signing identity / signed APK | NOT EVIDENCED | Signing job SKIPPED. No final Production APK, certificate fingerprint, APK SHA-256, approved versionCode or non-debuggable/signature evidence is established. No signing secret was accessed and no signing workflow was dispatched. |
+| Company HTTPS hosting / five-field version manifest | NOT EVIDENCED / LIVE STATE UNVERIFIED | No approved final APK URL/hash or current endpoint byte/header parity is linked. Do not set placeholders or mutate Worker metadata. |
+| Primary physical Android phone | NOT_RUN | KISS initial launch requires one real owner-controlled physical phone for install, activation and offline smoke after an exact signed APK is approved. CI/emulator is supplementary only. |
+| D2–D5 physical matrix | DEFERRED_POST_LAUNCH | Explicit owner-approved initial-release scope. Not PASS and not an initial-launch blocker. Compatibility claims remain limited to the phone actually tested. |
+| Full Child 07 acceptance | HISTORICAL 34/34 BLOCKED — PRESERVED | Keep the 34-scenario record and source classification 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN unchanged. It is the full compatibility/operational record, not the separate KISS initial-release gate. |
+| KISS initial Admin UI source | SOURCE/CI PASS; LIVE OWNER ACCEPTANCE UNVERIFIED | Website PR #243 merged at f6491111a01d69dffda2c8a792b5bba54bc7743c; post-merge CI #51911484477 passed 52/52 site and 241/241 Worker tests. No real Owner TOTP login, protected read/write, session expiry/revocation, config save or audit acceptance is inferred. |
+| Licensing Worker live revision/traffic | PARTIAL OWNER EVIDENCE; CURRENT LIVE STATE UNVERIFIED | Existing v76 source/build provenance remains recorded in Section 145; the earlier owner-supplied 100% routing snapshot is not a new current observation. Version 229 remains upload-only/not promoted in the recorded evidence. The latest Workers Builds check does not establish active revision or traffic. |
+| Production D1 migration | PASS — exact recorded scope | Run 51346723470 verified migrations 0001–0005, 12 application tables, valid config singleton, guarded finalizer and zero FK violations. Do not rerun. |
+| Production Admin, email and Midtrans acceptance | OWNER-BLOCKED / NOT VERIFIED | Source/CI and staging evidence do not establish live Owner account/TOTP/session/CSRF behavior, actual Resend delivery plus inbox confirmation, Midtrans Production merchant/credentials, or authoritative live settlement. Requires separate owner-controlled acceptance. |
+| Android Developer Verification | PENDING — PROMPT 11 | Separate official-policy assessment for Indonesia. Google Play/Play Console publication/account/payment is not required by the selected distribution decision. |
+| Direct-APK customer handoff/support docs | PARTIAL | Social-commerce is promotion/contact/order coordination; company-controlled HTTPS remains the canonical binary source. Final install/update authenticity, support and complaints/refund instructions need reconciliation before broad public distribution. |
+
+The companion Direct APK Distribution Readiness Ledger now has a Prompt 01 / KISS addendum on branch docs/prompt01-readiness-reconciliation-20261226. It preserves the 24 December snapshot and appends current evidence rather than rewriting history.
+
+### 152.3 Preserve owner-confirmed completion and no-repeat rules
+
+The following states remain exactly OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY:
+1. Current 12-table encrypted Production archive and authorized TEST restore.
+2. D1 Time Travel retention, archive cadence and measured RPO/RTO.
+3. Ed25519 V2 provisioning and validation.
+4. Deployed staging end-to-end acceptance.
+
+Link the original evidence only. Do not repeat any export/restore, Time Travel configuration/drill, key generation/rotation/activation, staging deployment, payment/email test or transaction to create fresh evidence. Production D1 migration run 51346723470 remains PASS for its exact scope.
+
+The BRI QRIS v6 Worker remains a separate disabled/unconfigured integration under the current Production hold. Do not change its bindings/flags, upload/deploy a new version, promote traffic or delete its Worker/D1 as part of this Android release reconciliation. Provider-neutral Android QRIS remains local/manual-first.
+
+### 152.4 Release decision and next owner action
+
+**Overall state remains PRODUCTION BLOCKED; limited initial customer release is NOT YET GO.** The five-device requirement is not restored as a blocker. Initial release still requires the direct-APK distribution-history/version decision, exact signed APK and HTTPS artifact, one primary-phone smoke, and separately evidenced live Owner/provider/runtime acceptance.
+
+**Next owner action:** an authorized adult company representative confirms whether any Production/direct APK has ever been distributed. Once that fact is established, the next versionCode can be assigned safely through the existing reviewed internal release ledger. No signing, APK publication, hosting, Production D1/Worker mutation, payment/email or physical-device operation is authorized by this reconciliation.
+
+
+---
+
+## 153. OWNER CONFIRMATION — NO PRIOR PRODUCTION/DIRECT APK DISTRIBUTION — 26 December 2026
+
+**Gate:** \`DIRECT_APK_DISTRIBUTION_HISTORY\`  
+**Disposition:** \`OWNER_CONFIRMED_NO_PRIOR_DISTRIBUTION / FIRST_RELEASE_HISTORY_CONFIRMED / NEXT_VERSION_CODE_APPROVAL_PENDING / NO_SIGNING_OR_RELEASE_ACTION\`.
+
+The owner explicitly confirmed: **BERKAH POS has never distributed a Production/direct APK**. The confirmation is retained in [Issue #134 comment #8090507235](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8090507235).
+
+The Android source-ledger update is proposed in [Android PR #178](https://github.com/berkah-pos/btp/pull/178). Its intended state is:
+- \`distribution_history_confirmed=true\`;
+- \`first_release_confirmed=true\`;
+- confirmation reference points to the owner statement;
+- all \`last_distributed_*\` fields remain empty;
+- \`next_approved_version_code\` remains empty pending distinct owner approval.
+
+Under the existing monotonic first-release rule, the next Production versionCode would be \`1\`. This value is **not yet approved or written as the next release code**. The CI-only \`ci_validation_version_code=1\` remains restricted to unsigned CI quality builds. The release validator must continue to reject Production/QA signing until a reviewed approval reference and exact next versionCode are recorded.
+
+This confirmation resolves only the historical distribution question. It does not authorize signing workflow dispatch, keystore access, APK generation/publication/hosting, Worker metadata mutation, Production deployment/traffic, payments, email or live device installation.
+
+All four \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` workstreams and the Production D1 migration #12 PASS remain unchanged. The KISS initial-launch profile still requires one real owner-controlled phone, not five; D2–D5 remain deferred post-launch.
