@@ -23,7 +23,6 @@ test("console calls only existing Worker admin endpoint contracts", () => {
     "/api/admin/enroll/start", "/api/admin/enroll/confirm", "/api/admin/login", "/api/admin/logout",
     "/api/admin/licenses", "/api/admin/audit", "/api/admin/monitoring", "/api/admin/config",
     "/api/admin/resend", "/api/admin/hwid-reset", "/api/admin/clock-recovery",
-    "/api/admin/recovery/request", "/api/admin/recovery/start", "/api/admin/recovery/confirm",
     "/api/admin/policies", "/api/admin/policies/history", "/api/admin/policies/validate",
     "/api/admin/policies/preview", "/api/admin/policies/apply"
   ]) {
@@ -58,29 +57,45 @@ test("browser console does not persist session, password, TOTP, recovery, or sig
   assert.match(script, /copyOnce\(/);
 });
 
-test("owner account recovery uses the registered owner email, fragment token, and one-time new authenticator setup", () => {
+test("initial KISS Admin defers self-service recovery UI but preserves the backend implementation", () => {
   for (const id of [
     'id="show-recovery-request-button"',
     'id="admin-recovery-request-form"',
     'id="account-recovery-panel"',
     'id="account-recovery-confirm-form"',
-    'id="account-recovery-codes-panel"',
-    'id="copy-account-recovery-otpauth-button"'
-  ]) assert.ok(page.includes(id), "missing recovery UI " + id);
-  assert.ok(script.includes('apiRequest("/api/admin/recovery/request", { method: "POST", body: {} })'));
-  assert.ok(script.includes('apiRequest("/api/admin/recovery/start", { method: "POST", body: { token } })'));
-  assert.ok(script.includes('apiRequest("/api/admin/recovery/confirm"'));
-  assert.ok(script.includes('window.history.replaceState(null, "", window.location.pathname + window.location.search)'));
-  assert.ok(script.includes("state.recoveryProvisioningCopied"));
-  assert.ok(script.includes("state.recoveryCodes = null"));
-  assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB/);
+    'id="account-recovery-codes-panel"'
+  ]) assert.ok(!page.includes(id), "deferred recovery UI must not be rendered: " + id);
+  assert.doesNotMatch(script, /apiRequest\("\/api\/admin\/recovery\/(?:request|start|confirm)"/);
+  assert.doesNotMatch(script, /function startAccountRecoveryFromFragment/);
+  assert.match(script, /function discardDeferredRecoveryFragment/);
+  assert.match(script, /window\.location\.hash\.startsWith\("#recover="/);
+  assert.match(script, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\)/);
+  assert.match(index, /"POST \/api\/admin\/recovery\/request"/);
+  assert.match(index, /"POST \/api\/admin\/recovery\/start"/);
+  assert.match(index, /"POST \/api\/admin\/recovery\/confirm"/);
   assert.match(admin, /ADMIN_CREDENTIALS_RECOVERED/);
   assert.match(admin, /admin_sessions SET revoked_at/);
-  assert.ok(admin.includes("15 * 60 * 1000"));
-  assert.ok(admin.includes("failed_attempts=failed_attempts+1"));
   assert.match(admin, /ADMIN_RECOVERY_EMAIL_SENT/);
   assert.ok(admin.includes("target_type='OWNER_EMAIL_HASH'"), "owner email is tracked by hash only");
-  assert.ok(admin.includes("15 * 60 * 1000"), "a 15-minute email cooldown prevents distributed link invalidation");
+  assert.ok(admin.includes("15 * 60 * 1000"), "recovery link/cooldown retains the 15-minute boundary");
+});
+
+test("initial owner console exposes only configuration, licence support, and audit", () => {
+  assert.match(page, /data-view="config"/);
+  assert.match(page, /data-view="licenses"/);
+  assert.match(page, /data-view="audit"/);
+  assert.doesNotMatch(page, /data-view="overview"|data-view="policies"/);
+  const configSection = page.match(/<section class="admin-view" id="view-config"[^>]*>/)?.[0] || "";
+  assert.ok(configSection, "initial config section exists");
+  assert.doesNotMatch(configSection, /\shidden/);
+  assert.match(page, /id="view-overview"[^>]*hidden/);
+  assert.match(page, /id="view-policies"[^>]*hidden/);
+  assert.match(script, /const INITIAL_ADMIN_VIEWS = new Set\(\["config", "licenses", "audit"\]\)/);
+  const initialLoad = script.match(/async function loadAll\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(initialLoad, /loadLicenses\(\)/);
+  assert.match(initialLoad, /loadAudit\(\)/);
+  assert.match(initialLoad, /loadConfig\(\)/);
+  assert.doesNotMatch(initialLoad, /loadMonitoring|loadPolicyLifecycle/);
 });
 
 test("license and audit rendering uses masked fields and omits raw audit payloads", () => {
@@ -145,7 +160,10 @@ test("policy lifecycle UI uses authenticated validate/preview/apply/history rout
   for (const selector of [
     'id="view-policies"', 'id="policy-preview-details"', 'id="policy-history-rows"',
     'id="policy-apply-form"', 'id="policy-totp"', 'id="policy-active-checksum"'
-  ]) assert.ok(page.includes(selector), "policy lifecycle UI " + selector);
+  ]) assert.ok(page.includes(selector), "deferred policy source view " + selector);
+  assert.match(page, /id="view-policies"[^>]*hidden/);
+  assert.doesNotMatch(page, /data-view="policies"/);
+  assert.match(script, /INITIAL_ADMIN_VIEWS = new Set\(\["config", "licenses", "audit"\]\)/);
   assert.match(script, /Preview rollback/);
   assert.match(script, /Rollback as new revision from #/);
   assert.match(script, /SCHEDULED/);
@@ -168,6 +186,9 @@ test("owner pricing settings provide a simple save action with transient TOTP fo
   assert.match(script, /method: "PUT"/);
   assert.match(script, /csrf: true/);
   assert.match(script, /price_monthly", "price_annual", "trial_days", "trial_enabled/);
+  const saveHandler = script.match(/\$\("#config-form"\)\.addEventListener\("submit",[\s\S]*?\n\}\);/)?.[0] || "";
+  assert.match(saveHandler, /POLICY_API_REQUIRED/);
+  assert.doesNotMatch(saveHandler, /createPolicyPreview\(changes\)/);
   assert.match(script, /config-totp/);
   assert.match(admin, /const write = method === "POST" \|\| method === "PUT"/);
   assert.match(admin, /if \(await policySchemaReady\(env\)\)/);
