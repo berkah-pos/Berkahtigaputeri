@@ -4786,3 +4786,91 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 - This record establishes **MERGED_TO_MAIN + POST_MERGE_SOURCE_CI_PASS** only. It does not promote live Production, Pages deployment, Worker runtime, or live Admin acceptance to PASS.
 
 **Next owner action:** separately authorize/perform the normal Pages deployment verification and the minimum live Admin operational acceptance (protected reads, session/CSRF expiry/revocation, and owner alert), without changing Production D1, Worker traffic or configuration outside that authorization.
+
+
+## 145. LICENSING WORKER VERSION 76 BUILD PROVENANCE AND UPLOAD-ONLY VERSION 229 — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_VERSION_PROVENANCE`  
+**Disposition:** `V76_SOURCE_SHA_RECOVERED / V76_BUILD_TO_VERSION_MAPPING_OWNER_SUPPLIED / VERSION229_UPLOAD_ONLY / NO_PROMOTION / CURRENT_BUILD_TRIGGER_SEMANTICS_REQUIRE_DASHBOARD_RECONCILIATION`.
+
+### Version 76 — source/build provenance correction
+
+The earlier conclusions in Sections 12 and subsequent historical checkpoints that the Version 76 source SHA was unrecoverable are superseded by the version-scoped Cloudflare Builds API evidence recorded in Section 29 and the following owner-supplied build record:
+
+| Field | Value |
+|---|---|
+| Worker | `berkah-pos-licensing` |
+| Active Version number | `76` |
+| Worker Version ID | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` |
+| Cloudflare Build UUID | `7f66c054-cbfa-4a96-b0fd-257c84deef4c` |
+| Build result | `SUCCESS` |
+| Build time | `2026-12-21T13:58:22Z`–`13:58:51Z` |
+| Repository / branch | `berkah-pos/Berkahtigaputeri` / `main` |
+| Source commit | `ecdc55d3c2518facca717e5d54ebba4df049f277` |
+| Wrangler command | `npx --yes wrangler@4.173.1 deploy --config worker/wrangler.toml` |
+| Build-log Current Version ID | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` |
+| Upload size | `174.49 KiB` / gzip `39.01 KiB` |
+
+The exact Worker Version ID in the build record equals the Version 76 ID recorded in the Active Deployment evidence. This is version-scoped source/build provenance, not a timestamp-only commit guess. The raw Cloudflare build/API evidence remains owner-supplied and should be retained in the restricted production evidence archive.
+
+GitHub inspection independently confirms that source commit `ecdc55d3c2518facca717e5d54ebba4df049f277` exists and that its `worker/wrangler.toml` identifies the Worker `berkah-pos-licensing` with entrypoint `src/index.ts`. The commit's deployment configuration must be interpreted at that historical commit; current `main` is not an interchangeable source tree.
+
+### Version 76 byte reproducibility — separate check
+
+The owner supplies the historical served `index.js` size of `179,146` bytes and SHA-256:
+
+`10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+This is distinct from Cloudflare's Version 76 ETag `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`.
+
+A clean, local, non-publishing reproducibility check is:
+
+```bash
+git checkout --detach ecdc55d3c2518facca717e5d54ebba4df049f277
+npx --yes wrangler@4.173.1 deploy --dry-run --outdir /tmp/v76 --config worker/wrangler.toml
+wc -c /tmp/v76/index.js
+sha256sum /tmp/v76/index.js
+```
+
+Expected `index.js` SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+This dry-run is a byte-reproducibility check only. A matching output corroborates deterministic reconstruction from the pinned commit/toolchain; a mismatch must be investigated against bundler, environment, dependency resolution and build configuration. The run must not set a production API token or execute a deploy/upload command. This assistant session did not execute the dry-run: container Git access to `github.com` failed DNS resolution. Do not report the expected hash as a newly measured result.
+
+### Version 229 — uploaded candidate, not deployed
+
+The owner supplied the following Cloudflare build/version record:
+
+| Field | Value |
+|---|---|
+| Worker Version number | `229` |
+| Worker Version ID | `8162df20-a809-4681-bf07-9d8affb8b823` |
+| Cloudflare Build UUID | `1666c29a-1aaa-46e2-a68c-a22f8e061a20` |
+| Source commit | `d6a18f4de6153453596342ade7010748d566d3c3` |
+| Commit purpose | Documentation-only readiness merge for PR #244 |
+| Command | `wrangler@4.173.1 versions upload` |
+| Owner-reported routing | Version 76 remains at `100%`; Version 229 has never carried traffic |
+
+GitHub comparison confirms commit `d6a18f4de6153453596342ade7010748d566d3c3` is one documentation-only commit beyond Admin implementation merge `f6491111a01d69dffda2c8a792b5bba54bc7743c`; the only changed path is `docs/PRODUCTION_READINESS.md`. A documentation-only source commit is not an appropriate licensing Worker release candidate absent a separate technical reason and reviewed Worker-source change.
+
+The `versions upload` command creates an uploaded Worker Version; it does not by itself establish deployment or traffic allocation. The latest upload/version number is not the production source of truth. Keep Version 76 as the owner-reported active 100%-traffic version for the supplied deployment snapshot. No Version 229 promotion or traffic change is authorized or recorded.
+
+### Build trigger and automatic Production deployment risk
+
+The owner reports that the current Cloudflare Workers Builds trigger command is `wrangler versions upload`, while the historical Version 76 build log records `wrangler deploy`. These commands have different operational effects:
+
+- `wrangler deploy` performs a deployment and can change Production traffic.
+- `wrangler versions upload` uploads a candidate Version without promoting it.
+
+The historical Version 76 build therefore records a deployment command, whereas the Version 229 build records upload-only behavior. Do not infer that the present trigger still has the historical `deploy` command, or that every future push to `main` will deploy to Production. Conversely, do not assume the trigger remains upload-only without inspecting the live Cloudflare Workers Builds configuration.
+
+**Required read-only owner check:** open Cloudflare Dashboard → Workers & Pages → `berkah-pos-licensing` → Settings / Builds & deployments (or the current Workers Builds configuration page) and record the exact production branch, build command, deploy command, root directory and build configuration timestamp. Confirm whether a push to `main` creates an undeployed Version or changes Active Deployment. Do not edit the trigger as part of this check. Any change to build/deploy settings requires a separate explicit owner approval and a reviewed release procedure.
+
+### Documentation reconciliation and no-action boundary
+
+- The canonical repository root `README.md` and `worker/README.md` inspected on this checkpoint do not contain the specific stale claim that Version 76 most likely came from an uncommitted working tree.
+- Historical unrecoverable statements in older readiness/release sections remain as dated history; Section 29 and this Section 145 supersede them for the current provenance conclusion. Do not erase append-only history.
+- Version-number difference `229 - 76 = 153` is only an upload/version-number gap. It is not evidence of 153 missed Production releases.
+- Do not promote Version 229, deploy a new version, roll back, edit Workers Builds settings, change traffic, secrets, vars or bindings, or modify D1 based solely on this record.
+- The source-to-version mapping for v76 is now **RECOVERED** by the exact version-scoped build record. The local dry-run byte comparison remains **NOT EXECUTED IN THIS SESSION**. Version 229 remains **UPLOADED / NOT DEPLOYED** based on the owner-supplied Active Deployment observation.
+
+**Operational impact:** documentation-only. No Production/TEST D1, secret, key, Worker runtime, build trigger, deployment, traffic, payment, email, APK signing/publication or physical-device operation was performed.
