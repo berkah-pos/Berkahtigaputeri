@@ -76,8 +76,8 @@ test("owner account recovery uses the registered owner email, fragment token, an
   assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB/);
   assert.match(admin, /ADMIN_CREDENTIALS_RECOVERED/);
   assert.match(admin, /admin_sessions SET revoked_at/);
-  assert.match(admin, /15 \\* 60 \\* 1000/);
-  assert.match(admin, /failed_attempts\\+1/);
+  assert.ok(admin.includes("15 * 60 * 1000"));
+  assert.ok(admin.includes("failed_attempts=failed_attempts+1"));
   assert.match(admin, /ADMIN_RECOVERY_EMAIL_SENT/);
 });
 
