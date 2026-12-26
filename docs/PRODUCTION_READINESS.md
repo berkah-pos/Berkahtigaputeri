@@ -4786,3 +4786,169 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 - This record establishes **MERGED_TO_MAIN + POST_MERGE_SOURCE_CI_PASS** only. It does not promote live Production, Pages deployment, Worker runtime, or live Admin acceptance to PASS.
 
 **Next owner action:** separately authorize/perform the normal Pages deployment verification and the minimum live Admin operational acceptance (protected reads, session/CSRF expiry/revocation, and owner alert), without changing Production D1, Worker traffic or configuration outside that authorization.
+
+
+## 145. LICENSING WORKER VERSION 76 BUILD PROVENANCE AND UPLOAD-ONLY VERSION 229 — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_VERSION_PROVENANCE`  
+**Disposition:** `V76_SOURCE_SHA_RECOVERED / V76_BUILD_TO_VERSION_MAPPING_OWNER_SUPPLIED / VERSION229_UPLOAD_ONLY / NO_PROMOTION / CURRENT_BUILD_TRIGGER_SEMANTICS_REQUIRE_DASHBOARD_RECONCILIATION`.
+
+### Version 76 — source/build provenance correction
+
+The earlier conclusions in Sections 12 and subsequent historical checkpoints that the Version 76 source SHA was unrecoverable are superseded by the version-scoped Cloudflare Builds API evidence recorded in Section 29 and the following owner-supplied build record:
+
+| Field | Value |
+|---|---|
+| Worker | `berkah-pos-licensing` |
+| Active Version number | `76` |
+| Worker Version ID | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` |
+| Cloudflare Build UUID | `7f66c054-cbfa-4a96-b0fd-257c84deef4c` |
+| Build result | `SUCCESS` |
+| Build time | `2026-12-21T13:58:22Z`–`13:58:51Z` |
+| Repository / branch | `berkah-pos/Berkahtigaputeri` / `main` |
+| Source commit | `ecdc55d3c2518facca717e5d54ebba4df049f277` |
+| Wrangler command | `npx --yes wrangler@4.173.1 deploy --config worker/wrangler.toml` |
+| Build-log Current Version ID | `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` |
+| Upload size | `174.49 KiB` / gzip `39.01 KiB` |
+
+The exact Worker Version ID in the build record equals the Version 76 ID recorded in the Active Deployment evidence. This is version-scoped source/build provenance, not a timestamp-only commit guess. The raw Cloudflare build/API evidence remains owner-supplied and should be retained in the restricted production evidence archive.
+
+GitHub inspection independently confirms that source commit `ecdc55d3c2518facca717e5d54ebba4df049f277` exists and that its `worker/wrangler.toml` identifies the Worker `berkah-pos-licensing` with entrypoint `src/index.ts`. The commit's deployment configuration must be interpreted at that historical commit; current `main` is not an interchangeable source tree.
+
+### Version 76 byte reproducibility — separate check
+
+The owner supplies the historical served `index.js` size of `179,146` bytes and SHA-256:
+
+`10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+This is distinct from Cloudflare's Version 76 ETag `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae`.
+
+A clean, local, non-publishing reproducibility check is:
+
+```bash
+git checkout --detach ecdc55d3c2518facca717e5d54ebba4df049f277
+npx --yes wrangler@4.173.1 deploy --dry-run --outdir /tmp/v76 --config worker/wrangler.toml
+wc -c /tmp/v76/index.js
+sha256sum /tmp/v76/index.js
+```
+
+Expected `index.js` SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+This dry-run is a byte-reproducibility check only. A matching output corroborates deterministic reconstruction from the pinned commit/toolchain; a mismatch must be investigated against bundler, environment, dependency resolution and build configuration. The run must not set a production API token or execute a deploy/upload command. This assistant session did not execute the dry-run: container Git access to `github.com` failed DNS resolution. Do not report the expected hash as a newly measured result.
+
+### Version 229 — uploaded candidate, not deployed
+
+The owner supplied the following Cloudflare build/version record:
+
+| Field | Value |
+|---|---|
+| Worker Version number | `229` |
+| Worker Version ID | `8162df20-a809-4681-bf07-9d8affb8b823` |
+| Cloudflare Build UUID | `1666c29a-1aaa-46e2-a68c-a22f8e061a20` |
+| Source commit | `d6a18f4de6153453596342ade7010748d566d3c3` |
+| Commit purpose | Documentation-only readiness merge for PR #244 |
+| Command | `wrangler@4.173.1 versions upload` |
+| Owner-reported routing | Version 76 remains at `100%`; Version 229 has never carried traffic |
+
+GitHub comparison confirms commit `d6a18f4de6153453596342ade7010748d566d3c3` is one documentation-only commit beyond Admin implementation merge `f6491111a01d69dffda2c8a792b5bba54bc7743c`; the only changed path is `docs/PRODUCTION_READINESS.md`. A documentation-only source commit is not an appropriate licensing Worker release candidate absent a separate technical reason and reviewed Worker-source change.
+
+The `versions upload` command creates an uploaded Worker Version; it does not by itself establish deployment or traffic allocation. The latest upload/version number is not the production source of truth. Keep Version 76 as the owner-reported active 100%-traffic version for the supplied deployment snapshot. No Version 229 promotion or traffic change is authorized or recorded.
+
+### Build trigger and automatic Production deployment risk
+
+The owner reports that the current Cloudflare Workers Builds trigger command is `wrangler versions upload`, while the historical Version 76 build log records `wrangler deploy`. These commands have different operational effects:
+
+- `wrangler deploy` performs a deployment and can change Production traffic.
+- `wrangler versions upload` uploads a candidate Version without promoting it.
+
+The historical Version 76 build therefore records a deployment command, whereas the Version 229 build records upload-only behavior. Do not infer that the present trigger still has the historical `deploy` command, or that every future push to `main` will deploy to Production. Conversely, do not assume the trigger remains upload-only without inspecting the live Cloudflare Workers Builds configuration.
+
+**Required read-only owner check:** open Cloudflare Dashboard → Workers & Pages → `berkah-pos-licensing` → Settings / Builds & deployments (or the current Workers Builds configuration page) and record the exact production branch, build command, deploy command, root directory and build configuration timestamp. Confirm whether a push to `main` creates an undeployed Version or changes Active Deployment. Do not edit the trigger as part of this check. Any change to build/deploy settings requires a separate explicit owner approval and a reviewed release procedure.
+
+### Documentation reconciliation and no-action boundary
+
+- The canonical repository root `README.md` and `worker/README.md` inspected on this checkpoint do not contain the specific stale claim that Version 76 most likely came from an uncommitted working tree.
+- Historical unrecoverable statements in older readiness/release sections remain as dated history; Section 29 and this Section 145 supersede them for the current provenance conclusion. Do not erase append-only history.
+- Version-number difference `229 - 76 = 153` is only an upload/version-number gap. It is not evidence of 153 missed Production releases.
+- Do not promote Version 229, deploy a new version, roll back, edit Workers Builds settings, change traffic, secrets, vars or bindings, or modify D1 based solely on this record.
+- The source-to-version mapping for v76 is now **RECOVERED** by the exact version-scoped build record. The local dry-run byte comparison remains **NOT EXECUTED IN THIS SESSION**. Version 229 remains **UPLOADED / NOT DEPLOYED** based on the owner-supplied Active Deployment observation.
+
+**Operational impact:** documentation-only. No Production/TEST D1, secret, key, Worker runtime, build trigger, deployment, traffic, payment, email, APK signing/publication or physical-device operation was performed.
+
+
+## 146. LICENSING WORKER VERSION 76 DRY-RUN BYTE REBUILD MATRIX #6 — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_V76_ARTIFACT_REPRODUCIBILITY`  
+**Disposition:** `5_OF_5_DRY_RUN_BUILDS_SUCCESS / ALL_OUTPUTS_IDENTICAL / EXPECTED_CONTENT_BYTE_MISMATCH / NO_MATCH_INCONCLUSIVE / SOURCE_TO_VERSION_PROVENANCE_UNCHANGED / NO_PRODUCTION_OPERATION`.
+
+### Workflow identity and execution
+
+- Workflow: `Worker 76 content-byte rebuild (dry-run only)`.
+- Manual run: [workflow run #6](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51916053100), run ID `51916053100`.
+- Trigger: `workflow_dispatch` by repository owner on branch `main`, workflow commit `d6a18f4de6153453596342ade7010748d566d3c3`.
+- Source snapshot fetched and verified by each matrix job: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node: `v22.23.5`; npm: `10.9.9`.
+- Lockfile SHA-256 reported by jobs: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- Every job completed source checkout/verification, isolated npm/Wrangler configuration, lockfile dependency installation, Wrangler dry-run and hash comparison successfully.
+- No Worker version upload, deployment or traffic command was invoked. The workflow unsets Cloudflare and other deployment credentials from the dependency installation and dry-run processes.
+
+### Exact output comparison
+
+Expected owner-supplied historical served content reference:
+- `index.js` size: `179146` bytes.
+- SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+Every one of the five Wrangler versions emitted exactly one `index.js` of `178675` bytes and SHA-256 `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+
+| Wrangler | Actual bytes | Actual SHA-256 | Result |
+|---|---:|---|---|
+| 4.173.1 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.174.0 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.175.0 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.176.0 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.176.1 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+
+The output is consistently **471 bytes smaller** than the owner-supplied historical served file. The five tested Wrangler versions produce byte-identical output to each other; changing among these five versions did not account for the difference.
+
+### Interpretation
+
+- All five CI build jobs: **PASS** for execution and dry-run compilation.
+- Artifact byte equivalence with the historical served Version 76 `index.js`: **NOT ESTABLISHED**.
+- Result classification: **NO_MATCH_INCONCLUSIVE**, not source failure and not provenance failure.
+- The version-scoped Cloudflare Builds API mapping recorded in Section 29 and Section 145 remains the source-to-Version-76 provenance evidence. This byte-rebuild experiment is an independent reproducibility check and does not revoke or replace that mapping.
+- The result does not establish why the historical served file is 471 bytes larger. Possible build/bundle representation differences require evidence; do not assume a particular wrapper, metadata, source map, dependency, or Cloudflare transformation caused it.
+- Cloudflare ETag remains a separate identifier; do not compare it directly to the local SHA-256.
+
+### Next investigation — no production action
+
+Before another build matrix or toolchain change, inspect the retained original `content/v2` extraction and the exact Cloudflare build log/export for Version 76. Establish whether the 179,146-byte sample is precisely the `index.js` payload corresponding to the same module/bundle representation emitted by Wrangler dry-run. Then compare package-lock/dependency and build metadata with the historical build environment. Do not change expected fingerprints to fit the current result.
+
+The Termux attempt remains classified separately as not executed because the shell was outside a Git repository and `workerd` rejected Android ARM64. Linux CI #6 is the valid executed dry-run evidence.
+
+**Operational impact:** five credential-free Linux dry-run compilations only. No Cloudflare version upload, Worker deployment, Production traffic change, D1 operation, secret/configuration mutation, payment, email, APK or device operation occurred.
+
+
+## 147. VERSION 76 HISTORICAL UPLOAD-SIZE CORRELATION — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_V76_ARTIFACT_REPRESENTATION_RECONCILIATION`  
+**Disposition:** `DRY_RUN_SIZE_CONSISTENT_WITH_ROUNDED_HISTORICAL_UPLOAD_LOG / CONTENT_V2_SAMPLE_471_BYTES_LARGER / HASH_EQUIVALENCE_NOT_ESTABLISHED`.
+
+The Version 76 historical Cloudflare Build log supplied by the owner reports:
+- `Total Upload: 174.49 KiB`
+- `gzip: 39.01 KiB`
+
+The five current Linux dry-run jobs in workflow #6 each emitted `index.js` at exactly `178675` bytes. That is approximately `174.4873 KiB` when divided by 1024, which rounds to the historical build log's displayed `174.49 KiB`.
+
+This is a size-level correlation between the current reproducible dry-run output and the historical upload-size display. The Cloudflare build log rounds its displayed size to two decimal places and describes total upload size; therefore this correlation is **not** a byte-for-byte hash comparison and does not prove that the historical served `content/v2` file is the same representation.
+
+The separately owner-supplied extracted `content/v2` `index.js` sample remains `179146` bytes, 471 bytes larger than the reproducible dry-run file. Its SHA-256 remains `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`; the dry-run SHA remains `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+
+Interpretation:
+- The rounded historical upload-size field is consistent with the 178,675-byte dry-run output.
+- The 179,146-byte content/v2 extraction is still a distinct sample whose representation/packaging relationship to the Wrangler dry-run output is unresolved.
+- Do not revise either SHA-256 fingerprint, nor claim exact artifact equality based only on rounded KiB values.
+- No additional Wrangler matrix rerun is warranted solely to select among 4.173.1–4.176.1: all five tested versions emitted identical byte count and SHA-256.
+
+Next investigation should inspect the retained original content/v2 extraction and original response structure/headers, and preserve the precise byte slice used for its SHA-256. Compare that with the Wrangler dry-run `index.js` output. Do not retrieve current `content/v2` as a substitute for inactive Version 76; the endpoint behavior described in the current owner evidence returns a newer upload.
+
+This clarification supplements Section 146; it does not upgrade artifact byte equivalence to PASS or alter the recovered version-scoped source mapping. No Production operation was performed.
