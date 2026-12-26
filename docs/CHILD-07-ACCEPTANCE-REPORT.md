@@ -4,15 +4,15 @@
 **Targeted current-main reconciliation:** 26 December 2026 (route inventory, source baselines and CI links; acceptance classifications preserved)  
 **Decision:** **NO-GO / BLOCKED**  
 **Requirement source:** `05-CHILD07-34-SCENARIO-ACCEPTANCE.md` and the original 34-scenario matrix recovered from historical Child 07 PR #87.  
-**Android current main HEAD (26 Dec):** `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`  
-**Android CI #1177 source SHA:** `490e017b91de4236fe3ea8466a1f60a98e8b8b56`  
-**Worker/website current main HEAD (26 Dec):** `dcb3ae15a25addd87da56d6a0cb72f5748a64d7d`  
+**Android current main HEAD (26 Dec current-main reconciliation):** `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`  
+**Android CI #51875107201 source SHA (code-equivalent to current main):** `678c67fcb13763e3a88190f368ae1b1802bb1f97`  
+**Worker/website current main HEAD (26 Dec current-main reconciliation):** `dc0c3cf375ecbd673b9464044a27d70fa3dd3a61`  
 **Implementation source baseline before PR #106 docs-only evidence:** `0d72b9aa6c32113b50b804acb429085ab22d8ae0` (includes PR #104/#105 implementation).
 
 ## Executive result
 
 - **34/34 acceptance scenarios are BLOCKED.** No end-to-end result is marked PASS: source tests, CI, local TEST D1 smoke checks and mocks are not substitutes for deployed staging, Production or physical-device acceptance.
-- Code/test assessment: **24 PASS, 9 PARTIAL, 1 NOT_RUN**, recomputed from the current 34 matrix records. These values classify source/test evidence; they are not coverage percentages.
+- Code/test assessment retained from the prior full matrix review: **24 PASS, 9 PARTIAL, 0 FAIL, 1 NOT_RUN**. The 26 December targeted current-main reconciliation does **not** recalculate all 34 source classifications; these values are classifications, not coverage percentages.
 - Worker PR #93 is merged. The current source contains raw response-byte, SHA-256, Content-Type, Cache-Control, X-Content-Type-Options and Referrer-Policy parity assertions for `/api/version` and `/version.json`.
 - Website CI #439 (run `51202798297`) is **SUCCESS** on source SHA `e106e199…`; the earlier executive statement that it failed is incorrect. Website CI #471 (run `51350471344`) is also **SUCCESS** on current main `eb31866…`. Cloudflare Pages and Workers Build checks on PR #106 succeeded, but Worker Build success does not prove active promotion, traffic or source-SHA mapping.
 - Android CI #1177 passed its unit/lint/release-bundle and strict dependency-verification jobs; the Signed release AAB job was skipped as designed on a push event. It is not signed-release evidence.
@@ -221,3 +221,32 @@ This refresh replaces only the previous Website/Worker source snapshot and relat
 - D1–D5 remain **BLOCKED / NOT_PROVIDED**. Owner-confirmed staging E2E, 12-table encrypted archive + authorized TEST restore, Time Travel retention/cadence/measured RPO/RTO and Ed25519 V2 remain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; no operation was repeated.
 - Remote TEST policy-15 lifecycle remains **NOT_EXECUTED**. No Production/TEST D1 operation, backup/restore, key/secret action, staging deployment, provider/email/payment call, APK signing/publication, Worker promotion/traffic change or device action was performed.
 
+
+
+## Current-main source and evidence reconciliation — 26 December 2026, 09:13 WIB
+
+This addendum supersedes stale source/CI pointers in the historical snapshot above. It is a targeted current-main reconciliation, not a fresh full 34-row implementation audit and not a new acceptance run.
+
+### Canonical repositories and CI
+
+- Website/Worker `main`: [`dc0c3cf375ecbd673b9464044a27d70fa3dd3a61`](https://github.com/berkah-pos/Berkahtigaputeri/commit/dc0c3cf375ecbd673b9464044a27d70fa3dd3a61). Website CI [run 51880236377](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51880236377) **SUCCESS**: 49/49 site tests and 235/235 Worker tests. Cloudflare Pages check [160400360977](https://dash.cloudflare.com/?to=/151c6548f787c6ccb240876d2a747140/pages/view/berkahtigaputeri/bec0fd52-d8d2-49b5-a1b6-2321b73b6ae9) **SUCCESS**. Workers Build [160397692675](https://dash.cloudflare.com/151c6548f787c6ccb240876d2a747140/workers/services/view/berkah-pos-licensing/production/builds/f7e484f0-c53d-4434-a6dd-fac6aeb07bbd) **SUCCESS**, build ID `f7e484f0-c53d-4434-a6dd-fac6aeb07bbd`; active Production promotion, traffic and source-SHA mapping remain **UNVERIFIED**.
+- Android `main`: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) **SUCCESS** on code-equivalent source `678c67fcb13763e3a88190f368ae1b1802bb1f97`; comparison shows the only later main delta is `docs/AGENT_PROMPT_RELEASES.md`. Unit/lint/release-bundle checks and strict dependency verification passed. The signed direct-APK release job [160386401867](https://github.com/berkah-pos/btp/actions/runs/51875107201/job/160386401867) was **SKIPPED**, not PASS.
+- Historical Android QA Preview [run 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) ran on the earlier SHA `d2a84b4dbf2f7a03c7ba5f3004c500add8844318` and passed Android 10/API 29 emulator clean-install/first-launch only. It is not current-main physical-device evidence, not an APK customer release, and not D1–D5 acceptance.
+
+### Targeted scenario deltas and preserved acceptance state
+
+- **Scenario 2 — signed direct APK:** source classification remains **NOT_RUN**. No Production-signed customer APK, signer continuity or five-device install/launch evidence is supplied. Current Android CI signed candidate job was skipped; QA Preview is historical and emulator-only.
+- **Scenario 20 — encrypted archive and TEST restore:** source classification remains **PARTIAL** and acceptance remains **BLOCKED**. The prior wording that no current-schema archive/restore execution was evidenced is superseded by the owner's explicit completion confirmation for the 12-table encrypted Production archive, authorized TEST restore, Time Travel retention/cadence and measured RPO/RTO. This is `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; original manifest/hash, restore report/run and RPO/RTO references must be linked. No operation is to be repeated. The original daily-vs-manual cadence wording remains an SSOT clarification, not permission to repeat.
+- **Scenario 22 — pricing/config/HWID gate:** source classification remains **PASS**. Current source: [`harga.astro`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/pages/harga.astro), [`sales-pages.js`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/scripts/sales-pages.js), and [`sales-pages.test.mjs`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/scripts/tests/sales-pages.test.mjs). CI #51880236377 covers the current source tests. This is not a live Production GET/order/manifest probe. Owner-confirmed deployed staging E2E remains evidence-reconciliation-only; original row references are not a reason to rerun.
+- **Scenario 24 — Admin TOTP/CSRF/monitoring:** source classification remains **PASS**. Merged [PR #232](https://github.com/berkah-pos/Berkahtigaputeri/pull/232) adds the conservative monitoring helper [`admin-monitoring.js`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/scripts/admin-monitoring.js) and [`admin-monitoring.test.mjs`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/scripts/tests/admin-monitoring.test.mjs); current CI #51880236377 passed. This does not prove live owner TOTP enrollment, protected session, or Production alert delivery.
+- **Scenario 26 — Ed25519 V1/V2:** source classification remains **PARTIAL** and acceptance **BLOCKED**. Owner-confirmed V2 provisioning/validation remains completed with status `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. The current public Android source slot's missing V2 public key is a source/runtime traceability gap, not evidence that the owner operation never occurred. Link the original non-secret public fingerprint, active-version and shared-vector records only; never regenerate or rotate keys.
+- **Scenario 34 — route inventory/idempotency/settlement/outbox:** source classification remains **PASS**. Current `worker/src/index.ts` and `worker/tests/index.test.mjs` confirm exactly 33 unique routes; `/version.json` remains an alias. Website CI #51880236377 includes the route regression test in 235/235 passing Worker tests. Deployed staging E2E is owner-confirmed complete; link its original row references only, do not rerun.
+
+### Devices, boundaries and decision
+
+- D1–D5 remain **NOT_PROVIDED**: each has no model, Android version, RAM or sanitized physical-device evidence. Emulator/CI results cannot substitute for five physical Android 10–14 devices.
+- QA Preview license/update clients are configured for the company Production HTTPS host; this does not mean the QA workflow ran Trial, payment, email or license issuance. POS transaction/catalog/stock data remains local Room/SQLite; QA uses synthetic test data. Do not treat QA Preview as a staging environment for the Worker.
+- Distribution gate remains direct Production-signed APK via the company HTTPS source; Google Play/Play Console is not required by the selected route. Android Developer Verification remains a separate Prompt 11 policy gate.
+- The original source code classifications remain **24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN** and are **not recalculated** by this targeted delta. All **34/34 acceptance scenarios remain BLOCKED**; GO-LIVE remains **NO-GO**.
+
+**No operations were repeated or performed for this addendum.** No Production/TEST D1 query/write/migration/archive/restore, Time Travel change/drill, key/secret operation, staging redeploy/run, Midtrans/email request, Admin login/enrollment/session, APK signing/publication/hosting, Worker promotion/traffic change or physical-device test occurred.
