@@ -4058,3 +4058,55 @@ All six PRs above remained OPEN / UNMERGED at this checkpoint. Unmerged work and
 This section records read-only API/source/evidence reconciliation and links to existing PR evidence. No runtime source, database, secret, key, APK, configuration or traffic changed. The only file operation is this append-only update to `docs/PRODUCTION_READINESS.md` on the existing documentation branch; `main` is unchanged.
 
 **Next owner action:** provide the exact current `verify-source-sha.sh`, `trace-wrangler-version.sh` and `matrix-build.sh` files (or their containing archive) with credentials removed, so their live `content/v2` target and safety contract can be reviewed without substituting or rerunning the historical verifier.
+
+
+## 128. PROMPT-21 — current baseline and v1.2.0 release-status reconciliation — 26 December 2026
+
+**Checkpoint:** `PASS — READ-ONLY REPOSITORY / CI / EVIDENCE RECONCILIATION`. This append-only section supersedes Section 127 only for current repository/PR/CI/release-registry state. It preserves all prior evidence, owner-confirmed completion and historical statuses. The detailed Issue #134 checkpoint is [comment #8080974702](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8080974702); the v1.2.0 publication-status correction is [comment #8080996593](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8080996593).
+
+### Canonical repository baseline
+- Website/Worker `main`: [`1f87c264681b5fd6aae11bd6a59ae46e7e726949`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1f87c264681b5fd6aae11bd6a59ae46e7e726949).
+- Android `main`: [`678c67fcb13763e3a88190f368ae1b1802bb1f97`](https://github.com/berkah-pos/btp/commit/678c67fcb13763e3a88190f368ae1b1802bb1f97).
+- Both canonical repositories reported zero open PRs at the checkpoint. No branch deletion, direct main push, PR merge or repository setting change was performed.
+- Root `AGENTS.md` and `README.md` were read in both repositories. The cross-chat protocol requires append-only Issue #134 records, preservation of PASS/owner-confirmed states and PR-based documentation updates.
+
+### Owner-merged changes reconciled
+**Website / Worker**
+- PR [#231](https://github.com/berkah-pos/Berkahtigaputeri/pull/231): readiness Sections 126–127 merged by owner at `2026-12-26T01:03:57Z`, merge SHA `f5dbcad993d9ce724df778e49ddbbe3a9ddf1b83`; current main readiness ledger blob `c76544b0a8e543fd9ab63792c60afab94e493b7c`.
+- PR [#232](https://github.com/berkah-pos/Berkahtigaputeri/pull/232): Prompt 05 monitoring evidence semantics merged at `01:04:12Z`; exact-head Website CI [51859218964](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859218964) and PR validation [51859218927](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859218927) SUCCESS. This proves source/UI/test behavior only, not live Admin acceptance.
+- PR [#233](https://github.com/berkah-pos/Berkahtigaputeri/pull/233): Prompt 07 matrix/report refresh merged at `01:04:33Z`; exact-head Website CI [51859980515](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859980515), matrix validation [51859980519](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859980519), PR validation [51859980520](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859980520) SUCCESS. Child 07 remains 34/34 full acceptance scenarios BLOCKED; source classification 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN; D1–D5 BLOCKED / NOT_PROVIDED. Owner-confirmed gates are preserved.
+- PR [#234](https://github.com/berkah-pos/Berkahtigaputeri/pull/234): Prompt 09 installer-safety and QR privacy correction merged at `01:04:47Z`; final exact-head Website CI [51860765415](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51860765415), PR validation [51860765471](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51860765471), Pages preview [160335121952](https://github.com/berkah-pos/Berkahtigaputeri/runs/160335121952) SUCCESS. Post-merge current-main Website CI [51874961886](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51874961886) SUCCESS; Cloudflare Pages build/deployment ID `8b9baa92-e42b-41f7-9bab-54a47cc15c24` SUCCESS; Workers Build ID `5468fac2-4d40-4995-8159-fee989c2a28a` SUCCESS. Workers Build is not evidence of Worker promotion or traffic change.
+- PR [#228](https://github.com/berkah-pos/Berkahtigaputeri/pull/228): Prompt 10 direct APK/social-commerce blueprint merged at `2026-12-25T22:13:25Z`, merge SHA `aebec3cd10dc929f979cb040324d53a1723c9910`; no duplicate blueprint was created.
+
+**Android**
+- PR [#174](https://github.com/berkah-pos/btp/pull/174): Prompt 04 Demo Mode entitlement disclosure merged at `01:05:42Z`; Android CI [51851749880](https://github.com/berkah-pos/btp/actions/runs/51851749880) and API 36 instrumentation [51851749845](https://github.com/berkah-pos/btp/actions/runs/51851749845) SUCCESS. Signed candidate and Room baseline writer jobs were SKIPPED, not PASS; no device release acceptance is inferred.
+- PR [#175](https://github.com/berkah-pos/btp/pull/175): Prompt 06 Actions security guard merged at `01:06:02Z`; CI Admission [51859710065](https://github.com/berkah-pos/btp/actions/runs/51859710065) and Android CI [51859710070](https://github.com/berkah-pos/btp/actions/runs/51859710070) SUCCESS. Dependency metadata refresh [51859710107](https://github.com/berkah-pos/btp/actions/runs/51859710107) SKIPPED by branch guard, not PASS.
+
+### Current-main CI, build and release evidence
+- Website current-main CI [51874961886](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51874961886): **SUCCESS** on `1f87c264...`.
+- Cloudflare Pages current-main check: **SUCCESS**, build/deployment `8b9baa92-e42b-41f7-9bab-54a47cc15c24`.
+- Cloudflare Workers Build current-main check: **SUCCESS**, build `5468fac2-4d40-4995-8159-fee989c2a28a`; this does not establish active-version promotion or Production traffic.
+- Android main CI [51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) on `678c67fc...`: run had **not reached terminal status** at the 08:12 WIB check. Unit/lint/release-bundle job SUCCESS, including Actions security guard and strict dependency verification; Clean strict dependency verification job was QUEUED. Room schema export and release bundle steps skipped by workflow conditions. This is not a run-level PASS until the second job reaches a terminal result.
+- PR #177 [docs: add continuation prompt pack v1.2.0](https://github.com/berkah-pos/Berkahtigaputeri/pull/177) was merged by owner on 25 Dec 2026 at `07:23:59Z`; merge commit [`b510cbe94a08fb0731970b10bab437cfafe76a94`](https://github.com/berkah-pos/Berkahtigaputeri/commit/b510cbe94a08fb0731970b10bab437cfafe76a94). Exact PR-head Website validation run [51745700286](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51745700286), Astro source run [51745700517](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51745700517) and Pages preview [159966855409](https://dash.cloudflare.com/?to=/151c6548f787c6ccb240876d2a747140/pages/view/berkahtigaputeri/9d5fc8a4-32f8-422d-86a4-3083d29338c3): SUCCESS.
+
+### v1.2.0 integrity and documentation drift
+- Canonical Website registry `docs/agent-prompts/README.md` marks v1.2.0 **Published on main** through PR #177. The uploaded archive SHA-256 `f7aad80fc31276a70e79fc4ef4ae1c6f533532696f4619bbf82af776743309c4` and full COMBINED SHA-256 `891f16649320bd2dcc6b23fc617feba947f87b484432f21184edcbb3b612b983` match the canonical registry; 26/26 internal checksum entries match, zero mismatches. No duplicate prompt-release PR is required.
+- The versioned Website v1.2.0 README still has a stale “proposed current release” status line despite PR #177 being merged.
+- Android `docs/AGENT_PROMPT_RELEASES.md` still directs agents to use v1.1.0; this conflicts with the canonical Website registry's v1.2.0 current-release pointer. Focused documentation-only corrections are being prepared separately; no prompt content or historical release is being overwritten.
+
+### Prompt and operational status preservation
+- Prompt 08: source Application ID `id.co.berkahtigaputeri.btp` and namespace `id.berkahtigaputeri.basicpos` are consistent; release ledger/signed APK/signer/version/hosting evidence remains unestablished. No versionCode allocation or identity change.
+- Prompt 09: customer install-safety and QR-service privacy disclosure merged and exact-head/main CI passed; this is not signed APK/customer-device acceptance.
+- Prompt 10: existing social-commerce/direct-APK blueprint merged; owner operational decisions and actual signed artifact/HTTPS release are separate.
+- Prompt 11: official Android Developer Verification research is recorded **PASS as of 26 Dec 2026** in [Issue comment #8078481063](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8078481063). No account creation, fee payment, identity/document submission, package registration or bypass was authorized or performed.
+- Prompts 13–19 retain their previous PASS records; no policy schema/API/UI/migration work was reimplemented here.
+- Prompt 12 live Admin acceptance remains owner-controlled; no login, credential/session, TOTP, secret read or config write.
+- Prompt 20 one-time Trial remains OWNER ACTION PENDING / NOT EXECUTED; no request, confirmation or email was attempted.
+- Owner-confirmed Worker Version 76 remains recorded active at 100% traffic at capture time, Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` ([Issue comment #8079139661](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8079139661)); source Git SHA is still unmapped. A later Workers Build does not supersede this deployment evidence.
+- Preserve all existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` labels. Child 07's scenario acceptance and Prompt 12/20 owner gates remain as previously classified; overall Production remains **NO-GO / BLOCKED**.
+
+### Operational impact and handoff
+- This ledger update is documentation/evidence reconciliation only. No Production/TEST D1 access or writes, archive/restore, RPO/RTO, key operations, staging, live payment/email, Worker upload/promotion/rollback/traffic change, signed APK/AAB publication, physical-device operation or Admin secret handling occurred.
+- No existing PASS was downgraded, and no completed gate was rerun.
+
+**Next owner action:** review the Website and Android documentation-only PRs reconciling the v1.2.0 status/reference and merge only after exact-head validation if approved.
