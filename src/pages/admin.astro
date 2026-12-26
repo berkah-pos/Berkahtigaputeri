@@ -50,12 +50,6 @@ import "../styles/global.css";
               </label>
               <button class="admin-button admin-button--primary" type="submit">Masuk ke console</button>
             </form>
-            <button class="admin-text-button" id="show-recovery-request-button" type="button">Lupa password atau authenticator?</button>
-            <form id="admin-recovery-request-form" class="admin-form" hidden>
-              <p class="admin-muted">Kirim tautan pemulihan ke email owner yang sudah dikonfigurasi perusahaan. Alamat email tidak perlu dimasukkan.</p>
-              <button class="admin-button admin-button--secondary" type="submit">Kirim tautan pemulihan</button>
-              <button class="admin-text-button" id="cancel-recovery-request-button" type="button">Kembali ke login</button>
-            </form>
             <p class="admin-footnote">Session menggunakan cookie Secure, HttpOnly, SameSite=Lax. CSRF token hanya disimpan sementara di memori halaman.</p>
           </article>
 
@@ -99,40 +93,7 @@ import "../styles/global.css";
           </article>
         </section>
 
-        <section class="admin-auth-grid" id="account-recovery-panel" hidden aria-label="Pemulihan akun owner">
-          <article class="admin-panel">
-            <div class="admin-section-heading">
-              <div><span class="admin-step">03</span><h2>Atur authenticator baru</h2></div>
-              <span class="admin-status admin-status--warning">TAUTAN SEKALI PAKAI</span>
-            </div>
-            <p class="admin-muted">Salin URI provisioning ke authenticator owner yang baru. URI memuat secret TOTP dan tidak boleh dibagikan.</p>
-            <button class="admin-button admin-button--secondary" id="copy-account-recovery-otpauth-button" type="button">Salin URI authenticator baru</button>
-            <span id="account-recovery-otpauth-status" class="admin-footnote" aria-live="polite"></span>
-            <form id="account-recovery-confirm-form" class="admin-form">
-              <label>Password owner baru
-                <input name="password" type="password" autocomplete="new-password" minlength="16" maxlength="256" required />
-                <small>Minimal 16 karakter; gunakan huruf kecil, huruf besar, angka, dan simbol.</small>
-              </label>
-              <label>Kode TOTP dari authenticator baru
-                <input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
-              </label>
-              <button class="admin-button admin-button--primary" type="submit">Konfirmasi pemulihan akun</button>
-            </form>
-          </article>
-        </section>
 
-        <section class="admin-auth-grid" id="account-recovery-codes-panel" hidden aria-label="Recovery codes baru">
-          <article class="admin-panel">
-            <div class="admin-section-heading">
-              <div><span class="admin-step">04</span><h2>Simpan recovery codes baru</h2></div>
-              <span class="admin-status admin-status--success">SEKALI TAMPIL</span>
-            </div>
-            <p class="admin-muted">Sepuluh recovery codes baru hanya ditampilkan sekali. Salin dan simpan di password manager atau media offline yang dikendalikan owner. Semua session Admin sebelumnya sudah dicabut.</p>
-            <button class="admin-button admin-button--secondary" id="copy-account-recovery-codes-button" type="button">Salin recovery codes</button>
-            <span id="account-recovery-codes-status" class="admin-footnote" aria-live="polite"></span>
-            <button class="admin-text-button" id="finish-account-recovery-button" type="button">Selesai dan kembali ke login</button>
-          </article>
-        </section>
 
         <section id="owner-screen" hidden>
           <div class="admin-session-strip">
@@ -140,14 +101,12 @@ import "../styles/global.css";
             <button class="admin-button admin-button--quiet" id="refresh-button" type="button">Muat ulang data</button>
           </div>
           <nav class="admin-tabs" aria-label="Bagian console">
-            <button type="button" class="is-active" data-view="overview">Monitoring</button>
-            <button type="button" data-view="licenses">Lisensi &amp; tindakan</button>
-            <button type="button" data-view="config">Draft konfigurasi</button>
-            <button type="button" data-view="policies">Kebijakan &amp; revisi</button>
-            <button type="button" data-view="audit">Audit</button>
+            <button type="button" class="is-active" data-view="config" aria-pressed="true">Harga &amp; konfigurasi</button>
+            <button type="button" data-view="licenses" aria-pressed="false">Lisensi &amp; tindakan</button>
+            <button type="button" data-view="audit" aria-pressed="false">Audit</button>
           </nav>
 
-          <section class="admin-view" id="view-overview" aria-labelledby="overview-title">
+          <section class="admin-view" id="view-overview" aria-labelledby="overview-title" hidden>
             <div class="admin-view-heading"><div><p class="admin-eyebrow">SERVICE STATUS</p><h2 id="overview-title">Monitoring layanan</h2></div><span class="admin-muted" id="monitoring-time">Belum diperiksa</span></div>
             <div class="admin-metric-grid" id="monitoring-metrics">
               <div class="admin-metric"><span>Worker API</span><strong>UNKNOWN</strong><small>Menunggu pemeriksaan</small></div>
@@ -228,7 +187,7 @@ import "../styles/global.css";
             <div id="license-action-message" class="admin-inline-message" role="status" aria-live="polite"></div>
           </section>
 
-          <section class="admin-view" id="view-config" aria-labelledby="config-title" hidden>
+          <section class="admin-view" id="view-config" aria-labelledby="config-title">
             <div class="admin-view-heading"><div><p class="admin-eyebrow">LIVE LICENSE SETTINGS</p><h2 id="config-title">Harga &amp; konfigurasi lisensi</h2></div><span id="config-state" class="admin-status admin-status--neutral">UNKNOWN</span></div>
             <div class="admin-callout admin-callout--warning"><strong>Ubah nilai lalu simpan.</strong><p>Perubahan akan disimpan ke konfigurasi layanan. Harga dan ketentuan baru berlaku untuk pesanan atau permintaan baru; pesanan dan trial yang sudah diterima tetap memakai snapshot awal. Perubahan harga dan trial memerlukan kode TOTP enam digit.</p></div>
             <form id="config-form" class="admin-panel admin-form">
@@ -240,7 +199,7 @@ import "../styles/global.css";
               </div>
               <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Simpan perubahan</button></div>
             </form>
-            <p class="admin-footnote">Website /harga dan aplikasi Android membaca konfigurasi publik yang sama. Ketika mode revision aktif, Simpan akan membuka preview kebijakan dan mempertahankan persetujuan revision.</p>
+            <p class="admin-footnote">Website /harga dan aplikasi Android membaca konfigurasi publik yang sama. Perubahan hanya berlaku untuk pesanan atau permintaan baru; snapshot yang sudah diterima tidak berubah.</p>
             <div id="config-message" class="admin-inline-message" role="status" aria-live="polite"></div>
           </section>
 

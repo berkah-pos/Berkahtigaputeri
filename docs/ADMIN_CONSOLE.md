@@ -2,9 +2,11 @@
 
 ## Status implementasi
 
-Halaman owner tersedia pada route statis `/admin/`. Console menggunakan endpoint Admin Worker yang ada dan policy lifecycle API berversi; tidak ada binding atau kontrol keamanan backend yang dilemahkan.
+Halaman owner tersedia pada route statis `/admin/`. Profil UI rilis awal mengikuti keputusan KISS pada Issue #134: tiga bagian yang terlihat setelah login adalah **Harga & konfigurasi**, **Lisensi & tindakan**, dan **Audit**. Monitoring lanjutan, self-service account recovery, serta policy revision/schedule/rollback tetap berada di luar UI rilis awal. Implementasi backend yang sudah ada tetap dipertahankan; tidak ada binding atau kontrol keamanan yang dilemahkan.
 
-UI memakai same-origin request dengan \`credentials: "same-origin"\` dan \`cache: "no-store"\`. Cookie session tetap dikelola Worker sebagai \`Secure; HttpOnly; SameSite=Lax\` pada path \`/api/admin\`. CSRF token login hanya berada di memori halaman dan dikirim sebagai \`X-CSRF-Token\` pada operasi tulis. Password, cookie session, TOTP, recovery token, provisioning URI, maupun signed license tidak disimpan ke browser storage. UI tidak menampilkan isi token/secret sekali-pakai; provisioning URI, recovery codes, recovery token, dan signed license hanya mempunyai aksi salin ke clipboard. Gunakan clipboard pada browser HTTPS yang tepercaya dan jangan membagikan hasilnya.
+Admin membuka tab Harga & konfigurasi setelah login. Satu tombol **Simpan perubahan** memakai `PUT /api/admin/config` selama schema aktif masih pada baseline 12 tabel (migration 0001–0005). Worker tetap memvalidasi input, mewajibkan CSRF dan sesi owner, mencatat audit dalam D1 batch, mengantrekan alert, dan meminta TOTP ulang untuk perubahan harga/trial sensitif. Bila Worker menjawab `POLICY_API_REQUIRED`, UI menolak perubahan dan tidak beralih otomatis ke policy preview. Migration 0006/0007 tetap staged dan tidak diaktifkan oleh halaman ini.
+
+UI memakai same-origin request dengan `credentials: "same-origin"` dan `cache: "no-store"`. Cookie session tetap dikelola Worker sebagai `Secure; HttpOnly; SameSite=Lax` pada path `/api/admin`. CSRF token login hanya berada di memori halaman dan dikirim sebagai `X-CSRF-Token` pada operasi tulis. Password, cookie session, TOTP, token, provisioning URI, maupun signed license tidak disimpan ke browser storage. Pada profil awal, aksi salin satu kali hanya tersedia untuk provisioning awal, recovery codes enrolment, signed license hasil reset, dan clock-recovery token. Self-service recovery V1 tidak ditampilkan atau dipanggil oleh UI awal. Gunakan clipboard pada browser HTTPS yang tepercaya dan jangan membagikan hasilnya.
 
 Semua rendering data API menggunakan text nodes, bukan HTML mentah. Daftar lisensi hanya memakai \`email_masked\` dan \`hwid_masked\` dari Worker, kemudian melakukan masking tambahan di UI. Audit UI tidak merender actor/session ID, old/new JSON, payload alert, email, maupun HWID. API tetap menjadi otoritas untuk session, CSRF, lockout, validasi konfigurasi, dan TOTP re-auth.
 
@@ -19,9 +21,13 @@ Semua rendering data API menggunakan text nodes, bukan HTML mentah. Daftar lisen
 
 Endpoint enrolment tetap satu kali: Worker menolak enrolment bila admin telah ACTIVE atau sesi enrolment sebelumnya masih berlaku. Bila proses awal terputus sebelum konfirmasi, tunggu expiry enrolment (15 menit) atau jalankan prosedur pemulihan owner yang telah disetujui. Jangan mengubah status D1 secara manual.
 
-## Pemulihan akun Owner — Recovery V1
+## Pemulihan akun Owner — Recovery V1 (DEFERRED_POST_LAUNCH)
 
-Tautan **Lupa password atau authenticator?** pada layar login memulai pemulihan melalui email owner yang sudah terdaftar pada konfigurasi Worker (\`OWNER_ALERT_EMAIL\`). Form tidak meminta alamat email, sehingga pengguna tidak dapat memilih recipient lain dan respons API tidak membedakan akun ACTIVE, konfigurasi belum siap, atau permintaan yang diterima. UI tidak menyatakan bahwa email pasti terkirim; owner memeriksa inbox dan folder spam.
+Implementasi Worker, kontrak API, dan tes Recovery V1 tetap berada di source, tetapi UI Admin rilis awal tidak menampilkan tautan pemulihan, tidak menyediakan formulir recovery, dan tidak menukar token `#recover=` dengan Worker. Bila tautan lama dibuka, browser segera menghapus fragment dari address bar dan menampilkan pemberitahuan bahwa self-service recovery belum diaktifkan. Tidak ada recovery request/start/confirm yang dikirim oleh UI awal.
+
+Recovery V1 tetap ditunda sampai owner secara terpisah menyetujui urutan schema, TEST acceptance, konfigurasi provider, Worker release, dan live acceptance. Migration 0006/0007 tetap staged; tidak ada migration atau account recovery operation yang dijalankan oleh perubahan UI ini.
+
+### Kontrak backend untuk rilis mendatang
 
 Alur pemulihan:
 
@@ -38,7 +44,7 @@ Worker tidak mengungkapkan apakah akun owner aktif atau apakah email terkirim le
 
 ## Worker secret / konfigurasi yang dibutuhkan
 
-Sebelum enrolment dan operasi penuh, owner perlu memastikan secret berikut tersedia pada environment Worker yang tepat:
+Sebelum enrolment dan operasi owner, owner perlu memastikan secret berikut tersedia pada environment Worker yang tepat. Secret Recovery V1 dan mekanisme email khusus recovery hanya diperlukan ketika recovery diaktifkan melalui rilis terpisah:
 
 - \`ADMIN_ENROLLMENT_SETUP_TOKEN\` — token enrolment pertama yang kuat, disimpan dan disampaikan ke operator owner melalui jalur privat.
 - \`ADMIN_TOTP_ENCRYPTION_KEY\` — base64 untuk key enkripsi 32-byte TOTP.
@@ -50,6 +56,8 @@ Sebelum enrolment dan operasi penuh, owner perlu memastikan secret berikut terse
 Jangan menyalin nilai secret ke browser console, issue, PR, log, atau environment website publik. Browser hanya menerima hasil API sesuai kontraknya.
 
 ## Kontrol tindakan
+
+Tabel berikut mencatat kontrak endpoint Worker yang dipertahankan. Baris Recovery V1 dan policy lifecycle adalah backend/source-only untuk rilis awal; halaman Admin awal tidak menampilkan kontrol tersebut dan tidak mengirim request terkait.
 
 | Fitur | Endpoint Worker | Kontrol |
 |---|---|---|
@@ -70,9 +78,9 @@ Jangan menyalin nilai secret ke browser console, issue, PR, log, atau environmen
 
 UI tidak menganggap tombol disabled atau validasi browser sebagai kontrol keamanan. Worker tetap harus menerima dan memvalidasi seluruh request secara mandiri.
 
-## Monitoring dan batas bukti
+## Monitoring dan batas bukti (ADVANCED UI DEFERRED)
 
-Endpoint `GET /api/admin/monitoring` saat ini membaca agregat berikut dari D1:
+Tab monitoring tidak ditampilkan dan endpoint monitoring tidak dipanggil pada initial owner load rilis awal. Endpoint read-only `GET /api/admin/monitoring` beserta klasifikasi evidencenya tetap dipertahankan untuk rilis lanjutan. Endpoint tersebut membaca agregat berikut dari D1:
 
 - Status response Worker dan waktu server.
 - Jumlah email outbox berdasarkan status.
@@ -96,9 +104,8 @@ Monitoring endpoint bersifat read-only dan tidak menambahkan route atau mengubah
 - **BLOCKED:** Owner harus memasang dan menguji secret enrolment, enkripsi TOTP, dan recovery pepper pada Worker environment yang benar.
 - **BLOCKED:** Owner harus menyelesaikan enrolment pertama, menyimpan recovery codes, lalu menguji login/logout.
 - **BLOCKED:** Owner harus memverifikasi Resend dan alert email pada jalur yang terotorisasi. Jangan gunakan data pelanggan nyata pada pengujian.
-- **BLOCKED:** Owner harus memverifikasi retensi D1 Time Travel, archive lokal terenkripsi, serta restore TEST secara terpisah sesuai \`docs/PRODUCTION_READINESS.md\`. Monitor UI yang menampilkan UNKNOWN bukan pengganti bukti tersebut.
-- **BLOCKED:** Recovery V1 source/contract implementation is separate from live acceptance. Migration 0007 remains staged after migration 0006; authorized owner must review the migration sequence and TEST evidence before any separate migration/deployment authorization.
-- **BLOCKED:** Owner must verify registered email ownership and Resend delivery through the authorized company process, then complete one-time recovery acceptance and confirm session revocation / alert audit. Do not use a real owner credential or TOTP in automated tests.
+- **BLOCKED:** Owner harus memverifikasi retensi D1 Time Travel, archive lokal terenkripsi, serta restore TEST secara terpisah sesuai `docs/PRODUCTION_READINESS.md`. Endpoint monitoring read-only bukan pengganti bukti tersebut.
+- **DEFERRED_POST_LAUNCH:** Self-service Recovery V1 UI/activation dan migration 0007. Backend source tetap tersedia; fitur ini tidak diperlukan untuk initial Admin UI acceptance dan tidak boleh diaktifkan melalui operasi tidak terotorisasi.
 
 ## Tes
 
@@ -113,7 +120,9 @@ Static/contract tests tidak menjalankan browser sungguhan. Uji operasional Produ
 
 
 
-## Policy lifecycle — Prompt 15
+## Policy lifecycle — Prompt 15 (DEFERRED_POST_LAUNCH)
+
+Policy lifecycle API, schema, dan UI source tetap dipertahankan untuk rilis lanjutan. Pada initial KISS Admin UI, tab Kebijakan & revisi tidak ditampilkan, route navigasi dibatasi pada tiga tab awal, serta initial data load tidak memanggil policy lifecycle endpoints. Migration 0006/0007 tidak dijalankan.
 
 Tab **Draft konfigurasi** hanya mengumpulkan nilai draft. Tombol **Validasi & pratinjau** memanggil Worker `POST /api/admin/policies/validate` dan `POST /api/admin/policies/preview`; tidak ada perubahan D1, audit apply, atau owner alert pada tahap preview.
 
@@ -133,7 +142,7 @@ Waktu efektif saat ini ditampilkan sebagai **langsung setelah apply berhasil**. 
 
 Tab **Harga & konfigurasi lisensi** memiliki satu tombol **Simpan perubahan**. Selama migration 0006 belum aktif, tombol ini menggunakan `PUT /api/admin/config` yang sudah tersedia di Worker. Endpoint tersebut tetap mensyaratkan sesi Owner aktif dan CSRF, memvalidasi range di Worker, menulis `licence_config` dan audit `CONFIG_CHANGED` dalam satu D1 batch, serta mengantrekan notifikasi owner. Perubahan `price_monthly`, `price_annual`, `trial_days`, dan `trial_enabled` meminta TOTP enam digit; field TOTP hanya dikirim bersama permintaan dan langsung dikosongkan. Perubahan lain tidak meminta TOTP ulang.
 
-Saat migration 0006 aktif, endpoint lama mengembalikan `POLICY_API_REQUIRED` tanpa menulis data. UI kemudian membuka validate/preview pada tab **Kebijakan & revisi**; Apply tetap memakai expected revision, idempotency key, TOTP untuk perubahan sensitif, audit, dan owner alert. Dengan demikian, endpoint satu-langkah tidak pernah melewati revision control setelah schema revision diaktifkan.
+Jika migration 0006 diaktifkan pada rilis terpisah, endpoint lama akan mengembalikan `POLICY_API_REQUIRED` tanpa menulis data. UI rilis awal sengaja tidak membuka validate/preview dan tidak melakukan fallback; perubahan gagal tertutup sampai owner menyetujui dan merilis jalur policy lifecycle yang sesuai. Dengan demikian, endpoint satu-langkah tidak pernah melewati revision control setelah schema revision diaktifkan.
 
 Harga dan durasi merupakan snapshot untuk order yang telah diterima. Perubahan hanya memengaruhi pesanan atau permintaan baru sesuai aturan snapshot Worker; tidak mengubah order, lisensi, atau trial yang sudah diterima. Website `/harga/` dan Android Licensing membaca `GET /api/config`; Android menyimpan cache konfigurasi terakhir untuk tampilan offline. Data kasir, produk, stok dan transaksi tetap lokal di Room. Session expiry mengembalikan layar login; provider alert yang belum siap menolak apply; stale tab menampilkan conflict dan memuat ulang history. Seluruh request tetap same-origin, `credentials: same-origin`, `cache: no-store`, CSRF untuk seluruh operasi tulis (POST/PUT), dan rendering memakai text nodes.
 
