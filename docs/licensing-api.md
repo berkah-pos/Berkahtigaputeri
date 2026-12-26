@@ -1,11 +1,13 @@
 # BERKAH POS Worker API — current source contract
 
 **Review date:** 26 December 2026  
-**Canonical source repository:** `berkah-pos/Berkahtigaputeri`, proposal branch `feat/admin-account-recovery-v1-20261226` (PR pending)  
-**Base `main` SHA:** `6816b2a386fe845398b4b2d9a6bb65fa79f54222`; recovery source is proposed on the feature branch  
+**Canonical source repository:** `berkah-pos/Berkahtigaputeri`, branch `main`  
+**Current `main` SHA:** `9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a` (includes the post-merge documentation-only dependency-map update). Recovery runtime source entered `main` in merge commit `1e01f9bcc44686f00f0a017606828a6feb8d310c`.  
 **Implementation source:** `worker/src/index.ts`, `worker/src/payments.ts`, `worker/src/midtrans-events.ts`, `worker/src/config.ts`, and `worker/src/admin.ts`.
 
 This document describes the **merged source route contract**, not a claim that every endpoint is currently configured or available in Production. Live availability depends on the deployed Worker version, D1 binding/schema, route binding, and protected secrets/configuration. No live configuration or endpoint was read or changed for this documentation refresh.
+
+**Owner Recovery V1 merge evidence:** PR [#241](https://github.com/berkah-pos/Berkahtigaputeri/pull/241) was merged at source/runtime commit `1e01f9bcc44686f00f0a017606828a6feb8d310c`. The current Website/Worker `main` tip is `9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a`, which adds only the post-merge dependency-map documentation section. Website CI [run 51900943926](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51900943926), Cloudflare Pages check [160464169535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464169535), and Cloudflare Workers Builds check [160464039841](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464039841) succeeded for that merge commit. The Workers Builds check references production build ID `ec19b164-65d4-4d09-a4fa-55fd76bc9668`; active Worker Version ID/source mapping and live traffic allocation are not independently verified here. Migrations 0006 and 0007 remain staged, so a green source/build check is not evidence that the Recovery V1 D1 schema or live recovery flow is active.
 
 Canonical website origin for CORS and same-origin browser flows: `https://berkahtigaputeri.co.id`.
 
@@ -32,7 +34,7 @@ The authoritative source list is `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts
 | POST | `/api/admin/enroll/start` | Owner-admin enrolment start; protected by admin flow and enrollment policy. |
 | POST | `/api/admin/enroll/confirm` | Owner-admin enrolment confirmation. |
 | POST | `/api/admin/login` | Admin authentication. |
-| POST | `/api/admin/recovery/request` | Non-enumerating owner recovery request. Sends a short-lived one-time link only to the Worker-configured owner email; 3 requests/IP/hour, one send per owner-email hash/15 minutes. Available only after staged migration 0007 and Worker release. |
+| POST | `/api/admin/recovery/request` | Non-enumerating owner recovery request. Sends a short-lived one-time link only to the Worker-configured owner email; 3 requests/IP/hour, one send per owner-email hash/15 minutes. Merged in source; live handler requires migration 0007 and the corresponding active Worker runtime. |
 | POST | `/api/admin/recovery/start` | Consumes the email link once and starts a 15-minute claim that creates an encrypted pending TOTP secret for the owner's new authenticator. |
 | POST | `/api/admin/recovery/confirm` | Confirms new strong password + new TOTP, rotates authenticator/recovery codes, revokes existing Admin sessions, and writes audit/owner alert. Five failed TOTP attempts revoke the claim. |
 | POST | `/api/admin/logout` | Admin session termination. |
@@ -59,7 +61,7 @@ The source also recognizes `OPTIONS` for permitted same-origin CORS preflight; i
 
 The eight policy routes above are present in the Worker source and are covered by policy API/schema regression tests. They require the Admin session; state-changing POST routes also require CSRF. Sensitive price/trial changes require the existing password/TOTP step-up.
 
-The active D1 migration chain remains `0001`–`0005` with 12 application tables. The immutable policy-history migration `worker/staged-migrations/0006_immutable_policy_revisions.sql` adds three policy tables as a 15-table target and remains staged. Recovery V1 adds a second staged migration `0007_admin_account_recovery.sql` (one additional table) which must follow 0006; neither is part of the active 12-table migration chain. The recovery routes are proposed in the feature branch and are not live. Policy lifecycle tests use in-memory SQLite; they do not prove that migration 0006 is installed in remote TEST or Production. Until the separately approved schema release is performed, policy handlers return a fail-closed schema-unavailable response rather than silently falling back to mutable legacy configuration.
+The active D1 migration chain remains `0001`–`0005` with 12 application tables. The immutable policy-history migration `worker/staged-migrations/0006_immutable_policy_revisions.sql` adds three policy tables as a 15-table target and remains staged. Recovery V1 adds a second staged migration `0007_admin_account_recovery.sql` (one additional table) which must follow 0006; neither is part of the active 12-table migration chain. Recovery routes are merged into Worker `main`, but source presence and the successful Workers Builds check do not prove remote migration state or active Worker version/traffic mapping. Remote TEST/Production application of migrations 0006→0007, live owner email delivery, and recovery acceptance are not verified. Policy lifecycle tests use in-memory SQLite; they do not prove that migration 0006 is installed in remote TEST or Production. Until the separately approved schema release is performed, policy handlers return a fail-closed schema-unavailable response rather than silently falling back to mutable legacy configuration.
 
 The current code-owned feature-flag registry is intentionally empty; `trial_enabled` is a versioned licensing policy and must not be confused with a generic feature flag. Android POS behavior remains local and cannot be remotely toggled by this registry.
 
