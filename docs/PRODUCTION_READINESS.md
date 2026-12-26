@@ -4712,3 +4712,41 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 
 **Decision:** the five-device requirement is removed as an initial-release blocker. This does not make Child 07 or the initial release PASS: one primary-phone smoke and other essential signed-artifact/runtime/owner acceptance evidence remain outstanding. The next owner action is limited to arranging the one-device smoke and separately authorized release acceptance; D2–D5 are post-launch.
 
+
+
+## 143. KISS INITIAL ADMIN UI — PR #243 EXACT-HEAD SOURCE AND CI RECONCILIATION — 26 December 2026, 13:45 WIB
+
+**Gate:** `ADMIN_KISS_INITIAL_UI`  
+**Disposition:** `PR243_OPEN_UNMERGED / EXACT_HEAD_SOURCE_CI_PASS / NO_PRODUCTION_ACTION / LIVE_OWNER_ACCEPTANCE_UNVERIFIED`.
+
+### Owner-approved scope
+
+- Owner direction: Issue #134 comment [#8085928997](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8085928997).
+- Initial Admin UI is limited to one Owner account, existing login/session controls, one licensing configuration screen with one **Simpan perubahan** action, essential licence/customer support actions, and a basic audit trail.
+- Self-service Recovery V1, advanced monitoring UI, immutable policy revision/preview/history/rollback/scheduling UI, role expansion and related advanced Admin UX are deferred from the initial UI. Existing backend/source contracts are preserved; no security or financial invariant is weakened.
+
+### Exact PR source
+
+- PR [#243](https://github.com/berkah-pos/Berkahtigaputeri/pull/243) is **OPEN / UNMERGED**. Base source SHA: `092bf194d4f7ff165e00656be33761065bfe062a`. Exact PR head SHA: `dc8e382f5e69b434e2f24cdb3e3deb2f92482d22`.
+- Changed files: `src/pages/admin.astro`, `src/scripts/admin-console.js`, `scripts/tests/admin-console.test.mjs`, and `docs/ADMIN_CONSOLE.md`. PR totals at this checkpoint: 4 files, 98 additions, 250 deletions.
+- The visible tabs are **Harga & konfigurasi**, **Lisensi & tindakan**, and **Audit**. Login opens configuration; the tab switcher updates all matching tabs/panels; initial authenticated data loading is limited to configuration, licences and audit.
+- Owner enrollment, password + TOTP authentication, secure server-managed session, CSRF write header, Worker validation, one-step config PUT, TOTP step-up for sensitive price/trial changes, licence support actions, masked identifiers and basic audit rendering remain in place.
+- Recovery V1 UI was removed from the initial page. An old `#recover=` fragment is scrubbed from the address bar without sending a recovery request. Recovery Worker handlers/source remain for a separately approved future release.
+- Monitoring and policy lifecycle views are not exposed or loaded by the initial console. If the Worker returns `POLICY_API_REQUIRED`, the initial Save path fails closed and does not call the advanced preview/apply flow.
+- Production migrations 0001–0005 were not changed. Migrations 0006/0007 remain staged and were not applied.
+
+### Exact-head validation
+
+- Pull request website validation [run 51911034088](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51911034088), workflow run #722: **SUCCESS** on exact PR head.
+- Website CI [run 51911034092](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51911034092), workflow run #901: **SUCCESS** on exact PR head.
+- Website CI job log records **52/52 static-site acceptance tests PASS** and **241/241 Worker tests PASS**, zero failures. The exact run also completed locked dependency installation, high-severity dependency audit, Astro build, and `npm run check:site` / static-output validation.
+- The PR-validation workflow independently records the same **52/52** and **241/241** test totals and successful build/static-output validation.
+- These results establish source/CI PASS for the PR head only. They are not main-branch merge, Pages production deployment, Worker active-version/source mapping, live Admin read/write, owner enrollment, alert delivery, or end-to-end Production acceptance evidence.
+
+### Operational impact and preserved status
+
+- No Production or TEST D1 query/write/migration; no secret/TOTP/credential access; no Admin owner login; no real recovery or email send; no Worker upload/deploy/promotion/traffic change; no production config mutation; no order/payment/settlement/license issuance; no APK signing/publication or physical-device test was performed.
+- PR #243 remains unmerged. No Production action is implied by its CI success or by this documentation record.
+- Existing PASS records, historical scenario/device evidence and all `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` classifications remain unchanged. This section records only the new PR-level Admin UI source and CI evidence.
+
+**Next owner action:** review PR #243 and decide whether to merge it. Any resulting main/Pages deployment, live Worker/runtime verification, Admin enrollment, protected-read/session/CSRF acceptance and owner-approved production use remain separate owner-controlled checkpoints.
