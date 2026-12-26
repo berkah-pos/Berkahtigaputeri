@@ -5422,3 +5422,36 @@ Official references:
 **Overall Production remains BLOCKED; no customer release is authorized by this source/CI/documentation reconciliation.** One real owner-controlled phone remains required after an exact signed APK exists; D2–D5 remain deferred post-launch.
 
 Outstanding gates remain distinct: approval of the exact first Production versionCode (expected 1, not yet approved); authorized signing and certificate fingerprint; final APK SHA-256; company HTTPS object and live five-field manifest parity; Android Developer Console Organization/full-distribution onboarding and package/public signing-certificate registration (route approved, execution `NOT_STARTED`); primary-phone install/activation/offline smoke; and separately verified live Owner/Admin, Worker runtime, email and payment/provider acceptance. Preserve existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses; do not rerun completed backup/restore, RPO/RTO, Ed25519 V2 or staging acceptance.
+
+
+---
+
+## 155. FIRST PRODUCTION RELEASE AUTHORIZATION — CHAT STATEMENT NOT YET RECORDED AS CONTROLLED APPROVAL — 26 December 2026
+
+**Gate:** `FIRST_PRODUCTION_VERSION_AND_SIGNING_AUTHORIZATION`  
+**Disposition:** `CHAT_INTENT_RECORDED / VERSION_CODE_APPROVAL_NOT_EVIDENCED / PROTECTED_SIGNING_APPROVAL_NOT_PERFORMED / NO_PRODUCTION_ACTION`.
+
+### 155.1 Record of the request
+
+A chat message on 26 December 2026 stated an intention to approve the first Production `versionCode=1` and the controlled signing authorization. This records the request and intent only. It is **not** treated as completed company release approval because the required reviewable repository approval and protected GitHub Environment review have not been evidenced.
+
+### 155.2 Current verifiable release-ledger state
+
+- The owner-confirmed distribution history says no Production/direct APK has previously been distributed; that historical fact remains confirmed in [Issue #134 comment #8090507235](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8090507235).
+- Under the existing monotonic version rule, the first Production versionCode is expected to be `1`.
+- Android `release/version-ledger.properties` still has `next_approved_version_code` and `next_version_approval_reference` blank. The separate `ci_validation_version_code=1` is for CI validation only and is not Production approval.
+- No reviewed Android release-ledger change establishing the exact approved value and approval reference was verified in this checkpoint.
+- No approval by a protected `android-release` Environment reviewer was verified. The guarded signing workflow was not dispatched.
+
+### 155.3 Required controlled completion path
+
+1. An authorized adult company representative records the exact first-release approval through the Android repository's reviewed release-ledger change, setting `next_approved_version_code=1` and a durable reference to that approval. Do not use a chat statement or the CI-only value as a substitute.
+2. The normal protected `android-release` Environment reviewer independently reviews and approves the signing run. Preserve the established company signing identity; do not expose or copy signing secrets, keystore material, passwords or private keys into chat or issue comments.
+3. After the guarded workflow actually runs, reconcile its exact run ID, signed APK artifact, package/version metadata, signer certificate identity and SHA-256. A successful CI build or a QA Preview artifact is not Production signing evidence.
+4. Only after the signed artifact and company HTTPS hosting/manifest checks are verified should the owner-controlled primary Android phone complete install, activation and offline POS smoke. D2–D5 remain `DEFERRED_POST_LAUNCH`.
+
+### 155.4 Operation boundary and current result
+
+This documentation change is an append-only readiness record. It does not alter the Android release ledger, dispatch a workflow, approve a protected Environment, access signing secrets, generate/sign/publish/host an APK, change Worker/D1/Production state, or perform payment, email, licence, trial, traffic or physical-device operations.
+
+**Current result:** `VERSION_CODE_APPROVAL_PENDING / SIGNING_NOT_DISPATCHED / NO_SIGNED_APK_EVIDENCE / NO_PRODUCTION_RELEASE`. Preserve existing source/CI PASS states and all `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` records; do not rerun completed gates merely to refresh evidence.
