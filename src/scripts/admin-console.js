@@ -14,9 +14,6 @@ const state = {
   enrollmentId: "",
   otpauthUri: "",
   recoveryCodes: null,
-  recoveryId: "",
-  recoveryOtpauthUri: "",
-  recoveryProvisioningCopied: false,
   licenseToken: "",
   recoveryToken: "",
   licenseOffset: 0,
@@ -724,9 +721,17 @@ async function loadPolicyLifecycle() {
   }
 }
 
+const INITIAL_ADMIN_VIEWS = new Set(["config", "licenses", "audit"]);
+
 function switchAdminView(view) {
-  $(".admin-tabs button").forEach(item => item.classList.toggle("is-active", item.dataset.view === view));
+  if (!INITIAL_ADMIN_VIEWS.has(view)) return false;
+  $(".admin-tabs button").forEach(button => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   $(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
+  return true;
 }
 
 async function createPolicyPreview(changes, rollbackFromRevision = null, rollbackFromRevisionId = null) {
@@ -805,13 +810,14 @@ function syncConfigSaveTotpVisibility() {
 }
 
 async function loadAll() {
-  await Promise.all([loadMonitoring(), loadLicenses(), loadAudit(), loadConfig(), loadPolicyLifecycle()]);
+  await Promise.all([loadLicenses(), loadAudit(), loadConfig()]);
 }
 
 function showOwnerScreen() {
   $("#auth-screen").hidden = true;
   $("#owner-screen").hidden = false;
   $("#logout-button").hidden = false;
+  switchAdminView("config");
   showMessage("#global-message", "Autentikasi berhasil. Data console dimuat dari Worker.", "success");
   loadAll();
 }
@@ -821,149 +827,17 @@ function formData(form) {
 }
 
 
-$("#show-recovery-request-button").addEventListener("click", () => {
-  $("#login-form").hidden = true;
-  $("#show-recovery-request-button").hidden = true;
-  $("#admin-recovery-request-form").hidden = false;
-  $("#admin-recovery-request-form").querySelector("button[type=submit]").focus();
-  showMessage("#global-message", "Tautan hanya dikirim ke email owner yang sudah terdaftar.", "success");
-});
-
-$("#cancel-recovery-request-button").addEventListener("click", () => {
-  $("#admin-recovery-request-form").reset();
-  $("#admin-recovery-request-form").hidden = true;
-  $("#login-form").hidden = false;
-  $("#show-recovery-request-button").hidden = false;
-  showMessage("#global-message", "");
-});
-
-$("#admin-recovery-request-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const submit = form.querySelector("button[type=submit]");
-  submit.disabled = true;
-  try {
-    await apiRequest("/api/admin/recovery/request", { method: "POST", body: {} });
-    form.reset();
-    form.hidden = true;
-    $("#login-form").hidden = false;
-    $("#show-recovery-request-button").hidden = false;
-    showMessage(
-      "#global-message",
-      "Jika akun owner siap dipulihkan, tautan akan dikirim ke email owner terdaftar. Periksa inbox dan folder spam."
-    );
-  } catch (error) {
-    showMessage("#global-message", error.message || "Permintaan pemulihan belum dapat diproses.", "error");
-  } finally {
-    submit.disabled = false;
-  }
-});
-
-$("#copy-account-recovery-otpauth-button").addEventListener("click", async () => {
-  const copied = await copyOnce(
-    state.recoveryOtpauthUri,
-    "#account-recovery-otpauth-status",
-    "URI authenticator baru tersalin. Jangan bagikan URI ini."
-  );
-  if (copied) {
-    state.recoveryOtpauthUri = "";
-    state.recoveryProvisioningCopied = true;
-  }
-});
-
-$("#account-recovery-confirm-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const data = formData(form);
-  if (!state.recoveryId || !state.recoveryProvisioningCopied) {
-    showMessage("#global-message", "Salin URI dan daftarkan authenticator baru sebelum konfirmasi.", "error");
-    return;
-  }
-  const submit = form.querySelector("button[type=submit]");
-  submit.disabled = true;
-  try {
-    const result = await apiRequest("/api/admin/recovery/confirm", {
-      method: "POST",
-      body: { recovery_id: state.recoveryId, password: data.password, totp: data.totp }
-    });
-    if (!Array.isArray(result?.recovery_codes) || result.recovery_codes.length !== 10) {
-      throw new Error("Recovery codes baru tidak tersedia dalam respons.");
-    }
-    state.recoveryCodes = result.recovery_codes.join("\n");
-    state.recoveryId = "";
-    state.recoveryOtpauthUri = "";
-    state.recoveryProvisioningCopied = false;
-    form.reset();
-    $("#account-recovery-panel").hidden = true;
-    $("#account-recovery-codes-panel").hidden = false;
-    showMessage("#global-message", "Pemulihan berhasil. Password dan authenticator diperbarui; semua session lama dicabut.", "success");
-  } catch (error) {
-    form.elements.password.value = "";
-    form.elements.totp.value = "";
-    showMessage("#global-message", error.message || "Konfirmasi pemulihan gagal.", "error");
-  } finally {
-    submit.disabled = false;
-  }
-});
-
-$("#copy-account-recovery-codes-button").addEventListener("click", async () => {
-  const copied = await copyOnce(
-    state.recoveryCodes,
-    "#account-recovery-codes-status",
-    "Recovery codes baru tersalin. Simpan secara offline dan jangan bagikan."
-  );
-  if (copied) {
-    state.recoveryCodes = null;
-    $("#copy-account-recovery-codes-button").disabled = true;
-  }
-});
-
-$("#finish-account-recovery-button").addEventListener("click", () => {
-  state.recoveryCodes = null;
-  state.recoveryId = "";
-  state.recoveryOtpauthUri = "";
-  state.recoveryProvisioningCopied = false;
-  $("#account-recovery-codes-panel").hidden = true;
-  $("#login-form").hidden = false;
-  $("#show-recovery-request-button").hidden = false;
-  $("#login-form").closest("article").hidden = false;
-  $("#enroll-start-form").closest("article").hidden = false;
-  $("#login-form").reset();
-  showMessage("#global-message", "Pemulihan selesai. Login menggunakan password dan authenticator baru.");
-});
-
-async function startAccountRecoveryFromFragment() {
-  const match = /^#recover=([A-Za-z0-9_-]{43})$/.exec(window.location.hash);
-  if (!match) return;
-  const token = match[1];
+function discardDeferredRecoveryFragment() {
+  if (!window.location.hash.startsWith("#recover=")) return;
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  $("#auth-screen").hidden = false;
-  $("#owner-screen").hidden = true;
-  $("#account-recovery-panel").hidden = true;
-  $("#account-recovery-codes-panel").hidden = true;
-  $("#login-form").closest("article").hidden = true;
-  $("#enroll-start-form").closest("article").hidden = true;
-  showMessage("#global-message", "Memeriksa tautan pemulihan owner...", "success");
-  try {
-    const result = await apiRequest("/api/admin/recovery/start", { method: "POST", body: { token } });
-    if (typeof result?.recovery_id !== "string" || typeof result?.otpauth_uri !== "string") {
-      throw new Error("Respons pemulihan akun tidak lengkap.");
-    }
-    state.recoveryId = result.recovery_id;
-    state.recoveryOtpauthUri = result.otpauth_uri;
-    state.recoveryProvisioningCopied = false;
-    $("#account-recovery-panel").hidden = false;
-    showMessage(
-      "#global-message",
-      "Tautan valid. Salin URI ke authenticator baru, lalu buat password owner baru dan masukkan kode TOTP-nya.",
-      "success"
-    );
-  } catch (error) {
-    $("#login-form").closest("article").hidden = false;
-    $("#enroll-start-form").closest("article").hidden = false;
-    showMessage("#global-message", error.message || "Tautan pemulihan tidak valid atau sudah kedaluwarsa.", "error");
-  }
+  showMessage(
+    "#global-message",
+    "Pemulihan mandiri akun belum diaktifkan pada rilis awal. Hubungi owner perusahaan melalui jalur internal.",
+    "error"
+  );
 }
+discardDeferredRecoveryFragment();
+
 
 $("#login-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -1082,10 +956,8 @@ $("#audit-next-button").addEventListener("click", () => {
   loadAudit();
 });
 
-$$(".admin-tabs button").forEach(button => button.addEventListener("click", () => {
-  const view = button.dataset.view;
-  $$(".admin-tabs button").forEach(item => item.classList.toggle("is-active", item === button));
-  $$(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
+$(".admin-tabs button").forEach(button => button.addEventListener("click", () => {
+  switchAdminView(button.dataset.view);
 }));
 
 $("#license-rows").addEventListener("click", async event => {
@@ -1097,7 +969,7 @@ $("#license-rows").addEventListener("click", async event => {
   try {
     await apiRequest("/api/admin/resend", { method: "POST", body: { license_id: licenseId }, csrf: true });
     showMessage("#license-action-message", "Resend masuk antrean email outbox.");
-    await Promise.all([loadAudit(), loadMonitoring()]);
+    await loadAudit();
   } catch (error) {
     showMessage("#license-action-message", error.message || "Resend gagal dijadwalkan.", "error");
     if (isUnauthorized(error)) expireSession();
@@ -1114,7 +986,7 @@ $("#resend-form").addEventListener("submit", async event => {
     await apiRequest("/api/admin/resend", { method: "POST", body: { license_id: data.license_id }, csrf: true });
     event.currentTarget.reset();
     showMessage("#license-action-message", "Resend masuk antrean email outbox.");
-    await Promise.all([loadAudit(), loadMonitoring()]);
+    await loadAudit();
   } catch (error) {
     showMessage("#license-action-message", error.message || "Resend gagal dijadwalkan.", "error");
     if (isUnauthorized(error)) expireSession();
@@ -1137,7 +1009,7 @@ $("#hwid-reset-form").addEventListener("submit", async event => {
     $("#license-token-copy").hidden = false;
     form.reset();
     showMessage("#license-action-message", "HWID berhasil diperbarui. Signed license hanya dapat disalin sekali; data HWID tidak ditampilkan.");
-    await Promise.all([loadLicenses(), loadAudit(), loadMonitoring()]);
+    await Promise.all([loadLicenses(), loadAudit()]);
   } catch (error) {
     form.elements.totp.value = "";
     showMessage("#license-action-message", error.message || "Reset HWID gagal.", "error");
@@ -1169,7 +1041,7 @@ $("#clock-recovery-form").addEventListener("submit", async event => {
     $("#recovery-token-copy").hidden = false;
     form.reset();
     showMessage("#license-action-message", "Recovery token diterbitkan dan berlaku sampai " + formatTime(result.expires_at) + ". Token tidak ditampilkan.");
-    await Promise.all([loadAudit(), loadMonitoring()]);
+    await loadAudit();
   } catch (error) {
     form.elements.totp.value = "";
     showMessage("#license-action-message", error.message || "Clock recovery gagal.", "error");
@@ -1231,24 +1103,15 @@ $("#config-form").addEventListener("submit", async event => {
         (result.alert_status ? " Status notifikasi owner: " + String(result.alert_status) + "." : ""),
       "success"
     );
-    await Promise.all([loadAudit(), loadMonitoring()]);
+    await loadAudit();
   } catch (error) {
     $("#config-totp").value = "";
     if (error.code === "POLICY_API_REQUIRED") {
-      try {
-        await createPolicyPreview(changes);
-        $("#policy-reason").value = "Perubahan konfigurasi melalui Owner Admin Console";
-        if (sensitive) {
-          $("#policy-totp-field").hidden = false;
-          $("#policy-totp").required = true;
-          $("#policy-totp").value = totp;
-        }
-        $("#policy-apply-button").disabled = false;
-        showMessage("#config-message", "Revision policy aktif. Preview telah dibuat; periksa ringkasan dan tekan Apply untuk menyimpan.", "success");
-      } catch (policyError) {
-        showMessage("#config-message", policyError.message || "Preview policy gagal dibuat.", "error");
-        if (isUnauthorized(policyError)) expireSession();
-      }
+      showMessage(
+        "#config-message",
+        "Jalur policy revision belum diaktifkan untuk rilis awal. Tidak ada perubahan yang disimpan. Pemeriksaan schema dan perubahan mode hanya boleh dilakukan melalui rilis terotorisasi.",
+        "error"
+      );
     } else if (error.code === "NETWORK_ERROR") {
       showMessage("#config-message", "Koneksi terputus dan hasil Simpan belum dapat dipastikan. Muat ulang konfigurasi sebelum mencoba lagi; tidak ada pengiriman ulang otomatis.", "error");
     } else {
@@ -1396,17 +1259,13 @@ $("#policy-history-rows").addEventListener("click", async event => {
   }
 });
 
-void startAccountRecoveryFromFragment();
+
 
 window.addEventListener("pagehide", () => {
   state.csrf = "";
   state.setupToken = "";
   state.otpauthUri = "";
   state.recoveryCodes = null;
-  state.recoveryId = "";
-  state.recoveryOtpauthUri = "";
-  state.recoveryProvisioningCopied = false;
-  if ($("#account-recovery-confirm-form")) $("#account-recovery-confirm-form").reset();
   state.licenseToken = "";
   state.recoveryToken = "";
   state.policyPendingApply = null;
