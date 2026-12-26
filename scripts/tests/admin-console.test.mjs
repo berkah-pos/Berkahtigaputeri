@@ -127,7 +127,21 @@ test("policy lifecycle UI uses authenticated validate/preview/apply/history rout
   assert.match(script, /Coba lagi dengan idempotency key yang sama/);
   assert.match(script, /error\.code === "REVISION_CONFLICT"/);
   assert.match(script, /error\.code === "OWNER_ALERT_UNAVAILABLE"/);
-  assert.doesNotMatch(script, /apiRequest\("\/api\/admin\/config"[\s\S]{0,160}method: "PUT"/);
+  assert.match(script, /apiRequest\("\/api\/admin\/config"[\s\S]{0,140}method: "PUT"/);
+  assert.match(script, /error\.code === "POLICY_API_REQUIRED"/);
+});
+
+test("owner pricing settings provide a simple save action with transient TOTP for sensitive values", () => {
+  assert.match(page, /id="config-totp-field"/);
+  assert.match(page, /Simpan perubahan/);
+  assert.match(script, /syncConfigSaveTotpVisibility/);
+  assert.ok(script.includes("body: { changes, totp }"));
+  assert.match(script, /method: "PUT"/);
+  assert.match(script, /csrf: true/);
+  assert.match(script, /price_monthly", "price_annual", "trial_days", "trial_enabled/);
+  assert.match(script, /config-totp/);
+  assert.match(admin, /const write = method === "POST" \|\| method === "PUT"/);
+  assert.match(admin, /if \(await policySchemaReady\(env\)\)/);
 });
 
 test("policy UI keeps TOTP transient and renders policy data with text nodes under no-store CSP", () => {

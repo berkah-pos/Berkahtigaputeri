@@ -200,6 +200,51 @@ test("login issues an HttpOnly Secure SameSite cookie and a separate CSRF token"
   }
 });
 
+test("owner saves monthly and annual pricing with one protected D1 update and audit", async () => {
+  const DB = new D1();
+  try {
+    const { env, secret, password } = await createOwner(DB);
+    const login = await loginOwner(env, secret, password);
+    const session = { Cookie: login.cookie, "X-CSRF-Token": login.data.csrf_token };
+    const response = await handleAdminRoute(
+      request("/api/admin/config", "PUT", {
+        changes: { price_monthly: 125_000, price_annual: 1_250_000 },
+        totp: totp(secret)
+      }, session),
+      env, "/api/admin/config", "PUT"
+    );
+
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.ok, true);
+    assert.equal(payload.data.config.active.price_monthly, 125_000);
+    assert.equal(payload.data.config.active.price_annual, 1_250_000);
+    assert.equal(payload.data.alert_status, "PENDING");
+
+    const stored = DB.sqlite.prepare(
+      "SELECT price_monthly,price_annual FROM licence_config WHERE id=1"
+    ).get();
+    assert.equal(stored.price_monthly, 125_000);
+    assert.equal(stored.price_annual, 1_250_000);
+
+    const audit = DB.sqlite.prepare(
+      "SELECT action,old_value_json,new_value_json,alert_status FROM audit_log WHERE action='CONFIG_CHANGED' ORDER BY created_at DESC LIMIT 1"
+    ).get();
+    assert.equal(audit.action, "CONFIG_CHANGED");
+    assert.equal(audit.alert_status, "PENDING");
+    assert.deepEqual(JSON.parse(audit.old_value_json), {
+      price_monthly: 99_900,
+      price_annual: 999_000
+    });
+    assert.deepEqual(JSON.parse(audit.new_value_json), {
+      price_monthly: 125_000,
+      price_annual: 1_250_000
+    });
+  } finally {
+    DB.close();
+  }
+});
+
 test("sensitive HWID reset, clock recovery, and configuration reject invalid TOTP", async () => {
   const DB = new D1();
   try {
