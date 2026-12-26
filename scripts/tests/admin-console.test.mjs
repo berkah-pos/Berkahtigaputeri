@@ -67,12 +67,12 @@ test("owner account recovery uses the registered owner email, fragment token, an
     'id="account-recovery-codes-panel"',
     'id="copy-account-recovery-otpauth-button"'
   ]) assert.ok(page.includes(id), "missing recovery UI " + id);
-  assert.match(script, /apiRequest\\("\\/api\\/admin\\/recovery\\/request", \\{ method: "POST", body: \\{\\} \\}\\)/);
-  assert.match(script, /apiRequest\\("\\/api\\/admin\\/recovery\\/start", \\{ method: "POST", body: \\{ token \\} \\}\\)/);
-  assert.match(script, /apiRequest\\("\\/api\\/admin\\/recovery\\/confirm"/);
-  assert.match(script, /window\\.history\\.replaceState\\(null, "", window\\.location\\.pathname \\+ window\\.location\\.search\\)/);
-  assert.match(script, /state\\.recoveryProvisioningCopied/);
-  assert.match(script, /state\\.recoveryCodes = null/);
+  assert.ok(script.includes('apiRequest("/api/admin/recovery/request", { method: "POST", body: {} })'));
+  assert.ok(script.includes('apiRequest("/api/admin/recovery/start", { method: "POST", body: { token } })'));
+  assert.ok(script.includes('apiRequest("/api/admin/recovery/confirm"'));
+  assert.ok(script.includes('window.history.replaceState(null, "", window.location.pathname + window.location.search)'));
+  assert.ok(script.includes("state.recoveryProvisioningCopied"));
+  assert.ok(script.includes("state.recoveryCodes = null"));
   assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB/);
   assert.match(admin, /ADMIN_CREDENTIALS_RECOVERED/);
   assert.match(admin, /admin_sessions SET revoked_at/);
