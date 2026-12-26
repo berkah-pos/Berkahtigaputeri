@@ -3984,3 +3984,77 @@ The first PR-head Website CI / PR validation attempt for PR #225 failed within `
 - Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Overall Production remains **NO-GO / BLOCKED**.
 
 **Next owner action:** review the documentation-only PR carrying Section 125 after its exact-head validation; no further action on PR #229 is required.
+
+## 126. PROMPT-21 — owner merge reconciliation for PR #230 — 26 December 2026
+
+**Checkpoint:** **PASS — PR #230 was merged by the repository owner; Section 125 is now on Website/Worker `main`, and all exact-main post-merge checks completed SUCCESS.** This append-only section preserves Sections 1–125.
+
+### Owner merge evidence
+- **PR #230** — [docs(readiness): reconcile owner merge of PR 229](https://github.com/berkah-pos/Berkahtigaputeri/pull/230).
+- Owner merge actor: `Andisatriawan` (`merged_by` from the GitHub PR record). Merge time: `2026-12-25T22:29:16Z` = **26 December 2026, 05:29:16 WIB**.
+- Exact PR head: [`d6d5361103c9383fc41de2bf76625859b455b3b8`](https://github.com/berkah-pos/Berkahtigaputeri/commit/d6d5361103c9383fc41de2bf76625859b455b3b8); base before merge: [`5b6706499fae78f48b65c414c736ab13f09f02e0`](https://github.com/berkah-pos/Berkahtigaputeri/commit/5b6706499fae78f48b65c414c736ab13f09f02e0).
+- Merge commit and verified Website/Worker `main`: [`b35b15e90f8e09234668434171e4f7b6d0b93cc2`](https://github.com/berkah-pos/Berkahtigaputeri/commit/b35b15e90f8e09234668434171e4f7b6d0b93cc2).
+- PR #230 changed exactly one file: `docs/PRODUCTION_READINESS.md` (+35 / -1). Section 125 was appended to record PR #229 owner merge while preserving Sections 1–124. No runtime source changed.
+
+### Exact PR-head validation before merge
+- Website CI [run 51857426484](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857426484): **SUCCESS**.
+- PR validation [run 51857426502](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857426502): **SUCCESS**.
+- Exact-head check-run list for PR #230 contains those two checks only. No Cloudflare Pages preview check was reported for this documentation-only PR; no preview result is claimed.
+
+### Post-merge exact-main validation
+| Check | Run / record | Result |
+|---|---|---|
+| Website CI on merge SHA | [run 51857604202](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857604202) | **SUCCESS** |
+| Cloudflare Pages | [check 160324992177](https://github.com/berkah-pos/Berkahtigaputeri/runs/160324992177) — build `09ea11f2-f7a4-4f61-8941-5fbff9694828` | **SUCCESS** |
+| Workers Build: `berkah-pos-licensing` | [check 160324914741](https://github.com/berkah-pos/Berkahtigaputeri/runs/160324914741) — build `c15b224e-095e-421c-b6c7-ab2f933f65cb` | **SUCCESS** |
+
+- Website CI completed the static-site validation job successfully on the merge SHA.
+- Pages check is successful for this merge commit. Workers Build SUCCESS is a build result only; it does **not** establish active Worker version promotion, Production traffic allocation, or live provider acceptance. None is claimed.
+
+### Ledger and operational impact
+- Sections 1–125 remain intact; Section 126 records PR #230 owner merge and exact post-merge results.
+- PR #230 was documentation-only. No Worker/Android runtime source, database schema/data, secrets/keys, payment, email, APK, release ledger values, or deployment configuration changed.
+- No Production/TEST D1 operation, backup/restore, RPO/RTO, key operation, Admin/TOTP, live payment/email, Worker traffic/promotion, APK signing/publication, staging, or physical-device operation was performed.
+- Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Overall Production remains **NO-GO / BLOCKED**.
+
+**Next owner action:** review the documentation-only PR carrying Section 126 after its exact-head validation; no further action on PR #230 is required.
+
+## 127. PROMPT-21 — current repository and evidence continuity checkpoint — 26 December 2026
+
+**Checkpoint:** `PASS — READ-ONLY REPOSITORY / CI / EVIDENCE RECONCILIATION`, recorded at 26/12/2026, 08:02:29 WIB. This section is append-only and preserves Sections 1–126. The associated live Issue #134 comment is [#8080788661](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8080788661).
+
+### Canonical repository baseline
+- Website/Worker `main`: `b35b15e90f8e09234668434171e4f7b6d0b93cc2` — [commit](https://github.com/berkah-pos/Berkahtigaputeri/commit/b35b15e90f8e09234668434171e4f7b6d0b93cc2).
+- Android `main`: `d2a84b4dbf2f7a03c7ba5f3004c500add8844318` — [commit](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318).
+- Before this append, the main readiness ledger remained through Section 125 (blob `7931783761af007337fd31f26977d8d95b9b1320`). Section 126 is already carried by [Website PR #231](https://github.com/berkah-pos/Berkahtigaputeri/pull/231); this Section 127 is appended to that same documentation-only branch to avoid creating a competing ledger PR.
+- Root `AGENTS.md` and README in both repositories, current main refs, branch listings, current open/recently merged PRs, commit history and relevant exact-head workflow/check results were reviewed. Project/Library semantic search returned no indexed historical-chat result in this session; earlier completion evidence is taken from Issue #134 and linked artifacts, not inferred absent.
+
+### Open PR and exact-head evidence inventory — no merges performed
+**Website / Worker**
+- [PR #231](https://github.com/berkah-pos/Berkahtigaputeri/pull/231), readiness Section 126; head before this append `ffd2e44d2f56f61dc8413f154adaf4270aaf7730`. Website CI [51858055111](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51858055111), PR validation [51858055116](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51858055116), Pages preview [160326367563](https://github.com/berkah-pos/Berkahtigaputeri/runs/160326367563): SUCCESS on that prior head. This ledger append will produce a new head and requires fresh exact-head checks.
+- [PR #232](https://github.com/berkah-pos/Berkahtigaputeri/pull/232), Prompt 05 Admin monitoring evidence semantics; head `a75656611e249f09df97be21f3535bb3527eec03`. Website CI [51859218964](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859218964), PR validation [51859218927](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859218927), Pages preview [160330137481](https://github.com/berkah-pos/Berkahtigaputeri/runs/160330137481): SUCCESS. This is source/UI/test evidence, not live Admin acceptance.
+- [PR #233](https://github.com/berkah-pos/Berkahtigaputeri/pull/233), Prompt 07 Child 07 evidence refresh; head `719fd52718c4fbbab7a8ea03fb965e82b53f9d09`. Website CI [51859980515](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859980515), matrix validation [51859980519](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859980519), PR validation [51859980520](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51859980520), Pages preview [160332841088](https://github.com/berkah-pos/Berkahtigaputeri/runs/160332841088): SUCCESS. Full scenario acceptance remains 34/34 BLOCKED; source classification remains 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN; D1–D5 remain BLOCKED / NOT_PROVIDED. Owner-confirmed archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging statuses remain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`.
+- [PR #234](https://github.com/berkah-pos/Berkahtigaputeri/pull/234), Prompt 09 customer installation-safety and QR privacy disclosure; final head `32301102b6445b554aae0e28f4557100ec7bd374`. Website CI [51860765415](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51860765415), PR validation [51860765471](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51860765471), Pages preview [160335121952](https://github.com/berkah-pos/Berkahtigaputeri/runs/160335121952): SUCCESS. Earlier failed runs were on a superseded head and are not the final result.
+
+**Android**
+- [PR #174](https://github.com/berkah-pos/btp/pull/174), Prompt 04 Demo Mode entitlement disclosure; head `1ac3dddc96f8e0630d05f7a767bfac4a52cab39b`. Android CI [51851749880](https://github.com/berkah-pos/btp/actions/runs/51851749880) and API 36 POS/Room instrumentation [51851749845](https://github.com/berkah-pos/btp/actions/runs/51851749845): SUCCESS. Signed direct-APK candidate and schema-baseline writer jobs were SKIPPED, not PASS.
+- [PR #175](https://github.com/berkah-pos/btp/pull/175), Prompt 06 Actions security guard in regular CI; head `4efa52e667a3cb9b53fbc4183a0f20e51740479e`. CI Admission [51859710065](https://github.com/berkah-pos/btp/actions/runs/51859710065) and Android CI [51859710070](https://github.com/berkah-pos/btp/actions/runs/51859710070): SUCCESS. Signed candidate and schema-baseline writer jobs were SKIPPED, not PASS.
+
+All six PRs above remained OPEN / UNMERGED at this checkpoint. Unmerged work and its branch-specific evidence are retained, not treated as missing from main.
+
+### Main CI, build and Production version distinctions
+- Website main CI [51857604202](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51857604202): SUCCESS. Scheduled Licensing D1 Time Travel check [51862846493](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51862846493): SUCCESS; this is not a new backup/restore or RPO/RTO drill.
+- Android main CI [51701682544](https://github.com/berkah-pos/btp/actions/runs/51701682544): SUCCESS; QA clean-install preview [51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006): SUCCESS. Neither establishes a signed customer APK or physical-device acceptance.
+- Owner-provided deployment evidence reconciles Production Worker `berkah-pos-licensing` Version 76, Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, 100% traffic at capture time (26 Dec, approximately 06:29–06:32 WIB): [Issue #134 evidence](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8079139661). Its Git source SHA remains unmapped. Workers Build [160324914741](https://github.com/berkah-pos/Berkahtigaputeri/runs/160324914741) is a build result only, not proof of active-version promotion or traffic change.
+
+### Pending owner-only gates and preserved statuses
+- Prompt 12 Production Admin live acceptance remains owner-only / not verified by this agent. No credential, secret value, TOTP, recovery code, cookie, Admin session or config write was accessed.
+- Prompts 13–19 retain their prior PASS records; no schema, API, policy UI or migration was reimplemented.
+- Prompt 20 one-time seven-day Trial remains OWNER ACTION PENDING / NOT EXECUTED. No request, confirmation, email or license issuance was attempted.
+- Latest local helper record [Issue #134 comment #8080592859](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8080592859) is PASS only for v3.0.2 cleanup patch application and Bash syntax. Functional cleanup, npm install, Wrangler build and served-content hash comparison remain NOT RUN. The npm `/dev/null` user/global config collision remains unresolved in v3.0.2. v3.0.2/v3.0.3 target historical fingerprint `10384c45…` and are not substitutes for the owner-edited `content/v2` trio targeting `f771e51b…5207218c`.
+- Do not downgrade owner-confirmed completion statuses due to missing current-chat files or stale links. No Production/TEST D1, backup/restore, RPO/RTO, key, staging, payment/email, APK signing/publication, Worker upload/deployment/promotion or traffic operation occurred.
+
+### Execution impact and next action
+This section records read-only API/source/evidence reconciliation and links to existing PR evidence. No runtime source, database, secret, key, APK, configuration or traffic changed. The only file operation is this append-only update to `docs/PRODUCTION_READINESS.md` on the existing documentation branch; `main` is unchanged.
+
+**Next owner action:** provide the exact current `verify-source-sha.sh`, `trace-wrangler-version.sh` and `matrix-build.sh` files (or their containing archive) with credentials removed, so their live `content/v2` target and safety contract can be reviewed without substituting or rerunning the historical verifier.
