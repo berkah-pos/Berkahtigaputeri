@@ -313,7 +313,7 @@ Official sources:
 - https://support.google.com/android-developer-console/answer/16641046
 - https://support.google.com/android-developer-console/answer/17131204
 
-**Owner decision:** an authorized adult company representative must decide whether the business will register through Android Developer Console Full Distribution before broad customer distribution. No account, identity/D-U-N-S submission, fee, package registration or bypass was performed.
+**Owner decision (24 December 2026):** PT BERKAH TIGA PUTERI has already approved Android Developer Console Organization / Full Distribution for broad commercial direct-APK distribution ([owner decision in Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8034582174); [merged policy decision PR #163](https://github.com/berkah-pos/Berkahtigaputeri/pull/163)). This approval does not include Google Play or Google Play Console and does not mean onboarding is complete. Android Developer Console Organization account onboarding, organization identity/D-U-N-S and Google payments profile verification, and Application ID/public signing-certificate registration remain `NOT_STARTED`. These steps must be completed by an authorized adult company representative through Google's official process. No account, fee, identity document or package registration was performed by this documentation update.
 
 ### 13.4 Support and open commercial assignments
 
