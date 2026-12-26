@@ -1016,3 +1016,37 @@ Prompt 16 is not an outstanding task. [PR #189](https://github.com/berkah-pos/Be
 No Production or remote TEST D1 query/write/migration/backup/restore/reset; no RPO/RTO drill; no secret/key operation; no live Admin credential/TOTP; no payment/email/provider operation; no APK signing/publication/hosting; no physical-device action; no Worker upload/promotion/rollback/traffic change; no browser automation; no PR merge.
 
 Prompts 01/02/07 current-main reconciliation is **PASS for the verified source/evidence delta**: both main SHAs are refreshed, the 33-route discrepancy is corrected, the policy and licensing flows are mapped to actual source/tests, Child 07 scenario 34 now matches the route manifest, and historical completion states remain intact. This does not change the overall Production **NO-GO / BLOCKED** decision.
+
+## 15. Child 07 current-main evidence reconciliation — 26 December 2026
+
+This section supersedes the stale repository/CI snapshot in Section 14. It updates source pointers without reclassifying the full 34-row matrix and without repeating owner-confirmed operations.
+
+### 15.1 Canonical source and CI baseline
+
+- Website/Worker `main`: [`dc0c3cf375ecbd673b9464044a27d70fa3dd3a61`](https://github.com/berkah-pos/Berkahtigaputeri/commit/dc0c3cf375ecbd673b9464044a27d70fa3dd3a61). Website CI [51880236377](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51880236377) passed 49 site tests and 235 Worker tests. Cloudflare Pages check 160400360977 and Workers Build check 160397692675 succeeded; Workers Build ID `f7e484f0-c53d-4434-a6dd-fac6aeb07bbd`. Active Worker promotion, traffic allocation and source SHA mapping are not verified by these checks.
+- Android `main`: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). Android CI [51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) passed on source SHA `678c67fcb13763e3a88190f368ae1b1802bb1f97`; the only later main delta is the release-prompt documentation file. Signed direct-APK job 160386401867 was skipped. Historical QA Preview 51701815006 ran on d2a84b4 and proves Android 10/API 29 emulator clean install/first launch only.
+- Route inventory remains 33 unique Worker method/path entries; `GET /version.json` is an alias, not a separate route.
+
+### 15.2 Requirement-to-source/test traceability updates
+
+| Scenario | Current source / test | Current-main evidence | Acceptance boundary |
+|---:|---|---|---|
+| 2 — signed APK | Android release workflow and release identity/signing gates | Android CI 51875107201 successful quality scope; signed APK job 160386401867 skipped | No signed Production APK/signer/manifest/D1–D5 evidence; source remains NOT_RUN |
+| 20 — archive/restore | Worker no-R2 archive/restore helper and migration/Time Travel checks | Historical migration #12 and Time Travel #5 retain their exact scopes; owner confirms archive, authorized TEST restore, retention/cadence/RPO/RTO completed | Owner-complete evidence link reconciliation only; source PARTIAL and acceptance BLOCKED pending row references/SSOT cadence traceability |
+| 22 — pricing / checkout gating | `src/pages/harga.astro`, `src/scripts/sales-pages.js`, `scripts/tests/sales-pages.test.mjs` | Current Website CI 51880236377, 49 site + 235 Worker tests | Source PASS; no current Production endpoint/order probe; preserve staging completion and reconcile row evidence only |
+| 24 — Admin TOTP/monitoring | `src/scripts/admin-console.js`, `src/scripts/admin-monitoring.js`, `scripts/tests/admin-console.test.mjs`, `scripts/tests/admin-monitoring.test.mjs` | PR #232 merged; current Website CI 51880236377 | Source PASS; not live Admin owner/session/alert acceptance |
+| 26 — Ed25519 V1/V2 | Android V1/V2 public key source slot, Worker `worker/src/crypto.ts`, shared-vector tests | V1 source parity remains verified; owner confirms V2 provisioning/validation | Source PARTIAL; owner-complete evidence reconciliation only, no key operation |
+| 34 — route/idempotency/outbox | `worker/src/index.ts`, `worker/tests/index.test.mjs`, Child 04 Worker regression tests | Exactly 33 unique routes; CI 51880236377 includes the assertion in 235 passing Worker tests | Source PASS; staging E2E owner-confirmed, link original references only |
+
+### 15.3 Distinct environment and data boundaries
+
+- D1–D5 mean five physical Android devices, not D1 database. All five inventory records remain `NOT_PROVIDED` for model, Android release, RAM and sanitized acceptance log. CI and Android 10/API 29 emulator results do not replace those physical-device scenarios.
+- Android QA Preview is clean-install-only, uses the separate `android-qa` signing identity and synthetic local POS data. Licensing, update and trusted-time API clients are configured for the company HTTPS production host; QA Preview is not a Worker staging environment, and the documented workflow only verifies clean install and first launch. No POS transaction/catalog/stock upload is part of the local-first source path.
+- Website/Worker Cloudflare build success is not a Production Worker activation or traffic proof. Keep active revision-to-source mapping UNVERIFIED.
+- Owner-confirmed staging E2E, current 12-table encrypted archive and authorized TEST restore, Time Travel retention/cadence/measured RPO/RTO, and Ed25519 V2 workstreams retain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. The next task is linking originals, not repeating operations.
+
+### 15.4 Acceptance status preservation
+
+The matrix still records 34 scenarios, 0 acceptance PASS, 0 acceptance FAIL and 34 BLOCKED. The full source classification remains 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN, carried forward from its previous full review; this current-main pass updates only the evidence dimensions described above, not all 34 source assessments. Overall release decision remains NO-GO / BLOCKED.
+
+No Production/TEST D1 operation, archive/restore, Time Travel drill, key/secret change, staging redeployment/run, payment/email/provider request, Admin login/enrollment, APK signing/publication, Worker promotion/traffic change or physical-device test occurred.
