@@ -67,9 +67,9 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Android main source snapshot and CI evidence
 
-- Last exact Android source snapshot pinned by the website validator: [\`d2a84b4dbf2f7a03c7ba5f3004c500add8844318\`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318), tree \`1a8582914c775bab7a6f7346f23d2d41c6d28dbf\`.
-- Android CI run \`51701682544\` completed **SUCCESS** for that pinned source snapshot: https://github.com/berkah-pos/btp/actions/runs/51701682544. This is a dated CI snapshot and does not assert that the commit remains current \`main\`.
-- The current Android \`main\` tip separately verified on 26 December 2026 is [\`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). No push-triggered CI run for this exact SHA was returned by the GitHub run lookup at this checkpoint; therefore no exact-head Android CI PASS is claimed. The latest listed Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) passed on commit \`678c67fcb13763e3a88190f368ae1b1802bb1f97\`, not on the current \`main\` SHA.
+- Last exact Android source snapshot pinned by the website validator: [`d2a84b4dbf2f7a03c7ba5f3004c500add8844318`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318), tree `1a8582914c775bab7a6f7346f23d2d41c6d28dbf`.
+- Android CI run `51701682544` completed **SUCCESS** for that pinned source snapshot: https://github.com/berkah-pos/btp/actions/runs/51701682544. This is a dated CI snapshot and does not assert that the commit remains current `main`.
+- The current Android `main` tip separately verified on 26 December 2026 is [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). No push-triggered CI run for this exact SHA was returned by the GitHub run lookup at this checkpoint; therefore no exact-head Android CI PASS is claimed. The latest listed Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) passed on commit `678c67fcb13763e3a88190f368ae1b1802bb1f97`, not on the current `main` SHA.
 - **POS/Room Instrumentation #832** and Android CI #1059 are historical results for earlier source trees, not current-main acceptance evidence.
 - A successful Android CI run does not prove signed customer APK, Production hosting, installation/update acceptance, or five-device acceptance.
 
