@@ -2,7 +2,7 @@
 
 **Review date:** 26 December 2026  
 **Canonical source repository:** `berkah-pos/Berkahtigaputeri`, branch `main`  
-**Current source SHA:** `1e01f9bcc44686f00f0a017606828a6feb8d310c` (merge commit for PR #241)  
+**Current `main` SHA:** `9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a` (includes the post-merge documentation-only dependency-map update). Recovery runtime source entered `main` in merge commit `1e01f9bcc44686f00f0a017606828a6feb8d310c`.  
 **Implementation source:** `worker/src/index.ts`, `worker/src/payments.ts`, `worker/src/midtrans-events.ts`, `worker/src/config.ts`, and `worker/src/admin.ts`.
 
 This document describes the **merged source route contract**, not a claim that every endpoint is currently configured or available in Production. Live availability depends on the deployed Worker version, D1 binding/schema, route binding, and protected secrets/configuration. No live configuration or endpoint was read or changed for this documentation refresh.
