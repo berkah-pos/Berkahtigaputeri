@@ -2,7 +2,7 @@
 
 **Release date:** 25 December 2026  
 **Release type:** prompt/documentation release only — not an Android application release.  
-**Status:** proposed current release, subject to PR review/merge.  
+**Status:** Published on Website/Worker main through [PR #177](https://github.com/berkah-pos/Berkahtigaputeri/pull/177), merged 25 December 2026.  
 **Canonical evidence register:** [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134)
 
 ## Purpose
