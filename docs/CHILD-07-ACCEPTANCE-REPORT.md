@@ -250,3 +250,52 @@ This addendum supersedes stale source/CI pointers in the historical snapshot abo
 - The original source code classifications remain **24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN** and are **not recalculated** by this targeted delta. All **34/34 acceptance scenarios remain BLOCKED**; GO-LIVE remains **NO-GO**.
 
 **No operations were repeated or performed for this addendum.** No Production/TEST D1 query/write/migration/archive/restore, Time Travel change/drill, key/secret operation, staging redeploy/run, Midtrans/email request, Admin login/enrollment/session, APK signing/publication/hosting, Worker promotion/traffic change or physical-device test occurred.
+
+
+---
+
+## Owner-approved KISS initial launch profile — 26 December 2026
+
+**Gate:** \`CHILD07_INITIAL_LAUNCH_SCOPE\`  
+**Owner decision:** [Issue #134 comment #8086296282](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8086296282).  
+**Disposition:** \`SCOPE_APPROVED / FIVE_DEVICE_MATRIX_DEFERRED / PRIMARY_DEVICE_NOT_RUN / INITIAL_LAUNCH_NOT_YET_PASS\`.
+
+This addendum changes the launch scope, not historical test results. It does not rewrite the 34-scenario report above or claim unperformed tests PASS.
+
+### Device acceptance is now proportional to the first release
+
+- Initial limited release requires one real physical Android phone controlled by the owner.
+- The five-device Android 10–14 spread is **not** a prerequisite for the first limited launch.
+- D2–D5 become \`DEFERRED_POST_LAUNCH\`; they are neither PASS nor initial-launch blockers.
+- CI/emulator results are supplementary only. The historical QA Preview [run 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) covered Android 10/API 29 emulator clean-install/first-launch only; it is not physical-device acceptance.
+- The primary owner-phone smoke is still **NOT_RUN / NOT_EVIDENCED** in the reviewed records. Do not claim it passed until the real device has been tested.
+- Initial compatibility claims must be limited to the phone/Android version actually tested. Expand device coverage later, before claiming broad Android 10–14 support or when real usage reveals a material compatibility defect.
+
+### Simple initial acceptance path
+
+1. Confirm current source/CI evidence for Android and Website/Worker main; use existing test results and do not repeat the full 34-scenario suite merely to create a new report.
+2. Verify the exact Production Signed APK, stable application ID, signing-certificate continuity, approved internal versionCode, SHA-256 and official company HTTPS download before customer distribution. Android signed-release job [160386401867](https://github.com/berkah-pos/btp/actions/runs/51875107201/job/160386401867) was **SKIPPED**, not PASS; no signed customer APK is claimed here.
+3. Install the approved build on the one primary physical phone. Verify launch, app identity, HWID v2 availability, valid TEST licence import and the basic offline POS journey (test product/stock, one test sale, history/report, app restart and data remains local). Use existing unit tests for malformed/tampered/wrong-HWID licence rejection. Do not use customer data or create a real charge as a test.
+4. Retain the existing server-side payment and licence safeguards: server-calculated price/term snapshots, authoritative provider settlement, signed/idempotent webhook and one issuance per paid order. The deployed staging E2E remains \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\`; link original evidence only and do not redeploy, re-run, send another email or create another transaction.
+5. Keep the Admin Console to one Owner, existing password+TOTP/session/CSRF/lockout controls, simple config Save and basic audit. Advanced owner recovery activation, policy revision history/rollback, schedules, flags, roles and advanced dashboards are not initial-release requirements.
+6. Keep POS data local. Preserve the existing backup/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging completion confirmations as evidence-reconciliation-only; do not repeat those operations.
+7. An authorized adult company representative separately confirms live owner-only actions, provider readiness, active Worker version/source mapping and release approval. Build/CI success is not proof of live Production acceptance.
+
+### Current initial-launch readiness snapshot
+
+| Initial requirement | Status in evidence reviewed | Interpretation |
+|---|---|---|
+| Android source/CI | \`PASS\` on code-equivalent SHA \`678c67f...\` (CI #51875107201); current main differs only by prompt-release docs | Source/quality evidence only; signed release job skipped |
+| Website/Worker source/CI | \`PASS\` — post-merge run #51900943926, 51/51 site and 241/241 Worker tests | Source/build evidence only |
+| Staging end-to-end | \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` | Link original evidence; do not rerun |
+| Primary physical phone smoke | \`NOT_RUN\` | One real device remains required; this is not a five-device gate |
+| D2–D5 physical matrix | \`DEFERRED_POST_LAUNCH\` | No records required for initial limited launch; never count as PASS |
+| Production Signed APK + HTTPS artifact | \`NOT_EVIDENCED\` | Required before customer distribution |
+| Active Worker Version/source mapping and traffic | \`NOT_VERIFIED\` | Must be verified by the authorized release owner before live acceptance |
+| Live Owner Admin/provider acceptance | \`NOT_VERIFIED\` | Owner-only/adult company representative action; no credentials in chat |
+| Owner-confirmed backup/restore, RPO/RTO and Ed25519 V2 | \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` | Evidence reconciliation only; no repeat |
+
+**Decision:** the five-device requirement no longer blocks the initial single-device launch profile. The initial release is **not yet GO** because the primary-device smoke, signed customer APK/official hosting, active Worker runtime mapping and live owner/provider acceptance are not evidenced in this checkpoint. This is the honest remaining list; do not restore the five-phone blocker.
+
+The comprehensive 34-scenario matrix remains available as the post-launch/full-compatibility record. Its prior 34/34 BLOCKED result is preserved as a historical full-matrix status and is not the decision rule for the initial limited profile.
+
