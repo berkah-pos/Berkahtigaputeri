@@ -1,0 +1,145 @@
+name: Attribute content/v2 fingerprint — Worker candidates 79 and 80 (dry-run only)
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+    paths:
+      - '.github/workflows/worker-content-fingerprint-v79-v80.yml'
+      - '.github/allowed-actions.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-content-fingerprint-v79-v80-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Candidate ${{ matrix.candidate }} — Wrangler 4.173.1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - candidate: v79-caef750
+            source_sha: caef750536deaf8c77e7049beddfbc4aa6230626
+          - candidate: v80-3cd2758
+            source_sha: 3cd275851b5d0a2e4b251ab883d4d23cbe951e01
+    env:
+      EXPECTED_CONTENT_SHA256: 10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1
+      EXPECTED_CONTENT_BYTES: '179146'
+      SOURCE_SHA: ${{ matrix.source_sha }}
+      CANDIDATE: ${{ matrix.candidate }}
+      WRANGLER_VERSION: '4.173.1'
+    steps:
+      - name: Checkout workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.23.5'
+          check-latest: false
+
+      - name: Fetch and verify exact historical candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="$RUNNER_TEMP/worker-content-candidate"
+          mkdir -p "$SOURCE_DIR"
+          git -C "$SOURCE_DIR" init
+          git -C "$SOURCE_DIR" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$SOURCE_DIR" fetch --no-tags --depth=1 origin "$SOURCE_SHA"
+          git -C "$SOURCE_DIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$SOURCE_DIR" rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git -C "$SOURCE_DIR" status --porcelain)"
+          test "$(tr -d '\r\n' < "$SOURCE_DIR/.nvmrc")" = '22.23.5'
+          test -f "$SOURCE_DIR/worker/wrangler.toml"
+          grep -Fq 'main = "src/index.ts"' "$SOURCE_DIR/worker/wrangler.toml"
+          echo "SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+          echo "Verified candidate $CANDIDATE at $SOURCE_SHA"
+
+      - name: Isolate npm configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          ISO="$RUNNER_TEMP/worker-content-isolated"
+          mkdir -p "$ISO/home" "$ISO/xdg" "$ISO/npm-cache"
+          : > "$ISO/home/npm-user.npmrc"
+          : > "$ISO/home/npm-global.npmrc"
+          {
+            echo "HOME=$ISO/home"
+            echo "XDG_CONFIG_HOME=$ISO/xdg"
+            echo "npm_config_cache=$ISO/npm-cache"
+            echo "npm_config_userconfig=$ISO/home/npm-user.npmrc"
+            echo "npm_config_globalconfig=$ISO/home/npm-global.npmrc"
+          } >> "$GITHUB_ENV"
+
+      - name: Install exact candidate lockfile dependencies
+        shell: bash
+        working-directory: ${{ runner.temp }}/worker-content-candidate
+        run: |
+          set -euo pipefail
+          unset NPM_CONFIG_USERCONFIG NPM_CONFIG_GLOBALCONFIG || true
+          test "$(npm config get userconfig)" = "$HOME/npm-user.npmrc"
+          test "$(npm config get globalconfig)" = "$HOME/npm-global.npmrc"
+          node --version
+          npm --version
+          env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL -u CF_API_TOKEN -u CF_API_KEY -u GH_TOKEN -u NPM_TOKEN -u NODE_AUTH_TOKEN npm ci --no-audit --no-fund
+          echo "PACKAGE_LOCK_SHA256=$(sha256sum package-lock.json | awk '{print $1}')" >> "$GITHUB_ENV"
+
+      - name: Build candidate with Wrangler dry-run only
+        shell: bash
+        working-directory: ${{ runner.temp }}/worker-content-candidate
+        run: |
+          set -euo pipefail
+          OUTDIR="$RUNNER_TEMP/worker-content-out"
+          rm -rf "$OUTDIR"
+          mkdir -p "$OUTDIR"
+          env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_API_KEY -u CLOUDFLARE_EMAIL -u CF_API_TOKEN -u CF_API_KEY -u GH_TOKEN -u NPM_TOKEN -u NODE_AUTH_TOKEN \
+            npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --outdir="$OUTDIR" --config=worker/wrangler.toml
+          echo "WORKER_CONTENT_OUTDIR=$OUTDIR" >> "$GITHUB_ENV"
+
+      - name: Compare candidate bytes with the owner-supplied content/v2 sample
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Candidate $CANDIDATE — Wrangler $WRANGLER_VERSION"
+            echo "- Source SHA: $SOURCE_SHA"
+            echo "- Package-lock SHA-256: ${PACKAGE_LOCK_SHA256:-not-installed}"
+            echo "- Expected bytes: $EXPECTED_CONTENT_BYTES"
+            echo "- Expected SHA-256: $EXPECTED_CONTENT_SHA256"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "${WORKER_CONTENT_OUTDIR:-}" || ! -d "$WORKER_CONTENT_OUTDIR" ]]; then
+            echo "- Result: BUILD_FAILED_OR_OUTPUT_MISSING" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mapfile -t FILES < <(find "$WORKER_CONTENT_OUTDIR" -type f -name index.js -print)
+          if [[ "${#FILES[@]}" -ne 1 ]]; then
+            echo "- Result: INDEX_JS_NOT_UNIQUE" >> "$GITHUB_STEP_SUMMARY"
+            find "$WORKER_CONTENT_OUTDIR" -maxdepth 3 -type f -printf '  - %P (%s bytes)\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          ACTUAL_BYTES="$(wc -c < "${FILES[0]}" | tr -d ' ')"
+          ACTUAL_SHA256="$(sha256sum "${FILES[0]}" | awk '{print $1}')"
+          if [[ "$ACTUAL_BYTES" = "$EXPECTED_CONTENT_BYTES" && "$ACTUAL_SHA256" = "$EXPECTED_CONTENT_SHA256" ]]; then
+            RESULT='CONTENT_V2_SAMPLE_MATCHES_CANDIDATE'
+          else
+            RESULT='NO_MATCH_INCONCLUSIVE'
+          fi
+          {
+            echo "- Emitted file: ${FILES[0]}"
+            echo "- Actual bytes: $ACTUAL_BYTES"
+            echo "- Actual SHA-256: $ACTUAL_SHA256"
+            echo "- Result: $RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf 'candidate=%s,source_sha=%s,actual_bytes=%s,actual_sha256=%s,result=%s\n' "$CANDIDATE" "$SOURCE_SHA" "$ACTUAL_BYTES" "$ACTUAL_SHA256" "$RESULT"
