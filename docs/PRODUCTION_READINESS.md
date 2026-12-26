@@ -4222,3 +4222,55 @@ The current v1.2.0 release contains 22 prompts (00–21). Their state is reconci
 This section records GitHub API/source/CI/Pages-preview reconciliation and appends documentation to the already-open PR #236 branch only. No main branch, runtime source, Worker version, Production traffic, D1, secret, key, payment, email, APK or device was changed. Existing PASS and owner-confirmed statuses were not downgraded; no completed high-impact operation was repeated.
 
 **Next action:** owner/reviewer to review PR #236 and decide whether to merge it after the new Section 130 exact-head checks complete. Separately, an authorized company representative owns the Prompt 12 Admin preflight and Prompt 20 one-time Trial prerequisites; no agent should perform those actions without the exact approvals.
+
+
+## 131. PROMPTS 12 AND 20 — post-PR-236 source and owner-gate reconciliation — 26 December 2026
+
+**Checkpoint:** SOURCE / CI PREFLIGHT PASS; live Production acceptance remains owner-controlled and unverified. Recorded at **26 December 2026, 08:31:56 WIB**. This section appends after Section 130; it does not change or downgrade any prior PASS, owner-confirmed completion or historical record.
+
+### Repository and merge baseline
+- Website/Worker main: [2e861fe8a9d7e60ccbd12eed518a11a7aa13d740](https://github.com/berkah-pos/Berkahtigaputeri/commit/2e861fe8a9d7e60ccbd12eed518a11a7aa13d740), merge commit for owner-merged [PR #236](https://github.com/berkah-pos/Berkahtigaputeri/pull/236).
+- PR #236 owner merge time: 2026-12-26T01:27:47Z = 08:27:47 WIB. Its exact head was 9c28357a9791568276ba6b95b46b2d458e811959; it carried append-only readiness Section 130.
+- Post-merge Website CI [run 51877515183](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51877515183): **SUCCESS** on merge SHA 2e861fe8a9d7e60ccbd12eed518a11a7aa13d740. Logs report **49/49 site acceptance tests passed** and **235/235 Worker tests passed**, zero failures.
+- Android main remains [a6601a22194a9cfde8e51c1ce2a602664e48a8c6](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). Current open-PR inventory after the merge: none in either canonical repository.
+- No Worker deployment, active-version promotion, Production traffic shift, Production D1 action or runtime configuration change is inferred from the documentation merge or Website CI run.
+
+### Prompt 12 — Admin Console operational acceptance
+**Source disposition: PASS for inspected contracts/tests. Live Production operational acceptance: OWNER-ONLY / NOT VERIFIED.**
+
+Current main source and tests inspected:
+- Admin Worker source: worker/src/admin.ts, blob 6ddcdcd99eb5e08706a32e891fd86cd76b7458a0.
+- Admin runbook: docs/ADMIN_CONSOLE.md, blob 14853bdd32f9eed555a25f8ae400519505353fb0.
+- Admin contract tests: worker/tests/admin-console-contract.test.mjs, blob 8442fdf1db5885e5d3dd3970e52ae713f38b4db7.
+- Current-main post-merge CI [51877515183](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51877515183) includes passing assertions for protected Admin reads/writes without a valid session, secure HttpOnly/SameSite session cookie and CSRF separation, invalid-TOTP rejection, login throttling, logout revocation, protected monitoring/config routes, and owner-alert/TOTP requirements for sensitive policy applies.
+
+Security and live-state boundary:
+- Source declares the required names ADMIN_ENROLLMENT_SETUP_TOKEN, ADMIN_TOTP_ENCRYPTION_KEY, ADMIN_RECOVERY_PEPPER, OWNER_ALERT_EMAIL, RESEND_API_KEY, RESEND_FROM_ADDRESS, and EMAIL_OUTBOX_ENCRYPTION_KEY. Only names were inspected; no values or presence in Production were read.
+- handleAdminRoute permits unauthenticated POST only for enrollment-start, enrollment-confirm and login. Other Admin reads, including monitoring, config and policy reads, require an existing server-side session.
+- There is no unauthenticated GET owner-status endpoint. POST /api/admin/enroll/start is not a status probe: if no active owner exists, it can create a pending enrollment and write admin_auth. Failed login attempts are also stateful and can trigger lockout. Neither was called.
+- No Cloudflare/Admin connector is available in this agent session. Production Admin UI, secret-name presence, existing ACTIVE owner state, live alert/provider delivery, protected config reads, session expiry and logout revocation were not verified by this agent.
+- Existing owner acceptance responsibility is recorded in [Issue #134 comment #8056729033](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8056729033). The previously recorded boundary and source preflight are in [comment #8078789846](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8078789846).
+- **Status:** SOURCE_CONTRACT_AND_CI_PASS / LIVE_ADMIN_ACCEPTANCE_OWNER_ONLY_PENDING. Only an authorized adult company representative may perform the private owner-side checks and supply sanitized evidence. No secret, password, TOTP, recovery code, provisioning URI, cookie, login, enrollment, config write, email or D1 operation was performed here.
+
+### Prompt 20 — one-time seven-day Trial checkpoint
+**Source disposition: PASS for Prompt 16 snapshot behavior and current source tests. One-time Production Trial: OWNER ACTION PENDING; single-use state and live prerequisites are not verified.**
+
+Current source and CI evidence:
+- Worker entry source: worker/src/index.ts, blob 407e5b936367d86a66e8f098869650068a17090a.
+- Config source: worker/src/config.ts, blob 4e6e3492ad264ce20ed7d1158c6efb5b44d4ecc8.
+- Code defaults are trial_days=7 and trial_enabled=true, but loadLicenseConfig marks missing/invalid D1 configuration as valid=false with DEFAULT_FALLBACK. Defaults are not evidence of Production values. The public GET /api/config response includes config_source; GET /api/health reports database/configuration health and Worker version.
+- POST /api/license/trial-request requires valid live configuration, trial_enabled=true, an unused HWID trial, and rate-limit acceptance. It creates a pending verification with the accepted trial-policy snapshot and may enqueue a real verification email. It is a Production write even when the Android local POS/demo data is synthetic.
+- Prompt 16 implementation remains covered by current-main tests in post-merge CI [51877515183](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51877515183): accepted trial snapshots survive policy changes and trial disablement before confirmation; resend preserves accepted snapshots; a legacy pending verification without a valid snapshot is superseded/cancelled/audited. All **235/235 Worker tests passed**. These tests do not prove the deployed Production Worker runs this source.
+- The owner approval for one seven-day request, restricted to the already-entered account/device, is recorded in [Issue #134 comment #8056274281](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8056274281). The latest coordinator disposition is [comment #8078508154](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8078508154). No subsequent Trial request/confirmation receipt or owner evidence was found in the 242 accessible Issue #134 comments. This absence does **not** prove the one-time request remains unused; the consumption/pending state must be checked read-only by the authorized owner before any action.
+- The last owner deployment evidence identifies berkah-pos-licensing Version 76, Version ID d0d6c967-39ee-4806-a8aa-18a0a1eea7e7, at 100% traffic at the **06:29–06:32 WIB** screenshot time: [Issue #134 comment #8079139661](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8079139661). Its source Git SHA remains unmapped. This is a point-in-time record, not a fresh execution-time verification or proof that Prompt 16 code is active.
+- The owner-runbook's public read-only GET /api/config and GET /api/health checks were attempted from this environment. Both failed before an HTTP response because DNS resolution for berkahtigaputeri.co.id failed (curl exit 6, HTTP 000); web.open was also inaccessible. This is an **environment access limitation**, not a healthy/unhealthy Production result. No live trial_enabled, trial_days, database health, Worker version or provider readiness is claimed.
+- The Android licensing client points QA Preview licensing actions to the Production licensing API. Therefore the previously approved device's request is not a TEST-only operation.
+
+**Hold conditions:** do not submit, resend, confirm email, issue a license, or repeat an ambiguous action unless the authorized adult company representative first confirms the original approval is still applicable and unconsumed; checks current pending/used status read-only; verifies the actual active Worker Version/source mapping includes Prompt 16 snapshot code; reads live Production trial_enabled=true and trial_days=7 with valid D1-backed configuration; and confirms inbox/provider readiness. Any one unknown, stale or failing prerequisite means stop. If the one request is later owner-submitted, expected first result is PENDING_VERIFICATION / HTTP 202; stop after that single response. Confirmation is a separate owner decision that consumes the one-time HWID Trial and can issue a signed license/email.
+
+**Status:** PROMPT16_SOURCE_AND_TESTS_PASS / LIVE_TRIAL_PREFLIGHT_NOT_VERIFIED / ONE_TIME_CONSUMPTION_STATE_UNKNOWN / NO_REQUEST_OR_CONFIRMATION_PERFORMED_BY_AGENT.
+
+### Scope and impact
+This checkpoint is repository/source/CI/evidence reconciliation only. No Production or TEST D1 query/write/migration, Admin login/enrollment/TOTP/session, Worker secret read/change, email/provider call, Trial request/resend/confirmation, license issuance, payment, key operation, Worker upload/deployment/promotion/rollback/traffic change, backup/restore, RPO/RTO, staging, APK signing/publication or device operation occurred. Existing PASS and OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY states are preserved.
+
+**Next responsible party:** an authorized adult company representative owns Prompt 12 live Admin acceptance and Prompt 20's read-only preflight/decision. Do not ask an agent to handle credentials or repeat the one-time Trial. The next checkpoint must append sanitized owner evidence to Issue #134; it must not include credentials, TOTP, recovery material, email, HWID, token, verification URL or license payload.
