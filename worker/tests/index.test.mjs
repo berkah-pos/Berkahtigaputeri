@@ -68,8 +68,8 @@ const request = (path, method = "GET", body, headers = {}) => new Request(
 async function readJson(response) { return response.json(); }
 
 test("Worker route inventory includes the authenticated versioned policy and scheduling APIs", () => {
-  assert.equal(WORKER_ROUTE_MANIFEST.length, 33);
-  assert.equal(new Set(WORKER_ROUTE_MANIFEST).size, 33);
+  assert.equal(WORKER_ROUTE_MANIFEST.length, 36);
+  assert.equal(new Set(WORKER_ROUTE_MANIFEST).size, 36);
   assert.equal(WORKER_ROUTE_MANIFEST.includes("GET /api/admin/config"), true);
   assert.equal(WORKER_ROUTE_MANIFEST.includes("PUT /api/admin/config"), true);
   for (const route of [
@@ -80,7 +80,10 @@ test("Worker route inventory includes the authenticated versioned policy and sch
     "POST /api/admin/policies/apply",
     "POST /api/admin/policies/schedule",
     "POST /api/admin/policies/schedule/cancel",
-    "GET /api/admin/policies/feature-flags"
+    "GET /api/admin/policies/feature-flags",
+    "POST /api/admin/recovery/request",
+    "POST /api/admin/recovery/start",
+    "POST /api/admin/recovery/confirm"
   ]) assert.equal(WORKER_ROUTE_MANIFEST.includes(route), true, route);
   assert.equal(WORKER_ROUTE_MANIFEST.some(route => route.includes("/version.json")), false);
 });
