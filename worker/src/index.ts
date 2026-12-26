@@ -657,6 +657,9 @@ export const WORKER_ROUTE_MANIFEST = [
   "POST /api/admin/enroll/start",
   "POST /api/admin/enroll/confirm",
   "POST /api/admin/login",
+  "POST /api/admin/recovery/request",
+  "POST /api/admin/recovery/start",
+  "POST /api/admin/recovery/confirm",
   "POST /api/admin/logout",
   "GET /api/admin/licenses",
   "POST /api/admin/resend",
@@ -694,7 +697,7 @@ export default {
         "/api/order","/api/midtrans-webhook","/api/license/trial-request",
         "/api/license/verify/confirm","/api/license/verification/resend",
         "/api/license/resend","/api/admin/config","/api/admin/hwid-reset",
-        "/api/admin/clock-recovery","/api/admin/resend","/api/admin/policies/apply",
+        "/api/admin/clock-recovery","/api/admin/resend","/api/admin/recovery/confirm","/api/admin/policies/apply",
         "/api/admin/policies/schedule","/api/admin/policies/schedule/cancel"
       ].includes(pathname)) {
         if(pathname==="/api/midtrans-webhook") {
