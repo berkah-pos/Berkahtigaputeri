@@ -4419,3 +4419,40 @@ Child 07's matrix still needs the original source/deployment/report references l
 **No operational actions were performed for this report.** No Production/TEST D1 query/write/migration/backup/restore/reset, Admin login/enrollment/session/config write, secret/key/TOTP/recovery access, Trial/email/payment/provider transaction, Worker upload/deployment/promotion/rollback/traffic change, APK signing/publication/hosting, staging rerun, RPO/RTO drill, or physical-device operation occurred. No existing PASS or owner-confirmed complete gate was repeated or downgraded.
 
 **Next owner action:** review the documentation-only pull request carrying this complete v1.2.0 Prompt 00–21 status report; keep all live Admin, TEST and one-time Trial actions with the authorized adult company representative under separate, operation-specific authorization.
+
+
+## 135. PROMPT 07 — Child 07 current-main and acceptance-evidence reconciliation — 26 December 2026, 09:13 WIB
+
+**Gate:** `CHILD07_ACCEPTANCE_34_SCENARIOS`  
+**Before / after:** 34/34 acceptance **BLOCKED** → 34/34 acceptance **BLOCKED** (preserved); source classification **24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN** (preserved, not recalculated).  
+**Disposition:** targeted current-main source/CI and evidence-reference reconciliation. No acceptance scenario was promoted to PASS or downgraded from an existing PASS.
+
+### Canonical repository baseline and exact evidence
+
+- Website/Worker `main`: [`dc0c3cf375ecbd673b9464044a27d70fa3dd3a61`](https://github.com/berkah-pos/Berkahtigaputeri/commit/dc0c3cf375ecbd673b9464044a27d70fa3dd3a61). Website CI [run 51880236377](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51880236377) **SUCCESS**, 49/49 site tests and 235/235 Worker tests. Cloudflare Pages check 160400360977 **SUCCESS**; Workers Build 160397692675 **SUCCESS**, build ID `f7e484f0-c53d-4434-a6dd-fac6aeb07bbd`. Neither result proves active Worker promotion, traffic or deployed source-SHA mapping.
+- Android `main`: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) **SUCCESS** for unit/lint/release-bundle and strict dependency-verification scope on code-equivalent SHA `678c67fcb13763e3a88190f368ae1b1802bb1f97`; comparison confirms only `docs/AGENT_PROMPT_RELEASES.md` differs on current main. Signed direct-APK candidate job 160386401867 was **SKIPPED**, not PASS.
+- Android QA Preview [run 51701815006](https://github.com/berkah-pos/btp/actions/runs/51701815006) is historical on SHA `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`: Android 10/API 29 emulator clean-install/first-launch only. It is not D1–D5 physical-device acceptance or a Production signed APK.
+
+### Child 07 document changes in PR #239
+
+This update is carried on the existing documentation PR, branch `docs/all-prompts-00-21-status-20261226`, without merging or changing `main`:
+
+1. `docs/CHILD-07-ACCEPTANCE-MATRIX.json`: refreshed current main/CI/Pages/Workers Build IDs; added targeted current evidence for scenarios 2, 22, 24 and 34; corrected scenario 20 to preserve owner-confirmed archive/restore/RPO/RTO completion; corrected scenario 26 to preserve owner-confirmed V2 provisioning/validation. The 34 acceptance statuses and source totals are unchanged.
+2. `docs/CHILD-07-ACCEPTANCE-REPORT.md`: corrected current main source pointers and explicitly says the prior full source counts are retained rather than recomputed; appended current-main scenario deltas and no-repeat boundaries.
+3. `docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md`: appended current main and CI snapshot plus requirement-to-source/test mapping for scenarios 2, 20, 22, 24, 26 and 34.
+4. `docs/PRODUCTION_READINESS.md`: this append-only Section 135; Sections 1–134 remain intact.
+
+### Preserved source/evidence and no-repeat boundaries
+
+- Scenarios 22, 24 and 34 remain source/test **PASS** on current main; website CI #51880236377 validates the relevant tests, including the 33 unique-route assertion.
+- Scenario 20 source remains **PARTIAL** and acceptance **BLOCKED**, but the operational workstream is owner-confirmed complete: current 12-table encrypted Production archive, authorized TEST restore, Time Travel retention/archive cadence and measured RPO/RTO. Original manifest/hash and report/run links are a reconciliation gap only. **Do not re-export or re-restore.**
+- Scenario 26 source remains **PARTIAL** and acceptance **BLOCKED**, while owner-confirmed Ed25519 V2 provisioning/validation stays `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`. The source V2 slot is not enough to overturn the owner confirmation. **Do not regenerate, rotate or activate keys.**
+- Deployed staging E2E remains `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` per the prior Issue #134 record. Missing row-level reference links do not authorize redeployment or reruns.
+- D1–D5 remain **NOT_PROVIDED** for model, Android version, RAM and sanitized physical test evidence. They are five physical Android 10–14 devices, not D1 database instances. CI/emulator evidence is not a substitute.
+- Direct signed APK distribution remains the selected customer distribution path. QA Preview, unsigned AAB and CI are not Production APK acceptance; Google Play/Play Console is not required by this chosen route.
+
+### Operational impact, limits and next action
+
+This checkpoint changed documentation on a feature branch only. **No Production or TEST D1 query/write/migration/archive/restore, Time Travel drill/change, secret/key/TOTP operation, staging deployment/run, Midtrans payment/email/provider call, Admin login/enrollment/session, APK signing/publication/hosting, Worker upload/promotion/traffic change or physical-device operation was performed.** No PR was merged. Active Worker revision-to-source mapping remains UNVERIFIED. Full source classifications were not recalculated.
+
+**Next owner action:** provide the sanitized inventory/evidence for the five distinct Android 10–14 physical devices (model, OS version, RAM and masked acceptance logs) or explicitly record that the five-device gate is still unavailable. Separately, original owner-confirmed staging/archive/restore/RPO/RTO/V2 evidence should be linked from its existing records only; no operational work should be repeated to obtain new proof.
