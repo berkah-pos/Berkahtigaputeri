@@ -167,3 +167,55 @@ The GitHub variable name is wired in workflow source, but its remote value was n
 - No Application ID/namespace change, remote variable update, Worker metadata mutation, signing dispatch, APK generation/install/publication/hosting, staging/Production operation, or traffic change was performed.
 
 **Conclusion:** Application ID and namespace are consistent; no identity change is justified. Preserve both values. The remaining work is owner-controlled release-history/version approval, signed APK/hosting evidence and the separate Prompt 11 policy decision—not Play Console onboarding.
+
+
+---
+
+## 10. Prompt 01 — current-source and KISS initial-launch reconciliation — 26 December 2026
+
+**Gate:** DIRECT_APK_INITIAL_RELEASE_READINESS  
+**Disposition:** CURRENT_SOURCE_CI_RECONCILED / SIGNED_APK_NOT_EVIDENCED / ONE_PRIMARY_PHONE_NOT_RUN / D2_D5_DEFERRED_POST_LAUNCH / LIMITED_RELEASE_NO_GO.
+
+This addendum supersedes only stale source/CI pointers and the old five-device initial-launch interpretation in earlier snapshots. Historical gate observations and the original full Child 07 scenario record remain preserved.
+
+### 10.1 Current canonical source and CI snapshot
+
+- Website/Worker main: 618f80f4852cb16fabfab71a605bd15f1aff0ba8. Website PR #248 removed the remaining BRImo-specific receiving-QR wording. Post-merge Website CI run 51923870167: SUCCESS. Cloudflare Pages check 160537376707: SUCCESS. Workers Builds check 160537377364: SUCCESS as a build check only; detailed output was not available in this reconciliation, so no Worker Version upload, deployment, promotion or traffic change is inferred.
+- Android main: 35d34e3d7a37ba67d81e7d44ef09d80d81e0e40d. Android PR #177 removed BRI/BRImo-specific customer wording, duplicate BRI compatibility documentation and bank-branded fixtures while retaining provider-neutral static QRIS/manual reconciliation. Post-merge Android CI run 51925964237: SUCCESS for unit tests, lint, release-bundle checks and clean strict dependency verification. POS checkout and Room v1–v8 instrumentation run 51923266484: SUCCESS on PR head b5b24f8a4036621f8bc43739d38892fe204b33fc, the source snapshot merged by PR #177.
+- The signed direct-APK release candidate job was SKIPPED in the recorded Android CI checks. A skipped signing job is not signed-APK evidence. No final Production APK, APK SHA-256 or signer-certificate fingerprint is established by these runs.
+
+### 10.2 Initial launch device scope — owner-approved KISS rule
+
+The owner-approved Child 07 KISS initial-launch override requires **one real owner-controlled physical Android phone** for the limited initial release. It supersedes the five-phone hard blocker only for this initial scope:
+
+- D1 / primary phone: NOT_RUN until the actual phone install, activation and offline smoke evidence is captured.
+- D2–D5: DEFERRED_POST_LAUNCH. They are not PASS, but they are not initial limited-release blockers.
+- Emulator/CI is supplementary and cannot count as a physical phone or establish real-device HWID/hardware behavior.
+- Compatibility claims must be limited to the exact phone and Android version actually tested.
+- The historical 34-scenario Child 07 matrix remains intact: 34/34 acceptance outcomes remain BLOCKED in its full-matrix snapshot; source classifications 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN are not recalculated or represented as acceptance PASS. The KISS initial-release decision is a separate gate.
+
+### 10.3 Current direct-APK gates
+
+| Gate | Reconciled status | Evidence / next requirement |
+|---|---|---|
+| Application ID and namespace | SOURCE-CONFIGURED | id.co.berkahtigaputeri.btp and id.berkahtigaputeri.basicpos remain consistent in Android source and release ledger. Do not change them. |
+| Distribution history / next versionCode | OWNER-BLOCKED / FAIL-CLOSED | release/version-ledger.properties still has distribution_history_confirmed=false, first_release_confirmed=false, no prior-distribution record and next_approved_version_code empty. An authorized adult company representative must confirm whether any direct APK was previously distributed and approve the next monotonic version through a reviewed ledger change. Do not infer a version from CI, QA or historical AAB records. |
+| Company signing identity | NOT RELEASE-VERIFIED | Signing secrets and keystore were not accessed. Environment configuration/reviewer and public certificate fingerprint are not revalidated here. Keep the existing company signing identity; no key read, rotation, replacement or signing dispatch occurred. |
+| Final Production Signed APK | NOT EVIDENCED | No signed customer APK, exact source/version metadata, signer-certificate fingerprint or final APK SHA-256 is linked. CI's signed candidate job was SKIPPED. |
+| Company HTTPS artifact and version manifest | NOT EVIDENCED / LIVE STATE UNVERIFIED | No approved canonical APK URL, final hosted bytes, five-field manifest or live endpoint byte/header parity is established here. Do not upload a candidate, change Worker metadata or publish. |
+| Primary physical phone | NOT_RUN | After a separately approved exact Production Signed APK exists, install and test on one owner-controlled phone: launch and identity; HWID v2 availability; valid TEST licence fixture; existing invalid/tampered/wrong-HWID rejection fixtures; local product/stock; one synthetic offline sale; history/report; restart; and verify POS operational data remains local. Capture masked model, Android/API, app ID, signer fingerprint and tested APK SHA-256. Do not use real customer or payment data. |
+| D2–D5 | DEFERRED_POST_LAUNCH | No additional phone is required for the limited initial release. Do not claim broad Android 10–14 compatibility. |
+| Worker version/manifest runtime | NOT_VERIFIED | The latest Workers Builds check is not active Worker traffic evidence. Existing owner-supplied Version 76 source mapping and earlier 100% routing observation remain historical/owner evidence; current active version, traffic and APK manifest values require an authorized read-only check when the exact candidate is ready. Version 229 remains upload-only/not promoted in the recorded evidence; do not promote it. |
+| Live Owner Admin / payment / email acceptance | NOT_VERIFIED | Source/CI and owner-confirmed staging E2E do not prove live Owner TOTP/session/CSRF/config-save/audit, actual Resend delivery/inbox receipt, Midtrans Production merchant/credential acceptance or live settlement. Keep these owner-controlled. |
+| Android Developer Verification | PENDING — PROMPT 11 | Separate official-policy checkpoint for Indonesia. Google Play/Play Console publication/account/payment is not required by the selected business model. No account registration, payment, identity submission or bypass is part of this engineering reconciliation. |
+| Customer support and social-commerce handoff | PARTIAL | Social-commerce channels coordinate promotion/orders; company-controlled HTTPS is the canonical APK source. Customer authenticity, install/update, support escalation and complaints/refund handoff need final reconciliation before broad customer distribution. |
+
+### 10.4 Preserved completed work and prohibitions
+
+The following remain exactly OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY: current 12-table encrypted Production archive plus authorized TEST restore; Time Travel retention/archive cadence/measured RPO/RTO; Ed25519 V2 provisioning/validation; deployed staging end-to-end acceptance. Link original evidence only. Do not repeat any archive/restore, recovery drill, key operation, staging deployment, payment/email test or transaction to create a new report link.
+
+Production D1 migration run 51346723470 remains PASS for its exact recorded scope; do not rerun. No Play Store task is required. Keep Android POS products, stock, transactions, cashier activity and reports local; do not add cloud POS synchronization.
+
+This reconciliation performed no signing dispatch, keystore access, APK generation/publication/hosting, physical-device installation, live Admin login, email/payment/provider call, Production/TEST D1 mutation, Worker binding/version/deployment/traffic change or BRI activation/deletion.
+
+**Decision:** direct customer distribution remains NO-GO. The next owner-controlled prerequisite is confirmation of direct-APK distribution history and approval of the next monotonic versionCode. Signed APK/hosting, one-phone smoke and live owner/provider/runtime acceptance remain separate subsequent gates.
