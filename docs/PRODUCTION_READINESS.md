@@ -5045,3 +5045,75 @@ Corrected values for that external workspace should be treated as:
 This PR adds only a GitHub Actions dry-run workflow for historical source commits #79 and #80 plus this append-only documentation correction. The workflow has `contents: read`, uses no Cloudflare API token, removes credential environment variables before npm/Wrangler commands, checks out immutable source SHAs, and invokes `wrangler deploy --dry-run` with `worker/wrangler.toml`. It does not upload a Worker Version, deploy, change traffic, query/write D1, mutate secrets, vars, bindings, build triggers, payments, emails, APKs or devices.
 
 Existing v76 source-to-Version-76 provenance remains recovered from the exact version-scoped Cloudflare Builds record. Version 76 remains the known Production version in the latest owner-supplied Active Deployment snapshot; Version 229 remains uploaded-only and must not be promoted based on this investigation.
+
+
+## 149. CONTENT/V2 SAMPLE BYTE-ATTRIBUTED TO V79/V80 WORKER SOURCE — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_V76_CONTENT_FINGERPRINT / CONTENT_V2_SAMPLE_ATTRIBUTION`  
+**Disposition:** `V79_AND_V80_BOTH_BYTE_MATCH_179146_SAMPLE / SAMPLE_NOT_V76 / V76_DRY_RUN_178675_FINGERPRINT_RETAINED_AS_REBUILD_CANDIDATE / CURRENT_TRIGGER_UPLOAD_ONLY_OWNER_SNAPSHOT / NO_PRODUCTION_CHANGE`.
+
+### Exact candidate rebuild results
+
+The new dry-run-only workflow added by PR #246 completed successfully:
+
+- Workflow: `Attribute content/v2 fingerprint — Worker candidates 79 and 80 (dry-run only)`.
+- Workflow run #1: [run 51917629866](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51917629866).
+- Workflow source: PR #246 head `7cb109069231945898affb5e85b668a6499f7752`.
+- Wrangler: `4.173.1`.
+- Node/npm: `22.23.5 / 10.9.9`.
+- Both candidate source commits were fetched and verified by full SHA, and both builds used `worker/wrangler.toml`.
+
+| Candidate | Source commit | Emitted bytes | SHA-256 | Wrangler upload display | Result |
+|---|---|---:|---|---|---|
+| v79 candidate | `caef750536deaf8c77e7049beddfbc4aa6230626` | 179,146 | `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1` | 174.95 KiB / gzip 39.06 KiB | `CONTENT_V2_SAMPLE_MATCHES_CANDIDATE` |
+| v80 candidate | `3cd275851b5d0a2e4b251ab883d4d23cbe951e01` | 179,146 | `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1` | 174.95 KiB / gzip 39.06 KiB | `CONTENT_V2_SAMPLE_MATCHES_CANDIDATE` |
+
+The two output files are byte-identical to the owner-supplied 179,146-byte / `10384c45…` content/v2 extraction. This conclusively establishes that the extraction matches the Worker bundle produced by the v79 and v80 source snapshots under Wrangler 4.173.1.
+
+### Why the exact upload number cannot be distinguished
+
+At both commits, GitHub confirms identical blobs for:
+- `worker/src/index.ts`: `54801f9f6e28835c886862a8e820b8b253932b36`
+- `worker/src/crypto.ts`: `1d1eb72fca1527081223a11a3a91a798a7d29beb`
+- `worker/src/payments.ts`: `80c6fef73cf3e27e793cc71c8afb84b57a90063f`
+- `worker/wrangler.toml`: `b324f92e178ad3098c4d1eec40a932fb2f9e2401`
+- `package-lock.json`: `42b74a9bf9702b8a5292e16fa74fd2f068837379`
+
+The v79-to-v80 GitHub comparison contains Admin UI/docs/tests changes only; Worker runtime source, Wrangler config and dependency lockfile do not change. Both source snapshots therefore build to the same Worker bundle. The 179,146-byte extraction is attributable to the shared v79/v80 Worker source, but its exact Cloudflare upload number cannot be distinguished from its bytes alone.
+
+### Final correction to the 471-byte finding and Version 76 fingerprint
+
+The old v76 label on the 179,146-byte / `10384c45…` sample is now **DISPROVEN** by exact candidate rebuilds. It belongs to the shared Worker source represented by v79 and v80.
+
+The five-job v76 matrix #6 independently built source `ecdc55d3…` using the correct `worker/wrangler.toml` config path and five Wrangler versions. All five emitted:
+- `178675` bytes
+- SHA-256 `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`
+- Upload display `174.49 KiB / gzip 39.01 KiB`
+
+This matches the historical v76 CI upload-size display. The 471-byte difference is therefore explained by two different Worker source snapshots:
+- v76 source: 178,675 bytes / `f91dc025…`.
+- v79/v80 source: 179,146 bytes / `10384c45…`.
+
+The v76 exact source-to-Version mapping remains recovered from the version-scoped Builds record (Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, Build UUID `7f66c054-cbfa-4a96-b0fd-257c84deef4c`, source `ecdc55d…`). The raw original v76 `index.js` bytes remain unavailable, so `f91dc025…` is the **reproduced v76 source/toolchain fingerprint corroborated by the exact historical upload-size class**, not a direct hash of the unavailable historical file. The former `10384c45…` value must not be used as `TARGET_SHA256` for v76.
+
+### Current Workers Builds trigger and deployment safety boundary
+
+The current trigger snapshot in Section 148 remains owner-supplied evidence. Cloudflare's current Wrangler documentation explicitly states:
+- `wrangler versions upload` uploads a Worker Version that is **not deployed immediately**.
+- `wrangler versions deploy` creates a deployment and changes the traffic allocation.
+- `wrangler deploy` deploys the Worker.
+
+References: [Wrangler Workers commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/), [Gradual deployments](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/), [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+
+The supplied trigger command `npx --yes wrangler@4.173.1 versions upload --config worker/wrangler.toml` is therefore upload-only. No modification is required to preserve the currently reported upload-only trigger behavior. Do not change or promote Production as part of this content attribution.
+
+### CI evidence and operational impact
+
+For PR #246:
+- Pull request website validation #728: **SUCCESS** — [run 51917629780](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51917629780).
+- Website CI #910: **SUCCESS** — [run 51917629824](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51917629824).
+- Candidate fingerprint workflow #1: **SUCCESS**, both candidate jobs and both exact byte comparisons succeeded — [run 51917629866](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51917629866).
+
+All three workflows ran with GitHub contents-read permission. The candidate workflow used no Cloudflare API token and ran `wrangler deploy --dry-run`; no Worker Version upload or deployment was performed.
+
+**Operational impact:** source inspection and credential-free dry-run builds only. No Worker deployment/promotion, traffic change, trigger mutation, D1 operation, secret/configuration mutation, payment, email, APK signing/publication or physical-device operation occurred.
