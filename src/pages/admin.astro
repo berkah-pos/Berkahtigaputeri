@@ -50,6 +50,12 @@ import "../styles/global.css";
               </label>
               <button class="admin-button admin-button--primary" type="submit">Masuk ke console</button>
             </form>
+            <button class="admin-text-button" id="show-recovery-request-button" type="button">Lupa password atau authenticator?</button>
+            <form id="admin-recovery-request-form" class="admin-form" hidden>
+              <p class="admin-muted">Kirim tautan pemulihan ke email owner yang sudah dikonfigurasi perusahaan. Alamat email tidak perlu dimasukkan.</p>
+              <button class="admin-button admin-button--secondary" type="submit">Kirim tautan pemulihan</button>
+              <button class="admin-text-button" id="cancel-recovery-request-button" type="button">Kembali ke login</button>
+            </form>
             <p class="admin-footnote">Session menggunakan cookie Secure, HttpOnly, SameSite=Lax. CSRF token hanya disimpan sementara di memori halaman.</p>
           </article>
 
@@ -90,6 +96,41 @@ import "../styles/global.css";
               <span id="recovery-copy-status" class="admin-footnote" aria-live="polite"></span>
               <button class="admin-text-button" id="finish-enrollment-button" type="button">Selesai dan kembali ke login</button>
             </div>
+          </article>
+        </section>
+
+        <section class="admin-auth-grid" id="account-recovery-panel" hidden aria-label="Pemulihan akun owner">
+          <article class="admin-panel">
+            <div class="admin-section-heading">
+              <div><span class="admin-step">03</span><h2>Atur authenticator baru</h2></div>
+              <span class="admin-status admin-status--warning">TAUTAN SEKALI PAKAI</span>
+            </div>
+            <p class="admin-muted">Salin URI provisioning ke authenticator owner yang baru. URI memuat secret TOTP dan tidak boleh dibagikan.</p>
+            <button class="admin-button admin-button--secondary" id="copy-account-recovery-otpauth-button" type="button">Salin URI authenticator baru</button>
+            <span id="account-recovery-otpauth-status" class="admin-footnote" aria-live="polite"></span>
+            <form id="account-recovery-confirm-form" class="admin-form">
+              <label>Password owner baru
+                <input name="password" type="password" autocomplete="new-password" minlength="16" maxlength="256" required />
+                <small>Minimal 16 karakter; gunakan huruf kecil, huruf besar, angka, dan simbol.</small>
+              </label>
+              <label>Kode TOTP dari authenticator baru
+                <input name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+              </label>
+              <button class="admin-button admin-button--primary" type="submit">Konfirmasi pemulihan akun</button>
+            </form>
+          </article>
+        </section>
+
+        <section class="admin-auth-grid" id="account-recovery-codes-panel" hidden aria-label="Recovery codes baru">
+          <article class="admin-panel">
+            <div class="admin-section-heading">
+              <div><span class="admin-step">04</span><h2>Simpan recovery codes baru</h2></div>
+              <span class="admin-status admin-status--success">SEKALI TAMPIL</span>
+            </div>
+            <p class="admin-muted">Sepuluh recovery codes baru hanya ditampilkan sekali. Salin dan simpan di password manager atau media offline yang dikendalikan owner. Semua session Admin sebelumnya sudah dicabut.</p>
+            <button class="admin-button admin-button--secondary" id="copy-account-recovery-codes-button" type="button">Salin recovery codes</button>
+            <span id="account-recovery-codes-status" class="admin-footnote" aria-live="polite"></span>
+            <button class="admin-text-button" id="finish-account-recovery-button" type="button">Selesai dan kembali ke login</button>
           </article>
         </section>
 
