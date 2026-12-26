@@ -4274,3 +4274,81 @@ Current source and CI evidence:
 This checkpoint is repository/source/CI/evidence reconciliation only. No Production or TEST D1 query/write/migration, Admin login/enrollment/TOTP/session, Worker secret read/change, email/provider call, Trial request/resend/confirmation, license issuance, payment, key operation, Worker upload/deployment/promotion/rollback/traffic change, backup/restore, RPO/RTO, staging, APK signing/publication or device operation occurred. Existing PASS and OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY states are preserved.
 
 **Next responsible party:** an authorized adult company representative owns Prompt 12 live Admin acceptance and Prompt 20's read-only preflight/decision. Do not ask an agent to handle credentials or repeat the one-time Trial. The next checkpoint must append sanitized owner evidence to Issue #134; it must not include credentials, TOTP, recovery material, email, HWID, token, verification URL or license payload.
+
+
+## 132. PROMPT 12 — reconcile repeated preflight report against current repository baseline — 26 December 2026
+
+**Checkpoint:** the re-shared source-preflight report is a duplicate of the already-recorded 06:14 WIB checkpoint, not new live Production evidence. Current repository SHAs and the merged Prompt 12/20 ledger are reconciled here. Existing PASS and owner-confirmed completion states remain unchanged.
+
+### Repeated report and historical baseline
+- The user's repeated report matches [Issue #134 comment #8078789846](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8078789846), recorded at **26 December 2026, 06:14 WIB**. That record stated SOURCE PREFLIGHT PASS / LIVE PRODUCTION PREFLIGHT NOT EXECUTED and already documented the access boundary, Admin route/session requirements and prohibited stateful probes.
+- The historical Website/Worker SHA quoted in that checkpoint, `b35b15e90f8e09234668434171e4f7b6d0b93cc2`, is commit [PR #230](https://github.com/berkah-pos/Berkahtigaputeri/commit/b35b15e90f8e09234668434171e4f7b6d0b93cc2), not the current main after subsequent owner merges.
+- The historical Android SHA quoted there, `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`, is the earlier QA workflow repair commit [PR #173](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318), not current Android main.
+
+### Current repository baseline
+- Website/Worker `main`: [`85ed6e8ffd06831647c6bc36527ea5d29a1fa844`](https://github.com/berkah-pos/Berkahtigaputeri/commit/85ed6e8ffd06831647c6bc36527ea5d29a1fa844), the owner-merged documentation-only PR #237 merge commit. It appends Section 131 only to `docs/PRODUCTION_READINESS.md`; it does not modify Worker/runtime source.
+- PR #237 was owner-merged at `2026-12-26T01:36:42Z` (**08:36:42 WIB**). Post-merge Website CI [run 51878471598](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51878471598): **SUCCESS**. The completed job [160391969520](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51878471598) passed Actions security-policy validation, Node/npm checks, locked dependency installation, dependency audit, Astro build and production-output validation. This is Website CI evidence; it does not prove a Worker Build, deployment, promotion or traffic change.
+- Android `main`: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6), the owner-merged documentation PR #176 baseline. The reported `d2a84b4...` is behind this main. No Android push workflow run was returned for `a6601a...` in the current check; the earlier Android CI result on `678c67f...` must not be presented as a post-merge run for `a6601a...`.
+- Root `AGENTS.md` and `README.md` remain present in both repositories. Repository policy requires branch/PR workflow and owner authorization for merge; this checkpoint makes no direct-main change.
+
+### Prompt 12 gate disposition
+- **PASS — source / contract / CI preflight** remains as already recorded in Section 131 and [Issue #134 comment #8081417534](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8081417534).
+- **OWNER-ONLY / NOT VERIFIED — live Production Admin acceptance** remains unchanged. The repeated report supplies no new sanitized owner-session evidence. Secret-name presence, ACTIVE owner state, live protected config/monitoring/policy reads, Resend/owner-alert readiness, session expiry/revocation and current Worker-to-source mapping are not newly verified by this checkpoint.
+- The source safety boundary remains: no unauthenticated owner-status GET exists; enrollment-start can create a PENDING record; failed login can mutate counters/trigger lockout. Neither endpoint is to be used as a diagnostic probe.
+- Owner screenshot evidence [Issue #134 comment #8079139661](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8079139661) continues to support Worker Version 76 / full Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7` at 100% traffic **at screenshot capture time (06:29–06:32 WIB)**. It does not map the active Worker to a Git SHA or prove Prompt 16 code is active.
+- This checkpoint does not re-run Admin login, enrollment, protected reads, DNS checks, D1 queries, Trial request/confirmation or any Production operation.
+
+### Operational impact and next responsible party
+Repository/documentation evidence reconciliation only. No Production/TEST D1, Cloudflare secret/key, Admin session, password/TOTP/recovery, login/enrollment, config/policy write, email/alert, payment, Trial/license action, Worker upload/deploy/promotion/rollback/traffic, backup/restore, RPO/RTO, staging, APK signing/publication or device operation occurred. Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states are preserved.
+
+**Next responsible party:** an authorized adult company representative must perform any remaining private live Admin acceptance through the official company/Cloudflare owner channel and provide sanitized status only. No credentials or secret values should be sent to chat or Issue #134.
+
+
+## 133. PROMPT 12 / PROMPT 20 — consolidated checkpoint after PR #238 validation — 26 December 2026
+
+**Checkpoint:** Section 132 and this continuation preserve the completed source/CI evidence and identify the remaining owner-only Production gates. This is a documentation/evidence reconciliation only. No earlier PASS or owner-confirmed completion is downgraded.
+
+### Canonical repository baseline and PR inventory
+- Website/Worker `main`: [`85ed6e8ffd06831647c6bc36527ea5d29a1fa844`](https://github.com/berkah-pos/Berkahtigaputeri/commit/85ed6e8ffd06831647c6bc36527ea5d29a1fa844). This is the owner-merged PR #237 commit, which changed only the readiness ledger.
+- Android `main`: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6).
+- Historical SHAs in the repeated report remain historical: Website `b35b15e90f8e09234668434171e4f7b6d0b93cc2` (PR #230) and Android `d2a84b4dbf2f7a03c7ba5f3004c500add8844318` (QA workflow repair PR #173). They are not current main.
+- PR #237 owner merge: `2026-12-26T01:36:42Z` (**08:36:42 WIB**). Its merge commit is Website main `85ed6e8...`; post-merge Website CI [run 51878471598](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51878471598) **SUCCESS** for static-site build and validation.
+- Documentation-only [PR #238](https://github.com/berkah-pos/Berkahtigaputeri/pull/238) is the sole current Website/Worker open PR; Android has no open PR. PR #238 remains **OPEN / UNMERGED**. No merge is performed in this checkpoint.
+- Root `AGENTS.md` and `README.md` were rechecked in both repositories. Protected-main policy requires branch/PR workflow and owner authorization before merge.
+
+### Section 132 exact-head validation
+- PR #238 branch: `docs/prompt12-current-baseline-reconciliation-20261226`.
+- Section 132 exact head: [`171f1df7427a76f2648422879f5d4ef897ddb2f6`](https://github.com/berkah-pos/Berkahtigaputeri/commit/171f1df7427a76f2648422879f5d4ef897ddb2f6), based on Website main `85ed6e8...`.
+- Changed files: exactly one, `docs/PRODUCTION_READINESS.md`; Section 132 was append-only.
+- Website CI [run 51879671110](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51879671110): **SUCCESS**, with **49 site tests** and **235 Worker tests** passing and zero test failures in the completed job; Actions security-policy validation, Node/npm, locked dependency install, dependency audit, Astro build and output validation passed.
+- Pull-request Astro validation [run 51879671114](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51879671114): **SUCCESS**; security-policy validation, Node/npm, locked dependency installation, audit, build and static-output validation all passed.
+- Cloudflare Pages preview: no terminal preview comment/check was visible at the last PR #238 refresh. No Pages preview PASS is claimed. These GitHub checks do not prove a Worker Build, deploy, promotion or Production traffic change.
+
+### Prompt 12 — Admin Console
+- **PASS:** source contract/runbook and automated CI preflight remain complete as recorded in Section 131 and [Issue #134 comment #8081417534](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8081417534).
+- **OWNER-ONLY / NOT VERIFIED:** live Production Admin acceptance remains pending an authorized adult company representative. The re-shared 06:14 WIB report repeats [comment #8078789846](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8078789846); it does not supply new owner-session evidence.
+- Secret-name presence in Production, owner ACTIVE state, protected live config/monitoring/policy reads, Resend and owner-alert readiness, session expiry/revocation, and current active-Worker source mapping are not verified.
+- Do not use unauthenticated routes as probes: no unauthenticated owner-status GET exists; enrollment-start can create PENDING state and write Admin data; failed login changes counters and can trigger lockout. Neither is to be repeated or used diagnostically.
+- No credential, secret value, password, TOTP, recovery code, cookie, provisioning URI, login, enrollment, protected Admin session, config write, email or D1 operation was performed by this agent.
+
+### Worker Version 76 and content fingerprint — evidence boundary
+- Owner screenshots supplied in this conversation are already reconciled in [Issue #134 comment #8079139661](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8079139661).
+- The screenshot shows licensing Worker Version **76**, full Version ID `d0d6c967-39ee-4806-a8aa-18a0a1eea7e7`, deployed at `2026-12-21T13:58:47.352037Z`, at **100% traffic at screenshot capture (06:29–06:32 WIB)**. It is point-in-time owner evidence, not a new live query.
+- Versions 91–96 were shown as uploaded / not promoted, including Version 96 with alias `main`; Version 76 remained active in that screenshot. Pages `berkahtigaputeri` and `mitra-btp` are separate resources, not the licensing Worker.
+- The Worker upload ETag `18570de087160c524b6463cb15c5be46e8ad273f05ca024a426714bafbddadae` remains distinct from the served-content SHA-256. Historical `10384c45…` remains historical only.
+- The latest owner-reported verifier target is live content/v2 `f771e51b…5207218c`, separately from QRIS fingerprint `52d62820…9f67d0d`. These are owner-reported abbreviated fingerprints, not independently recomputed full digests in this session.
+- The exact local tooling scripts `verify-source-sha.sh`, `trace-wrangler-version.sh`, and `matrix-build.sh` were not mounted/available to this agent. No local MATCH/no_match result or source Git SHA has been verified. The owner-local source-provenance gate remains pending; do not rebuild, upload, redeploy or promote to create evidence.
+
+### Prompt 20 — one-time Trial
+- **PASS:** Prompt 16 source/snapshot behavior and current-main tests remain as recorded in Section 131; the relevant Website CI run #51877515183 showed 235/235 Worker tests passing.
+- **NOT VERIFIED / UNKNOWN:** live D1-backed `trial_enabled=true`, `trial_days=7`, actual active Worker source mapping, provider/inbox readiness, and whether the original one-time approved Trial request has already been consumed or remains pending.
+- No subsequent request/confirmation receipt was established by the available Issue #134 record. Absence of a receipt is not proof of non-consumption.
+- Do not submit, resend, confirm, issue a license or repeat an ambiguous request. Only the authorized adult company representative may perform the read-only checks and decide whether the single original approval is still applicable and unused. If a request is ever submitted under that approval, stop at its first `PENDING_VERIFICATION` / HTTP 202 result; confirmation remains a separate decision.
+
+### Preserved status and impact
+- Prompt 12: `SOURCE_CONTRACT_AND_CI_PASS / LIVE_ADMIN_ACCEPTANCE_OWNER_ONLY_PENDING`.
+- Prompt 20: `PROMPT16_SOURCE_AND_TESTS_PASS / LIVE_TRIAL_PREFLIGHT_NOT_VERIFIED / ONE_TIME_CONSUMPTION_STATE_UNKNOWN / NO_REQUEST_OR_CONFIRMATION_PERFORMED_BY_AGENT`.
+- Owner-confirmed evidence states and prior PASS results remain preserved; missing links or repeated reports do not authorize repetition.
+- Documentation/evidence reconciliation only. No Production/TEST D1, Admin login/enrollment/session, secrets/keys/TOTP/recovery, payment/email, Trial/license action, Worker upload/deploy/promotion/rollback/traffic, backup/restore, RPO/RTO, staging, APK signing/publication or device operation occurred.
+
+**Next responsible parties:** owner/reviewer to review PR #238 and authorize any merge explicitly; an authorized adult company representative retains the private Prompt 12 Admin acceptance and Prompt 20 single-use Trial preflight/decision. Provide only sanitized status evidence through official channels.
