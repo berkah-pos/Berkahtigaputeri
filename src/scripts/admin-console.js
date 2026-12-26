@@ -725,12 +725,12 @@ const INITIAL_ADMIN_VIEWS = new Set(["config", "licenses", "audit"]);
 
 function switchAdminView(view) {
   if (!INITIAL_ADMIN_VIEWS.has(view)) return false;
-  $(".admin-tabs button").forEach(button => {
+  $$(".admin-tabs button").forEach(button => {
     const active = button.dataset.view === view;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  $(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
+  $$(".admin-view").forEach(item => item.hidden = item.id !== "view-" + view);
   return true;
 }
 
