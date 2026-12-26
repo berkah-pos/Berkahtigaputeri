@@ -19,6 +19,23 @@ Semua rendering data API menggunakan text nodes, bukan HTML mentah. Daftar lisen
 
 Endpoint enrolment tetap satu kali: Worker menolak enrolment bila admin telah ACTIVE atau sesi enrolment sebelumnya masih berlaku. Bila proses awal terputus sebelum konfirmasi, tunggu expiry enrolment (15 menit) atau jalankan prosedur pemulihan owner yang telah disetujui. Jangan mengubah status D1 secara manual.
 
+## Pemulihan akun Owner — Recovery V1
+
+Tautan **Lupa password atau authenticator?** pada layar login memulai pemulihan melalui email owner yang sudah terdaftar pada konfigurasi Worker (\`OWNER_ALERT_EMAIL\`). Form tidak meminta alamat email, sehingga pengguna tidak dapat memilih recipient lain dan respons API tidak membedakan akun ACTIVE, konfigurasi belum siap, atau permintaan yang diterima. UI tidak menyatakan bahwa email pasti terkirim; owner memeriksa inbox dan folder spam.
+
+Alur pemulihan:
+
+1. Owner meminta tautan dari layar login. Worker membatasi pengiriman hingga 3 permintaan per IP per 60 menit dan selalu mengembalikan respons generik HTTP 202.
+2. Worker membuat token acak 256-bit, menyimpan hanya SHA-256 token, email hash dan IP hash di D1, lalu mengirim tautan melalui Resend ke \`OWNER_ALERT_EMAIL\`. Token disimpan di URL fragment \`/admin/#recover=…\` agar tidak ikut dikirim sebagai HTTP path/query atau Referer.
+3. Tautan berlaku 15 menit dan hanya dapat digunakan satu kali. Request pemulihan baru membatalkan tautan/challenge sebelumnya yang belum selesai.
+4. Setelah tautan diklaim, Worker membuat authenticator secret baru dan menyimpannya dalam bentuk terenkripsi dengan \`ADMIN_TOTP_ENCRYPTION_KEY\`. Owner menyalin URI provisioning langsung ke authenticator baru, lalu membuat password kuat minimal 16 karakter dan memasukkan TOTP enam digit dari authenticator baru.
+5. Maksimal lima TOTP salah diperbolehkan pada challenge; setelah itu challenge dicabut. Sesi klaim berlaku 15 menit.
+6. Konfirmasi berhasil mengganti password dan TOTP, mengganti sepuluh recovery codes lama dengan sepuluh kode baru, mencabut semua Admin session lama, mencatat audit \`ADMIN_CREDENTIALS_RECOVERED\`, dan mengantrekan alert owner. Recovery codes baru hanya ditampilkan sekali; simpan di password manager atau media offline yang dikendalikan owner.
+
+Worker tidak mengungkapkan apakah akun owner aktif atau apakah email terkirim lewat respons permintaan. Token email dan recovery ID hanya disimpan sebagai hash; pending TOTP secret dienkripsi. Password, token, TOTP, provisioning URI, dan recovery codes tidak disimpan pada browser storage. Tidak ada alamat email alternatif, reset melalui data pelanggan, atau bypass manual D1. Kehilangan akses ke email owner terdaftar memerlukan proses pemulihan perusahaan di luar aplikasi; jangan mengganti recipient lewat request publik.
+
+**Database gate:** \`worker/staged-migrations/0007_admin_account_recovery.sql\` menambah tabel recovery. Migration ini STAGED ONLY dan harus diterapkan setelah migration 0006 pada jalur TEST yang terotorisasi, diuji/di-backup sesuai readiness gate, lalu mendapat persetujuan rilis terpisah. Migration 0007 tidak ditambahkan ke \`worker/migrations/\`, tidak dijalankan pada TEST/Production oleh implementasi source ini, dan fitur belum tersedia live sampai schema berurutan dan Worker release disetujui.
+
 ## Worker secret / konfigurasi yang dibutuhkan
 
 Sebelum enrolment dan operasi penuh, owner perlu memastikan secret berikut tersedia pada environment Worker yang tepat:
@@ -39,6 +56,9 @@ Jangan menyalin nilai secret ke browser console, issue, PR, log, atau environmen
 | Enrolment | \`POST /api/admin/enroll/start\`, \`POST /api/admin/enroll/confirm\` | One-time setup token, key availability, expiry, password strength, TOTP |
 | Login | \`POST /api/admin/login\` | Password + TOTP, per-IP lockout, generic credential failure |
 | Logout | \`POST /api/admin/logout\` | Session cookie + CSRF; session dicabut server-side |
+| Recovery request | `POST /api/admin/recovery/request` | Public, generic response HTTP 202, fixed owner email, IP limit 3/hour, 15-minute one-time token |
+| Recovery setup | `POST /api/admin/recovery/start` | One-time email token hash, 15-minute claimed challenge, encrypted pending TOTP secret |
+| Recovery confirm | `POST /api/admin/recovery/confirm` | New strong password + new TOTP, 5-attempt limit, rotate password/TOTP/codes, revoke all sessions, audit + owner alert |
 | Lisensi / audit / monitoring / config read | \`GET /api/admin/licenses\`, \`/audit\`, \`/monitoring\`, \`/config\` | Session valid |
 | Resend | \`POST /api/admin/resend\` | Session + CSRF, idempotent email outbox; tidak mengubah lisensi |
 | Reset HWID | \`POST /api/admin/hwid-reset\` | Session + CSRF + TOTP ulang + alasan + cooldown + trial/HWID checks + alert owner |
@@ -77,7 +97,8 @@ Monitoring endpoint bersifat read-only dan tidak menambahkan route atau mengubah
 - **BLOCKED:** Owner harus menyelesaikan enrolment pertama, menyimpan recovery codes, lalu menguji login/logout.
 - **BLOCKED:** Owner harus memverifikasi Resend dan alert email pada jalur yang terotorisasi. Jangan gunakan data pelanggan nyata pada pengujian.
 - **BLOCKED:** Owner harus memverifikasi retensi D1 Time Travel, archive lokal terenkripsi, serta restore TEST secara terpisah sesuai \`docs/PRODUCTION_READINESS.md\`. Monitor UI yang menampilkan UNKNOWN bukan pengganti bukti tersebut.
-- **BLOCKED:** Production tetap BLOCKED sampai seluruh gate readiness Production terdahulu mendapat bukti owner yang valid. Pembaruan dokumentasi ini tidak membangun ulang Admin Console, tidak menambah route Worker, dan tidak mengubah kontrol auth/CSRF/TOTP, credential, D1, payment, email, maupun deployment live.
+- **BLOCKED:** Recovery V1 source/contract implementation is separate from live acceptance. Migration 0007 remains staged after migration 0006; authorized owner must review the migration sequence and TEST evidence before any separate migration/deployment authorization.
+- **BLOCKED:** Owner must verify registered email ownership and Resend delivery through the authorized company process, then complete one-time recovery acceptance and confirm session revocation / alert audit. Do not use a real owner credential or TOTP in automated tests.
 
 ## Tes
 
