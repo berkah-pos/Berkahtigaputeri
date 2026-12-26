@@ -188,13 +188,18 @@ import "../styles/global.css";
           </section>
 
           <section class="admin-view" id="view-config" aria-labelledby="config-title" hidden>
-            <div class="admin-view-heading"><div><p class="admin-eyebrow">POLICY DRAFT</p><h2 id="config-title">Draft konfigurasi lisensi</h2></div><span id="config-state" class="admin-status admin-status--neutral">UNKNOWN</span></div>
-            <div class="admin-callout admin-callout--warning"><strong>Draft saja — belum diterapkan</strong><p>Perubahan hanya divalidasi dan dipreview di server. Apply dan rollback sebagai revision baru dilakukan dari tab Kebijakan &amp; revisi. Harga dan perubahan trial sensitif memerlukan TOTP ulang saat apply.</p></div>
+            <div class="admin-view-heading"><div><p class="admin-eyebrow">LIVE LICENSE SETTINGS</p><h2 id="config-title">Harga &amp; konfigurasi lisensi</h2></div><span id="config-state" class="admin-status admin-status--neutral">UNKNOWN</span></div>
+            <div class="admin-callout admin-callout--warning"><strong>Ubah nilai lalu simpan.</strong><p>Perubahan akan disimpan ke konfigurasi layanan. Harga dan ketentuan baru berlaku untuk pesanan atau permintaan baru; pesanan dan trial yang sudah diterima tetap memakai snapshot awal. Perubahan harga dan trial memerlukan kode TOTP enam digit.</p></div>
             <form id="config-form" class="admin-panel admin-form">
               <div id="config-fields" class="admin-config-grid"><p class="admin-empty">Konfigurasi belum dimuat.</p></div>
-              <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Validasi &amp; pratinjau</button></div>
+              <div id="config-totp-field" hidden>
+                <label for="config-totp">Kode TOTP enam digit untuk perubahan harga/trial</label>
+                <input id="config-totp" name="config_totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" />
+                <p class="admin-footnote">Kode hanya dikirim saat Anda menekan Simpan dan langsung dikosongkan setelah permintaan.</p>
+              </div>
+              <div class="admin-config-footer"><span id="config-updated-at" class="admin-footnote"></span><button class="admin-button admin-button--primary" type="submit" disabled>Simpan perubahan</button></div>
             </form>
-            <p class="admin-footnote">Konfigurasi invalid tidak diganti otomatis dengan default. Dalam kondisi tersebut, perubahan dinonaktifkan sampai owner memperbaiki sumber konfigurasi D1 melalui prosedur terotorisasi.</p>
+            <p class="admin-footnote">Website /harga dan aplikasi Android membaca konfigurasi publik yang sama. Ketika mode revision aktif, Simpan akan membuka preview kebijakan dan mempertahankan persetujuan revision.</p>
             <div id="config-message" class="admin-inline-message" role="status" aria-live="polite"></div>
           </section>
 

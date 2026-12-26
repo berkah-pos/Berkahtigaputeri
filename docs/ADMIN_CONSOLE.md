@@ -108,6 +108,12 @@ Tab **Kebijakan & revisi** menampilkan:
 
 Waktu efektif saat ini ditampilkan sebagai **langsung setelah apply berhasil**. Penjadwalan dan aktivasi pada waktu mendatang adalah bagian Prompt 17 dan tidak disimulasikan oleh UI Prompt 15.
 
-Jika migration 0006 belum aktif, policy UI menampilkan `NOT ACTIVE` dan tidak melakukan fallback write ke `PUT /api/admin/config`. Session expiry mengembalikan layar login; provider alert yang belum siap menolak apply; stale tab menampilkan conflict dan memuat ulang history. Seluruh request tetap same-origin, `credentials: same-origin`, `cache: no-store`, CSRF untuk POST, dan rendering memakai text nodes.
+### Simpan konfigurasi dengan satu tindakan
+
+Tab **Harga & konfigurasi lisensi** memiliki satu tombol **Simpan perubahan**. Selama migration 0006 belum aktif, tombol ini menggunakan `PUT /api/admin/config` yang sudah tersedia di Worker. Endpoint tersebut tetap mensyaratkan sesi Owner aktif dan CSRF, memvalidasi range di Worker, menulis `licence_config` dan audit `CONFIG_CHANGED` dalam satu D1 batch, serta mengantrekan notifikasi owner. Perubahan `price_monthly`, `price_annual`, `trial_days`, dan `trial_enabled` meminta TOTP enam digit; field TOTP hanya dikirim bersama permintaan dan langsung dikosongkan. Perubahan lain tidak meminta TOTP ulang.
+
+Saat migration 0006 aktif, endpoint lama mengembalikan `POLICY_API_REQUIRED` tanpa menulis data. UI kemudian membuka validate/preview pada tab **Kebijakan & revisi**; Apply tetap memakai expected revision, idempotency key, TOTP untuk perubahan sensitif, audit, dan owner alert. Dengan demikian, endpoint satu-langkah tidak pernah melewati revision control setelah schema revision diaktifkan.
+
+Harga dan durasi merupakan snapshot untuk order yang telah diterima. Perubahan hanya memengaruhi pesanan atau permintaan baru sesuai aturan snapshot Worker; tidak mengubah order, lisensi, atau trial yang sudah diterima. Website `/harga/` dan Android Licensing membaca `GET /api/config`; Android menyimpan cache konfigurasi terakhir untuk tampilan offline. Data kasir, produk, stok dan transaksi tetap lokal di Room. Session expiry mengembalikan layar login; provider alert yang belum siap menolak apply; stale tab menampilkan conflict dan memuat ulang history. Seluruh request tetap same-origin, `credentials: same-origin`, `cache: no-store`, CSRF untuk seluruh operasi tulis (POST/PUT), dan rendering memakai text nodes.
 
 Pengujian UI/contract bersifat static dan in-memory. Agent tidak login ke Admin, tidak melakukan live config write, tidak mengirim email, dan tidak menjalankan migration atau rollback di TEST/Production.

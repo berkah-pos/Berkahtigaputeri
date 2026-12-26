@@ -469,6 +469,7 @@ function renderConfig(data) {
   setStatus($("#config-state"), "VALID", "success");
   $("#config-updated-at").textContent = active.updated_at ? "Updated " + formatTime(active.updated_at) : "Waktu update tidak tersedia";
   $("#config-form button[type=submit]").disabled = false;
+  syncConfigSaveTotpVisibility();
   
 }
 
@@ -780,6 +781,25 @@ function readConfigChanges() {
   return changes;
 }
 
+function configChangesNeedTotp(changes) {
+  return ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
+    .some(key => Object.hasOwn(changes, key));
+}
+
+function syncConfigSaveTotpVisibility() {
+  const field = $("#config-totp-field");
+  const input = $("#config-totp");
+  if (!field || !input) return;
+  let required = false;
+  try {
+    required = configChangesNeedTotp(readConfigChanges());
+  } catch {
+    required = false;
+  }
+  field.hidden = !required;
+  input.required = required;
+  if (!required) input.value = "";
+}
 
 async function loadAll() {
   await Promise.all([loadMonitoring(), loadLicenses(), loadAudit(), loadConfig(), loadPolicyLifecycle()]);
@@ -1017,23 +1037,80 @@ $("#copy-recovery-token-button").addEventListener("click", async () => {
   }
 });
 
+$("#config-fields").addEventListener("input", syncConfigSaveTotpVisibility);
+$("#config-fields").addEventListener("change", syncConfigSaveTotpVisibility);
+
 $("#config-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (state.configInvalid || !state.config) return;
+  const form = event.currentTarget;
+  const saveButton = form.querySelector('button[type="submit"]');
+  let changes;
   try {
-    const changes = readConfigChanges();
-    if (!Object.keys(changes).length) {
-      showMessage("#config-message", "Tidak ada perubahan untuk dipreview.");
-      return;
-    }
-    await createPolicyPreview(changes);
-    showMessage("#config-message", "Validasi berhasil. Periksa diff dan risiko pada tab Kebijakan & revisi sebelum Apply.");
+    changes = readConfigChanges();
   } catch (error) {
-    showMessage("#config-message", error.message || "Validasi atau preview policy gagal.", "error");
-    if (isUnauthorized(error)) expireSession();
-    if (error.code === "REVISION_CONFLICT" || error.code === "POLICY_COMPATIBILITY_DRIFT") {
-      await loadPolicyLifecycle();
+    showMessage("#config-message", error.message || "Nilai konfigurasi tidak valid.", "error");
+    return;
+  }
+  if (!Object.keys(changes).length) {
+    showMessage("#config-message", "Tidak ada perubahan untuk disimpan.");
+    return;
+  }
+
+  const sensitive = configChangesNeedTotp(changes);
+  const totp = $("#config-totp").value.trim();
+  if (sensitive && !/^\d{6}$/.test(totp)) {
+    $("#config-totp-field").hidden = false;
+    $("#config-totp").required = true;
+    showMessage("#config-message", "Masukkan kode TOTP enam digit untuk menyimpan perubahan harga/trial.", "error");
+    $("#config-totp").focus();
+    return;
+  }
+
+  saveButton.disabled = true;
+  saveButton.textContent = "Menyimpan...";
+  try {
+    const result = await apiRequest("/api/admin/config", {
+      method: "PUT",
+      csrf: true,
+      body: { changes, totp }
+    });
+    $("#config-totp").value = "";
+    renderConfig(result.config);
+    showMessage(
+      "#config-message",
+      "Konfigurasi berhasil disimpan. Nilai baru digunakan untuk pesanan/permintaan berikutnya; data yang sudah memiliki snapshot tidak berubah." +
+        (result.alert_status ? " Status notifikasi owner: " + String(result.alert_status) + "." : ""),
+      "success"
+    );
+    await Promise.all([loadAudit(), loadMonitoring()]);
+  } catch (error) {
+    $("#config-totp").value = "";
+    if (error.code === "POLICY_API_REQUIRED") {
+      try {
+        await createPolicyPreview(changes);
+        $("#policy-reason").value = "Perubahan konfigurasi melalui Owner Admin Console";
+        if (sensitive) {
+          $("#policy-totp-field").hidden = false;
+          $("#policy-totp").required = true;
+          $("#policy-totp").value = totp;
+        }
+        $("#policy-apply-button").disabled = false;
+        showMessage("#config-message", "Revision policy aktif. Preview telah dibuat; periksa ringkasan dan tekan Apply untuk menyimpan.", "success");
+      } catch (policyError) {
+        showMessage("#config-message", policyError.message || "Preview policy gagal dibuat.", "error");
+        if (isUnauthorized(policyError)) expireSession();
+      }
+    } else if (error.code === "NETWORK_ERROR") {
+      showMessage("#config-message", "Koneksi terputus dan hasil Simpan belum dapat dipastikan. Muat ulang konfigurasi sebelum mencoba lagi; tidak ada pengiriman ulang otomatis.", "error");
+    } else {
+      showMessage("#config-message", error.message || "Konfigurasi gagal disimpan.", "error");
+      if (isUnauthorized(error)) expireSession();
     }
+  } finally {
+    saveButton.disabled = state.configInvalid || !state.config;
+    saveButton.textContent = "Simpan perubahan";
+    syncConfigSaveTotpVisibility();
   }
 });
 
@@ -1079,7 +1156,7 @@ $("#policy-apply-form").addEventListener("submit", async event => {
   const sensitive = ["price_monthly", "price_annual", "trial_days", "trial_enabled"]
     .some(key => Object.hasOwn(state.policyPendingApply.changes, key));
   const totp = $("#policy-totp").value.trim();
-  if (sensitive && !/^\\d{6}$/.test(totp)) {
+  if (sensitive && !/^\d{6}$/.test(totp)) {
     showMessage("#policy-apply-message", "Masukkan TOTP enam digit untuk perubahan sensitif.", "error");
     return;
   }
@@ -1181,4 +1258,5 @@ window.addEventListener("pagehide", () => {
   state.policyPendingApply = null;
   state.policyDraft = null;
   if ($("#policy-totp")) $("#policy-totp").value = "";
+  if ($("#config-totp")) $("#config-totp").value = "";
 });
