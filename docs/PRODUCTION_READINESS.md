@@ -4750,3 +4750,39 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 - Existing PASS records, historical scenario/device evidence and all `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` classifications remain unchanged. This section records only the new PR-level Admin UI source and CI evidence.
 
 **Next owner action:** review PR #243 and decide whether to merge it. Any resulting main/Pages deployment, live Worker/runtime verification, Admin enrollment, protected-read/session/CSRF acceptance and owner-approved production use remain separate owner-controlled checkpoints.
+
+
+## 144. KISS INITIAL ADMIN UI — MERGE TO MAIN AND POST-MERGE CI RECONCILIATION — 26 December 2026, 13:49 WIB
+
+**Gate:** `ADMIN_KISS_INITIAL_UI`  
+**Disposition:** `PR243_MERGED / MAIN_AT_MERGE_COMMIT / POST_MERGE_WEBSITE_CI_PASS / PRODUCTION_RUNTIME_NOT_VERIFIED / LIVE_OWNER_ACCEPTANCE_UNVERIFIED`.
+
+### Merge and main-source identity
+
+- PR [#243](https://github.com/berkah-pos/Berkahtigaputeri/pull/243) is **MERGED** at `2026-12-26T06:49:23Z` (13:49 WIB).
+- GitHub merge commit: [`f6491111a01d69dffda2c8a792b5bba54bc7743c`](https://github.com/berkah-pos/Berkahtigaputeri/commit/f6491111a01d69dffda2c8a792b5bba54bc7743c).
+- Read-only branch inspection after merge confirms Website/Worker `main` points to the same SHA `f6491111a01d69dffda2c8a792b5bba54bc7743c`.
+- The merged change contains the initial KISS Admin UI, client script, regression/contract tests, Admin operating guide, and Section 143's PR-level evidence. It is a website UI/docs/test change; no Worker runtime source, Android app source, D1 migration, schema, secret, or Production config was changed by PR #243.
+- The final main merge commit includes the README/operational distinction: visible initial UI = **Harga & konfigurasi**, **Lisensi & tindakan**, **Audit**; self-service Recovery V1, advanced monitoring and policy lifecycle UI remain deferred; one-step configuration save fails closed when it receives `POLICY_API_REQUIRED`.
+
+### Post-merge verification on exact main commit
+
+- Website CI [run #903](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51911484477): **SUCCESS**, event `push`, exact head SHA `f6491111a01d69dffda2c8a792b5bba54bc7743c`.
+- The successful job completed GitHub Actions security-policy validation, Node/npm version check, locked dependency installation, high-severity dependency audit, Astro build and production-output validation.
+- Exact post-merge job log reports **52/52 website acceptance tests PASS** and **241/241 Worker tests PASS**, zero failures.
+- This post-merge CI is additional evidence beyond the exact PR-head checks recorded in Section 143.
+
+### Deployment and owner-acceptance boundary
+
+- A successful Website CI build is not proof of a Cloudflare Pages Production deployment. The Pages / Worker runtime deployment record and active Worker Version/source-SHA/traffic mapping were not verified in this checkpoint.
+- Attempts to inspect the public `/admin/` route through the available page reader returned an access/tool error; that result is **not** interpreted as either route-down or route-live evidence.
+- Owner enrollment, password+TOTP live login, protected reads, session expiry/revocation, CSRF write acceptance, owner alert delivery, and any live config write remain **NOT VERIFIED**. Do not attempt these operations without the separate owner-authorized operational step.
+- Production and TEST D1 were not queried, written, migrated or restored. No secret/TOTP/password was accessed, no real customer/owner email was sent, no licence/payment/settlement was changed, no Worker upload/traffic action was performed, and no APK or physical-device action was performed.
+
+### Status preservation
+
+- Section 143 is intentionally retained as a dated PR-open checkpoint; Section 144 supersedes only its merge-state description.
+- Existing PASS records and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` classifications remain unchanged. No already completed work was rerun.
+- This record establishes **MERGED_TO_MAIN + POST_MERGE_SOURCE_CI_PASS** only. It does not promote live Production, Pages deployment, Worker runtime, or live Admin acceptance to PASS.
+
+**Next owner action:** separately authorize/perform the normal Pages deployment verification and the minimum live Admin operational acceptance (protected reads, session/CSRF expiry/revocation, and owner alert), without changing Production D1, Worker traffic or configuration outside that authorization.
