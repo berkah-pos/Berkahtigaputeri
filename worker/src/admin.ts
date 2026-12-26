@@ -567,6 +567,287 @@ async function adminLogin(request: Request, env: AdminEnvironment, now: string):
   });
 }
 
+
+
+function adminRecoveryAccepted(): Response {
+  return json({
+    accepted: true,
+    message: "Jika akun owner tersedia dan pemulihan dapat diproses, tautan akan dikirim ke email owner terdaftar."
+  }, 202);
+}
+
+async function adminRecoveryRequest(
+  request: Request,
+  env: AdminEnvironment,
+  now: string,
+  fetcher: typeof fetch
+): Promise<Response> {
+  const body = await requestJson(request);
+  if (!exactKeys(body, [])) return error("INVALID_FORMAT", "Permintaan pemulihan tidak valid.", 400);
+
+  const identity = await requestAuditIdentity(request);
+  const ipHash = await sha256("ADMIN_RECOVERY_REQUEST|" + ipAddress(request));
+  const cutoff = new Date(Date.parse(now) - 60 * 60 * 1000).toISOString();
+  const previous = await env.DB.prepare(
+    "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_RECOVERY_REQUEST' AND rate_key_hash=? AND created_at>?"
+  ).bind(ipHash, cutoff).first<{ count: number }>();
+  if ((previous?.count ?? 0) >= 3) return adminRecoveryAccepted();
+
+  await env.DB.prepare(
+    "INSERT INTO audit_log(id,actor_type,action,ip_mask,user_agent_hash,rate_key_hash,created_at) " +
+    "VALUES(?,'SYSTEM','ADMIN_RECOVERY_REQUEST',?,?,?,?)"
+  ).bind(base64Url(randomBytes(18)), identity.ipMask, identity.userAgentHash, ipHash, now).run();
+
+  const auth = await authRow(env);
+  let ownerEmail: string;
+  try {
+    ownerEmail = normalizeEmail(env.OWNER_ALERT_EMAIL);
+  } catch {
+    return adminRecoveryAccepted();
+  }
+  if (!auth || auth.status !== "ACTIVE" ||
+      !await secretKeyReady(env.ADMIN_TOTP_ENCRYPTION_KEY) ||
+      !await secretKeyReady(env.ADMIN_RECOVERY_PEPPER) ||
+      !env.RESEND_API_KEY || !env.RESEND_FROM_ADDRESS) {
+    return adminRecoveryAccepted();
+  }
+
+  const emailHash = await sha256(ownerEmail);
+  const emailCooldownCutoff = new Date(Date.parse(now) - 15 * 60 * 1000).toISOString();
+  const recentEmailRequests = await env.DB.prepare(
+    "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_RECOVERY_EMAIL_SENT' " +
+    "AND target_type='OWNER_EMAIL_HASH' AND target_id=? AND created_at>?"
+  ).bind(emailHash, emailCooldownCutoff).first<{ count: number }>();
+  if ((recentEmailRequests?.count ?? 0) > 0) return adminRecoveryAccepted();
+
+  const token = base64Url(randomBytes(32));
+  const tokenHash = await sha256(token);
+  const requestId = base64Url(randomBytes(18));
+  const expires = new Date(Date.parse(now) + 15 * 60 * 1000).toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE admin_recovery_tokens SET revoked_at=? WHERE completed_at IS NULL AND revoked_at IS NULL"
+    ).bind(now),
+    env.DB.prepare(
+      "INSERT INTO admin_recovery_tokens(id,token_hash,email_hash,request_ip_hash,created_at,expires_at) VALUES(?,?,?,?,?,?)"
+    ).bind(requestId, tokenHash, emailHash, ipHash, now, expires)
+  ]);
+
+  const recoveryUrl = "https://berkahtigaputeri.co.id/admin/#recover=" + token;
+  let delivered = false;
+  try {
+    const response = await fetcher("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + env.RESEND_API_KEY,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "BERKAH-ADMIN-RECOVERY:" + requestId
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM_ADDRESS,
+        to: [ownerEmail],
+        subject: "[BERKAH POS] Tautan pemulihan Admin Console",
+        text: [
+          "Permintaan pemulihan akses Owner Admin Console BERKAH POS diterima.",
+          "",
+          "Buka tautan berikut untuk membuat password dan authenticator baru:",
+          recoveryUrl,
+          "",
+          "Tautan berlaku 15 menit, hanya dapat digunakan sekali, dan akan menggantikan authenticator lama.",
+          "Jika Anda tidak meminta pemulihan ini, abaikan email ini. Tidak ada perubahan akun sampai proses konfirmasi selesai."
+        ].join("\n")
+      })
+    });
+    delivered = response.ok;
+  } catch {
+    delivered = false;
+  }
+
+  if (!delivered) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE admin_recovery_tokens SET revoked_at=? WHERE id=? AND completed_at IS NULL")
+        .bind(now, requestId),
+      env.DB.prepare(
+        "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,ip_mask,user_agent_hash,created_at) " +
+        "VALUES(?,'SYSTEM','ADMIN_RECOVERY_EMAIL_FAILED','ADMIN','1',?,?,?,?)"
+      ).bind(base64Url(randomBytes(18)), JSON.stringify({ request_id: requestId }), identity.ipMask, identity.userAgentHash, now)
+    ]);
+    return adminRecoveryAccepted();
+  }
+
+  await env.DB.prepare(
+    "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,ip_mask,user_agent_hash,created_at) " +
+    "VALUES(?,'SYSTEM','ADMIN_RECOVERY_EMAIL_SENT','OWNER_EMAIL_HASH',?,?,?,?,?)"
+  ).bind(base64Url(randomBytes(18)), emailHash,
+    JSON.stringify({ request_id: requestId, expires_at: expires }),
+    identity.ipMask, identity.userAgentHash, now).run();
+  return adminRecoveryAccepted();
+}
+
+async function adminRecoveryStart(request: Request, env: AdminEnvironment, now: string): Promise<Response> {
+  const body = await requestJson(request);
+  if (!exactKeys(body, ["token"]) || typeof body.token !== "string" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(body.token)) {
+    return error("RECOVERY_TOKEN_INVALID", "Tautan pemulihan tidak valid.", 401);
+  }
+  if (!await secretKeyReady(env.ADMIN_TOTP_ENCRYPTION_KEY)) {
+    return error("RECOVERY_UNAVAILABLE", "Pemulihan akun belum dikonfigurasi.", 503);
+  }
+  const auth = await authRow(env);
+  if (!auth || auth.status !== "ACTIVE") return error("RECOVERY_TOKEN_INVALID", "Tautan pemulihan tidak valid.", 401);
+
+  const tokenHash = await sha256(body.token);
+  const row = await env.DB.prepare(
+    "SELECT id,expires_at,claimed_at,completed_at,revoked_at FROM admin_recovery_tokens WHERE token_hash=?"
+  ).bind(tokenHash).first<{
+    id: string; expires_at: string; claimed_at: string | null;
+    completed_at: string | null; revoked_at: string | null;
+  }>();
+  if (!row) return error("RECOVERY_TOKEN_INVALID", "Tautan pemulihan tidak valid.", 401);
+  if (row.expires_at <= now) return error("TOKEN_EXPIRED", "Tautan pemulihan sudah kedaluwarsa.", 410);
+  if (row.claimed_at || row.completed_at || row.revoked_at) {
+    return error("TOKEN_ALREADY_USED", "Tautan pemulihan sudah digunakan atau dibatalkan.", 409);
+  }
+
+  const secret = base32Encode(randomBytes(20));
+  const encrypted = await encryptEnvelope(env.ADMIN_TOTP_ENCRYPTION_KEY!, secret, "ADMIN_TOTP:1");
+  const recoveryId = base64Url(randomBytes(32));
+  const recoveryIdHash = await sha256(recoveryId);
+  const claimExpires = new Date(Date.parse(now) + 15 * 60 * 1000).toISOString();
+  const claimed = await env.DB.prepare(
+    "UPDATE admin_recovery_tokens SET claimed_at=?,claim_expires_at=?,recovery_id_hash=?," +
+    "pending_totp_secret_encrypted=?,pending_totp_secret_nonce=? " +
+    "WHERE id=? AND claimed_at IS NULL AND completed_at IS NULL AND revoked_at IS NULL AND expires_at>? "
+  ).bind(now, claimExpires, recoveryIdHash, encrypted.ciphertext, encrypted.nonce, row.id, now).run();
+  if ((claimed.meta?.changes ?? 0) !== 1) {
+    return error("TOKEN_ALREADY_USED", "Tautan pemulihan sudah digunakan atau dibatalkan.", 409);
+  }
+
+  const otpauth = "otpauth://totp/" + encodeURIComponent("BERKAH POS:owner") +
+    "?secret=" + secret + "&issuer=" + encodeURIComponent("BERKAH POS") +
+    "&algorithm=SHA1&digits=6&period=30";
+  return json({ recovery_id: recoveryId, otpauth_uri: otpauth, expires_at: claimExpires });
+}
+
+async function adminRecoveryConfirm(request: Request, env: AdminEnvironment, now: string): Promise<Response> {
+  const body = await requestJson(request);
+  if (!exactKeys(body, ["recovery_id", "password", "totp"]) ||
+      typeof body.recovery_id !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.recovery_id) ||
+      typeof body.totp !== "string" || !/^[0-9]{6}$/.test(body.totp)) {
+    return error("INVALID_FORMAT", "Data konfirmasi pemulihan tidak valid.", 400);
+  }
+  if (!passwordStrength(body.password)) {
+    return error("PASSWORD_TOO_WEAK", "Password baru harus kuat dan minimal 16 karakter.", 400);
+  }
+  if (!await secretKeyReady(env.ADMIN_TOTP_ENCRYPTION_KEY) ||
+      !await secretKeyReady(env.ADMIN_RECOVERY_PEPPER)) {
+    return error("RECOVERY_UNAVAILABLE", "Pemulihan akun belum dikonfigurasi.", 503);
+  }
+
+  const recoveryIdHash = await sha256(body.recovery_id);
+  const row = await env.DB.prepare(
+    "SELECT id,claim_expires_at,pending_totp_secret_encrypted,pending_totp_secret_nonce,failed_attempts," +
+    "completed_at,revoked_at FROM admin_recovery_tokens WHERE recovery_id_hash=?"
+  ).bind(recoveryIdHash).first<{
+    id: string; claim_expires_at: string | null; pending_totp_secret_encrypted: string | null;
+    pending_totp_secret_nonce: string | null; failed_attempts: number;
+    completed_at: string | null; revoked_at: string | null;
+  }>();
+  if (!row) return error("RECOVERY_TOKEN_INVALID", "Sesi pemulihan tidak valid.", 401);
+  if (row.claim_expires_at && row.claim_expires_at <= now) {
+    return error("TOKEN_EXPIRED", "Sesi pemulihan sudah kedaluwarsa.", 410);
+  }
+  if (row.completed_at || row.revoked_at || row.failed_attempts >= 5 ||
+      !row.pending_totp_secret_encrypted || !row.pending_totp_secret_nonce ||
+      !row.claim_expires_at) {
+    return error("TOKEN_ALREADY_USED", "Sesi pemulihan sudah digunakan atau dibatalkan.", 409);
+  }
+
+  let newTotpSecret: string;
+  try {
+    newTotpSecret = await decryptEnvelope(
+      env.ADMIN_TOTP_ENCRYPTION_KEY!,
+      row.pending_totp_secret_encrypted,
+      row.pending_totp_secret_nonce,
+      "ADMIN_TOTP:1"
+    );
+  } catch {
+    return error("RECOVERY_UNAVAILABLE", "Authenticator pemulihan tidak dapat diverifikasi.", 503);
+  }
+  if (!await verifyTotp(newTotpSecret, body.totp, Date.parse(now))) {
+    await env.DB.prepare(
+      "UPDATE admin_recovery_tokens SET failed_attempts=failed_attempts+1," +
+      "revoked_at=CASE WHEN failed_attempts+1>=5 THEN ? ELSE revoked_at END " +
+      "WHERE recovery_id_hash=? AND completed_at IS NULL AND revoked_at IS NULL AND claim_expires_at>? AND failed_attempts<5"
+    ).bind(now, recoveryIdHash, now).run();
+    return error("UNAUTHORIZED", "Kode authenticator baru tidak valid.", 401);
+  }
+
+  const auth = await authRow(env);
+  if (!auth || auth.status !== "ACTIVE") return error("RECOVERY_TOKEN_INVALID", "Sesi pemulihan tidak valid.", 401);
+  const passwordHash = await hashPassword(body.password as string);
+  const recoveryCodes = Array.from({ length: 10 }, () => base64Url(randomBytes(9)).toUpperCase());
+  const recoveryHashes = await Promise.all(
+    recoveryCodes.map(code => hmacHex(env.ADMIN_RECOVERY_PEPPER!, code))
+  );
+  const identity = await requestAuditIdentity(request);
+  const completionId = base64Url(randomBytes(18));
+  const auditId = base64Url(randomBytes(18));
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE admin_recovery_tokens SET completed_at=?,completion_id=?,pending_totp_secret_encrypted=NULL," +
+      "pending_totp_secret_nonce=NULL WHERE recovery_id_hash=? AND completed_at IS NULL AND revoked_at IS NULL " +
+      "AND claim_expires_at>? AND failed_attempts<5 AND EXISTS(SELECT 1 FROM admin_auth WHERE id=1 AND status='ACTIVE')"
+    ).bind(now, completionId, recoveryIdHash, now),
+    env.DB.prepare(
+      "UPDATE admin_auth SET password_hash=?,totp_secret_encrypted=?,totp_secret_nonce=?,recovery_codes_hash=?," +
+      "failed_login_count=0,failed_login_window_started_at=NULL,locked_until=NULL,locked_ip_hash=NULL,updated_at=? " +
+      "WHERE id=1 AND status='ACTIVE' AND EXISTS(" +
+      "SELECT 1 FROM admin_recovery_tokens WHERE recovery_id_hash=? AND completion_id=? AND completed_at=?)"
+    ).bind(passwordHash, row.pending_totp_secret_encrypted, row.pending_totp_secret_nonce,
+      JSON.stringify(recoveryHashes), now, recoveryIdHash, completionId, now),
+    env.DB.prepare(
+      "UPDATE admin_sessions SET revoked_at=? WHERE revoked_at IS NULL AND EXISTS(" +
+      "SELECT 1 FROM admin_recovery_tokens WHERE recovery_id_hash=? AND completion_id=? AND completed_at=?)"
+    ).bind(now, recoveryIdHash, completionId, now),
+    env.DB.prepare(
+      "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,ip_mask,user_agent_hash,created_at) " +
+      "SELECT ?,'OWNER','ADMIN_CREDENTIALS_RECOVERED','ADMIN','1',?,?,?,? " +
+      "WHERE EXISTS(SELECT 1 FROM admin_recovery_tokens WHERE recovery_id_hash=? AND completion_id=? AND completed_at=?)"
+    ).bind(auditId, JSON.stringify({
+      password_reset: true, authenticator_rotated: true, sessions_revoked: true, recovery_codes_reissued: 10
+    }), identity.ipMask, identity.userAgentHash, now, recoveryIdHash, completionId, now)
+  ]);
+  if ((results[0]?.meta?.changes ?? 0) !== 1 || (results[1]?.meta?.changes ?? 0) !== 1) {
+    return error("RECOVERY_TOKEN_INVALID", "Sesi pemulihan tidak dapat diselesaikan. Minta tautan baru.", 409);
+  }
+
+  await queueAlert(
+    env, request, "ADMIN_CREDENTIALS_RECOVERED", null, "ADMIN", "1", null,
+    { password_reset: true, authenticator_rotated: true, sessions_revoked: true },
+    { recovery_channel: "OWNER_EMAIL", recovery_codes_reissued: 10 }
+  ).catch(() => undefined);
+
+  return new Response(JSON.stringify({
+    ok: true,
+    data: {
+      recovered: true,
+      recovery_codes: recoveryCodes,
+      message: "Password dan authenticator berhasil diperbarui. Semua sesi lama telah dicabut; simpan recovery codes sekarang."
+    }
+  }), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store, max-age=0",
+      "Pragma": "no-cache",
+      "Set-Cookie": clearedAdminCookie(),
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer"
+    }
+  });
+}
+
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
   return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
@@ -1899,7 +2180,8 @@ export async function handleAdminRoute(
   request: Request,
   env: AdminEnvironment,
   path: string,
-  method: string
+  method: string,
+  fetcher: typeof fetch = fetch
 ): Promise<Response | null> {
   if (!path.startsWith("/api/admin/")) return null;
   const now = new Date().toISOString();
@@ -1907,6 +2189,9 @@ export async function handleAdminRoute(
     if (method === "POST" && path === "/api/admin/enroll/start") return await enrollStart(request,env,now);
     if (method === "POST" && path === "/api/admin/enroll/confirm") return await enrollConfirm(request,env,now);
     if (method === "POST" && path === "/api/admin/login") return await adminLogin(request,env,now);
+    if (method === "POST" && path === "/api/admin/recovery/request") return await adminRecoveryRequest(request,env,now,fetcher);
+    if (method === "POST" && path === "/api/admin/recovery/start") return await adminRecoveryStart(request,env,now);
+    if (method === "POST" && path === "/api/admin/recovery/confirm") return await adminRecoveryConfirm(request,env,now);
 
     const write = method === "POST" || method === "PUT";
     const session = await requireSession(request,env,write,now);

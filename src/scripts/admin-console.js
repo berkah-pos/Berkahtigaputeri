@@ -14,6 +14,9 @@ const state = {
   enrollmentId: "",
   otpauthUri: "",
   recoveryCodes: null,
+  recoveryId: "",
+  recoveryOtpauthUri: "",
+  recoveryProvisioningCopied: false,
   licenseToken: "",
   recoveryToken: "",
   licenseOffset: 0,
@@ -817,6 +820,151 @@ function formData(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
 
+
+$("#show-recovery-request-button").addEventListener("click", () => {
+  $("#login-form").hidden = true;
+  $("#show-recovery-request-button").hidden = true;
+  $("#admin-recovery-request-form").hidden = false;
+  $("#admin-recovery-request-form").querySelector("button[type=submit]").focus();
+  showMessage("#global-message", "Tautan hanya dikirim ke email owner yang sudah terdaftar.", "success");
+});
+
+$("#cancel-recovery-request-button").addEventListener("click", () => {
+  $("#admin-recovery-request-form").reset();
+  $("#admin-recovery-request-form").hidden = true;
+  $("#login-form").hidden = false;
+  $("#show-recovery-request-button").hidden = false;
+  showMessage("#global-message", "");
+});
+
+$("#admin-recovery-request-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    await apiRequest("/api/admin/recovery/request", { method: "POST", body: {} });
+    form.reset();
+    form.hidden = true;
+    $("#login-form").hidden = false;
+    $("#show-recovery-request-button").hidden = false;
+    showMessage(
+      "#global-message",
+      "Jika akun owner siap dipulihkan, tautan akan dikirim ke email owner terdaftar. Periksa inbox dan folder spam."
+    );
+  } catch (error) {
+    showMessage("#global-message", error.message || "Permintaan pemulihan belum dapat diproses.", "error");
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+$("#copy-account-recovery-otpauth-button").addEventListener("click", async () => {
+  const copied = await copyOnce(
+    state.recoveryOtpauthUri,
+    "#account-recovery-otpauth-status",
+    "URI authenticator baru tersalin. Jangan bagikan URI ini."
+  );
+  if (copied) {
+    state.recoveryOtpauthUri = "";
+    state.recoveryProvisioningCopied = true;
+  }
+});
+
+$("#account-recovery-confirm-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = formData(form);
+  if (!state.recoveryId || !state.recoveryProvisioningCopied) {
+    showMessage("#global-message", "Salin URI dan daftarkan authenticator baru sebelum konfirmasi.", "error");
+    return;
+  }
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    const result = await apiRequest("/api/admin/recovery/confirm", {
+      method: "POST",
+      body: { recovery_id: state.recoveryId, password: data.password, totp: data.totp }
+    });
+    if (!Array.isArray(result?.recovery_codes) || result.recovery_codes.length !== 10) {
+      throw new Error("Recovery codes baru tidak tersedia dalam respons.");
+    }
+    state.recoveryCodes = result.recovery_codes.join("\n");
+    state.recoveryId = "";
+    state.recoveryOtpauthUri = "";
+    state.recoveryProvisioningCopied = false;
+    form.reset();
+    $("#account-recovery-panel").hidden = true;
+    $("#account-recovery-codes-panel").hidden = false;
+    showMessage("#global-message", "Pemulihan berhasil. Password dan authenticator diperbarui; semua session lama dicabut.", "success");
+  } catch (error) {
+    form.elements.password.value = "";
+    form.elements.totp.value = "";
+    showMessage("#global-message", error.message || "Konfirmasi pemulihan gagal.", "error");
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+$("#copy-account-recovery-codes-button").addEventListener("click", async () => {
+  const copied = await copyOnce(
+    state.recoveryCodes,
+    "#account-recovery-codes-status",
+    "Recovery codes baru tersalin. Simpan secara offline dan jangan bagikan."
+  );
+  if (copied) {
+    state.recoveryCodes = null;
+    $("#copy-account-recovery-codes-button").disabled = true;
+  }
+});
+
+$("#finish-account-recovery-button").addEventListener("click", () => {
+  state.recoveryCodes = null;
+  state.recoveryId = "";
+  state.recoveryOtpauthUri = "";
+  state.recoveryProvisioningCopied = false;
+  $("#account-recovery-codes-panel").hidden = true;
+  $("#login-form").hidden = false;
+  $("#show-recovery-request-button").hidden = false;
+  $("#login-form").closest("article").hidden = false;
+  $("#enroll-start-form").closest("article").hidden = false;
+  $("#login-form").reset();
+  showMessage("#global-message", "Pemulihan selesai. Login menggunakan password dan authenticator baru.");
+});
+
+async function startAccountRecoveryFromFragment() {
+  const match = /^#recover=([A-Za-z0-9_-]{43})$/.exec(window.location.hash);
+  if (!match) return;
+  const token = match[1];
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  $("#auth-screen").hidden = false;
+  $("#owner-screen").hidden = true;
+  $("#account-recovery-panel").hidden = true;
+  $("#account-recovery-codes-panel").hidden = true;
+  $("#login-form").closest("article").hidden = true;
+  $("#enroll-start-form").closest("article").hidden = true;
+  showMessage("#global-message", "Memeriksa tautan pemulihan owner...", "success");
+  try {
+    const result = await apiRequest("/api/admin/recovery/start", { method: "POST", body: { token } });
+    if (typeof result?.recovery_id !== "string" || typeof result?.otpauth_uri !== "string") {
+      throw new Error("Respons pemulihan akun tidak lengkap.");
+    }
+    state.recoveryId = result.recovery_id;
+    state.recoveryOtpauthUri = result.otpauth_uri;
+    state.recoveryProvisioningCopied = false;
+    $("#account-recovery-panel").hidden = false;
+    showMessage(
+      "#global-message",
+      "Tautan valid. Salin URI ke authenticator baru, lalu buat password owner baru dan masukkan kode TOTP-nya.",
+      "success"
+    );
+  } catch (error) {
+    $("#login-form").closest("article").hidden = false;
+    $("#enroll-start-form").closest("article").hidden = false;
+    showMessage("#global-message", error.message || "Tautan pemulihan tidak valid atau sudah kedaluwarsa.", "error");
+  }
+}
+
 $("#login-form").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1248,11 +1396,17 @@ $("#policy-history-rows").addEventListener("click", async event => {
   }
 });
 
+void startAccountRecoveryFromFragment();
+
 window.addEventListener("pagehide", () => {
   state.csrf = "";
   state.setupToken = "";
   state.otpauthUri = "";
   state.recoveryCodes = null;
+  state.recoveryId = "";
+  state.recoveryOtpauthUri = "";
+  state.recoveryProvisioningCopied = false;
+  if ($("#account-recovery-confirm-form")) $("#account-recovery-confirm-form").reset();
   state.licenseToken = "";
   state.recoveryToken = "";
   state.policyPendingApply = null;

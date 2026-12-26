@@ -74,13 +74,13 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Current source and API baseline — 26 December 2026
 
-**Website/Worker current main:** [`39f3fc585950067f561a30603635d811f77b8796`](https://github.com/berkah-pos/Berkahtigaputeri/commit/39f3fc585950067f561a30603635d811f77b8796); Website CI [run 51848985853](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51848985853) **SUCCESS**. Cloudflare Pages and Workers Build checks on the same commit completed SUCCESS; this does not establish active Worker promotion or traffic.
+**Website/Worker current main:** [`6816b2a386fe845398b4b2d9a6bb65fa79f54222`](https://github.com/berkah-pos/Berkahtigaputeri/commit/6816b2a386fe845398b4b2d9a6bb65fa79f54222). **Android current main:** [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6).
 
-**Worker API inventory:** 33 unique method/path entries, enforced by `worker/tests/index.test.mjs`; `GET /version.json` is an alias of `GET /api/version`, not route 34. The current inventory includes eight Admin policy lifecycle/feature-flag endpoints. The immutable policy-history migration 0006 remains staged and is not part of the active 12-table migration chain; source route presence is not evidence of remote TEST/Production schema availability.
+**Worker API inventory:** 36 unique method/path entries, enforced by `worker/tests/index.test.mjs`; `GET /version.json` is an alias of `GET /api/version`, not route 37. The current inventory includes eight Admin policy lifecycle/feature-flag endpoints. The immutable policy-history migration 0006 remains staged and is not part of the active 12-table migration chain. Owner Recovery V1 proposes three additional source routes and staged migration 0007 after 0006; neither is live until the migration and Worker release gates are separately approved.
 
 ## Peta dependensi dan traceability end-to-end
 
-Dokumentasi source yang memetakan 33 route Worker, 12 tabel D1 aktif, call-site website/Android/admin/provider/cron, state domains, sequence flows, boundary Room-versus-D1, dan requirement-to-test traceability tersedia di [docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md](docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md). Dokumen dipin ke commit website dan Android yang terverifikasi serta memisahkan source/test evidence dari acceptance dan Production runtime evidence yang belum tersedia.
+Dokumentasi source yang memetakan 33-route historical map snapshot, 12 tabel D1 aktif, call-site website/Android/admin/provider/cron, state domains, sequence flows, boundary Room-versus-D1, dan requirement-to-test traceability tersedia di [docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md](docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md). Dokumen dipin ke commit website dan Android yang terverifikasi serta memisahkan source/test evidence dari acceptance dan Production runtime evidence yang belum tersedia.
 
 ## Branch dan alur kerja
 
@@ -107,7 +107,7 @@ Memerlukan Node.js versi yang ditentukan pada .nvmrc.
 ## Penjualan social-commerce Indonesia dan distribusi direct APK
 
 - [Blueprint Penjualan Social-Commerce Indonesia dan Distribusi Direct APK](docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md)
-- [Kontrak route Worker terkini — 33 route source manifest](docs/licensing-api.md)
+- [Kontrak route Worker terkini — 36 route source manifest](docs/licensing-api.md)
 - [Proses Release dan Distribusi Direct APK Android](https://github.com/berkah-pos/btp/blob/main/docs/RELEASE_PROCESS.md)
 - [Kajian Android Developer Verification Indonesia — Prompt 11](docs/ANDROID_DEVELOPER_VERIFICATION_POLICY_2026-12-24.md)
 - Kanal social-commerce digunakan untuk promosi, kontak, dan koordinasi; checkout/order resmi dan sumber binary kanonis tetap website/domain HTTPS perusahaan.
@@ -133,3 +133,6 @@ Website menyediakan halaman khusus `/ai-insight/` sebagai pusat penjelasan kemam
 - Level 2 / Predictive Intelligence: forecast omzet tujuh hari, sales velocity/cakupan stok bersyarat, dan kandidat anomali statistik.
 - Halaman harus menjelaskan batas metodologi, kebutuhan data minimum, pemrosesan on-device, dan status distribusi aplikasi secara transparan.
 - Istilah AI Insight adalah nama pengalaman analitik produk; implementasi yang menjadi sumber kebenaran memakai aturan deterministik dan metode statistik Kotlin lokal, bukan LLM atau model ML terlatih.
+
+
+**Owner Account Recovery V1:** source/UI/tests are proposed in [PR #241](https://github.com/berkah-pos/Berkahtigaputeri/pull/241) (not merged at this documentation snapshot). The routes are source-only; migration 0007 remains staged after 0006 and no live email, D1, Admin credential or Worker operation was performed.

@@ -4492,3 +4492,118 @@ This checkpoint changed documentation on a feature branch only. **No Production 
 No live Admin login/session/TOTP, secret, TEST or Production D1 query/write/migration, owner notification delivery, customer payment/email/Trial, Worker upload/deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, APK signing/publication, or physical-device operation occurred. Migration 0006 remains under its existing release gate. Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses are unchanged.
 
 **Next owner action:** review PR #240 and authorize its merge. After merge, the website Admin interface can be delivered by the existing Pages Git integration; any live owner save/verification remains with the authorized adult company representative. Do not perform a Production price update merely to produce evidence.
+
+
+## 137. OWNER ADMIN ACCOUNT RECOVERY V1 — source implementation proposal — 26 December 2026
+
+**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
+**Disposition at this checkpoint:** \`SOURCE_IMPLEMENTED_ON_FEATURE_BRANCH / AUTOMATED_CI_PENDING / PR_PENDING / MIGRATIONS_0006_0007_STAGED / NO_LIVE_OPERATIONS\`. This is a source-and-test implementation proposal, not live Admin acceptance or Production availability.
+
+### Baseline reconciliation
+
+- Website/Worker \`main\` baseline: \`6816b2a386fe845398b4b2d9a6bb65fa79f54222\`. This includes merged [PR #240 — simple licensing pricing save](https://github.com/berkah-pos/Berkahtigaputeri/pull/240), merge commit \`6816b2a386fe845398b4b2d9a6bb65fa79f54222\` (merged 26 December 2026, 10:29:09 WIB). This supersedes the earlier Section 136 snapshot that recorded PR #240 as open.
+- Android \`main\`: \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`. No Android source changes are needed for website/Worker owner recovery; Room/POS/offline-first data boundaries remain unchanged.
+- Feature branch: \`feat/admin-account-recovery-v1-20261226\`, based directly on Website/Worker main above. Pre-ledger branch head: \`3d83e96d7cbcc2c5990422063e31171923641e04\`; final PR head will be recorded after append-only ledger and CI checks.
+- Existing Admin enrollment already creates ten one-time recovery codes, but the previous source did not provide email account recovery or a redemption flow for those codes. The new route/UI is a separate account recovery channel.
+
+### Implementation scope
+
+The feature branch adds the following:
+
+1. Login-page **Lupa password atau authenticator?** flow. The request form has no user-controlled email input; delivery targets only the Worker-configured \`OWNER_ALERT_EMAIL\`.
+2. Non-enumerating request response (generic HTTP 202), per-IP limit of three requests/hour, 256-bit random one-time link, 15-minute expiry, and replacement/revocation of an earlier unfinished challenge. The token is in a URL fragment and only its SHA-256 hash is stored.
+3. One-time claim starts a 15-minute recovery session and provisions a new TOTP secret encrypted with the existing Admin TOTP key. The recovery session ID is stored only as a hash.
+4. Confirmation requires a new strong password and six-digit TOTP from the newly enrolled authenticator. Five invalid TOTP attempts revoke the challenge. Success rotates password/TOTP and ten recovery-code hashes, revokes every existing Admin session, records \`ADMIN_CREDENTIALS_RECOVERED\`, queues owner alert, and returns the newly generated recovery codes once.
+5. Three public pre-session Worker routes are added to the proposed manifest: \`POST /api/admin/recovery/request\`, \`POST /api/admin/recovery/start\`, and \`POST /api/admin/recovery/confirm\`. Manifest target increases from 33 to 36 unique method/path entries; \`GET /version.json\` remains an alias outside the manifest.
+6. \`worker/staged-migrations/0007_admin_account_recovery.sql\` adds one table, one-open-request uniqueness, and expiry indexes. It is STAGED ONLY and is ordered after \`0006_immutable_policy_revisions.sql\`. Neither migration is applied by this work.
+
+### Automated test scope
+
+New in-memory/static tests cover:
+
+- Request email recipient is fixed to the configured owner address; provider is mocked and no real email is sent.
+- Generic response does not reveal whether an active owner account exists.
+- Token is one-time and its plaintext is not stored in D1; email hash and IP-rate limit are asserted.
+- Full reset rotates password/authenticator/recovery-code hashes, revokes prior sessions, prevents reuse of the old session and email link, and writes the recovery audit event.
+- Route manifest uniqueness/count is updated to 36.
+- Staged 0007 schema is additive after staged 0006, preserves the active 12-table legacy chain, and permits only one open recovery request.
+- Browser UI contract verifies the recovery screens, fragment removal from browser history, no browser-storage persistence, and endpoint binding.
+
+GitHub Actions terminal results are not claimed in this section until they are read on the exact final PR head. Local container checkout/test execution is unavailable in this environment; CI is the execution evidence.
+
+### Release and operational boundaries
+
+- Migration 0006 remains staged; migration 0007 is also staged and follows 0006. Do not add 0007 to the active \`worker/migrations/\` chain and do not run any remote migration as part of this PR.
+- Production owner email/Resend delivery readiness and one-time account recovery acceptance remain owner-controlled/unverified.
+- This work did not log into the Admin Console, test or reset a real owner account, read/write secrets, TOTP or recovery material, send email, call Resend, query/write/migrate TEST or Production D1, deploy/promote Worker code, change traffic, trigger a backup/restore, perform key operations, process payments/trials, sign/publish APKs, or operate physical devices.
+- Existing \`PASS\` and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` states are preserved. Child 07's physical-device, end-to-end, and four owner-confirmed workstream dispositions are not changed by Admin source work.
+
+**Next owner action:** review the proposed PR and its CI evidence. Merge only after explicit owner authorization. TEST migration of 0006→0007, Worker deployment/promotion, real email delivery and owner recovery acceptance require separate authorization and readiness checks; none are implied by approval to implement source.
+
+
+
+## 138. OWNER ADMIN ACCOUNT RECOVERY V1 — exact-head source and test checkpoint — 26 December 2026, 11:20 WIB
+
+**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
+**Disposition:** \`SOURCE_IMPLEMENTED / EXACT_CODE_HEAD_CI_PASS / PR_OPEN_UNMERGED / PAGES_PREVIEW_IN_PROGRESS / MIGRATIONS_0006_0007_STAGED / NO_LIVE_OPERATIONS\`.
+
+### Exact implementation source and repository baselines
+
+- Website/Worker base \`main\`: \`6816b2a386fe845398b4b2d9a6bb65fa79f54222\` (merged pricing PR #240).
+- Android \`main\`: \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`; no Android source change is required for website/Worker account recovery.
+- Implementation PR: [#241 — feat(admin): add secure owner account recovery v1](https://github.com/berkah-pos/Berkahtigaputeri/pull/241).
+- Branch: \`feat/admin-account-recovery-v1-20261226\`.
+- Exact code/docs head whose recovery source and tests were validated: [\`5117649bf6237b4d7864cf8ad78dde8019bdd9c1\`](https://github.com/berkah-pos/Berkahtigaputeri/commit/5117649bf6237b4d7864cf8ad78dde8019bdd9c1). PR is OPEN / UNMERGED; no merge or Production change.
+
+### Recovery behavior and safeguards
+
+- Login screen adds **Lupa password atau authenticator?**. The request form has no email field and uses only Worker-configured \`OWNER_ALERT_EMAIL\`.
+- Request response is non-enumerating HTTP 202. Controls: three requests per source IP per hour and one delivery per normalized owner-email SHA-256 hash per 15 minutes. The hashed email target is used for cooldown; a duplicate request from another IP does not revoke an already delivered link.
+- Email link contains a 256-bit random one-time token in URL fragment \`/admin/#recover=…\`, expires after 15 minutes, and only SHA-256 token hash is stored in D1. Starting the link atomically claims it and creates a 15-minute recovery challenge.
+- New pending TOTP secret is encrypted with the existing \`ADMIN_TOTP_ENCRYPTION_KEY\`. Confirm requires new strong password and six-digit TOTP from the new authenticator. Five invalid TOTP attempts revoke the challenge.
+- Success rotates password/TOTP and ten recovery-code hashes, resets login lockout state, revokes all pre-existing Admin sessions, clears the Admin cookie, records \`ADMIN_CREDENTIALS_RECOVERED\`, and queues owner alert. New recovery codes are returned once.
+- Browser keeps recovery ID/URI/codes only in page memory, clears the recovery token from browser history after capture, and does not store credentials or recovery material in local/session storage.
+- Three new Worker routes bring proposed source manifest from 33 to 36 unique method/path entries. Historical dependency-map Section 14 remains at its old 33-route snapshot; its later Section 15 records the route delta without rewriting prior evidence.
+- \`worker/staged-migrations/0007_admin_account_recovery.sql\` adds the recovery table and must follow staged migration 0006. Migration 0007 is staged only; it is not in the active \`worker/migrations/\` chain.
+
+### Exact-code-head automated validation — terminal PASS
+
+- Website CI [run 51895803111](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51895803111): **SUCCESS**, including production-output validation. Exact-head logs: **51/51 static-site tests passed** and **241/241 Worker tests passed**. Recovery-specific tests cover request recipient/token hashing, generic response, IP and owner-email cooldown, cross-IP link preservation, full password/TOTP rotation, session revocation, one-time link reuse denial, audit/owner-alert queue and staged schema.
+- Astro PR validation [run 51895803112](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51895803112): **SUCCESS**, build and static-output validation passed.
+- Cloudflare Pages PR preview check [160447541693](https://github.com/berkah-pos/Berkahtigaputeri/runs/160447541693): **IN_PROGRESS** when this section was recorded. No preview PASS is asserted.
+- A prior exact-head test run failed only because the static test over-escaped two literal arithmetic operators; assertions were corrected and all tests passed on the exact source head above. No runtime recovery test or Production access was performed.
+
+### Operational impact and preserved gates
+
+No real Admin login/enrollment/reset, secret/password/TOTP/recovery material access, real Resend/email send, TEST/Production D1 query/write/migration, Worker deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication, or physical-device operation occurred. Provider invocation in CI is mocked. Android remains unchanged. All existing \`PASS\` and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` states, Child 07 status and four owner-confirmed workstreams remain unchanged.
+
+**Next action:** read the same-head Pages preview terminal result, then validate the ledger-append commit's exact-head CI. PR #241 remains subject to owner review and explicit merge authorization. Migration 0006→0007, Worker deployment, live email delivery and actual owner recovery acceptance each require separate approval/readiness checks.
+
+
+## 139. OWNER ADMIN ACCOUNT RECOVERY V1 — ledger-head validation terminal — 26 December 2026, 11:22 WIB
+
+**Gate:** `OWNER_ADMIN_ACCOUNT_RECOVERY_V1`  
+**Disposition:** `SOURCE_AND_TESTS_PASS / LEDGER_HEAD_CI_PASS / PAGES_PR_PREVIEW_PASS / PR_OPEN_UNMERGED / MIGRATIONS_STAGED / NO_LIVE_OPERATIONS`.
+
+### Exact source and ledger commits
+
+- Website/Worker base `main`: `6816b2a386fe845398b4b2d9a6bb65fa79f54222`.
+- Android `main`: `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`; unchanged.
+- Recovery source/test commit: `5117649bf6237b4d7864cf8ad78dde8019bdd9c1` (see Section 138 for recovery-specific test detail).
+- Readiness ledger append commit validated here: [`590b611e0c7d641e35d29f30998808a0f1117243`](https://github.com/berkah-pos/Berkahtigaputeri/commit/590b611e0c7d641e35d29f30998808a0f1117243), containing Sections 137–138.
+- PR [#241](https://github.com/berkah-pos/Berkahtigaputeri/pull/241) remains OPEN / UNMERGED / mergeable. No merge performed.
+
+### Exact-head terminal checks on ledger commit `590b611`
+
+- Website CI [run 51895984090](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51895984090): **SUCCESS**. Logs show **51/51 static-site tests passed** and **241/241 Worker tests passed**, with zero failures; production-output validation passed.
+- Astro PR validation [run 51895984114](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51895984114): **SUCCESS**; Astro build and static-output validation passed.
+- Cloudflare Pages PR preview [check 160448322546](https://github.com/berkah-pos/Berkahtigaputeri/runs/160448322546): **SUCCESS** for latest commit `590b611`.
+- Preview URL: https://43a46a20.berkahtigaputeri.pages.dev
+- Branch preview URL: https://feat-admin-account-recovery.berkahtigaputeri.pages.dev
+- These are PR preview results only. They do not prove a Worker deployment/promotion, active source mapping, Production traffic, live D1 migration or real owner email/recovery acceptance.
+
+### Final implementation boundary
+
+Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages preview passed. Android code remains unchanged. Migrations 0006 and 0007 remain staged; no D1 operation is performed by this PR. No Admin account was accessed/reset, no secret/TOTP/recovery value was read or written, and no real Resend email was sent. No Worker Production deploy/promotion/traffic change, payment/Trial, backup/restore, RPO/RTO, key operation, APK signing/publication or physical-device operation occurred. Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain preserved.
+
+**Next owner action:** review PR #241 and explicitly authorize merge if accepted. After merge, TEST migration 0006→0007, Worker deployment/promotion, registered-email/provider verification, and live owner recovery acceptance must remain separately authorized and sequenced. This source implementation alone does not make recovery available in Production.

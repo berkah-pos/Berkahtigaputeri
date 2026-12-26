@@ -23,6 +23,7 @@ test("console calls only existing Worker admin endpoint contracts", () => {
     "/api/admin/enroll/start", "/api/admin/enroll/confirm", "/api/admin/login", "/api/admin/logout",
     "/api/admin/licenses", "/api/admin/audit", "/api/admin/monitoring", "/api/admin/config",
     "/api/admin/resend", "/api/admin/hwid-reset", "/api/admin/clock-recovery",
+    "/api/admin/recovery/request", "/api/admin/recovery/start", "/api/admin/recovery/confirm",
     "/api/admin/policies", "/api/admin/policies/history", "/api/admin/policies/validate",
     "/api/admin/policies/preview", "/api/admin/policies/apply"
   ]) {
@@ -33,6 +34,9 @@ test("console calls only existing Worker admin endpoint contracts", () => {
   }
   assert.match(index, /"GET \/api\/admin\/monitoring"/);
   assert.match(index, /"POST \/api\/admin\/clock-recovery"/);
+  assert.match(index, /"POST \/api\/admin\/recovery\/request"/);
+  assert.match(index, /"POST \/api\/admin\/recovery\/start"/);
+  assert.match(index, /"POST \/api\/admin\/recovery\/confirm"/);
 });
 
 test("all console API calls use same-origin credentials, no-store, and CSRF on writes", () => {
@@ -52,6 +56,31 @@ test("browser console does not persist session, password, TOTP, recovery, or sig
   assert.match(script, /state\.recoveryCodes = null/);
   assert.match(script, /state\.licenseToken = ""/);
   assert.match(script, /copyOnce\(/);
+});
+
+test("owner account recovery uses the registered owner email, fragment token, and one-time new authenticator setup", () => {
+  for (const id of [
+    'id="show-recovery-request-button"',
+    'id="admin-recovery-request-form"',
+    'id="account-recovery-panel"',
+    'id="account-recovery-confirm-form"',
+    'id="account-recovery-codes-panel"',
+    'id="copy-account-recovery-otpauth-button"'
+  ]) assert.ok(page.includes(id), "missing recovery UI " + id);
+  assert.ok(script.includes('apiRequest("/api/admin/recovery/request", { method: "POST", body: {} })'));
+  assert.ok(script.includes('apiRequest("/api/admin/recovery/start", { method: "POST", body: { token } })'));
+  assert.ok(script.includes('apiRequest("/api/admin/recovery/confirm"'));
+  assert.ok(script.includes('window.history.replaceState(null, "", window.location.pathname + window.location.search)'));
+  assert.ok(script.includes("state.recoveryProvisioningCopied"));
+  assert.ok(script.includes("state.recoveryCodes = null"));
+  assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB/);
+  assert.match(admin, /ADMIN_CREDENTIALS_RECOVERED/);
+  assert.match(admin, /admin_sessions SET revoked_at/);
+  assert.ok(admin.includes("15 * 60 * 1000"));
+  assert.ok(admin.includes("failed_attempts=failed_attempts+1"));
+  assert.match(admin, /ADMIN_RECOVERY_EMAIL_SENT/);
+  assert.ok(admin.includes("target_type='OWNER_EMAIL_HASH'"), "owner email is tracked by hash only");
+  assert.ok(admin.includes("15 * 60 * 1000"), "a 15-minute email cooldown prevents distributed link invalidation");
 });
 
 test("license and audit rendering uses masked fields and omits raw audit payloads", () => {
