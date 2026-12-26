@@ -5325,3 +5325,26 @@ The BRI QRIS v6 Worker remains a separate disabled/unconfigured integration unde
 **Overall state remains PRODUCTION BLOCKED; limited initial customer release is NOT YET GO.** The five-device requirement is not restored as a blocker. Initial release still requires the direct-APK distribution-history/version decision, exact signed APK and HTTPS artifact, one primary-phone smoke, and separately evidenced live Owner/provider/runtime acceptance.
 
 **Next owner action:** an authorized adult company representative confirms whether any Production/direct APK has ever been distributed. Once that fact is established, the next versionCode can be assigned safely through the existing reviewed internal release ledger. No signing, APK publication, hosting, Production D1/Worker mutation, payment/email or physical-device operation is authorized by this reconciliation.
+
+
+---
+
+## 153. OWNER CONFIRMATION — NO PRIOR PRODUCTION/DIRECT APK DISTRIBUTION — 26 December 2026
+
+**Gate:** \`DIRECT_APK_DISTRIBUTION_HISTORY\`  
+**Disposition:** \`OWNER_CONFIRMED_NO_PRIOR_DISTRIBUTION / FIRST_RELEASE_HISTORY_CONFIRMED / NEXT_VERSION_CODE_APPROVAL_PENDING / NO_SIGNING_OR_RELEASE_ACTION\`.
+
+The owner explicitly confirmed: **BERKAH POS has never distributed a Production/direct APK**. The confirmation is retained in [Issue #134 comment #8090507235](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8090507235).
+
+The Android source-ledger update is proposed in [Android PR #178](https://github.com/berkah-pos/btp/pull/178). Its intended state is:
+- \`distribution_history_confirmed=true\`;
+- \`first_release_confirmed=true\`;
+- confirmation reference points to the owner statement;
+- all \`last_distributed_*\` fields remain empty;
+- \`next_approved_version_code\` remains empty pending distinct owner approval.
+
+Under the existing monotonic first-release rule, the next Production versionCode would be \`1\`. This value is **not yet approved or written as the next release code**. The CI-only \`ci_validation_version_code=1\` remains restricted to unsigned CI quality builds. The release validator must continue to reject Production/QA signing until a reviewed approval reference and exact next versionCode are recorded.
+
+This confirmation resolves only the historical distribution question. It does not authorize signing workflow dispatch, keystore access, APK generation/publication/hosting, Worker metadata mutation, Production deployment/traffic, payments, email or live device installation.
+
+All four \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` workstreams and the Production D1 migration #12 PASS remain unchanged. The KISS initial-launch profile still requires one real owner-controlled phone, not five; D2–D5 remain deferred post-launch.
