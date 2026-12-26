@@ -277,3 +277,46 @@ Addendum ini menyegarkan bukti source/CI dan status owner yang dapat diverifikas
 - Existing `PASS` and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` states remain unchanged. Do not repeat owner-confirmed Production archive/restore, Time Travel/RPO/RTO, Ed25519 V2 or staging E2E.
 
 **Kesimpulan:** Prompt 10's operating blueprint already covers the end-to-end customer journey, payment/receipt/refund boundaries, data minimization, RACI, funnel measurement, APK release checklist and incident response. This 26 December addendum refreshes the source baseline and separates verified website contact details/source code from actual owner approval and live operations. Overall Production remains **NO-GO / BLOCKED**.
+
+---
+
+## 13. CURRENT-SOURCE UPDATE — first APK history, Prompt 08 preflight and Android verification implications — 26 December 2026
+
+This dated addendum preserves Sections 1–12 and their historical source snapshots.
+
+### 13.1 Current source and first-release history
+
+- Website/Worker `main`: [`d7fb371b2b9954669b6753dfcc22fdac7dd24bb3`](https://github.com/berkah-pos/Berkahtigaputeri/commit/d7fb371b2b9954669b6753dfcc22fdac7dd24bb3).
+- Android `main`: [`437c9182bda75022e26724b91db32f9559761ead`](https://github.com/berkah-pos/btp/commit/437c9182bda75022e26724b91db32f9559761ead).
+- Owner confirmed no previous Production/direct APK distribution: [Issue #134 comment #8090507235](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8090507235). Android PR [#178](https://github.com/berkah-pos/btp/pull/178) records first-release history as confirmed.
+- All `last_distributed_*` and `next_approved_version_code` / approval-reference fields remain empty. First Production code is expected to be 1, but is not assigned or approved. CI validation code 1 is not a release allocation.
+- Android CI [run 51937009172](https://github.com/berkah-pos/btp/actions/runs/51937009172) passed unit/lint/release-bundle and strict dependency verification. Signed APK candidate [job 160582877740](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160582877740) was SKIPPED, not PASS. No signed customer APK, signer fingerprint, APK hash or download URL is evidenced.
+
+### 13.2 Customer payment and binary handoff
+
+Social-commerce promotes the product, answers initial questions and coordinates customers. The official order flow stays on website `/beli/` and its server-side provider-verified order/receipt/licence path. A DM, screenshot, QR image, redirect or verbal statement is not proof of PAID. The customer binary is Production Signed APK served only from company HTTPS after the two manifest endpoints pass byte parity and the five-field contract validates. No APK object or live endpoint parity was established by this update.
+
+A read-only GET attempt could not resolve the company domain from the current execution environment; it failed before receiving an HTTP response. This is a local network limitation, not proof of a Production outage. Do not advertise a customer download as live based on source alone.
+
+Customers should stop and contact official support if Android presents a developer identity/security warning. Do not recommend disabling Play Protect, ADB or advanced-flow bypasses as the normal customer install procedure. POS business data remains on-device; do not request a POS DB/backup, sales history, customer list, password, OTP, receipt token or signing material through social messaging.
+
+### 13.3 Android Developer Verification — current official-source scope
+
+The official Help Center says the 30 September 2026 initial rollout includes Indonesia and begins by checking installations from participating app stores, then expands to additional stores. It also explains that the identity check is about the developer rather than app content/download source, and verified developers may distribute directly. Google says verification capability expands globally to all apps on certified Android devices in 2027. The official pages do not set one precise cutover date for every direct-company-website APK scenario in the initial regional phase; do not claim either an immediate categorical block for every website APK in Indonesia or a permanent sideload exemption.
+
+For broad commercial distribution, Android Developer Console Full Distribution is the path intended for a wide audience, with a one-time USD 25 fee and no install cap. Organization accounts for businesses require D-U-N-S and identity/website verification; Google states the D-U-N-S number itself is free. Limited Distribution is free but intended for small trusted groups and capped at 50 authorized devices, so it is not the commercial-scale substitute.
+
+Official sources:
+- https://developer.android.com/developer-verification/guides
+- https://support.google.com/android-developer-console/answer/16561738
+- https://support.google.com/android-developer-console/answer/16640817
+- https://support.google.com/android-developer-console/answer/16641046
+- https://support.google.com/android-developer-console/answer/17131204
+
+**Owner decision (24 December 2026):** PT BERKAH TIGA PUTERI has already approved Android Developer Console Organization / Full Distribution for broad commercial direct-APK distribution ([owner decision in Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8034582174); [merged policy decision PR #163](https://github.com/berkah-pos/Berkahtigaputeri/pull/163)). This approval does not include Google Play or Google Play Console and does not mean onboarding is complete. Android Developer Console Organization account onboarding, organization identity/D-U-N-S and Google payments profile verification, and Application ID/public signing-certificate registration remain `NOT_STARTED`. These steps must be completed by an authorized adult company representative through Google's official process. No account, fee, identity document or package registration was performed by this documentation update.
+
+### 13.4 Support and open commercial assignments
+
+Published Terms remain prepaid/no-auto-renewal and conditional, administrator-reviewed refund requests; this does not mean instant or automatic refund payouts. Website support details exist in source, but staffed service hours, response SLA and escalation coverage are not evidenced. Official social-commerce handles/operators, invoice/tax/bookkeeping procedures, complaint/refund ownership and referral/commission terms remain owner or qualified-local-review assumptions. This blueprint does not claim legal/tax compliance.
+
+**Distribution state:** no customer Production APK or verified HTTPS download is available in the evidence set. Social-commerce remains promotion/contact/coordination only. No application runtime, Worker/D1, payment/email, signing, publication or physical-device operation occurred in this documentation update.

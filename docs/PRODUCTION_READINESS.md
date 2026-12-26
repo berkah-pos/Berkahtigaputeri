@@ -5348,3 +5348,77 @@ Under the existing monotonic first-release rule, the next Production versionCode
 This confirmation resolves only the historical distribution question. It does not authorize signing workflow dispatch, keystore access, APK generation/publication/hosting, Worker metadata mutation, Production deployment/traffic, payments, email or live device installation.
 
 All four \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` workstreams and the Production D1 migration #12 PASS remain unchanged. The KISS initial-launch profile still requires one real owner-controlled phone, not five; D2–D5 remain deferred post-launch.
+
+
+---
+
+## 154. PROMPT 08 / 10 / 11 — current direct-APK preflight and distribution reconciliation — 26 December 2026
+
+**Gate:** `DIRECT_APK_KISS_RELEASE_PREFLIGHT_AND_SOCIAL_COMMERCE_HANDOFF`  
+**Disposition:** `PACKAGE_ID_SOURCE_CONSISTENT / DISTRIBUTION_HISTORY_CONFIRMED / VERSION_CODE_APPROVAL_PENDING / CI_PASS / SIGNED_APK_NOT_EVIDENCED / HTTPS_MANIFEST_LIVE_STATE_UNVERIFIED / PRIMARY_PHONE_NOT_RUN / ANDROID_DEVELOPER_VERIFICATION_OWNER_DECISION_REQUIRED`.
+
+### 154.1 Current source baseline
+
+- Website/Worker `main`: [`d7fb371b2b9954669b6753dfcc22fdac7dd24bb3`](https://github.com/berkah-pos/Berkahtigaputeri/commit/d7fb371b2b9954669b6753dfcc22fdac7dd24bb3).
+- Android `main`: [`437c9182bda75022e26724b91db32f9559761ead`](https://github.com/berkah-pos/btp/commit/437c9182bda75022e26724b91db32f9559761ead).
+- Android Gradle identity/variants: [`app/build.gradle.kts`](https://github.com/berkah-pos/btp/blob/main/app/build.gradle.kts), blob `b70a16c0e9354c35e67cf4cda7275ae617c5fddd`.
+- Android manifest: [`app/src/main/AndroidManifest.xml`](https://github.com/berkah-pos/btp/blob/main/app/src/main/AndroidManifest.xml), blob `3b08af426ce7b8b99bdc0ddcec099045ffea2d55`.
+- Production release ledger: [`release/version-ledger.properties`](https://github.com/berkah-pos/btp/blob/main/release/version-ledger.properties), blob `e13ade6b85d92dcc2c05177ea3f5476ade21458a`.
+- QA config: [`release/qa-preview.properties`](https://github.com/berkah-pos/btp/blob/main/release/qa-preview.properties), blob `3693a090d0ac23c2cd93d9d5b8d86c6595d3331d`.
+- Worker version handler: [`worker/src/index.ts`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/worker/src/index.ts), blob `cfbb4fa6909b1a6cfdfa113ca05b2abe48801752`.
+- Website download UI: [`src/pages/harga.astro`](https://github.com/berkah-pos/Berkahtigaputeri/blob/main/src/pages/harga.astro), blob `db8334e465693603a2347ed0f7822830640d666e`.
+
+### 154.2 Direct-APK preflight matrix
+
+| Area | Reconciled evidence | Status |
+|---|---|---|
+| Application ID / namespace | Gradle enforces `id.co.berkahtigaputeri.btp` and namespace `id.berkahtigaputeri.basicpos`. The manifest does not override the package; FileProvider authority derives from `${applicationId}`. | **SOURCE-CONSISTENT.** Preserve both values. |
+| Production signer | Production release requires explicit `-PbtpVersionCode` and company `ANDROID_UPLOAD_*` signing inputs. No secrets, keystore, cert or fingerprint was inspected. | **SOURCE-CONFIGURED / CREDENTIAL AND SIGNER STATE UNVERIFIED.** |
+| QA signer and variant | QA variant uses the same package ID, suffix `-qa-preview`, `isDebuggable=true`, separate `ANDROID_QA_*` signer and `clean_install_only`; it does not use the Production ledger. | **SOURCE-CONFIGURED.** Not update-compatible Production evidence and not a customer release. |
+| Distribution/version history | Owner confirmed no prior Production/direct APK. Ledger has `distribution_history_confirmed=true`, `first_release_confirmed=true`; all `last_distributed_*` fields are empty. | **HISTORY CONFIRMED.** |
+| Next Production version | `next_approved_version_code` and approval reference are blank. The expected first value is 1 by the monotonic rule, but it is not approved or assigned. `ci_validation_version_code=1` is CI-only. | **OWNER APPROVAL PENDING.** |
+| Manifest source contract | Worker serves `GET /api/version` and `GET /version.json` through the same handler; the contract has exactly five fields: `versionCode`, `versionName`, `apkUrl`, `sha256`, `releaseNotes`. Website requires no-cache reads, byte parity and a valid Production manifest before showing download/QR. | **SOURCE-CONTRACT PRESENT.** Live Production values and hosted APK are not proven. |
+| Live HTTPS object / endpoints | Read-only GET attempts in this execution environment failed DNS resolution before receiving response headers/body. | **UNVERIFIED, NOT A PRODUCTION OUTAGE FINDING.** No endpoint parity, APK URL or byte hash is claimed. |
+| APK authenticity and update | Source contract checks company HTTPS host, redirects, package/version, SHA-256, non-debuggable artifact and signer match with the installed Production app. | **SOURCE-CONTRACT PRESENT; NO SIGNED ARTIFACT EVIDENCE.** |
+| Physical device | No exact signed APK is available in this evidence set for install/activation/offline POS smoke. | **NOT_RUN.** One owner-controlled phone remains the initial-release requirement. |
+| D2–D5 | Per owner-approved KISS scope. | **DEFERRED_POST_LAUNCH**, neither PASS nor initial-release blocker. |
+
+### 154.3 Exact CI and deployment evidence
+
+- Android post-merge CI [run 51937009172](https://github.com/berkah-pos/btp/actions/runs/51937009172): **SUCCESS** on current Android main. Unit/lint/release-bundle job [160578765178](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160578765178) and clean strict dependency verification [160580873322](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160580873322): **SUCCESS**.
+- Room v1/v5 historical schema generation, Room v3 baseline writer [160582877216](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160582877216) and signed direct-APK candidate [160582877740](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160582877740): **SKIPPED**, not PASS.
+- Website post-merge static validation [51933328264 / job 160567115160](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51933328264/job/160567115160) and Pages check [160567258231](https://github.com/berkah-pos/Berkahtigaputeri/runs/160567258231): **SUCCESS**. Workers Builds [160567163853](https://github.com/berkah-pos/Berkahtigaputeri/runs/160567163853) proves build-check success only, not active Worker version/promotion/traffic.
+- README-only PRs [Android #179](https://github.com/berkah-pos/btp/pull/179) and [Website #250](https://github.com/berkah-pos/Berkahtigaputeri/pull/250) remain open/unmerged. Their scope and check results are already recorded in Issue #134 comments [#8091460513](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8091460513) and [#8091469755](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8091469755). No merge is performed here.
+
+### 154.4 Prompt 10 — current customer journey boundaries
+
+The existing [Indonesia Social-Commerce / Direct APK Blueprint](INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md) already documents the journey, RACI, support/refund boundaries, release checklist and incident process. Section 13 appends the current-source update without rewriting prior history.
+
+- Social-commerce is discovery, customer questions and order coordination only. A DM, screenshot, QR image, redirect or verbal statement is not a PAID order or a licence authority.
+- Paid licence orders remain website `/beli/` → Worker `POST /api/order` → Midtrans Snap/provider status verification → authoritative receipt/order status/licence flow. No direct DM payment path is approved in the blueprint.
+- The customer binary remains Production Signed APK from company-controlled HTTPS hosting after manifest validity/parity. No customer download URL or binary is evidenced here.
+- Customers should cancel installation and contact official support if Android displays an unverified-developer/security warning. Do not recommend disabling Play Protect, ADB or advanced-flow bypass as a normal customer installation method.
+- POS products, stock, cashier activity, sales, reports and backups remain local on Android. Do not request a POS database/backup, customer sales data, passwords, OTPs, receipt tokens or signing material through social messaging.
+- Published Terms are prepaid/no-auto-renewal with conditional, administrator-reviewed refund requests; do not promise automatic or instant payout. Published support contact details do not prove staffed hours or a response SLA.
+- Official handles/operators, named support/release/finance owners, response SLA, invoice/tax/bookkeeping, complaints/refund ownership and referral/commission terms remain owner or qualified-local-review assumptions. No compliance claim is made.
+
+### 154.5 Prompt 11 — Android Developer Verification scope clarification
+
+The current official Help Center says the 30 September 2026 initial regional rollout includes Indonesia and begins by checking installations from participating app stores, with expansion to additional stores; Google says verification capability expands globally to all apps on certified Android devices in 2027. It also says the identity check concerns the developer rather than app content or download source, and verified developers may distribute directly. The official pages do not set one precise cutover date for every direct-website-download scenario in the initial phase; do not claim either a categorical immediate website-download block in Indonesia or a permanent sideload exemption.
+
+For broad commercial distribution, Full Distribution Android Developer Console is the official path for a wide audience, with a one-time USD 25 fee and no install cap. Organization account setup for a business requires D-U-N-S plus identity/website verification; Google states D-U-N-S issuance is free. Limited Distribution is meant for small trusted groups and capped at 50 authorized devices; it is not a commercial-scale substitute.
+
+Official references:
+- https://developer.android.com/developer-verification/guides
+- https://support.google.com/android-developer-console/answer/16561738
+- https://support.google.com/android-developer-console/answer/16640817
+- https://support.google.com/android-developer-console/answer/16641046
+- https://support.google.com/android-developer-console/answer/17131204
+
+**Owner decision:** `OWNER_APPROVED_FULL_DISTRIBUTION` (24 December 2026). PT BERKAH TIGA PUTERI has approved Android Developer Console Organization / Full Distribution for broad commercial direct-APK distribution ([Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8034582174); [PR #163](https://github.com/berkah-pos/Berkahtigaputeri/pull/163)). Google Play and Google Play Console remain excluded. Account onboarding, organization identity/D-U-N-S and Google payments profile verification, and package/public signing-certificate registration remain `NOT_STARTED`; an authorized adult company representative must complete them through Google's official process. No account, fee, identity submission, package registration or bypass was performed by this documentation update.
+
+### 154.6 Release disposition
+
+**Overall Production remains BLOCKED; no customer release is authorized by this source/CI/documentation reconciliation.** One real owner-controlled phone remains required after an exact signed APK exists; D2–D5 remain deferred post-launch.
+
+Outstanding gates remain distinct: approval of the exact first Production versionCode (expected 1, not yet approved); authorized signing and certificate fingerprint; final APK SHA-256; company HTTPS object and live five-field manifest parity; Android Developer Console Organization/full-distribution onboarding and package/public signing-certificate registration (route approved, execution `NOT_STARTED`); primary-phone install/activation/offline smoke; and separately verified live Owner/Admin, Worker runtime, email and payment/provider acceptance. Preserve existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses; do not rerun completed backup/restore, RPO/RTO, Ed25519 V2 or staging acceptance.
