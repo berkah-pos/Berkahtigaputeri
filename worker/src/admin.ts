@@ -612,9 +612,16 @@ async function adminRecoveryRequest(
     return adminRecoveryAccepted();
   }
 
+  const emailHash = await sha256(ownerEmail);
+  const emailCooldownCutoff = new Date(Date.parse(now) - 15 * 60 * 1000).toISOString();
+  const recentEmailRequests = await env.DB.prepare(
+    "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_RECOVERY_EMAIL_SENT' " +
+    "AND target_type='OWNER_EMAIL_HASH' AND target_id=? AND created_at>?"
+  ).bind(emailHash, emailCooldownCutoff).first<{ count: number }>();
+  if ((recentEmailRequests?.count ?? 0) > 0) return adminRecoveryAccepted();
+
   const token = base64Url(randomBytes(32));
   const tokenHash = await sha256(token);
-  const emailHash = await sha256(ownerEmail);
   const requestId = base64Url(randomBytes(18));
   const expires = new Date(Date.parse(now) + 15 * 60 * 1000).toISOString();
   await env.DB.batch([
@@ -670,8 +677,9 @@ async function adminRecoveryRequest(
 
   await env.DB.prepare(
     "INSERT INTO audit_log(id,actor_type,action,target_type,target_id,new_value_json,ip_mask,user_agent_hash,created_at) " +
-    "VALUES(?,'SYSTEM','ADMIN_RECOVERY_EMAIL_SENT','ADMIN','1',?,?,?,?)"
-  ).bind(base64Url(randomBytes(18)), JSON.stringify({ request_id: requestId, expires_at: expires }),
+    "VALUES(?,'SYSTEM','ADMIN_RECOVERY_EMAIL_SENT','OWNER_EMAIL_HASH',?,?,?,?,?)"
+  ).bind(base64Url(randomBytes(18)), emailHash,
+    JSON.stringify({ request_id: requestId, expires_at: expires }),
     identity.ipMask, identity.userAgentHash, now).run();
   return adminRecoveryAccepted();
 }
