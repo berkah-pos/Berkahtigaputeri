@@ -648,7 +648,7 @@ async function adminRecoveryRequest(
           "",
           "Tautan berlaku 15 menit, hanya dapat digunakan sekali, dan akan menggantikan authenticator lama.",
           "Jika Anda tidak meminta pemulihan ini, abaikan email ini. Tidak ada perubahan akun sampai proses konfirmasi selesai."
-        ].join("\\n")
+        ].join("\n")
       })
     });
     delivered = response.ok;
@@ -725,7 +725,7 @@ async function adminRecoveryConfirm(request: Request, env: AdminEnvironment, now
   const body = await requestJson(request);
   if (!exactKeys(body, ["recovery_id", "password", "totp"]) ||
       typeof body.recovery_id !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.recovery_id) ||
-      typeof body.totp !== "string" || !/^\\d{6}$/.test(body.totp)) {
+      typeof body.totp !== "string" || !/^[0-9]{6}$/.test(body.totp)) {
     return error("INVALID_FORMAT", "Data konfirmasi pemulihan tidak valid.", 400);
   }
   if (!passwordStrength(body.password)) {
