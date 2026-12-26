@@ -49,6 +49,10 @@ Each combined source preserves individual prompts under their original Prompt 00
 
 Per-file checksums and release manifests are stored inside each release directory. The ZIP hashes refer to the downloadable original packages; do not regenerate or replace historical releases without a new version.
 
+## Owner-approved Child 07 initial-launch overlay
+
+The v1.2.0 archive remains immutable. For the first single-owner deployment, use [Child 07 KISS Initial Launch Override](CHILD-07-KISS-INITIAL-LAUNCH.md) together with the v1.2.0 prompt sequence. It supersedes only the five-physical-device hard blocker for the initial limited release: one real owner-controlled phone is required; D2–D5 are `DEFERRED_POST_LAUNCH`. The original 34-scenario matrix remains the full post-launch compatibility record. This is a scope decision, not a false PASS or a release authorization.
+
 ## v1.2.0 additions
 - Prompts 12–21 add Admin owner acceptance, immutable policy revisions, preview/apply, rollback, snapshot semantics, scheduled policies, TEST acceptance and continuous Issue #134 recording.
 - Existing Prompts 00–11 are carried forward unchanged from v1.1.0.
