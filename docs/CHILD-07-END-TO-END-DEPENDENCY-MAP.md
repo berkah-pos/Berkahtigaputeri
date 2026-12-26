@@ -1050,3 +1050,19 @@ This section supersedes the stale repository/CI snapshot in Section 14. It updat
 The matrix still records 34 scenarios, 0 acceptance PASS, 0 acceptance FAIL and 34 BLOCKED. The full source classification remains 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN, carried forward from its previous full review; this current-main pass updates only the evidence dimensions described above, not all 34 source assessments. Overall release decision remains NO-GO / BLOCKED.
 
 No Production/TEST D1 operation, archive/restore, Time Travel drill, key/secret change, staging redeployment/run, payment/email/provider request, Admin login/enrollment, APK signing/publication, Worker promotion/traffic change or physical-device test occurred.
+
+
+## 15. Additive route delta — Owner Account Recovery V1 (proposed)
+
+Section 14 remains a historical source snapshot with **33 routes** at the SHA recorded there. The Recovery V1 feature branch \`feat/admin-account-recovery-v1-20261226\` adds three distinct Worker method/path entries, taking the proposed branch manifest to **36 unique routes** (the \`/version.json\` alias remains outside the manifest):
+
+| Method/path | Caller → source | Security and state | Evidence boundary |
+|---|---|---|---|
+| POST \`/api/admin/recovery/request\` | Admin login screen → \`adminRecoveryRequest()\` | No email field; fixed \`OWNER_ALERT_EMAIL\`; generic HTTP 202 to prevent account enumeration; 3 requests/IP/hour; 256-bit one-time link, 15-minute expiry; only token/email/IP hashes stored. | Automated provider is mocked in tests. No real Resend message or live account state was accessed. |
+| POST \`/api/admin/recovery/start\` | Recovery fragment → \`adminRecoveryStart()\` | Token hash lookup; single claim; 15-minute claim expiry; new pending TOTP secret encrypted at rest; recovery ID is returned once and stored only as a hash. | Source/contract test only. |
+| POST \`/api/admin/recovery/confirm\` | Owner recovery form → \`adminRecoveryConfirm()\` | New strong password + TOTP from new authenticator; max five failed codes; updates password/TOTP and recovery-code hashes; revokes all Admin sessions; writes audit and queues owner alert. | Source/contract test only; new recovery codes are generated in-memory and not shown in this map. |
+
+**Migration/release gate:** \`worker/staged-migrations/0007_admin_account_recovery.sql\` creates the single recovery-token table and must follow staged migration 0006. Both migrations remain outside the active migration chain; no TEST/Production D1 migration, real email dispatch, Admin account reset, Worker deployment/promotion, or traffic change is authorized or performed by this source implementation. The proposed feature branch/PR is not proof of live availability.
+
+The Android repository remains unchanged: Admin recovery is a same-origin website/Worker feature and does not touch Android POS Room, inventory, transaction, payment or licensing-device data.
+
