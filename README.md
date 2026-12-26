@@ -65,6 +65,14 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 - **Estimasi cakupan stok** merupakan estimasi bersyarat dari penjualan tercatat. Fitur tidak menyimpulkan tanggal stockout, lead-time pemasok, atau jumlah pembelian hanya dari cakupan tersebut.
 - **Anomali statistik** adalah kandidat pencilan pada omzet atau jumlah transaksi. Nilai tersebut perlu diperiksa manusia dan bukan bukti fraud, pelanggaran, atau penyebab perubahan.
 
+## Android main source snapshot and CI evidence
+
+- Last exact Android source snapshot pinned by the website validator: [\`d2a84b4dbf2f7a03c7ba5f3004c500add8844318\`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318), tree \`1a8582914c775bab7a6f7346f23d2d41c6d28dbf\`.
+- Android CI run \`51701682544\` completed **SUCCESS** for that pinned source snapshot: https://github.com/berkah-pos/btp/actions/runs/51701682544. This is a dated CI snapshot and does not assert that the commit remains current \`main\`.
+- The current Android \`main\` tip separately verified on 26 December 2026 is [\`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). No push-triggered CI run for this exact SHA was returned by the GitHub run lookup at this checkpoint; therefore no exact-head Android CI PASS is claimed. The latest listed Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) passed on commit \`678c67fcb13763e3a88190f368ae1b1802bb1f97\`, not on the current \`main\` SHA.
+- **POS/Room Instrumentation #832** and Android CI #1059 are historical results for earlier source trees, not current-main acceptance evidence.
+- A successful Android CI run does not prove signed customer APK, Production hosting, installation/update acceptance, or five-device acceptance.
+
 ## Validasi Android main yang dirujuk
 
 - **Android CI #1171** berhasil pada source tree `2f858e7a010b106dcc619a21cd2e974826ff5145`: [workflow Android CI #1171](https://github.com/berkah-pos/btp/actions/runs/50610310525). Workflow selesai sukses pada commit main yang dipin di atas, tetapi signed release job dilewati.
@@ -75,7 +83,7 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Current source and API baseline — 26 December 2026
 
-**Website/Worker current main:** [`1e01f9bcc44686f00f0a017606828a6feb8d310c`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c), merge commit PR #241. **Android current main:** [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6).
+**Website/Worker current main:** [`9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a`](https://github.com/berkah-pos/Berkahtigaputeri/commit/9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a), including the append-only dependency-map post-merge reconciliation. Recovery runtime source was merged by PR #241 at [`1e01f9bcc44686f00f0a017606828a6feb8d310c`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c). **Android current main:** [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6).
 
 **Worker API inventory:** 36 unique method/path entries, enforced by `worker/tests/index.test.mjs`; `GET /version.json` is an alias of `GET /api/version`, not route 37. The current inventory includes eight Admin policy lifecycle/feature-flag endpoints. The immutable policy-history migration 0006 remains staged and is not part of the active 12-table migration chain. Owner Recovery V1's three source routes are merged by PR #241; migration 0007 remains staged after 0006. The merge commit's Pages and Workers Builds checks passed, but active Worker Version/source mapping and traffic are not verified, and the recovery schema has not been applied.
 
