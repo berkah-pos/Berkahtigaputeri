@@ -4611,68 +4611,69 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 
 ## 140. OWNER ADMIN ACCOUNT RECOVERY V1 — PR #241 merged and post-merge build reconciliation — 26 December 2026, 12:21 WIB
 
-**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
-**Disposition:** \`MERGED_TO_MAIN / POST_MERGE_CI_PASS / PAGES_CHECK_SUCCESS / WORKERS_BUILDS_PRODUCTION_TARGET_SUCCESS / ACTIVE_WORKER_VERSION_TRAFFIC_UNVERIFIED / MIGRATIONS_0006_0007_STAGED / LIVE_OWNER_ACCEPTANCE_NOT_VERIFIED\`.
+**Gate:** `OWNER_ADMIN_ACCOUNT_RECOVERY_V1`  
+**Disposition:** `MERGED_TO_MAIN / POST_MERGE_CI_PASS / PAGES_CHECK_SUCCESS / WORKERS_BUILDS_PRODUCTION_TARGET_SUCCESS / ACTIVE_WORKER_VERSION_TRAFFIC_UNVERIFIED / MIGRATIONS_0006_0007_STAGED / LIVE_OWNER_ACCEPTANCE_NOT_VERIFIED`.
 
 ### Merge and canonical repository state
 
 - PR [#241 — feat(admin): add secure owner account recovery v1](https://github.com/berkah-pos/Berkahtigaputeri/pull/241) is **MERGED** at 26 December 2026 12:08:36 WIB.
-- Merge commit: [\`1e01f9bcc44686f00f0a017606828a6feb8d310c\`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c). Website/Worker \`main\` resolves to this commit.
-- Android \`main\`: [\`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). PR #241 changed no Android source.
-- Both canonical repositories were checked for open PRs: none were open at this checkpoint. The feature branch \`feat/admin-account-recovery-v1-20261226\` remains present; no branch deletion was performed.
+- Merge commit: [`1e01f9bcc44686f00f0a017606828a6feb8d310c`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c). Website/Worker `main` resolves to this commit.
+- Android `main`: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). PR #241 changed no Android source.
+- Both canonical repositories were checked for open PRs: none were open at this checkpoint. The feature branch `feat/admin-account-recovery-v1-20261226` remains present; no branch deletion was performed.
 
 ### Exact merge-commit CI and Cloudflare checks
 
-- Website CI [run 51900943926](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51900943926): **SUCCESS** on push to \`main\` at merge commit \`1e01f9b\`. Its exact job log reports **51/51 static-site tests passed** and **241/241 Worker tests passed**, zero failures; Astro build, dependency audit and production-output validation succeeded.
-- Cloudflare Pages check [160464169535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464169535): **SUCCESS** on the merge commit. Pages build/deployment record ID: \`dc3aaf7d-683c-4a74-9dce-ecc0ae1e9703\`.
-- Cloudflare Workers Builds check [160464039841](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464039841): **SUCCESS** for Worker service \`berkah-pos-licensing\` and its production build target. Worker Build ID: \`ec19b164-65d4-4d09-a4fa-55fd76bc9668\`.
+- Website CI [run 51900943926](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51900943926): **SUCCESS** on push to `main` at merge commit `1e01f9b`. Its exact job log reports **51/51 static-site tests passed** and **241/241 Worker tests passed**, zero failures; Astro build, dependency audit and production-output validation succeeded.
+- Cloudflare Pages check [160464169535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464169535): **SUCCESS** on the merge commit. Pages build/deployment record ID: `dc3aaf7d-683c-4a74-9dce-ecc0ae1e9703`.
+- Cloudflare Workers Builds check [160464039841](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464039841): **SUCCESS** for Worker service `berkah-pos-licensing` and its production build target. Worker Build ID: `ec19b164-65d4-4d09-a4fa-55fd76bc9668`.
 - These records establish successful exact-main CI, Pages check and Worker production-target build check. They do **not** independently identify the active Worker Version ID, prove deployed source-SHA mapping, or verify live traffic allocation. The Pages/Worker check IDs and build IDs must not be conflated.
 
 ### Merged implementation and route contract
 
-- Recovery V1 UI, three Worker endpoints, contract/static/migration tests and documentation are now on \`main\`: \`POST /api/admin/recovery/request\`, \`POST /api/admin/recovery/start\`, and \`POST /api/admin/recovery/confirm\`.
-- Worker route manifest contains **36 unique method/path entries**; \`GET /version.json\` remains an alias outside that manifest.
-- Source safeguards include fixed \`OWNER_ALERT_EMAIL\`, generic HTTP 202 response, three requests per IP/hour, one email per owner-email hash/15 minutes, single-use 256-bit link/15-minute expiry, encrypted pending TOTP, five invalid TOTP attempts, password/TOTP/recovery-code rotation, all-session revocation, audit and queued owner alert. These are source/contract assertions; no real owner account or email was used.
+- Recovery V1 UI, three Worker endpoints, contract/static/migration tests and documentation are now on `main`: `POST /api/admin/recovery/request`, `POST /api/admin/recovery/start`, and `POST /api/admin/recovery/confirm`.
+- Worker route manifest contains **36 unique method/path entries**; `GET /version.json` remains an alias outside that manifest.
+- Source safeguards include fixed `OWNER_ALERT_EMAIL`, generic HTTP 202 response, three requests per IP/hour, one email per owner-email hash/15 minutes, single-use 256-bit link/15-minute expiry, encrypted pending TOTP, five invalid TOTP attempts, password/TOTP/recovery-code rotation, all-session revocation, audit and queued owner alert. These are source/contract assertions; no real owner account or email was used.
 - Updated current-source documentation is proposed in a separate documentation-only reconciliation PR; this does not alter runtime.
 
 ### D1 schema and live acceptance boundary
 
-- Read-only inspection confirms active migrations remain \`0001\`–\`0005\` (12 application tables). \`0006_immutable_policy_revisions.sql\` and \`0007_admin_account_recovery.sql\` remain under \`worker/staged-migrations/\`; migration 0007 must follow 0006. Neither migration was applied by PR #241 or by this verification.
+- Read-only inspection confirms active migrations remain `0001`–`0005` (12 application tables). `0006_immutable_policy_revisions.sql` and `0007_admin_account_recovery.sql` remain under `worker/staged-migrations/`; migration 0007 must follow 0006. Neither migration was applied by PR #241 or by this verification.
 - The Workers Builds production-target success does not prove that remote TEST/Production schema 0006→0007 is installed or that the active Worker runtime is mapped to this source.
 - Active Worker Version ID/source SHA mapping, live traffic allocation, owner-email delivery readiness, Admin protected-read/session/alert acceptance, and actual one-time owner recovery remain **NOT VERIFIED**. Do not attempt a real account reset, TOTP operation, or email solely to obtain evidence.
 - No TEST/Production D1 query/write/migration, live Admin login/reset, credentials/TOTP/recovery material access, real Resend send, manual Worker upload/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication or physical-device operation was performed in this checkpoint.
-- All existing \`PASS\`, Child 07 classifications and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` workstreams remain unchanged. The 24 December \`PRODUCTION_READINESS_REPORT_2026-12-24.md\` remains a dated historical report; this ledger is the newer append-only current-main record.
+- All existing `PASS`, Child 07 classifications and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` workstreams remain unchanged. The 24 December `PRODUCTION_READINESS_REPORT_2026-12-24.md` remains a dated historical report; this ledger is the newer append-only current-main record.
 
 **Next owner action:** separately authorize and sequence TEST migration 0006→0007 plus Worker runtime/active-version verification before considering live Recovery V1 acceptance. No Production migration, real owner recovery, or traffic action is implied by PR merge or the successful build checks.
 
 
 
+
 ## 141. POST-MERGE CURRENT-MAIN AND ANDROID VALIDATOR-PIN RECONCILIATION — 26 December 2026, 12:28 WIB
 
-**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
-**Disposition:** \`RUNTIME_MERGE_PRESERVED / CURRENT_MAIN_DOCS_RECONCILIATION_PROPOSED / PR_242_EXACT_HEAD_ASTRO_VALIDATION_RETRY / ANDROID_CI_SCOPE_KEPT_HISTORICAL / NO_RUNTIME_CHANGE\`.
+**Gate:** `OWNER_ADMIN_ACCOUNT_RECOVERY_V1`  
+**Disposition:** `RUNTIME_MERGE_PRESERVED / CURRENT_MAIN_DOCS_RECONCILIATION_PROPOSED / PR_242_EXACT_HEAD_ASTRO_VALIDATION_RETRY / ANDROID_CI_SCOPE_KEPT_HISTORICAL / NO_RUNTIME_CHANGE`.
 
 ### Current main distinction
 
-- Recovery runtime/source merge commit remains \`1e01f9bcc44686f00f0a017606828a6feb8d310c\` (PR #241).
-- Current Website/Worker \`main\` after the additive dependency-map Section 16 commit is \`9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a\`. The latter changed only \`docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md\` (+31 lines) and is disclosed in Issue #134 comment [#8085536552](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8085536552).
-- Current Android \`main\` remains \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`; PR #241 and this Website documentation PR make no Android source change.
+- Recovery runtime/source merge commit remains `1e01f9bcc44686f00f0a017606828a6feb8d310c` (PR #241).
+- Current Website/Worker `main` after the additive dependency-map Section 16 commit is `9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a`. The latter changed only `docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md` (+31 lines) and is disclosed in Issue #134 comment [#8085536552](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8085536552).
+- Current Android `main` remains `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`; PR #241 and this Website documentation PR make no Android source change.
 
 ### Android source snapshot / CI-pin distinction
 
-- Website \`scripts/validate-site.mjs\` intentionally pins the Android source snapshot used for its verified feature/content matrix to commit \`d2a84b4dbf2f7a03c7ba5f3004c500add8844318\`, tree \`1a8582914c775bab7a6f7346f23d2d41c6d28dbf\`, with Android CI run \`51701682544\`.
-- README now preserves those exact historical validator markers and explicitly labels them a dated/last validator-pinned snapshot rather than asserting that they are still the current Android main tip.
-- README separately identifies current Android \`main\` as \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`. GitHub push-run lookup returned no run for that exact SHA during this checkpoint. The latest listed successful Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) is on \`678c67fcb13763e3a88190f368ae1b1802bb1f97\`, not the current main SHA. No exact-head CI PASS is inferred.
+- Website `scripts/validate-site.mjs` intentionally pins the Android source snapshot used for its verified feature/content matrix to commit `d2a84b4dbf2f7a03c7ba5f3004c500add8844318`, tree `1a8582914c775bab7a6f7346f23d2d41c6d28dbf`, with Android CI run `51701682544`.
+- README preserves these exact historical validator markers and explicitly labels them a dated/last validator-pinned snapshot rather than asserting that they remain the current Android main tip.
+- README separately identifies current Android `main` as `a6601a22194a9cfde8e51c1ce2a602664e48a8c6`. GitHub push-run lookup returned no run for that exact SHA during this checkpoint. The latest listed successful Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) is on `678c67fcb13763e3a88190f368ae1b1802bb1f97`, not the current main SHA. No exact-head CI PASS is inferred.
 - POS/Room Instrumentation #832 and Android CI #1059 are preserved as historical evidence for earlier trees, not current-main acceptance.
-- This keeps the website's content validator aligned to its actual verified snapshot while disclosing the newer Android main pointer separately; it does not silently change the validator's pin or misstate current-main CI.
+- This keeps the website content validator aligned to its last verified snapshot while disclosing the newer Android main pointer separately; it does not silently change the validator's pin or misstate current-main CI.
 
 ### PR #242 validation correction
 
-- The first PR #242 Astro check failed at \`npm run check:site\` because the README edit removed the validator-required Android snapshot commit/tree/CI URL and the \`POS/Room Instrumentation #832\` historical marker. Astro build itself succeeded; the static validator reported those exact missing README markers.
-- README has been corrected to preserve the pinned snapshot markers and distinguish current Android main. The Worker/API docs now distinguish the runtime merge commit (\`1e01f9b\`) from current Website/Worker \`main\` (\`9cb98c1\`).
-- The correction is docs-only. PR #242 remains open/unmerged; new exact-head checks will decide its result. No validator script, Android source, Worker runtime, API implementation, D1 migration, secret, email, Production config, deployment or traffic was changed.
+- The first PR #242 Astro check failed at `npm run check:site` because the README edit removed the validator-required Android snapshot commit/tree/CI URL and the `POS/Room Instrumentation #832` historical marker. Astro build itself succeeded; the static validator reported those exact missing README markers.
+- README has been corrected to preserve the pinned snapshot markers and distinguish current Android main. The Worker/API docs now distinguish the runtime merge commit (`1e01f9b`) from current Website/Worker `main` (`9cb98c1`).
+- This correction is docs-only. PR #242 remains open/unmerged; new exact-head checks will decide its result. No validator script, Android source, Worker runtime, API implementation, D1 migration, secret, email, Production config, deployment or traffic was changed.
 
-**Operational impact:** no Production or TEST D1 query/write/migration; no Admin login/reset or secret/TOTP/recovery operation; no Resend send, Worker manual deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication or physical-device operation. All existing PASS and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` statuses remain intact.
+**Operational impact:** no Production or TEST D1 query/write/migration; no Admin login/reset or secret/TOTP/recovery operation; no Resend send, Worker manual deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication or physical-device operation. All existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain intact.
 
 **Next owner action:** review PR #242 only after its corrected exact-head CI and Pages preview reach terminal results. Any TEST migration 0006→0007 and Worker runtime/active-version acceptance remain separate owner-authorized operations.
 
