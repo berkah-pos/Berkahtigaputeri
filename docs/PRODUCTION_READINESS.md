@@ -5117,3 +5117,80 @@ For PR #246:
 All three workflows ran with GitHub contents-read permission. The candidate workflow used no Cloudflare API token and ran `wrangler deploy --dry-run`; no Worker Version upload or deployment was performed.
 
 **Operational impact:** source inspection and credential-free dry-run builds only. No Worker deployment/promotion, traffic change, trigger mutation, D1 operation, secret/configuration mutation, payment, email, APK signing/publication or physical-device operation occurred.
+
+
+## 150. QRIS WORKER V6 SOURCE-MAP INVENTORY AND CANONICAL REPOSITORY COMPARISON BLOCKER — 26 December 2026
+
+**Gate:** `QRIS_WORKER_V6_SOURCE_TO_CANONICAL_REPOSITORY`  
+**Disposition:** `OWNER_SUPPLIED_ACTIVE_ARTIFACT_INVENTORY / FOUR_MODULE_HASHES_RECORDED_AS_REPORTED / CANONICAL_SOURCE_REPOSITORY_NOT_ACCESSIBLE_OR_IDENTIFIED / EXACT_SOURCE_MATCH_NOT_ESTABLISHED / NO_PRODUCTION_OPERATION`.
+
+### Active artifact evidence supplied by owner/agent
+
+The owner supplied the following active Worker v6 source-map and artifact inventory. This is recorded as **owner/agent-supplied evidence**; the actual `index.js.map` bytes and extracted `sourcesContent` were not attached to this repository task, so this assistant did not independently recompute these hashes.
+
+| Artifact | Reported bytes | Reported SHA-256 |
+|---|---:|---|
+| `index.js` | 25,577 | `52d62820714de5b5de948b8a8db1eade9319cc6bf06f63b8c4716e2809f67d0d` |
+| `index.js.map` | 42,404 | `53f035ff72f528da0cc375603c1beba6152394b7097d59b1e9e776af770fb953` |
+
+Reported active version/deployment:
+- Worker active version: `#6`.
+- Version UUID: `2bbc13b3-9e77-46c1-84ff-419293942e71`.
+- Deployment UUID: `541c43ff-e196-46e6-8d37-a99b0c71a07f`.
+- Reported traffic allocation: `100%`.
+- Source map version: `3`, file `index.js`, with `sourcesContent` present and exactly four sources.
+- Reported multipart extraction: two parts, 68,414 bytes total.
+
+### Four recovered source modules — owner/agent supplied digests
+
+| Source path | Reported bytes | Reported SHA-256 |
+|---|---:|---|
+| `src/security.mjs` | 1,070 | `41ed45fc456e1a86e86929d13f39bf88918284e49d82bc698c8bd2df256edd22` |
+| `src/bri-client.mjs` | 5,718 | `76e0f4e344647fa3019ac80ccf14143134121df11017a4f9d1e73bde6b5ffa88` |
+| `src/domain.mjs` | 1,957 | `edb24fb72341339666d2bcd95a315332e5a3361e142f993b5ceec15f01e13696` |
+| `src/index.mjs` | 16,705 | `3dbf552a1e8f07a927f0b3056d9ef9dab24c689b710d8cf8eb2ccf429fcb8996` |
+
+Reported module source lengths sum to `25,450` bytes. Compared with the reported `index.js` bundle length of `25,577` bytes, the difference is `127` bytes. This arithmetic consistency is a metadata sanity check only; it is not an independent source-map or bundle validation.
+
+### Canonical GitHub repository discovery and tree inspection
+
+The GitHub connection available to this assistant returned exactly these three repositories for the `berkah-pos` owner:
+- `berkah-pos/btp` — default branch `main`.
+- `berkah-pos/Berkahtigaputeri` — default branch `main`.
+- `berkah-pos/mitra-btp` — default branch `main`, archived.
+
+Read-only checks performed:
+1. Repository search for `berkah-pos-qris-integration`, QRIS worker, and QRIS integration under owner `berkah-pos` returned no repository results.
+2. Direct GitHub repository metadata request for `berkah-pos/berkah-pos-qris-integration` returned HTTP 404. This may mean the repository is private, outside the connected installation, or the supplied name is not its canonical repository name; no stronger conclusion is inferred.
+3. Recursive default-branch tree inspection:
+   - `Berkahtigaputeri`: 221 tree entries; none of the four `.mjs` source paths or a separate QRIS Worker source directory was present.
+   - `btp`: 446 tree entries; QRIS implementation is Kotlin/Android (offline reconciliation, EMV parser, local QR image handling and tests). It does not contain the four Cloudflare ESM source paths.
+   - `mitra-btp`: 22 tree entries; none of the four module paths was present.
+4. GitHub code search for `bri-client.mjs` and the combined source path terms returned no matching file in the accessible repositories.
+5. The `Berkahtigaputeri` branch named `legal/qris-data-and-backup-inventory` was inspected by its branch tree SHA; no QRIS/BRI source module path was present.
+6. The supplied continuation prompt ZIP was checked for `compare-qris.sh`, the four ESM source files and QRIS-specific source archives; no matching paths were found.
+
+These checks establish that the canonical QRIS Worker source repository is **not available through the currently connected GitHub installation or the supplied workspace files**. They do not prove that no such repository exists anywhere, nor that any of the four module hashes differ from canonical source.
+
+### Exact comparison status
+
+| Module | Recovered artifact digest reported | Canonical GitHub digest | Verdict |
+|---|---|---|---|
+| `src/security.mjs` | `41ed45fc…56edd22` | unavailable | `NOT_COMPARABLE` |
+| `src/bri-client.mjs` | `76e0f4e3…b6ffa88` | unavailable | `NOT_COMPARABLE` |
+| `src/domain.mjs` | `edb24fb7…01e13696` | unavailable | `NOT_COMPARABLE` |
+| `src/index.mjs` | `3dbf552a…9fcb8996` | unavailable | `NOT_COMPARABLE` |
+
+**No exact `MATCH`, `DIFF`, or `MISSING_IN_CANONICAL` result is claimed.** The canonical repository identity/access is a hard prerequisite. The v6 deployment has no reported Git commit SHA or Cloudflare Workers Builds record to supply an alternate commit anchor; therefore a historical commit cannot currently be selected from provenance data.
+
+### What is needed to finish the comparison
+
+Provide one of:
+- the exact canonical GitHub repository URL and grant the connected GitHub installation read access; or
+- a source archive / checkout containing the canonical repository tree and its branch/commit SHA.
+
+Then compute byte-exact SHA-256 and byte-count comparisons for all four paths against the reported `sourcesContent` values. If there is no historic commit anchor, compare the current canonical branch and, separately, scan reachable commits before the reported deployment time `2026-12-02T13:08:43Z`; do not treat a current-main match as proof of the v6 deployed commit without temporal/provenance evidence.
+
+### No-action boundary
+
+This section records the blocker and supplied artifact hashes only. No Cloudflare API token was used; no secret was requested or exposed; no Worker source, version, deployment, traffic allocation, D1, KV, R2, account token or trigger was modified. The QRIS Worker reported active v6 remains unchanged. Licensing Worker v76 and its upload-only candidate policy are outside this QRIS comparison and remain governed by the existing readiness evidence.
