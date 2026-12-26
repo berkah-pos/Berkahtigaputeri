@@ -79,6 +79,8 @@ test("owner account recovery uses the registered owner email, fragment token, an
   assert.ok(admin.includes("15 * 60 * 1000"));
   assert.ok(admin.includes("failed_attempts=failed_attempts+1"));
   assert.match(admin, /ADMIN_RECOVERY_EMAIL_SENT/);
+  assert.ok(admin.includes("target_type='OWNER_EMAIL_HASH'"), "owner email is tracked by hash only");
+  assert.ok(admin.includes("15 * 60 * 1000"), "a 15-minute email cooldown prevents distributed link invalidation");
 });
 
 test("license and audit rendering uses masked fields and omits raw audit payloads", () => {
