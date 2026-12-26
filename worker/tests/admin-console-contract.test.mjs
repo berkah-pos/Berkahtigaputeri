@@ -460,10 +460,11 @@ test("owner email recovery is one-time, rotates password and TOTP, revokes all s
     assert.match(confirmed.headers.get("Set-Cookie"), /Max-Age=0/);
 
     const auth = DB.sqlite.prepare(
-      "SELECT status,password_hash,recovery_codes_hash FROM admin_auth WHERE id=1"
+      "SELECT status,password_hash,totp_secret_encrypted,recovery_codes_hash FROM admin_auth WHERE id=1"
     ).get();
     assert.equal(auth.status, "ACTIVE");
     assert.notEqual(auth.password_hash, null);
+    assert.notEqual(auth.totp_secret_encrypted, newSecret, "TOTP secret is stored encrypted, not in plaintext");
     assert.equal(JSON.parse(auth.recovery_codes_hash).length, 10);
     const session = DB.sqlite.prepare(
       "SELECT revoked_at FROM admin_sessions WHERE token_hash=?"
@@ -479,9 +480,12 @@ test("owner email recovery is one-time, rotates password and TOTP, revokes all s
     const relogin = await loginOwner(env, newSecret, newPassword);
     assert.equal(relogin.response.status, 200);
     const audit = DB.sqlite.prepare(
-      "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_CREDENTIALS_RECOVERED'"
+      "SELECT COUNT(*) AS count," +
+      "SUM(CASE WHEN alert_status='PENDING' THEN 1 ELSE 0 END) AS pending_alerts " +
+      "FROM audit_log WHERE action='ADMIN_CREDENTIALS_RECOVERED'"
     ).get();
-    assert.equal(audit.count, 1);
+    assert.equal(audit.count, 2, "the transactional audit and the alert-queue audit are both recorded");
+    assert.equal(audit.pending_alerts, 1, "the owner notification is queued for delivery");
 
     const reusedLink = await handleAdminRoute(
       request("/api/admin/recovery/start", "POST", { token }),
