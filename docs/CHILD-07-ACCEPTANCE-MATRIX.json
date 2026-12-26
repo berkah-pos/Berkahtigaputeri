@@ -46,7 +46,13 @@
         "url": "https://github.com/berkah-pos/btp/actions/runs/51875107201/job/160386401867",
         "note": "Signed direct-APK release candidate was skipped on push; no signed customer APK is evidenced."
       },
-      "qa_preview_url": "https://github.com/berkah-pos/btp/actions/runs/51701815006"
+      "qa_preview_url": "https://github.com/berkah-pos/btp/actions/runs/51701815006",
+      "historical_snapshot": {
+        "main_sha": "d2a84b4dbf2f7a03c7ba5f3004c500add8844318",
+        "ci_run": 51701682544,
+        "qa_preview_run": 51701815006,
+        "qa_preview_scope": "Android 10/API 29 emulator clean-install and first-launch only; historical, not current main or five physical devices."
+      }
     },
     "worker": {
       "repository": "berkah-pos/Berkahtigaputeri",
@@ -68,7 +74,12 @@
       "sales_page_source_blob": "db8334e465693603a2347ed0f7822830640d666e",
       "sales_page_test_blob": "d8166cf90d0a8ee94431429369ddb3baa0e6c780",
       "sales_page_logic_blob": "2982300e45d513c73e0376a1724159cb7df55037",
-      "admin_console_logic_blob": "23759a4c62b697a32f50cd1de0e5c813d82fbee4"
+      "admin_console_logic_blob": "23759a4c62b697a32f50cd1de0e5c813d82fbee4",
+      "historical_snapshot": {
+        "main_sha": "b35b15e90f8e09234668434171e4f7b6d0b93cc2",
+        "latest_main_ci": 51857604202,
+        "latest_main_ci_result": "SUCCESS; previous main snapshot before subsequent current-main changes."
+      }
     },
     "child04_test": {
       "run": 50815933678,
@@ -121,7 +132,16 @@
       "active_promotion": "UNVERIFIED",
       "active_traffic": "UNVERIFIED",
       "active_revision_source_sha": "UNVERIFIED",
-      "note": "Exact-main Cloudflare Pages check and Workers Build check succeeded for Website/Worker main dc0c3cf. Pages success proves the website preview/production build check only; Workers Build does not prove active Production deployment/version promotion, traffic allocation or active revision-to-Git-SHA mapping."
+      "note": "Exact-main Cloudflare Pages check and Workers Build check succeeded for Website/Worker main dc0c3cf. Pages success proves the website preview/production build check only; Workers Build does not prove active Production deployment/version promotion, traffic allocation or active revision-to-Git-SHA mapping.",
+      "historical_snapshot": {
+        "website_commit": "b35b15e90f8e09234668434171e4f7b6d0b93cc2",
+        "pages_check_id": 160329634021,
+        "pages_external_id": "6ab078d8-e602-4deb-bc58-3e9f75860c08",
+        "workers_check_id": 160324914741,
+        "workers_build_id": "c15b224e-095e-421c-b6c7-ab2f933f65cb",
+        "workers_version_id": "b984c9e4-d88b-4938-b981-bbf061b885b3",
+        "note": "Historical Cloudflare checks retained; not active deployment proof."
+      }
     }
   },
   "quality_gates": [
@@ -1133,7 +1153,7 @@
       "expected_result": "V1/V2 staging rotation and rollback verified; production excludes test seeds; environment isolation proven.",
       "code_status": "PARTIAL",
       "evidence": [
-        "Android and Worker shared Ed25519/vector tests and the verified source-level Production V1 parity remain recorded. Android Production V1 SPKI and Worker LICENSE_PUBLIC_KEY_SPki are source-matched to fingerprint 1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f.",
+        "Android and Worker shared Ed25519/vector tests and the verified source-level Production V1 parity remain recorded. Android PRODUCTION_PUBLIC_KEY_V1_SPKI_BASE64 and Worker LICENSE_PUBLIC_KEY_SPKI_BASE64 are source-matched to fingerprint 1faa9a01f45de48972aefe62a58a772cbc7e9517101858a09b43a7bcbacbf51f.",
         "The public Android source snapshot currently has an empty V2 public-key entry; that proves only that active V2 is not represented in this source slot. It does not override the owner's explicit confirmation that V2 provisioning and validation were completed in prior work.",
         "Owner-confirmed Ed25519 V2 provisioning/validation status is OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY. Reconcile the original non-secret public fingerprint, active-version evidence and shared-vector report; do not regenerate, rotate, reactivate or rerun key operations.",
         "Current Worker Admin monitoring classifier/test correction is merged in PR #232; current-main Website CI #51880236377 passed 235 Worker and 49 site tests. This does not itself evidence active-key selection or staging isolation."
