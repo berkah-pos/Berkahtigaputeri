@@ -1066,3 +1066,34 @@ Section 14 remains a historical source snapshot with **33 routes** at the SHA re
 
 The Android repository remains unchanged: Admin recovery is a same-origin website/Worker feature and does not touch Android POS Room, inventory, transaction, payment or licensing-device data.
 
+
+
+## 16. Owner Account Recovery V1 — post-merge current-main reconciliation — 26 December 2026, 12:21 WIB
+
+**Current Website/Worker main:** [\`1e01f9bcc44686f00f0a017606828a6feb8d310c\`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c), merge commit for [PR #241](https://github.com/berkah-pos/Berkahtigaputeri/pull/241).  
+**Current Android main:** [\`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6); unchanged by PR #241.
+
+### Merged source and route inventory
+
+- Owner Account Recovery V1 is now in Website/Worker \`main\`; the three route paths are \`POST /api/admin/recovery/request\`, \`POST /api/admin/recovery/start\`, and \`POST /api/admin/recovery/confirm\`.
+- The current \`WORKER_ROUTE_MANIFEST\` contains **36 unique method/path entries**; \`GET /version.json\` remains an alias outside the manifest. The old 33-route Sections 14–15 above are preserved as dated/historical snapshots, not overwritten.
+- Login UI directs recovery requests to the configured owner email only. Request response is non-enumerating; the source enforces 3 requests/IP/hour and one owner-email-hash delivery/15 minutes. Tokens expire after 15 minutes; new TOTP secret is encrypted; confirmation rotates password/TOTP and recovery-code hashes, revokes old sessions, audits and queues owner alert. These are source/contract behaviors, not live owner acceptance.
+
+### Merge commit and automatic build evidence
+
+- PR #241 merged at **12:08:36 WIB** on 26 December 2026. Merge commit is \`1e01f9bcc44686f00f0a017606828a6feb8d310c\`.
+- Website CI [run 51900943926](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51900943926): **SUCCESS** on push to \`main\`; final logs show **51/51 static-site tests** and **241/241 Worker tests** passed, zero failures, production-output validation SUCCESS.
+- Cloudflare Pages check [160464169535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464169535): **SUCCESS** on the merge commit; Pages deployment/build ID \`dc3aaf7d-683c-4a74-9dce-ecc0ae1e9703\`.
+- Cloudflare Workers Builds check [160464039841](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464039841): **SUCCESS** for service \`berkah-pos-licensing\` and production build target; Worker Build ID \`ec19b164-65d4-4d09-a4fa-55fd76bc9668\`.
+- The check results establish successful CI and Cloudflare build/check events for this commit. The exact active Worker Version ID, deployed source-SHA mapping and live traffic allocation are **not independently verified** by the accessible evidence in this checkpoint.
+
+### Database, environment and acceptance boundaries
+
+- Active D1 migration chain remains \`0001\`–\`0005\` with 12 application tables. Migrations \`0006_immutable_policy_revisions.sql\` and \`0007_admin_account_recovery.sql\` remain staged; 0007 must follow 0006. No TEST or Production D1 migration/query/write occurred as part of merge verification.
+- Successful Worker production-target build check is not a D1 migration receipt, owner-email delivery receipt, authenticated Admin acceptance, or active-traffic proof. Recovery V1 live availability and one-time acceptance remain unverified until the authorized schema/runtime/owner gates are separately evidenced.
+- Android source, Room data, POS transactions, stock, checkout, payment, license device storage and Internet permissions were not changed.
+- Both repositories were checked for open PRs: none were open at this checkpoint. The merged recovery feature branch remains present; no branch deletion was performed.
+- No real Admin login/reset, password/TOTP/recovery material access, Resend email send, TEST/Production D1 operation, manual Worker upload/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication or physical-device operation was performed by this verification. Existing PASS, Child 07 disposition and all \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` workstreams remain preserved.
+
+This Section 16 supersedes only the pre-merge \`proposed / PR_OPEN_UNMERGED\` status of Section 15. Sections 14–15 and all earlier source/acceptance classifications remain historical evidence and are not rewritten.
+
