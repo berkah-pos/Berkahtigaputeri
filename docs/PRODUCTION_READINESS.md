@@ -4874,3 +4874,55 @@ The historical Version 76 build therefore records a deployment command, whereas 
 - The source-to-version mapping for v76 is now **RECOVERED** by the exact version-scoped build record. The local dry-run byte comparison remains **NOT EXECUTED IN THIS SESSION**. Version 229 remains **UPLOADED / NOT DEPLOYED** based on the owner-supplied Active Deployment observation.
 
 **Operational impact:** documentation-only. No Production/TEST D1, secret, key, Worker runtime, build trigger, deployment, traffic, payment, email, APK signing/publication or physical-device operation was performed.
+
+
+## 146. LICENSING WORKER VERSION 76 DRY-RUN BYTE REBUILD MATRIX #6 — 26 December 2026
+
+**Gate:** `LICENSING_WORKER_V76_ARTIFACT_REPRODUCIBILITY`  
+**Disposition:** `5_OF_5_DRY_RUN_BUILDS_SUCCESS / ALL_OUTPUTS_IDENTICAL / EXPECTED_CONTENT_BYTE_MISMATCH / NO_MATCH_INCONCLUSIVE / SOURCE_TO_VERSION_PROVENANCE_UNCHANGED / NO_PRODUCTION_OPERATION`.
+
+### Workflow identity and execution
+
+- Workflow: `Worker 76 content-byte rebuild (dry-run only)`.
+- Manual run: [workflow run #6](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51916053100), run ID `51916053100`.
+- Trigger: `workflow_dispatch` by repository owner on branch `main`, workflow commit `d6a18f4de6153453596342ade7010748d566d3c3`.
+- Source snapshot fetched and verified by each matrix job: `ecdc55d3c2518facca717e5d54ebba4df049f277`.
+- Node: `v22.23.5`; npm: `10.9.9`.
+- Lockfile SHA-256 reported by jobs: `9f355d7493175a74717e370e7c1b2e6fc67a380f36e4a4f78e5d0b5b1390ffa1`.
+- Every job completed source checkout/verification, isolated npm/Wrangler configuration, lockfile dependency installation, Wrangler dry-run and hash comparison successfully.
+- No Worker version upload, deployment or traffic command was invoked. The workflow unsets Cloudflare and other deployment credentials from the dependency installation and dry-run processes.
+
+### Exact output comparison
+
+Expected owner-supplied historical served content reference:
+- `index.js` size: `179146` bytes.
+- SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`.
+
+Every one of the five Wrangler versions emitted exactly one `index.js` of `178675` bytes and SHA-256 `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`.
+
+| Wrangler | Actual bytes | Actual SHA-256 | Result |
+|---|---:|---|---|
+| 4.173.1 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.174.0 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.175.0 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.176.0 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+| 4.176.1 | 178675 | `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1` | `NO_MATCH_INCONCLUSIVE` |
+
+The output is consistently **471 bytes smaller** than the owner-supplied historical served file. The five tested Wrangler versions produce byte-identical output to each other; changing among these five versions did not account for the difference.
+
+### Interpretation
+
+- All five CI build jobs: **PASS** for execution and dry-run compilation.
+- Artifact byte equivalence with the historical served Version 76 `index.js`: **NOT ESTABLISHED**.
+- Result classification: **NO_MATCH_INCONCLUSIVE**, not source failure and not provenance failure.
+- The version-scoped Cloudflare Builds API mapping recorded in Section 29 and Section 145 remains the source-to-Version-76 provenance evidence. This byte-rebuild experiment is an independent reproducibility check and does not revoke or replace that mapping.
+- The result does not establish why the historical served file is 471 bytes larger. Possible build/bundle representation differences require evidence; do not assume a particular wrapper, metadata, source map, dependency, or Cloudflare transformation caused it.
+- Cloudflare ETag remains a separate identifier; do not compare it directly to the local SHA-256.
+
+### Next investigation — no production action
+
+Before another build matrix or toolchain change, inspect the retained original `content/v2` extraction and the exact Cloudflare build log/export for Version 76. Establish whether the 179,146-byte sample is precisely the `index.js` payload corresponding to the same module/bundle representation emitted by Wrangler dry-run. Then compare package-lock/dependency and build metadata with the historical build environment. Do not change expected fingerprints to fit the current result.
+
+The Termux attempt remains classified separately as not executed because the shell was outside a Git repository and `workerd` rejected Android ARM64. Linux CI #6 is the valid executed dry-run evidence.
+
+**Operational impact:** five credential-free Linux dry-run compilations only. No Cloudflare version upload, Worker deployment, Production traffic change, D1 operation, secret/configuration mutation, payment, email, APK or device operation occurred.
