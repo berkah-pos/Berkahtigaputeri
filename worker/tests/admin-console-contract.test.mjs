@@ -521,7 +521,7 @@ test("owner recovery request response does not reveal whether an active owner ac
   }
 });
 
-test("owner recovery throttles email sends to three requests per IP per hour", async () => {
+test("owner recovery throttles requests to three per IP per hour and limits owner email to one send per 15 minutes", async () => {
   const DB = new D1();
   try {
     applyStagedRecoverySchema(DB);
@@ -538,7 +538,56 @@ test("owner recovery throttles email sends to three requests per IP per hour", a
       );
       assert.equal(response.status, 202);
     }
-    assert.equal(sends, 3);
+    assert.equal(sends, 1, "owner email cooldown permits at most one send in the 15-minute window");
+    const requestCount = DB.sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_RECOVERY_REQUEST' AND rate_key_hash=?"
+    ).get(createHash("sha256").update("ADMIN_RECOVERY_REQUEST|203.0.113.43").digest("hex"));
+    assert.equal(requestCount.count, 3, "the fourth request is rejected by the IP-hour limiter");
+  } finally {
+    DB.close();
+  }
+});
+
+test("owner email cooldown applies across IPs without revoking the currently valid recovery link", async () => {
+  const DB = new D1();
+  try {
+    applyStagedRecoverySchema(DB);
+    const { env } = await createOwner(DB);
+    const sent = [];
+    const fakeFetch = async (_url, init) => {
+      sent.push(JSON.parse(init.body));
+      return new Response("{}", { status: 200 });
+    };
+    const first = await handleAdminRoute(
+      request("/api/admin/recovery/request", "POST", {}, { "CF-Connecting-IP": "203.0.113.44" }),
+      env, "/api/admin/recovery/request", "POST", fakeFetch
+    );
+    assert.equal(first.status, 202);
+    const token = sent[0].text.match(/#recover=([A-Za-z0-9_-]{43})/)?.[1];
+    assert.ok(token);
+
+    const second = await handleAdminRoute(
+      request("/api/admin/recovery/request", "POST", {}, { "CF-Connecting-IP": "203.0.113.45" }),
+      env, "/api/admin/recovery/request", "POST", fakeFetch
+    );
+    assert.equal(second.status, 202);
+    assert.equal(sent.length, 1, "a different source IP cannot trigger another email inside the owner cooldown");
+    const tokenRow = DB.sqlite.prepare(
+      "SELECT revoked_at FROM admin_recovery_tokens WHERE token_hash=?"
+    ).get(createHash("sha256").update(token).digest("hex"));
+    assert.equal(tokenRow.revoked_at, null, "the already emailed link remains usable");
+
+    const started = await handleAdminRoute(
+      request("/api/admin/recovery/start", "POST", { token }),
+      env, "/api/admin/recovery/start", "POST"
+    );
+    assert.equal(started.status, 200, "the original emailed link can still be claimed");
+    const hash = createHash("sha256").update("owner@example.test").digest("hex");
+    const emailAudit = DB.sqlite.prepare(
+      "SELECT COUNT(*) AS count FROM audit_log WHERE action='ADMIN_RECOVERY_EMAIL_SENT' " +
+      "AND target_type='OWNER_EMAIL_HASH' AND target_id=?"
+    ).get(hash);
+    assert.equal(emailAudit.count, 1);
   } finally {
     DB.close();
   }
