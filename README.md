@@ -29,11 +29,12 @@ GitHub Actions pada repository ini hanya menjalankan **CI build dan validasi**, 
 
 Sumber kebenaran fitur BERKAH POS adalah repository Android **`berkah-pos/btp`, branch `main`**. Halaman produk, panduan, kebijakan, dan klaim teknis website tidak boleh menyatakan fitur dari branch kerja atau pull request yang belum merged sebagai fitur Android utama.
 
-**Android main saat ini (26 Desember 2026):**
-- Current commit: [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6).
-- Tidak ada Android source change pada PR website/Worker #241. Tidak ada Android CI push run yang tercatat pada SHA current-main ini saat rekonsiliasi dilakukan.
-- Android CI terbaru yang terlihat, [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201), sukses pada commit `678c67fcb13763e3a88190f368ae1b1802bb1f97`, bukan pada SHA current-main di atas. Jangan memperlakukannya sebagai exact-head CI.
-- CI source Android bukan bukti signed customer APK, hosting APK, atau acceptance perangkat fisik. Release candidate signing/publication tetap gate terpisah.
+**Android main terkini (26 Desember 2026, setelah merge PR #178):**
+- Current commit: [`437c9182bda75022e26724b91db32f9559761ead`](https://github.com/berkah-pos/btp/commit/437c9182bda75022e26724b91db32f9559761ead).
+- Android post-merge CI [run 51937009172](https://github.com/berkah-pos/btp/actions/runs/51937009172) selesai **SUCCESS** pada exact current-main SHA.
+- Unit/lint/release-bundle job [160578765178](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160578765178) dan clean strict dependency verification [160580873322](https://github.com/berkah-pos/btp/actions/runs/51937009172/job/160580873322) keduanya **SUCCESS**.
+- Room historical schema-generation/baseline-writer steps dan signed direct-APK candidate job dilewati (**SKIPPED**), bukan PASS.
+- Ini hanya bukti source/CI. Tidak membuktikan Production Signed APK, signer certificate, HTTPS hosting, instalasi/update atau penerimaan perangkat fisik.
 - Source main memakai Room schema v8 dengan migrasi yang diuji pada workflow yang relevan.
 
 Source Android pada snapshot tersebut mencakup:
@@ -69,7 +70,8 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 - Last exact Android source snapshot pinned by the website validator: [`d2a84b4dbf2f7a03c7ba5f3004c500add8844318`](https://github.com/berkah-pos/btp/commit/d2a84b4dbf2f7a03c7ba5f3004c500add8844318), tree `1a8582914c775bab7a6f7346f23d2d41c6d28dbf`.
 - Android CI run `51701682544` completed **SUCCESS** for that pinned source snapshot: https://github.com/berkah-pos/btp/actions/runs/51701682544. This is a dated CI snapshot and does not assert that the commit remains current `main`.
-- The current Android `main` tip separately verified on 26 December 2026 is [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). No push-triggered CI run for this exact SHA was returned by the GitHub run lookup at this checkpoint; therefore no exact-head Android CI PASS is claimed. The latest listed Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) passed on commit `678c67fcb13763e3a88190f368ae1b1802bb1f97`, not on the current `main` SHA.
+- The earlier checkpoint's Android main tip `a6601a22194a9cfde8e51c1ce2a602664e48a8c6` was superseded by the owner-merged release-ledger PR #178; it is retained only as historical provenance.
+- Current Android `main` after PR #178 is [`437c9182bda75022e26724b91db32f9559761ead`](https://github.com/berkah-pos/btp/commit/437c9182bda75022e26724b91db32f9559761ead). Current exact-main Android CI [run 51937009172](https://github.com/berkah-pos/btp/actions/runs/51937009172) completed **SUCCESS**, including clean strict dependency verification. The signed direct-APK candidate and Room baseline writer jobs were **SKIPPED**.
 - **POS/Room Instrumentation #832** and Android CI #1059 are historical results for earlier source trees, not current-main acceptance evidence.
 - A successful Android CI run does not prove signed customer APK, Production hosting, installation/update acceptance, or five-device acceptance.
 
@@ -83,7 +85,7 @@ Analitik menggunakan perhitungan Kotlin deterministik pada perangkat. Fitur ini 
 
 ## Current source and API baseline — 26 December 2026
 
-**Website/Worker current main:** [`9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a`](https://github.com/berkah-pos/Berkahtigaputeri/commit/9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a), including the append-only dependency-map post-merge reconciliation. Recovery runtime source was merged by PR #241 at [`1e01f9bcc44686f00f0a017606828a6feb8d310c`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c). **Android current main:** [`a6601a22194a9cfde8e51c1ce2a602664e48a8c6`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6).
+**Website/Worker current main:** [`d7fb371b2b9954669b6753dfcc22fdac7dd24bb3`](https://github.com/berkah-pos/Berkahtigaputeri/commit/d7fb371b2b9954669b6753dfcc22fdac7dd24bb3), after Website readiness PR #249. The earlier Owner Recovery V1 runtime source was merged by PR #241 at [`1e01f9bcc44686f00f0a017606828a6feb8d310c`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c). **Android current main:** [`437c9182bda75022e26724b91db32f9559761ead`](https://github.com/berkah-pos/btp/commit/437c9182bda75022e26724b91db32f9559761ead), after Android release-ledger PR #178.
 
 **Worker API inventory:** 36 unique method/path entries, enforced by `worker/tests/index.test.mjs`; `GET /version.json` is an alias of `GET /api/version`, not route 37. The current inventory includes eight Admin policy lifecycle/feature-flag endpoints. The immutable policy-history migration 0006 remains staged and is not part of the active 12-table migration chain. Owner Recovery V1's three source routes are merged by PR #241; migration 0007 remains staged after 0006. The merge commit's Pages and Workers Builds checks passed, but active Worker Version/source mapping and traffic are not verified, and the recovery schema has not been applied.
 
