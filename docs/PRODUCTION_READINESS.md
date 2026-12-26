@@ -5194,3 +5194,69 @@ Then compute byte-exact SHA-256 and byte-count comparisons for all four paths ag
 ### No-action boundary
 
 This section records the blocker and supplied artifact hashes only. No Cloudflare API token was used; no secret was requested or exposed; no Worker source, version, deployment, traffic allocation, D1, KV, R2, account token or trigger was modified. The QRIS Worker reported active v6 remains unchanged. Licensing Worker v76 and its upload-only candidate policy are outside this QRIS comparison and remain governed by the existing readiness evidence.
+
+
+## 151. QRIS WORKER V6 — EXACT FOUR-MODULE SOURCE MATCH AND DEPLOYMENT LINK — 26 December 2026
+
+**Gate:** `QRIS_WORKER_V6_SOURCE_TO_DEPLOYMENT_RECONCILIATION`  
+**Disposition:** `FOUR_MODULE_SHA256_EXACT_MATCH / SOURCE_COMMIT_80BA_LINKED_TO_VERSION_6_DEPLOYMENT / STAGING_ONLY_BRI_AND_PRODUCTION_DISABLED / NO_NEW_PRODUCTION_OPERATION`.
+
+### Correction to Section 150
+
+Section 150 recorded the four modules as `NOT_COMPARABLE` because the default branches and initially inspected Website branches did not expose the service. Further read-only GitHub inspection found the canonical source in the Android repository's non-main branch `deploy/qris-staging`. Section 151 supersedes Section 150's comparison disposition while preserving Section 150 as the dated historical record of the earlier search.
+
+### Exact byte comparison
+
+The source recovered from the owner/agent-supplied active QRIS Worker Version 6 source map is byte-identical to the four files at:
+
+- Repository: `berkah-pos/btp`.
+- Branch: `deploy/qris-staging`.
+- Deployment source commit: `80ba2f33499a499a4cf375f76400142df4e535b4`.
+- Source directory: `services/qris-integration-service/src/`.
+
+The SHA-256 values below were calculated over the decoded raw GitHub file bytes, not rendered text. All file lengths and SHA-256 values match the four reported source-map `sourcesContent` entries exactly.
+
+| Module | Canonical GitHub path | Bytes | SHA-256 | Git blob SHA-1 | Result |
+|---|---|---:|---|---|---|
+| `src/security.mjs` | `services/qris-integration-service/src/security.mjs` | 1,070 | `41ed45fc456e1a86e86929d13f39bf88918284e49d82bc698c8bd2df256edd22` | `8564f369a4aeeefff02c1d94624b947c70290070` | `EXACT_MATCH` |
+| `src/bri-client.mjs` | `services/qris-integration-service/src/bri-client.mjs` | 5,718 | `76e0f4e344647fa3019ac80ccf14143134121df11017a4f9d1e73bde6b5ffa88` | `c8da160c38137af7abdbd6509ecad7b557e78cca` | `EXACT_MATCH` |
+| `src/domain.mjs` | `services/qris-integration-service/src/domain.mjs` | 1,957 | `edb24fb72341339666d2bcd95a315332e5a3361e142f993b5ceec15f01e13696` | `483d687d26bad5ca17dbf74255eb87f4c5f9369b` | `EXACT_MATCH` |
+| `src/index.mjs` | `services/qris-integration-service/src/index.mjs` | 16,705 | `3dbf552a1e8f07a927f0b3056d9ef9dab24c689b710d8cf8eb2ccf429fcb8996` | `bc2fdb87acb767f7d556064785a7f24197b21a83` | `EXACT_MATCH` |
+
+The reported source-map artifact fingerprint remains owner/agent-supplied: Version 6 UUID `2bbc13b3-9e77-46c1-84ff-419293942e71`, deployment UUID `541c43ff-e196-46e6-8d37-a99b0c71a07f`, `index.js` 25,577 bytes / SHA-256 `52d62820714de5b5de948b8a8db1eade9319cc6bf06f63b8c4716e2809f67d0d`, and `index.js.map` 42,404 bytes / SHA-256 `53f035ff72f528da0cc375603c1beba6152394b7097d59b1e9e776af770fb953`. The reported map is v3, names `index.js`, and contains exactly four `sourcesContent` entries.
+
+### Exact source commit to Version 6 deployment evidence
+
+The existing GitHub Actions [QRIS Staging Deployment run #7](https://github.com/berkah-pos/btp/actions/runs/46888121134) provides the deployment link:
+
+- Run ID: `46888121134`; job ID: `143484994070`; job `Deploy and verify QRIS staging`; conclusion: `success`.
+- The checkout log fetches `80ba2f33499a499a4cf375f76400142df4e535b4` into `origin/deploy/qris-staging`, resolves that exact SHA, and checks out branch `deploy/qris-staging`.
+- The job used Wrangler `4.169.1` and ran `wrangler deploy --config wrangler.toml` from the service directory.
+- At `2026-12-02T13:08:45.4982029Z`, the deployment log states: `Current Version ID: 2bbc13b3-9e77-46c1-84ff-419293942e71`.
+- The deployed endpoint was `https://berkah-pos-qris-integration.berkahtigaputeri.workers.dev`.
+- Therefore, the exact commit checked out by the successful deployment run is the commit whose four module byte hashes match the recovered Version 6 source map.
+
+This is a source-commit-to-Version-6 deployment link based on the existing workflow checkout and Wrangler deployment log. The earlier `2026-12-02T09:21:00Z` time quoted in an earlier agent report conflicts with this version-specific run log and is superseded for the deployment event; retain `13:08:45Z` as the evidenced deployment timestamp.
+
+### Test and runtime scope — staging only
+
+The successful run's recorded steps include configuration validation, syntax checks, unit tests, Wrangler installation, staging D1 migration check, Worker deployment and health verification. The D1 step reported `No migrations to apply!`. The health verification passed with the database configured/available/schema-ready and explicitly confirmed:
+- Worker state `DISABLED`.
+- `BRI_ENVIRONMENT=disabled`.
+- `BRI_PRODUCTION_ENABLED=false`.
+- BRI API not configured.
+- BRI callback verifier not configured.
+- Production transactions disabled.
+
+The service README on this branch identifies it as **bootstrap / sandbox-preparation only — not ready for real payments**. It records that BRI credentials/onboarding are absent, no BRI sandbox or production calls have been performed, callback handling remains fail-closed, and the local BRI simulator returns synthetic non-QRIS data. The Node test suites and simulator do not establish bank sandbox acceptance, merchant onboarding, production settlement or live-payment compatibility.
+
+The branch is not Android `main` and must not be advertised as an Android mainline feature or a production-ready BRI payment service. Do not merge or enable BRI/production as part of this reconciliation.
+
+### Operational impact and status
+
+- Completed this turn: read-only GitHub file/tree/history inspection, raw-byte SHA-256 comparison and review of the existing successful workflow logs.
+- Not repeated: the historical staging deployment, D1 migration, unit tests or health check.
+- No new Worker upload/deployment, traffic change, D1 operation, secret/configuration mutation, BRI request, payment, email, APK, device or Licensing Worker action occurred.
+- QRIS v6 module content comparison: **4/4 exact matches**.
+- QRIS v6 source commit-to-Version deployment link: **established from run #7 logs**.
+- BRI sandbox/merchant onboarding/real-payment release readiness: **not established; remains deferred/disabled**.
