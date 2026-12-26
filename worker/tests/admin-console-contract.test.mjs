@@ -121,13 +121,12 @@ async function createOwner(DB) {
   return { env, secret, password: "Owner!SecurePassword123456" };
 }
 
-async 
 function applyStagedRecoverySchema(DB) {
   DB.sqlite.exec(readFileSync(new URL("../staged-migrations/0006_immutable_policy_revisions.sql", import.meta.url), "utf8"));
   DB.sqlite.exec(readFileSync(new URL("../staged-migrations/0007_admin_account_recovery.sql", import.meta.url), "utf8"));
 }
 
-function loginOwner(env, secret, password) {
+async function loginOwner(env, secret, password) {
   const response = await handleAdminRoute(
     request("/api/admin/login", "POST", { password, totp: totp(secret) }),
     env, "/api/admin/login", "POST"
@@ -423,7 +422,7 @@ test("owner email recovery is one-time, rotates password and TOTP, revokes all s
     assert.equal(requested.status, 202);
     assert.equal((await requested.json()).data.accepted, true);
     assert.equal(emailMessage.to[0], "owner@example.test");
-    assert.match(emailMessage.text, /berkahtigaputeri\\.co\\.id\\/admin\\/#recover=/);
+    assert.match(emailMessage.text, /berkahtigaputeri\.co\.id\/admin\/#recover=/);
     const token = emailMessage.text.match(/#recover=([A-Za-z0-9_-]{43})/)?.[1];
     assert.ok(token, "email contains a 32-byte URL-safe one-time token");
 
