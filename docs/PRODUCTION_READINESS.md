@@ -4607,3 +4607,41 @@ No real Admin login/enrollment/reset, secret/password/TOTP/recovery material acc
 Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages preview passed. Android code remains unchanged. Migrations 0006 and 0007 remain staged; no D1 operation is performed by this PR. No Admin account was accessed/reset, no secret/TOTP/recovery value was read or written, and no real Resend email was sent. No Worker Production deploy/promotion/traffic change, payment/Trial, backup/restore, RPO/RTO, key operation, APK signing/publication or physical-device operation occurred. Existing PASS and `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` statuses remain preserved.
 
 **Next owner action:** review PR #241 and explicitly authorize merge if accepted. After merge, TEST migration 0006→0007, Worker deployment/promotion, registered-email/provider verification, and live owner recovery acceptance must remain separately authorized and sequenced. This source implementation alone does not make recovery available in Production.
+
+
+## 140. OWNER ADMIN ACCOUNT RECOVERY V1 — PR #241 merged and post-merge build reconciliation — 26 December 2026, 12:21 WIB
+
+**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
+**Disposition:** \`MERGED_TO_MAIN / POST_MERGE_CI_PASS / PAGES_CHECK_SUCCESS / WORKERS_BUILDS_PRODUCTION_TARGET_SUCCESS / ACTIVE_WORKER_VERSION_TRAFFIC_UNVERIFIED / MIGRATIONS_0006_0007_STAGED / LIVE_OWNER_ACCEPTANCE_NOT_VERIFIED\`.
+
+### Merge and canonical repository state
+
+- PR [#241 — feat(admin): add secure owner account recovery v1](https://github.com/berkah-pos/Berkahtigaputeri/pull/241) is **MERGED** at 26 December 2026 12:08:36 WIB.
+- Merge commit: [\`1e01f9bcc44686f00f0a017606828a6feb8d310c\`](https://github.com/berkah-pos/Berkahtigaputeri/commit/1e01f9bcc44686f00f0a017606828a6feb8d310c). Website/Worker \`main\` resolves to this commit.
+- Android \`main\`: [\`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`](https://github.com/berkah-pos/btp/commit/a6601a22194a9cfde8e51c1ce2a602664e48a8c6). PR #241 changed no Android source.
+- Both canonical repositories were checked for open PRs: none were open at this checkpoint. The feature branch \`feat/admin-account-recovery-v1-20261226\` remains present; no branch deletion was performed.
+
+### Exact merge-commit CI and Cloudflare checks
+
+- Website CI [run 51900943926](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51900943926): **SUCCESS** on push to \`main\` at merge commit \`1e01f9b\`. Its exact job log reports **51/51 static-site tests passed** and **241/241 Worker tests passed**, zero failures; Astro build, dependency audit and production-output validation succeeded.
+- Cloudflare Pages check [160464169535](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464169535): **SUCCESS** on the merge commit. Pages build/deployment record ID: \`dc3aaf7d-683c-4a74-9dce-ecc0ae1e9703\`.
+- Cloudflare Workers Builds check [160464039841](https://github.com/berkah-pos/Berkahtigaputeri/runs/160464039841): **SUCCESS** for Worker service \`berkah-pos-licensing\` and its production build target. Worker Build ID: \`ec19b164-65d4-4d09-a4fa-55fd76bc9668\`.
+- These records establish successful exact-main CI, Pages check and Worker production-target build check. They do **not** independently identify the active Worker Version ID, prove deployed source-SHA mapping, or verify live traffic allocation. The Pages/Worker check IDs and build IDs must not be conflated.
+
+### Merged implementation and route contract
+
+- Recovery V1 UI, three Worker endpoints, contract/static/migration tests and documentation are now on \`main\`: \`POST /api/admin/recovery/request\`, \`POST /api/admin/recovery/start\`, and \`POST /api/admin/recovery/confirm\`.
+- Worker route manifest contains **36 unique method/path entries**; \`GET /version.json\` remains an alias outside that manifest.
+- Source safeguards include fixed \`OWNER_ALERT_EMAIL\`, generic HTTP 202 response, three requests per IP/hour, one email per owner-email hash/15 minutes, single-use 256-bit link/15-minute expiry, encrypted pending TOTP, five invalid TOTP attempts, password/TOTP/recovery-code rotation, all-session revocation, audit and queued owner alert. These are source/contract assertions; no real owner account or email was used.
+- Updated current-source documentation is proposed in a separate documentation-only reconciliation PR; this does not alter runtime.
+
+### D1 schema and live acceptance boundary
+
+- Read-only inspection confirms active migrations remain \`0001\`–\`0005\` (12 application tables). \`0006_immutable_policy_revisions.sql\` and \`0007_admin_account_recovery.sql\` remain under \`worker/staged-migrations/\`; migration 0007 must follow 0006. Neither migration was applied by PR #241 or by this verification.
+- The Workers Builds production-target success does not prove that remote TEST/Production schema 0006→0007 is installed or that the active Worker runtime is mapped to this source.
+- Active Worker Version ID/source SHA mapping, live traffic allocation, owner-email delivery readiness, Admin protected-read/session/alert acceptance, and actual one-time owner recovery remain **NOT VERIFIED**. Do not attempt a real account reset, TOTP operation, or email solely to obtain evidence.
+- No TEST/Production D1 query/write/migration, live Admin login/reset, credentials/TOTP/recovery material access, real Resend send, manual Worker upload/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication or physical-device operation was performed in this checkpoint.
+- All existing \`PASS\`, Child 07 classifications and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` workstreams remain unchanged. The 24 December \`PRODUCTION_READINESS_REPORT_2026-12-24.md\` remains a dated historical report; this ledger is the newer append-only current-main record.
+
+**Next owner action:** separately authorize and sequence TEST migration 0006→0007 plus Worker runtime/active-version verification before considering live Recovery V1 acceptance. No Production migration, real owner recovery, or traffic action is implied by PR merge or the successful build checks.
+
