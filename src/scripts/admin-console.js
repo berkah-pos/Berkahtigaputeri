@@ -889,7 +889,7 @@ $("#account-recovery-confirm-form").addEventListener("submit", async event => {
     if (!Array.isArray(result?.recovery_codes) || result.recovery_codes.length !== 10) {
       throw new Error("Recovery codes baru tidak tersedia dalam respons.");
     }
-    state.recoveryCodes = result.recovery_codes.join("\\n");
+    state.recoveryCodes = result.recovery_codes.join("\n");
     state.recoveryId = "";
     state.recoveryOtpauthUri = "";
     state.recoveryProvisioningCopied = false;
