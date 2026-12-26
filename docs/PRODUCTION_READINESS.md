@@ -4645,3 +4645,34 @@ Recovery V1 source/UI/API/docs/tests are implemented and exact-head CI/Pages pre
 
 **Next owner action:** separately authorize and sequence TEST migration 0006→0007 plus Worker runtime/active-version verification before considering live Recovery V1 acceptance. No Production migration, real owner recovery, or traffic action is implied by PR merge or the successful build checks.
 
+
+
+## 141. POST-MERGE CURRENT-MAIN AND ANDROID VALIDATOR-PIN RECONCILIATION — 26 December 2026, 12:28 WIB
+
+**Gate:** \`OWNER_ADMIN_ACCOUNT_RECOVERY_V1\`  
+**Disposition:** \`RUNTIME_MERGE_PRESERVED / CURRENT_MAIN_DOCS_RECONCILIATION_PROPOSED / PR_242_EXACT_HEAD_ASTRO_VALIDATION_RETRY / ANDROID_CI_SCOPE_KEPT_HISTORICAL / NO_RUNTIME_CHANGE\`.
+
+### Current main distinction
+
+- Recovery runtime/source merge commit remains \`1e01f9bcc44686f00f0a017606828a6feb8d310c\` (PR #241).
+- Current Website/Worker \`main\` after the additive dependency-map Section 16 commit is \`9cb98c11898e1945dbfbaa5cbfdbb81c9e18530a\`. The latter changed only \`docs/CHILD-07-END-TO-END-DEPENDENCY-MAP.md\` (+31 lines) and is disclosed in Issue #134 comment [#8085536552](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8085536552).
+- Current Android \`main\` remains \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`; PR #241 and this Website documentation PR make no Android source change.
+
+### Android source snapshot / CI-pin distinction
+
+- Website \`scripts/validate-site.mjs\` intentionally pins the Android source snapshot used for its verified feature/content matrix to commit \`d2a84b4dbf2f7a03c7ba5f3004c500add8844318\`, tree \`1a8582914c775bab7a6f7346f23d2d41c6d28dbf\`, with Android CI run \`51701682544\`.
+- README now preserves those exact historical validator markers and explicitly labels them a dated/last validator-pinned snapshot rather than asserting that they are still the current Android main tip.
+- README separately identifies current Android \`main\` as \`a6601a22194a9cfde8e51c1ce2a602664e48a8c6\`. GitHub push-run lookup returned no run for that exact SHA during this checkpoint. The latest listed successful Android CI [run 51875107201](https://github.com/berkah-pos/btp/actions/runs/51875107201) is on \`678c67fcb13763e3a88190f368ae1b1802bb1f97\`, not the current main SHA. No exact-head CI PASS is inferred.
+- POS/Room Instrumentation #832 and Android CI #1059 are preserved as historical evidence for earlier trees, not current-main acceptance.
+- This keeps the website's content validator aligned to its actual verified snapshot while disclosing the newer Android main pointer separately; it does not silently change the validator's pin or misstate current-main CI.
+
+### PR #242 validation correction
+
+- The first PR #242 Astro check failed at \`npm run check:site\` because the README edit removed the validator-required Android snapshot commit/tree/CI URL and the \`POS/Room Instrumentation #832\` historical marker. Astro build itself succeeded; the static validator reported those exact missing README markers.
+- README has been corrected to preserve the pinned snapshot markers and distinguish current Android main. The Worker/API docs now distinguish the runtime merge commit (\`1e01f9b\`) from current Website/Worker \`main\` (\`9cb98c1\`).
+- The correction is docs-only. PR #242 remains open/unmerged; new exact-head checks will decide its result. No validator script, Android source, Worker runtime, API implementation, D1 migration, secret, email, Production config, deployment or traffic was changed.
+
+**Operational impact:** no Production or TEST D1 query/write/migration; no Admin login/reset or secret/TOTP/recovery operation; no Resend send, Worker manual deployment/promotion/traffic change, backup/restore, RPO/RTO, key operation, payment/Trial, APK signing/publication or physical-device operation. All existing PASS and \`OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY\` statuses remain intact.
+
+**Next owner action:** review PR #242 only after its corrected exact-head CI and Pages preview reach terminal results. Any TEST migration 0006→0007 and Worker runtime/active-version acceptance remain separate owner-authorized operations.
+
