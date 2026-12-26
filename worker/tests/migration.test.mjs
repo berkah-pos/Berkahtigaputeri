@@ -474,3 +474,58 @@ test("restore SQL validator supports only explicit approved schema-generation al
   );
 });
 
+
+
+test("staged owner account recovery schema is additive after policy migration 0006 and permits only one open request", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    for (const migration of [
+      "0001_initial.sql",
+      "0002_email_outbox_delivery_metadata.sql",
+      "0003_midtrans_checkout.sql",
+      "0004_child3_config_admin.sql",
+      "0005_child04_payload_hash_refund_timestamp.sql"
+    ]) db.exec(read("../migrations/" + migration));
+    finalizeLegacyHwidClaims(db);
+    db.exec(read("../staged-migrations/0006_immutable_policy_revisions.sql"));
+    db.exec(read("../staged-migrations/0007_admin_account_recovery.sql"));
+
+    const tables = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+      "AND name NOT GLOB '_cf_*' ORDER BY name"
+    ).all().map(row => row.name);
+    assert.equal(tables.length, 16);
+    assert.ok(tables.includes("admin_recovery_tokens"));
+
+    const columns = new Set(db.prepare("PRAGMA table_info(admin_recovery_tokens)").all().map(row => row.name));
+    for (const column of [
+      "token_hash", "email_hash", "request_ip_hash", "expires_at", "claimed_at",
+      "claim_expires_at", "recovery_id_hash", "pending_totp_secret_encrypted",
+      "pending_totp_secret_nonce", "failed_attempts", "completed_at", "revoked_at"
+    ]) assert.ok(columns.has(column), "Missing recovery column " + column);
+
+    db.prepare(
+      "INSERT INTO admin_recovery_tokens(id,token_hash,email_hash,request_ip_hash,created_at,expires_at) " +
+      "VALUES(?,?,?,?,?,?)"
+    ).run("recovery-1","a".repeat(64),"b".repeat(64),"c".repeat(64),
+      "2026-12-26T00:00:00.000Z","2026-12-26T00:15:00.000Z");
+    assert.throws(() => db.prepare(
+      "INSERT INTO admin_recovery_tokens(id,token_hash,email_hash,request_ip_hash,created_at,expires_at) " +
+      "VALUES(?,?,?,?,?,?)"
+    ).run("recovery-2","d".repeat(64),"e".repeat(64),"f".repeat(64),
+      "2026-12-26T00:01:00.000Z","2026-12-26T00:16:00.000Z"), /UNIQUE constraint failed/i);
+
+    db.prepare("UPDATE admin_recovery_tokens SET revoked_at=? WHERE id=?")
+      .run("2026-12-26T00:02:00.000Z","recovery-1");
+    db.prepare(
+      "INSERT INTO admin_recovery_tokens(id,token_hash,email_hash,request_ip_hash,created_at,expires_at) " +
+      "VALUES(?,?,?,?,?,?)"
+    ).run("recovery-2","d".repeat(64),"e".repeat(64),"f".repeat(64),
+      "2026-12-26T00:03:00.000Z","2026-12-26T00:18:00.000Z");
+
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+    assert.match(read("../staged-migrations/0007_admin_account_recovery.sql"), /STAGED ONLY/);
+  } finally {
+    db.close();
+  }
+});
