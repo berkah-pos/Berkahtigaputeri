@@ -25,7 +25,7 @@ Tautan **Lupa password atau authenticator?** pada layar login memulai pemulihan 
 
 Alur pemulihan:
 
-1. Owner meminta tautan dari layar login. Worker membatasi pengiriman hingga 3 permintaan per IP per 60 menit dan selalu mengembalikan respons generik HTTP 202.
+1. Owner meminta tautan dari layar login. Worker membatasi hingga 3 permintaan per IP per 60 menit dan satu pengiriman per hash email owner setiap 15 menit; cooldown email tetap generik dan tidak membatalkan tautan yang masih aktif. Respons selalu HTTP 202.
 2. Worker membuat token acak 256-bit, menyimpan hanya SHA-256 token, email hash dan IP hash di D1, lalu mengirim tautan melalui Resend ke \`OWNER_ALERT_EMAIL\`. Token disimpan di URL fragment \`/admin/#recover=…\` agar tidak ikut dikirim sebagai HTTP path/query atau Referer.
 3. Tautan berlaku 15 menit dan hanya dapat digunakan satu kali. Request pemulihan baru membatalkan tautan/challenge sebelumnya yang belum selesai.
 4. Setelah tautan diklaim, Worker membuat authenticator secret baru dan menyimpannya dalam bentuk terenkripsi dengan \`ADMIN_TOTP_ENCRYPTION_KEY\`. Owner menyalin URI provisioning langsung ke authenticator baru, lalu membuat password kuat minimal 16 karakter dan memasukkan TOTP enam digit dari authenticator baru.
@@ -56,7 +56,7 @@ Jangan menyalin nilai secret ke browser console, issue, PR, log, atau environmen
 | Enrolment | \`POST /api/admin/enroll/start\`, \`POST /api/admin/enroll/confirm\` | One-time setup token, key availability, expiry, password strength, TOTP |
 | Login | \`POST /api/admin/login\` | Password + TOTP, per-IP lockout, generic credential failure |
 | Logout | \`POST /api/admin/logout\` | Session cookie + CSRF; session dicabut server-side |
-| Recovery request | `POST /api/admin/recovery/request` | Public, generic response HTTP 202, fixed owner email, IP limit 3/hour, 15-minute one-time token |
+| Recovery request | `POST /api/admin/recovery/request` | Public, generic response HTTP 202, fixed owner email, 3 requests/IP/hour, one send per owner-email hash/15 minutes, 15-minute one-time token |
 | Recovery setup | `POST /api/admin/recovery/start` | One-time email token hash, 15-minute claimed challenge, encrypted pending TOTP secret |
 | Recovery confirm | `POST /api/admin/recovery/confirm` | New strong password + new TOTP, 5-attempt limit, rotate password/TOTP/codes, revoke all sessions, audit + owner alert |
 | Lisensi / audit / monitoring / config read | \`GET /api/admin/licenses\`, \`/audit\`, \`/monitoring\`, \`/config\` | Session valid |
