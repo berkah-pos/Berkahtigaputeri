@@ -5552,3 +5552,25 @@ The Worker 79/80 content fingerprint workflow also performs a dry-run comparison
 No Cloudflare Worker upload, deployment, promotion, rollback, D1 query/write, Production traffic change, payment, email, licence or customer operation occurred.
 
 The correction is in the open Website aggregate implementation PR #257. It remains unmerged. No required status context has been enabled in ruleset #30667929. Prompt 22 write-capable automation remains disabled.
+
+---
+
+## 158. Required CI status source binding — explicit security prerequisite — 28 December 2026
+
+**Gate:** `BOTH_REPOSITORIES_STABLE_REQUIRED_CI_STATUS`  
+**Disposition:** `SOURCE_RESTRICTION_REQUIRED / ANY_SOURCE_NOT_ACCEPTABLE / RULESET_ACTIVATION_DEFERRED`.
+
+GitHub's ruleset documentation states that any person or integration with repository write permission can set a commit status. A required status may therefore be restricted to an expected GitHub App source. The owner must not select “any source” for `BERKAH POS Required CI Gate`.
+
+After the aggregator is merged and representative canary PRs have proven the exact status context:
+1. In each ruleset, select `BERKAH POS Required CI Gate` and bind it to **GitHub Actions** as the expected source if GitHub offers the source selector.
+2. Save the ruleset only when GitHub confirms the source-bound choice.
+3. Independently read the ruleset API and require a non-null `integration_id` for the selected GitHub Actions source.
+4. If the ruleset UI/API can only enforce the context from “any source,” leave required status enforcement disabled and stop for a separately reviewed source-restricted publisher design. Do not compensate by adding broader permissions, a PAT, a bypass actor or an unapproved GitHub App.
+
+References:
+- [GitHub ruleset required status checks and expected source](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+- [GitHub required status-check troubleshooting and commit-status recommendation for GITHUB_TOKEN](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks).
+- [GitHub commit status API](https://docs.github.com/en/rest/commits/statuses).
+
+No ruleset setting has been changed by this documentation correction. Prompt 22 write-capable activation remains blocked.
