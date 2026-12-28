@@ -22,6 +22,9 @@ EXPECTED_JOB_WRITES = {
     ".github/workflows/prune-historical-artifacts.yml": {
         "prune-historical-artifacts": {"actions": "write"},
     },
+    ".github/workflows/required-ci-gate.yml": {
+        "publish-required-ci-status": {"statuses": "write"},
+    },
     ".github/workflows/worker-version-release.yml": {
         "upload-candidate": {"contents": "write"},
     },
