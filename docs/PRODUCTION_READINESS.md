@@ -5455,3 +5455,122 @@ A chat message on 26 December 2026 stated an intention to approve the first Prod
 This documentation change is an append-only readiness record. It does not alter the Android release ledger, dispatch a workflow, approve a protected Environment, access signing secrets, generate/sign/publish/host an APK, change Worker/D1/Production state, or perform payment, email, licence, trial, traffic or physical-device operations.
 
 **Current result:** `VERSION_CODE_APPROVAL_PENDING / SIGNING_NOT_DISPATCHED / NO_SIGNED_APK_EVIDENCE / NO_PRODUCTION_RELEASE`. Preserve existing source/CI PASS states and all `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` records; do not rerun completed gates merely to refresh evidence.
+
+---
+
+## 156. Stable required PR CI aggregate — implementation candidate — 28 December 2026
+
+**Gate:** `BOTH_REPOSITORIES_STABLE_REQUIRED_CI_STATUS`  
+**Disposition:** `SOURCE_IMPLEMENTATION_IN_PROGRESS / PR_VALIDATION_PENDING / RULESET_REQUIRED_CONTEXT_NOT_YET_ENABLED / PROMPT_22_WRITE_BLOCKED`.
+
+### 156.1 Required status contract
+
+Both canonical repositories are implementing the same stable commit-status context:
+
+`BERKAH POS Required CI Gate`
+
+The status is published by a trusted `workflow_run` aggregator from the protected default branch. Its only write permission is the job-scoped `statuses: write` permission. Workflow-level permissions remain read-only; the publisher does not receive `contents: write` or `actions: write`.
+
+The aggregator reads only:
+- Current open PR metadata and base/head SHA.
+- Changed file paths (including rename source paths).
+- GitHub Actions workflow-run names, source paths, head SHA, status and conclusion.
+
+It does not check out, download, parse or execute PR source, caches or artifacts. It posts a commit status on the exact PR head SHA. The status semantics are fail-closed:
+- `pending`: an applicable workflow is missing, queued or still running, or requires external-contributor approval.
+- `failure`: any applicable workflow ends with a conclusion other than `success`.
+- `success`: every workflow applicable to the changed paths and exact PR head has completed successfully.
+
+A workflow is only considered applicable when its current main-branch path/branch trigger applies. Manual, push-only, feature-branch-only and release workflows are not treated as generic PR requirements. If a PR exceeds the changed-file API ceiling, the implementation conservatively includes all path-scoped workflows rather than omitting checks.
+
+### 156.2 BTP Android repository candidate
+
+- Repository: `berkah-pos/btp`.
+- Branch: `security/required-ci-aggregate-20261228`.
+- Base `main` at branch creation: `31d51bd65a0d4ef531b31669bf6a13d86432d766`.
+- Candidate components: `.github/scripts/required-ci-gate.py`, `.github/workflows/required-ci-gate.yml`, `.github/workflows/required-ci-gate-signal.yml`, Android CI self-test step, static Actions permission allowlist update, and the owner protection runbook.
+- Applicable child workflows: Android CI, POS/Room instrumentation, CI Admission Check, Android PR Repair Worker Tests, owner-approved historical-artifact cleanup, plus Dependency Verification Metadata Refresh only for its dedicated maintenance branch.
+- The all-PR signal exists because Android and specialized checks are path-filtered. A documentation-only PR can therefore finish with the stable aggregate after its signal succeeds; application/Room changes require their applicable workflows.
+
+### 156.3 Website repository candidate
+
+- Repository: `berkah-pos/Berkahtigaputeri`.
+- Branch: `security/required-ci-aggregate-20261228`.
+- Base `main` at branch creation: `38789121daa77c433bfd88afd9837b2517949e68`.
+- Candidate components: `.github/scripts/required-ci-gate.py`, `.github/workflows/required-ci-gate.yml`, static Actions permission allowlist update, self-test steps in both unfiltered PR/site CI workflows, and a `synchronize` trigger for the Worker 76 dry-run workflow.
+- Always-required PR validators: Pull request website validation and Website CI.
+- Path-scoped child workflows: Child 07 acceptance matrix validation, owner-approved historical-artifact cleanup, Worker 79/80 fingerprint dry-run, and Worker 76 content-byte dry-run.
+- Cloudflare Pages preview remains a separate preview/deployment check; no Pages production deployment or Worker deployment is introduced by this gate.
+
+### 156.4 Verification and activation order
+
+The implementation PRs must first pass their existing PR validation. Because the `workflow_run` aggregator is trusted code that must exist on the default branch, the new context cannot be fully exercised until the implementation PRs are merged. After merge:
+1. Use representative PRs in each repository to validate docs-only and path-specific behavior.
+2. Verify that the exact status context appears on the current PR head and only reaches success after every applicable child workflow succeeds.
+3. Confirm failed, cancelled, skipped, missing and approval-pending child runs do not produce aggregate success.
+4. An authorized owner/admin then adds the exact `BERKAH POS Required CI Gate` context to the active `main` ruleset in each repository.
+5. Re-read both rulesets through GitHub API and confirm the required context/source, Active enforcement, main target, PR/deletion/force-push controls and empty bypass list.
+
+The status-context enforcement is **not enabled yet**. Do not select a check name until it has been emitted and tested on representative PR heads. Keep `Require branches to be up to date` unchanged until a separate merge-queue/up-to-date decision is tested.
+
+### 156.5 Security and operational boundaries
+
+- `berkah-pos/btp` remains the only Auto-Repair implementation target.
+- `berkah-pos/Berkahtigaputeri` receives only a generic CI status aggregator; no Auto-Repair, remote-AI payload, repair webhook or repair write-token scope is introduced.
+- No automated bypass is added. The aggregate publisher has no repository-content or workflow-write permission.
+- Prompt 22 write-capable activation remains blocked until both status contexts are merged, exercised, required in both rulesets and independently read back.
+- This is source/CI/security-policy work only. No Production D1, Worker, traffic, licensing, payment, email, signing key, APK/AAB publication, backup/restore or physical-device operation was performed.
+
+---
+
+## 157. Required CI aggregate — exclude inconclusive Worker diagnostic dry-runs — 28 December 2026
+
+**Gate:** `BOTH_REPOSITORIES_STABLE_REQUIRED_CI_STATUS`  
+**Disposition:** `DIAGNOSTIC_WORKFLOWS_EXCLUDED_FROM_REQUIRED_STATUS / AGGREGATE_PR_REVALIDATION_IN_PROGRESS`.
+
+### Evidence and correction
+
+The Website Worker 76 byte-rebuild dry-run [run #52218974038](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52218974038) completed all five Wrangler matrix jobs successfully. However, the Wrangler 4.173.1 comparison output explicitly reported:
+
+- Expected bytes: 179146
+- Actual bytes: 178675
+- Expected SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`
+- Actual SHA-256: `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`
+- Result: `NO_MATCH_INCONCLUSIVE`
+
+The compare step intentionally records this diagnostic result without failing the workflow. Therefore GitHub's green workflow conclusion is not proof of byte equivalence and must not be treated as PASS for the required CI gate.
+
+The Worker 79/80 content fingerprint workflow also performs a dry-run comparison against an owner-supplied sample rather than a definitive generic source-quality test. Both Worker dry-run comparison workflows are now excluded from the aggregate's required workflow map and aggregator trigger list. They remain separate diagnostics and their output must be interpreted independently. The Worker 76 workflow's `synchronize` trigger remains enabled so the diagnostic reruns when that specific PR file changes; this does not make it a required CI gate.
+
+### Corrected Website required workflow policy
+
+- Every PR: Pull request website validation and Website CI.
+- Child 07 matrix/report/validator path: Child 07 acceptance matrix validation.
+- Historical artifact cleanup script/manifest/workflow path: Owner-approved historical artifact cleanup.
+- Worker 79/80 fingerprint and Worker 76 content-byte dry-runs: diagnostic-only, not required by `BERKAH POS Required CI Gate`.
+
+No Cloudflare Worker upload, deployment, promotion, rollback, D1 query/write, Production traffic change, payment, email, licence or customer operation occurred.
+
+The correction is in the open Website aggregate implementation PR #257. It remains unmerged. No required status context has been enabled in ruleset #30667929. Prompt 22 write-capable automation remains disabled.
+
+---
+
+## 158. Required CI status source binding — explicit security prerequisite — 28 December 2026
+
+**Gate:** `BOTH_REPOSITORIES_STABLE_REQUIRED_CI_STATUS`  
+**Disposition:** `SOURCE_RESTRICTION_REQUIRED / ANY_SOURCE_NOT_ACCEPTABLE / RULESET_ACTIVATION_DEFERRED`.
+
+GitHub's ruleset documentation states that any person or integration with repository write permission can set a commit status. A required status may therefore be restricted to an expected GitHub App source. The owner must not select “any source” for `BERKAH POS Required CI Gate`.
+
+After the aggregator is merged and representative canary PRs have proven the exact status context:
+1. In each ruleset, select `BERKAH POS Required CI Gate` and bind it to **GitHub Actions** as the expected source if GitHub offers the source selector.
+2. Save the ruleset only when GitHub confirms the source-bound choice.
+3. Independently read the ruleset API and require a non-null `integration_id` for the selected GitHub Actions source.
+4. If the ruleset UI/API can only enforce the context from “any source,” leave required status enforcement disabled and stop for a separately reviewed source-restricted publisher design. Do not compensate by adding broader permissions, a PAT, a bypass actor or an unapproved GitHub App.
+
+References:
+- [GitHub ruleset required status checks and expected source](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+- [GitHub required status-check troubleshooting and commit-status recommendation for GITHUB_TOKEN](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks).
+- [GitHub commit status API](https://docs.github.com/en/rest/commits/statuses).
+
+No ruleset setting has been changed by this documentation correction. Prompt 22 write-capable activation remains blocked.
