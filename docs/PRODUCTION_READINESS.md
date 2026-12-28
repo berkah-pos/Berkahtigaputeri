@@ -5574,3 +5574,73 @@ References:
 - [GitHub commit status API](https://docs.github.com/en/rest/commits/statuses).
 
 No ruleset setting has been changed by this documentation correction. Prompt 22 write-capable activation remains blocked.
+
+---
+
+## 159. Stable required CI aggregate — post-merge canary evidence — 28 December 2026
+
+**Gate:** `BOTH_REPOSITORIES_STABLE_REQUIRED_CI_STATUS`  
+**Disposition:** `BOTH_IMPLEMENTATIONS_MERGED / THREE_CANARIES_PASS / BTP_ANDROID_ROOM_CANARY_PENDING / BTP_POST_MERGE_STRICT_DEPENDENCY_PENDING / REQUIRED_STATUS_RULES_NOT_ENABLED`.
+
+### 159.1 Implementation merge provenance
+
+- Android repository: [PR #192](https://github.com/berkah-pos/btp/pull/192) merged at `2026-12-28T04:32:49Z`; merge commit and main SHA `ad45cf0ddeab2c7ff9b2efc1beefb7750e80df64`.
+- Website repository: [PR #257](https://github.com/berkah-pos/Berkahtigaputeri/pull/257) merged at `2026-12-28T04:02:56Z`; merge commit and main SHA `520774e7cd49cc0603da21a08e9cb144d544f90f`.
+- The common commit-status context is `BERKAH POS Required CI Gate`.
+- Publisher runs from trusted default-branch workflow code and writes the exact PR-head commit status. It reads only PR metadata, changed paths and workflow-run metadata; it does not check out or execute PR source. Its only write permission is job-scoped `statuses: write`; no `contents: write`, `actions: write`, PAT, App private key, deployment token or bypass is added.
+
+### 159.2 Live end-to-end canary evidence
+
+**Canary A — BTP documentation-only**
+- [PR #193](https://github.com/berkah-pos/btp/pull/193), exact head `be538336717aebe00290f08b61849b75398b68b5`, deliberately closed unmerged.
+- Required status: **SUCCESS**, description `All 1 applicable CI workflows passed.`
+- All-PR signal [run #52225391516](https://github.com/berkah-pos/btp/actions/runs/52225391516): SUCCESS.
+- Final aggregate [run #52225409541](https://github.com/berkah-pos/btp/actions/runs/52225409541): SUCCESS.
+- The docs-only PR selected only the signal workflow; Android/Room and CI Admission were not required.
+
+**Canary B — Website documentation-only**
+- [PR #258](https://github.com/berkah-pos/Berkahtigaputeri/pull/258), exact head `68875696b8223a1f135dc57fca824cc894430731`, deliberately closed unmerged.
+- Required status: **SUCCESS**, description `All 2 applicable CI workflows passed.`
+- PR validator [run #52225402943](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52225402943): SUCCESS.
+- Website CI [run #52225402960](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52225402960): SUCCESS.
+- Final aggregate [run #52225448144](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52225448144): SUCCESS.
+- The docs-only PR selected only the two always-on website validators; Child 07 validation was not required.
+
+**Canary C — Website Child 07 path-specific**
+- [PR #259](https://github.com/berkah-pos/Berkahtigaputeri/pull/259), exact head `6b55aaa052deaab930bc508f38a9750a33e9aa9f`, deliberately closed unmerged.
+- Required status: **SUCCESS**, description `All 3 applicable CI workflows passed.`
+- Child 07 34-scenario matrix/report validation [run #52225408233](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52225408233): SUCCESS.
+- Website PR validation and Website CI: SUCCESS.
+- Final aggregate [run #52225466719](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52225466719): SUCCESS.
+- Worker 76/79/80 byte/fingerprint comparison workflows were not required; their previous `NO_MATCH_INCONCLUSIVE` diagnostic results remain distinct.
+
+**Canary D — BTP Android/Room path-specific**
+- [PR #194](https://github.com/berkah-pos/btp/pull/194), exact current head `fde19c7ef9be6d406eeadeb37b42b1b3036fc7c5`, remains OPEN and unmerged pending completion.
+- Required status: **PENDING**, description `Waiting: Android CI (in_progress); POS and Room v1 to v8 Instrumentation Tests (in_progress)`.
+- Android CI [run #52225396815](https://github.com/berkah-pos/btp/actions/runs/52225396815): IN_PROGRESS; no failure observed.
+- POS/Room instrumentation [run #52225396774](https://github.com/berkah-pos/btp/actions/runs/52225396774): IN_PROGRESS; no failure observed.
+- CI Admission Check: SUCCESS.
+- This is the expected fail-closed behavior: the aggregate remains pending while either path-applicable child workflow remains in progress. Do not close this PR until the status reaches a terminal result and the evidence is captured.
+
+### 159.3 Post-merge CI reconciliation
+
+- BTP main push CI after PR #192: [run #52224937016](https://github.com/berkah-pos/btp/actions/runs/52224937016). Unit/lint/release-bundle job: SUCCESS. Clean strict dependency verification: still IN_PROGRESS at this checkpoint. Overall run is not yet terminal PASS.
+- Prior BTP post-merge CI [run #52216436535](https://github.com/berkah-pos/btp/actions/runs/52216436535) on `4591953...`: SUCCESS (unit/lint/release bundle and clean strict dependency verification succeeded; signed direct-APK candidate and Room baseline writer were skipped, not PASS).
+- Website main push CI [run #52221236140](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52221236140): SUCCESS. Main-branch Cloudflare Pages and Workers Builds checks reported success; this records build/deployment checks only and does not claim a separate Worker version promotion or traffic operation.
+
+### 159.4 Source identity and required ruleset activation
+
+- Commit-status API records show avatar path `https://avatars.githubusercontent.com/in/15368`, matching the GitHub Actions check-run app ID `15368`. This identifies GitHub Actions as the intended expected source for ruleset configuration.
+- GitHub Ruleset API readback continues to show core protection only:
+  - BTP ruleset `30666344`: Active; main/default branch; deletion, non-fast-forward and pull-request rules; empty bypass list; no required status-check rule yet.
+  - Website ruleset `30667929`: Active; main/default branch; deletion, non-fast-forward and pull-request rules; empty bypass list; no required status-check rule yet.
+- The owner/admin must add `BERKAH POS Required CI Gate` to both rulesets with expected source GitHub Actions / integration ID `15368`, not `any source`. API readback must confirm a non-null `integration_id=15368` on the required-status rule, Active enforcement, main target and empty bypass list.
+- The connected GitHub tool exposes ruleset reads only, not ruleset updates. A read-only TinyFish browser inspection did not start because the connected automation wallet was `-0.088 USD`; no alternate write path, wallet top-up, or ruleset modification was attempted.
+- Therefore the aggregate is **live and verified on representative PR heads but not yet an enforced required check**. Do not claim branch-protection completion until both source-bound rulesets are saved and independently read back.
+
+### 159.5 Operational boundary
+
+- Canary PRs #193, #258 and #259 were closed without merge after successful evidence capture. PR #194 remains open while Android CI and Room instrumentation complete.
+- No Production D1, Worker version, traffic, payment, email, secrets, signing, APK/AAB publication, backup/restore or physical-device operation was performed as part of the canaries.
+- Website remains outside BTP Auto-Repair / remote-AI scope.
+- Prompt 22 write-capable Auto-Repair activation remains disabled until both main rulesets enforce the source-bound aggregate and independent API readback confirms it.
