@@ -296,6 +296,8 @@ Official guidance:
 
 ## 15. Explicit scope boundary — BTP Android CI Auto-Repair does not apply to this repository
 
+For the owner/admin procedure to protect `main` in both repositories, use the [BTP main-branch protection runbook](https://github.com/berkah-pos/btp/blob/docs/harden-auto-repair-main-protection-gate-v1.3.2-20261228/docs/MAIN_BRANCH_PROTECTION_RUNBOOK.md). This is shared repository-security guidance only; it does not authorize Auto-Repair code, webhooks, tokens or remote-AI processing in this repository.
+
 The owner has authorized one narrow remote-AI exception for CI/developer tooling in **berkah-pos/btp only**. The authoritative BTP specification is [the BTP autonomous Android PR Auto-Repair document](https://github.com/berkah-pos/btp/blob/main/docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md), tracked in the existing [canonical Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134).
 
 That exception does **not** apply to berkah-pos/Berkahtigaputeri:
