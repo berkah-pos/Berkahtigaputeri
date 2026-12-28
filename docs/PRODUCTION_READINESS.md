@@ -5520,3 +5520,35 @@ The status-context enforcement is **not enabled yet**. Do not select a check nam
 - No automated bypass is added. The aggregate publisher has no repository-content or workflow-write permission.
 - Prompt 22 write-capable activation remains blocked until both status contexts are merged, exercised, required in both rulesets and independently read back.
 - This is source/CI/security-policy work only. No Production D1, Worker, traffic, licensing, payment, email, signing key, APK/AAB publication, backup/restore or physical-device operation was performed.
+
+---
+
+## 157. Required CI aggregate — exclude inconclusive Worker diagnostic dry-runs — 28 December 2026
+
+**Gate:** `BOTH_REPOSITORIES_STABLE_REQUIRED_CI_STATUS`  
+**Disposition:** `DIAGNOSTIC_WORKFLOWS_EXCLUDED_FROM_REQUIRED_STATUS / AGGREGATE_PR_REVALIDATION_IN_PROGRESS`.
+
+### Evidence and correction
+
+The Website Worker 76 byte-rebuild dry-run [run #52218974038](https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52218974038) completed all five Wrangler matrix jobs successfully. However, the Wrangler 4.173.1 comparison output explicitly reported:
+
+- Expected bytes: 179146
+- Actual bytes: 178675
+- Expected SHA-256: `10384c45add4cb931d2860a5be086fc3e34e4b8d9ca4d6ad17c14e33b52072b1`
+- Actual SHA-256: `f91dc025a4d4a771b778c7ec4ed49560321cfac9ce4d190eca60df762e96cba1`
+- Result: `NO_MATCH_INCONCLUSIVE`
+
+The compare step intentionally records this diagnostic result without failing the workflow. Therefore GitHub's green workflow conclusion is not proof of byte equivalence and must not be treated as PASS for the required CI gate.
+
+The Worker 79/80 content fingerprint workflow also performs a dry-run comparison against an owner-supplied sample rather than a definitive generic source-quality test. Both Worker dry-run comparison workflows are now excluded from the aggregate's required workflow map and aggregator trigger list. They remain separate diagnostics and their output must be interpreted independently. The Worker 76 workflow's `synchronize` trigger remains enabled so the diagnostic reruns when that specific PR file changes; this does not make it a required CI gate.
+
+### Corrected Website required workflow policy
+
+- Every PR: Pull request website validation and Website CI.
+- Child 07 matrix/report/validator path: Child 07 acceptance matrix validation.
+- Historical artifact cleanup script/manifest/workflow path: Owner-approved historical artifact cleanup.
+- Worker 79/80 fingerprint and Worker 76 content-byte dry-runs: diagnostic-only, not required by `BERKAH POS Required CI Gate`.
+
+No Cloudflare Worker upload, deployment, promotion, rollback, D1 query/write, Production traffic change, payment, email, licence or customer operation occurred.
+
+The correction is in the open Website aggregate implementation PR #257. It remains unmerged. No required status context has been enabled in ruleset #30667929. Prompt 22 write-capable automation remains disabled.
