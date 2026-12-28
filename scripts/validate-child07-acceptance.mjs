@@ -129,3 +129,5 @@ else pass("Report contains 34 scenario table rows.");
 
 if (!failed) console.log("PASS: Child 07 matrix and report validation completed.");
 else process.exit(1);
+
+// Temporary required-CI aggregate canary; validator behavior is unchanged.
