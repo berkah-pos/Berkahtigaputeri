@@ -28,6 +28,7 @@ A scoped owner-approved Prompt 22 v1.3.2 governs fresh autonomous Android PR Aut
 
 - Sole cross-repository progress record: [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134).
 - BTP implementation specification: [docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md](https://github.com/berkah-pos/btp/blob/main/docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md).
+- Owner/admin hardening procedure for both repositories: [main-branch protection runbook](https://github.com/berkah-pos/btp/blob/docs/harden-auto-repair-main-protection-gate-v1.3.2-20261228/docs/MAIN_BRANCH_PROTECTION_RUNBOOK.md).
 - Owner decision and v1.3.1 alignment: [Issue #134 comment #8133658568](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8133658568).
 - Do not implement, deploy or activate any corresponding repair service in this website repository. Its existing Worker remains the commercial licensing/transaction service under this repository's separate controls.
 
