@@ -85,6 +85,19 @@ Apply a ruleset to `main` in each repository with these goals:
 - Protect workflow, security, agent-instruction, build/release, and dependency-management files through CODEOWNERS review once the actual maintainer identity is verified.
 - Never invent a GitHub username, team, reviewer, required check name, or bypass identity.
 
+### Server-side main-branch protection is a verified control
+
+A rule written in this document or enforced by a CI script is not proof that GitHub enforces it. For every repository, an owner/admin must establish and verify active server-side protection for `main` using the GitHub branch-protection or repository-ruleset settings/API.
+
+- Require changes to `main` through pull requests.
+- Block force pushes and deletion of `main`.
+- Require the stable, applicable CI checks for the repository; do not require path-filtered jobs that legitimately skip unless a stable aggregate check covers the skip semantics.
+- Do not grant any automated identity—including GitHub Actions, `github-actions[bot]`, an Actions/GitHub App, repair coordinator, or service account—a bypass of the PR, required-check, force-push, or deletion rules.
+- Any separately documented emergency bypass must be human-only, explicitly owner-authorized, and auditable. It must never be available to or invoked by the repair automation.
+- Verify the actual active rule/ruleset, target branch, enforcement status, required checks, force-push/deletion settings and bypass actors. Do not infer enforcement from repository policy text, workflow code, or an empty/non-empty ruleset list alone.
+
+If the required protection is absent, disabled, contradictory, or cannot be independently verified by an authorized owner/admin, record the affected gate as `BLOCKED_MAIN_PROTECTION_NOT_VERIFIED`. Keep every write-capable automation disabled; do not work around the blocker with a stronger token, PAT, GitHub App, force push, or alternate write path.
+
 Some existing Android workflows use path filters. Do not mark a path-filtered check as required if GitHub can legitimately report it as skipped. If mandatory checks are needed, first create a stable aggregate status check that reports success/failure for the relevant workflow set, including intentionally skipped child workflows. Do not weaken tests to make a ruleset pass.
 
 Keep feature branches and release/QA branches usable by their existing workflows. Apply main-branch restrictions without breaking the authorized baseline-generation, QA, or release process.
