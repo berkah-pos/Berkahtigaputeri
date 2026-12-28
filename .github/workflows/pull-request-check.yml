@@ -24,6 +24,8 @@ jobs:
           persist-credentials: false
       - name: Validate GitHub Actions security policy
         run: python3 .github/scripts/check-actions-security.py
+      - name: Test required CI gate policy
+        run: python3 .github/scripts/required-ci-gate.py --self-test
       - name: Verify preinstalled Node.js and npm
         run: |
           set -euo pipefail
