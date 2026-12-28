@@ -20,6 +20,19 @@
 
 Each combined source preserves individual prompts under their original Prompt 00–09 / 00–11 headings. The original ZIP packages and separate combined companions are also archived in the ChatGPT Library under `/BERKAH POS/Prompt Releases/`; the GitHub combined files are the agent-readable source of record here.
 
+
+
+## BTP-only Auto-Repair overlay — Prompt 22 v1.3.1
+
+A scoped owner-approved Prompt 22 v1.3.1 governs fresh autonomous Android PR Auto-Repair in **berkah-pos/btp only**. It is a task-specific BTP overlay, not a replacement of this website repository's v1.2.0 general prompt release and not an authorization to send website/licensing Worker source or data to remote AI.
+
+- Sole cross-repository progress record: [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134).
+- BTP implementation specification: [docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md](https://github.com/berkah-pos/btp/blob/main/docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md).
+- Owner decision and v1.3.1 alignment: [Issue #134 comment #8133658568](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8133658568).
+- Do not implement, deploy or activate any corresponding repair service in this website repository. Its existing Worker remains the commercial licensing/transaction service under this repository's separate controls.
+
+The general v1.2.0 prompt release remains the latest full release published in this repository until a complete versioned prompt release is separately added and verified. The BTP v1.3.1 prompt artifact must not be represented as already published here.
+
 ## Current distribution decision — carried forward from v1.1.0
 
 - Google Play Store publication, Play Console account/payment, listing, Play Billing and Play submission are outside the approved company plan.

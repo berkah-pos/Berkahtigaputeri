@@ -279,3 +279,16 @@ Official guidance:
 - Gemini CLI GEMINI.md: https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
 
 **No repository file can force every arbitrary third-party AI service to read it.** An agent with no repository/GitHub access or no support for these instruction adapters must be given the bootstrap prompt and links by its operator. If it cannot access the register, it must stop before making changes and report that limitation. The durable GitHub register, not an individual AI's private chat memory, is the shared source of project continuity.
+
+
+## 15. Explicit scope boundary — BTP Android CI Auto-Repair does not apply to this repository
+
+The owner has authorized one narrow remote-AI exception for CI/developer tooling in **berkah-pos/btp only**. The authoritative BTP specification is [the BTP autonomous Android PR Auto-Repair document](https://github.com/berkah-pos/btp/blob/main/docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md), tracked in the existing [canonical Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134).
+
+That exception does **not** apply to berkah-pos/Berkahtigaputeri:
+- Do not send this repository's website source, licensing Worker source, CI logs, D1 schema/data, credentials, Production configuration or customer/order/license data to Cloudflare Workers AI or another remote AI provider under the BTP authorization.
+- Do not add an AI repair workflow, webhook, GitHub token, GitHub App, PAT, new Worker or new paid AI service to this repository as part of the BTP Auto-Repair work.
+- Preserve the existing Astro, Cloudflare Pages Git-integration, licensing Worker, D1, payments, email, key and Production boundaries. No website or Production changes are implied by the BTP exception.
+- Keep this canonical Issue #134 as the single cross-repository tracker. BTP implementation changes belong only in berkah-pos/btp; this website repository may carry the shared owner instruction clarifying the boundary.
+
+The exception is owner-scoped and repository-scoped; it is not a general permission for remote AI processing across BERKAH POS.
