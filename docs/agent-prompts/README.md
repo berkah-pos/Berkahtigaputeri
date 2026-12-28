@@ -22,16 +22,18 @@ Each combined source preserves individual prompts under their original Prompt 00
 
 
 
-## BTP-only Auto-Repair overlay — Prompt 22 v1.3.1
+## BTP-only Auto-Repair overlay — Prompt 22 v1.3.2
 
-A scoped owner-approved Prompt 22 v1.3.1 governs fresh autonomous Android PR Auto-Repair in **berkah-pos/btp only**. It is a task-specific BTP overlay, not a replacement of this website repository's v1.2.0 general prompt release and not an authorization to send website/licensing Worker source or data to remote AI.
+A scoped owner-approved Prompt 22 v1.3.2 governs fresh autonomous Android PR Auto-Repair in **berkah-pos/btp only**. It is a task-specific BTP overlay, not a replacement of this website repository's v1.2.0 general prompt release and not an authorization to send website/licensing Worker source or data to remote AI.
 
 - Sole cross-repository progress record: [Issue #134](https://github.com/berkah-pos/Berkahtigaputeri/issues/134).
 - BTP implementation specification: [docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md](https://github.com/berkah-pos/btp/blob/main/docs/ANDROID_AUTONOMOUS_PR_AUTO_REPAIR.md).
 - Owner decision and v1.3.1 alignment: [Issue #134 comment #8133658568](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8133658568).
 - Do not implement, deploy or activate any corresponding repair service in this website repository. Its existing Worker remains the commercial licensing/transaction service under this repository's separate controls.
 
-The general v1.2.0 prompt release remains the latest full release published in this repository until a complete versioned prompt release is separately added and verified. The BTP v1.3.1 prompt artifact must not be represented as already published here.
+Prompt 22 v1.3.2 adds a hard prerequisite: active server-side main protection in both canonical repositories must be owner-verified before any write-capable Auto-Repair coordinator is enabled; the website repository remains outside the Auto-Repair write scope. See [Issue #134 security finding](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8134224579).
+
+The general v1.2.0 prompt release remains the latest full release published in this repository until a complete versioned prompt release is separately added and verified. The BTP v1.3.2 prompt artifact must not be represented as already published here.
 
 ## Current distribution decision — carried forward from v1.1.0
 
