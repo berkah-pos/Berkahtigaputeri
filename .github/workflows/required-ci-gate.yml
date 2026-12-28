@@ -7,8 +7,6 @@ on:
       - Website CI
       - Child 07 acceptance matrix validation
       - Owner-approved historical artifact cleanup
-      - Attribute content/v2 fingerprint — Worker candidates 79 and 80 (dry-run only)
-      - Worker 76 content-byte rebuild (dry-run only)
     types: [completed]
 
 permissions:
