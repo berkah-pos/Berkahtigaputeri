@@ -60,12 +60,6 @@ POLICY: dict[str, list[dict[str, Any]]] = {
             ".github/workflows/prune-historical-artifacts.yml", "scripts/prune_historical_artifacts.py",
             "scripts/historical-artifact-manifest.json",
         ]},
-        {"name": "Attribute content/v2 fingerprint — Worker candidates 79 and 80 (dry-run only)", "path": ".github/workflows/worker-content-fingerprint-v79-v80.yml", "patterns": [
-            ".github/workflows/worker-content-fingerprint-v79-v80.yml", ".github/allowed-actions.txt",
-        ]},
-        {"name": "Worker 76 content-byte rebuild (dry-run only)", "path": ".github/workflows/worker76-content-byte-rebuild.yml", "patterns": [
-            ".github/workflows/worker76-content-byte-rebuild.yml", ".github/allowed-actions.txt",
-        ]},
     ],
 }
 
@@ -322,6 +316,17 @@ class GateTests(unittest.TestCase):
             ["docs/CHILD-07-ACCEPTANCE-MATRIX.json"]
         )}
         self.assertIn("Child 07 acceptance matrix validation", names)
+
+    def test_worker_dry_run_diagnostics_are_not_required_checks(self):
+        names = {x["name"] for x in expected_checks(
+            "berkah-pos/Berkahtigaputeri",
+            "worker/change",
+            [".github/workflows/worker76-content-byte-rebuild.yml"],
+        )}
+        self.assertEqual(names, {
+            "Pull request website validation",
+            "Website CI",
+        })
 
     def test_failure_never_passes_and_missing_is_pending(self):
         item = [{"name": "Android CI", "path": "android-ci.yml"}]
