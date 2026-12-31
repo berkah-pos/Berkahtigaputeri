@@ -1105,7 +1105,7 @@ This Section 16 supersedes only the pre-merge \`proposed / PR_OPEN_UNMERGED\` st
 
 **Gate:** `PROMPT02_CURRENT_MAIN_END_TO_END_DEPENDENCY_MAP`  
 **Disposition:** `SOURCE_MAP_REFRESHED / 36_WORKER_ROUTES / SOCIAL_HANDOFF_MANUAL / 12_TABLE_ACTIVE_SCHEMA / POLICY_AND_RECOVERY_SCHEMA_STAGED / CI_AND_OWNER_RUNTIME_DISTINCT`.  
-**Recorded:** 31 December 2026, 08:45 WIB.
+**Recorded:** 31 December 2026, current-main reconciliation after BTP PR #222 and Website PRs #263/#264 merged.
 
 This section is additive. Sections 1–16 remain historical snapshots and are not rewritten. The source map below was re-opened from both canonical repositories at the exact commits listed here.
 
@@ -1113,9 +1113,9 @@ This section is additive. Sections 1–16 remain historical snapshots and are no
 
 | Component | Current `main` identity | Re-opened source / contract |
 |---|---|---|
-| Website + Licensing Worker | `846161dc230ac110b32a02a9ebc523e87fccbbfb` | `src/layouts/BaseLayout.astro` `fc336d8b9dee0502c131ec8ac87f05fdc4358783`; `src/pages/harga.astro` `db8334e465693603a2347ed0f7822830640d666e`; `src/pages/beli.astro` `547fb66f9ba0a2252b6822df0c10849c0f5caeba`; `src/pages/dukungan.astro` `0892332b348e2c5e7c73f5315ec4954adce2e5ae`; Worker router `worker/src/index.ts` `cfbb4fa6909b1a6cfdfa113ca05b2abe48801752`. |
+| Website + Licensing Worker | `10e17201de9b7b3fb93ad76afadcc8e6c2219b7d` (documentation-only PR #263/#264 after code snapshot `846161dc230ac110b32a02a9ebc523e87fccbbfb`) | `src/layouts/BaseLayout.astro` `fc336d8b9dee0502c131ec8ac87f05fdc4358783`; `src/pages/harga.astro` `db8334e465693603a2347ed0f7822830640d666e`; `src/pages/beli.astro` `547fb66f9ba0a2252b6822df0c10849c0f5caeba`; `src/pages/dukungan.astro` `0892332b348e2c5e7c73f5315ec4954adce2e5ae`; Worker router `worker/src/index.ts` `cfbb4fa6909b1a6cfdfa113ca05b2abe48801752`. |
 | Worker commercial / configuration / security | Same Website `main` | `worker/src/config.ts` `4e6e3492ad264ce20ed7d1158c6efb5b44d4ecc8`; `worker/src/payments.ts` `2982999c0d7a83d7213dc45490c6c304178c6cac`; `worker/src/midtrans-events.ts` `af3e40134e09ec28bb81c1dce85bbb5563adaa65`; `worker/src/admin.ts` `bd90c43a72883e4de26d081f432852df2766cafb`. |
-| Android app | `23ea0fef11ddf64f715e65e87b24b572d837822b` | `LicenseActivationApi.kt` `447f1bda7cd96177097a4b4de89a82ee674553e5`; `LicenseClockApi.kt` `bb92e362f482570a9ea90a9ad939046dddb6e8c3`; `ActivationViewModel.kt` `f5fa1c95ce75a76c44542597cd150f5317e28acb`; `LicenseManager.kt` `4e88bfe88a7e058d6b7c3fc6b9f8edd70618c09d`; `AndroidAppUpdateManager.kt` `755074a15c0116e32fef26d715d017029c8f693c`. |
+| Android app | `44f2d1d38c81624ae37dfc0fc62974ba2366a5b5` | `ProductsScreen.kt` `f077608b2d10d08ee38e286e53fd6026ce062510`; `FinanceViewModel.kt` `21b982b63738032f6fdb043b42c0c4e9d1409ab7`; `FinanceScreenExpenseManagementTest.kt` `0e96e9e4cb301fc4346913e51e2013c357e59f96`; `LicenseActivationApi.kt` `447f1bda7cd96177097a4b4de89a82ee674553e5` `447f1bda7cd96177097a4b4de89a82ee674553e5`; `LicenseClockApi.kt` `bb92e362f482570a9ea90a9ad939046dddb6e8c3`; `ActivationViewModel.kt` `f5fa1c95ce75a76c44542597cd150f5317e28acb`; `LicenseManager.kt` `4e88bfe88a7e058d6b7c3fc6b9f8edd70618c09d`; `AndroidAppUpdateManager.kt` `755074a15c0116e32fef26d715d017029c8f693c`. |
 | Android network boundary | Same Android `main` | `app/src/main/AndroidManifest.xml` `3b08af426ce7b8b99bdc0ddcec099045ffea2d55`: one INTERNET permission, cleartext traffic disabled. |
 | Existing product map | Website `main` | This document; existing route and diagram sections are retained. |
 
@@ -1175,6 +1175,8 @@ The Android HTTP clients use HTTPS only, approved company host, disabled redirec
 
 Primary Android tests: `LicenseActivationApiEnvelopeTest` (instrumentation, standard JSON envelope and status mapping), `LicenseServiceStatusTest`, `LicenseManagerTest`, `Ed25519LicenseSignatureVerifierTest`, `WorkerEd25519VectorTest`, `AndroidKeystoreEncryptedClockStoreTest`, `VersionManifestValidatorTest`, and `UpdateIntegrityTest`.
 
+Current-main UI regression evidence: PR #222 added per-field product validation-message bring-into-view behavior and an expense CRUD regression path using the Room-generated expense ID. Its exact head `8c4c1b12f240b55d73971ae649c77093b9a2dc3d` passed Android CI #1392 and Room v1–v8 instrumentation #965; the post-merge run on `44f2d1d38c81624ae37dfc0fc62974ba2366a5b5` is tracked separately and must not be called PASS until it completes.
+
 ### 17.6 Current Worker route inventory — exactly 36 manifest entries
 
 The current `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts` has 36 unique method/path pairs. `GET /version.json` is an alias of `GET /api/version`, not another manifest entry.
@@ -1223,3 +1225,10 @@ No social-platform account was created or contacted; no social post/DM was sent.
 Child 07's historical 34-scenario record is preserved unchanged: source classification **24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN** and acceptance status **0 PASS / 0 FAIL / 34 BLOCKED** in the existing ledger. This source refresh does not convert blocked acceptance into PASS and does not change the overall Production NO-GO disposition. Historical owner-confirmed archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging E2E remain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; no operation is repeated.
 
 **Prompt 02 result:** `PASS — SOURCE MAP UPDATED` for the exact current main source identities and contracts recorded above. This does not imply Worker runtime, Admin session, settlement, email, customer activation, policy/recovery schema, downloadable release artifact or end-to-end customer acceptance is live/verified. Those remain separate evidence classes and gates.
+
+### 17.10 Post-merge current-main reconciliation — 31 December 2026
+
+- Website PR #263 (current-main dependency-map refresh) merged at `712d85c77c893ea0ccbc7c74f8c06b5870ae2595`; PR #264 (append-only readiness-ledger evidence reconciliation) merged at `10e17201de9b7b3fb93ad76afadcc8e6c2219b7d`. Website CI #960 passed on exact current Website main: 52/52 site acceptance tests and 241/241 Worker tests. Worker source blobs and the 36-route test remain unchanged from code snapshot `846161dc230ac110b32a02a9ebc523e87fccbbfb`; the two merged PRs are documentation-only.
+- BTP PR #222 merged at `44f2d1d38c81624ae37dfc0fc62974ba2366a5b5`. Its exact PR head passed Android CI #1392, Room v1–v8 instrumentation #965, and stable required gate. Post-merge Android CI #1412 is still in progress at this reconciliation and is not claimed as PASS.
+- No Worker/D1 migration, deployment, promotion, owner login/recovery, payment, email, staging request, or Production action was triggered by these documentation merges.
+- The current route count remains 36; historical 33-route Sections 14–15 are preserved as dated snapshots.
