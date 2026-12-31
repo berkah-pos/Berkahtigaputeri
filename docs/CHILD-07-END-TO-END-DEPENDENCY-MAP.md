@@ -1097,3 +1097,129 @@ The Android repository remains unchanged: Admin recovery is a same-origin websit
 
 This Section 16 supersedes only the pre-merge \`proposed / PR_OPEN_UNMERGED\` status of Section 15. Sections 14–15 and all earlier source/acceptance classifications remain historical evidence and are not rewritten.
 
+
+
+---
+
+## 17. Prompt 02 — current-main end-to-end source reconciliation — 31 December 2026
+
+**Gate:** `PROMPT02_CURRENT_MAIN_END_TO_END_DEPENDENCY_MAP`  
+**Disposition:** `SOURCE_MAP_REFRESHED / 36_WORKER_ROUTES / SOCIAL_HANDOFF_MANUAL / 12_TABLE_ACTIVE_SCHEMA / POLICY_AND_RECOVERY_SCHEMA_STAGED / CI_AND_OWNER_RUNTIME_DISTINCT`.  
+**Recorded:** 31 December 2026, 08:45 WIB.
+
+This section is additive. Sections 1–16 remain historical snapshots and are not rewritten. The source map below was re-opened from both canonical repositories at the exact commits listed here.
+
+### 17.1 Canonical source identities and source pins
+
+| Component | Current `main` identity | Re-opened source / contract |
+|---|---|---|
+| Website + Licensing Worker | `0c614cd17f5c6e9fb8b8898d36c87836609aa225` | `src/layouts/BaseLayout.astro` `fc336d8b9dee0502c131ec8ac87f05fdc4358783`; `src/pages/harga.astro` `db8334e465693603a2347ed0f7822830640d666e`; `src/pages/beli.astro` `547fb66f9ba0a2252b6822df0c10849c0f5caeba`; `src/pages/dukungan.astro` `0892332b348e2c5e7c73f5315ec4954adce2e5ae`; Worker router `worker/src/index.ts` `cfbb4fa6909b1a6cfdfa113ca05b2abe48801752`. |
+| Worker commercial / configuration / security | Same Website `main` | `worker/src/config.ts` `4e6e3492ad264ce20ed7d1158c6efb5b44d4ecc8`; `worker/src/payments.ts` `2982999c0d7a83d7213dc45490c6c304178c6cac`; `worker/src/midtrans-events.ts` `af3e40134e09ec28bb81c1dce85bbb5563adaa65`; `worker/src/admin.ts` `bd90c43a72883e4de26d081f432852df2766cafb`. |
+| Android app | `479f1b8d939e7e7b7ec1deccda43a0a60eee2c61` | `LicenseActivationApi.kt` `447f1bda7cd96177097a4b4de89a82ee674553e5`; `LicenseClockApi.kt` `bb92e362f482570a9ea90a9ad939046dddb6e8c3`; `ActivationViewModel.kt` `f5fa1c95ce75a76c44542597cd150f5317e28acb`; `LicenseManager.kt` `4e88bfe88a7e058d6b7c3fc6b9f8edd70618c09d`; `AndroidAppUpdateManager.kt` `755074a15c0116e32fef26d715d017029c8f693c`. |
+| Android network boundary | Same Android `main` | `app/src/main/AndroidManifest.xml` `3b08af426ce7b8b99bdc0ddcec099045ffea2d55`: one INTERNET permission, cleartext traffic disabled. |
+| Existing product map | Website `main` | This document; existing route and diagram sections are retained. |
+
+The BTP `main` SHA above includes the post-merge Auto-Repair test-integrity correction (PR #226); this does not mean the synthetic canary is complete. The Android source pins above were also confirmed against that current main identity.
+
+### 17.2 Social-commerce discovery is an external/manual handoff
+
+The company website source currently exposes the WhatsApp contact handoff from `BaseLayout.astro` and official email/telephone in the footer/support page. The inspected source did not contain an official Instagram, TikTok or Facebook account link, a social-platform order API, a DM automation, an affiliate/referral ledger or a social-payment webhook.
+
+Accordingly, the evidenced customer journey is:
+
+1. Customer discovers the product externally or on the company website.
+2. Customer can contact the company through the website's WhatsApp handoff or published support details.
+3. The operator directs the customer to the canonical website information and form; social chat is not the trusted source of price, order ID, receipt token, payment state, license or APK.
+4. The website's `/harga/` and `/beli/` pages remain the source-controlled customer interaction. No automated social-commerce integration is claimed.
+
+The direct-channel blueprint in `docs/INDONESIA_SOCIAL_COMMERCE_DIRECT_APK_BLUEPRINT.md` is strategy/process documentation, not evidence that platform accounts, posts, inbox automation, partner commissions or customer transactions are active.
+
+### 17.3 Website → Worker order and trial contracts
+
+| Journey | Website caller / request | Worker route and validation | Durable state / external effect | Current source tests |
+|---|---|---|---|---|
+| Public offer | `/harga/` reads `GET /api/config`; fallback values are labelled estimates. | Public config uses validated D1 config and server UTC time. | No customer/order write. | `scripts/tests/sales-pages.test.mjs`; Worker config tests. |
+| Prepaid order | `/beli/` posts only `email, hwid, term` plus `Idempotency-Key`; the browser never supplies a price. | `POST /api/order` rejects amount/price fields, requires exact keys, normalized email, 64-hex HWID, MONTHLY/ANNUAL and 16–128 character idempotency key. | `createPaidOrder` reads validated server config, snapshots selected price/days/grace/refund window and full config, hashes the request payload, enforces key/payload identity, creates/reuses customer/order and starts Midtrans Snap. | `worker/tests/child-4-payments.test.mjs`; `worker/tests/index.test.mjs`. |
+| Checkout status | Website posts `{order_id}` and `X-Receipt-Token`; token is held in session storage, never query-string. | `POST /api/order/status` requires a 43-character token in that header, rejects query/body token placement and expires the receipt lookup after 24 hours. | Read-only status joins order, license and paid-license outbox. A license is copyable only when order payment state is PAID, provider state is not refunded/charged back and an active license file exists. Email delivery status remains separately reported. | `worker/tests/child-4-payments.test.mjs`; `scripts/tests/sales-pages.test.mjs`. |
+| Trial request | `/beli/` or Android sends only `email,hwid`; trial is not a paid order. | `POST /api/license/trial-request` validates exact keys, email, 64-hex HWID, live config, trial-enabled state and one-time HWID claim; rate limit is three requests per eligible window. | Writes a pending verification attempt with request-time trial/grace/expiry snapshots and queues verification email. No entitlement yet. | `worker/tests/trial-snapshot.test.mjs`; trial-related Worker tests. |
+| Email confirmation | Link opens `GET /api/license/verify?token=...`; a separate explicit confirmation submits `POST /api/license/verify/confirm`. | GET is a read-only confirmation page; POST validates and consumes the one-time token and rechecks eligibility/expiry/one-time HWID. | Signed license and local import artifact are issued only after the explicit successful confirmation; email outbox is durable and idempotent. | `worker/tests/trial-snapshot.test.mjs`; `worker/tests/outbox.test.mjs`; `worker/tests/outbox-expiry.test.mjs`. |
+| Non-enumerating recovery | Website/Android resend UI sends email + HWID. | `POST /api/license/verification/resend`, `POST /api/license/resend`, and `POST /api/license/check` are separate contracts. | Responses do not disclose whether a customer record exists; valid deliveries enter the outbox. Status check is read-only. | Trial/outbox and Worker index/route tests. |
+
+Order invariants: the immutable `price_snapshot`, `term_days_snapshot`, `grace_days_snapshot`, `refund_window_days_snapshot`, `config_snapshot_json` and `order_payload_hash` are the commercial basis. The legacy CHECK-constrained `amount_rupiah` field is a compatibility placeholder and is not authoritative for checkout or entitlement.
+
+### 17.4 Midtrans settlement, reversal and email state
+
+The payment path is distinct from the browser redirect:
+
+1. `POST /api/midtrans-webhook` validates the Midtrans signature with the configured current/previous signing key, merchant identity, transaction/order fields, IDR gross amount, status code and capture/settlement fraud condition.
+2. It normalizes a secret-free event and computes a deterministic event key. The event is stored in `webhook_events` before the Worker acknowledges the callback; duplicate notifications are idempotent.
+3. The durable processor claims pending/retry events under a lease, fetches the authoritative provider transaction status, and compares transaction ID, order ID, status, currency, merchant and gross amount with the received event and immutable order snapshot.
+4. Contradictions, unverified signatures/status, unknown order references beyond their retry window and conflicting terminal states are sent to `NEEDS_MANUAL_REVIEW` with an audit alert. They do not create a paid entitlement.
+5. A validated settlement transitions the commercial order state and creates the paid license/outbox side effects in a durable idempotent operation. Refund/chargeback/partial-refund states are separate terminal/reversal semantics; they suppress license delivery/copy where appropriate and preserve provider-confirmed refund metadata.
+6. Email outbox delivery is a separate status machine (`PENDING/SENDING/SENT/FAILED/UNKNOWN`); `PAID` is not proof of receipt by a mailbox.
+
+Primary tests: `worker/tests/child-4-webhook-queue.test.mjs`, `worker/tests/child-4-payments.test.mjs`, `worker/tests/outbox.test.mjs`, `worker/tests/outbox-expiry.test.mjs`, `worker/tests/crypto.test.mjs`. The source/test path does not prove a live merchant transaction, email delivery or Production webhook event.
+
+### 17.5 Android license-only network edges and local POS boundary
+
+| Android caller | HTTPS request | Data purpose / boundary |
+|---|---|---|
+| `ActivationViewModel` via `HttpLicenseActivationApi` | POST `/api/license/trial-request`, `/api/license/verification/resend`, `/api/license/resend`, `/api/license/check` | Only normalized email and HWID; no POS catalog, inventory, transaction, payment, cash drawer, QRIS or analytics payload. Approved company host, no redirects, bounded response. |
+| `LicenseManager` via `HttpLicenseClockApi` | GET `/api/config`; POST `/api/license/clock-recovery/redeem` | Trusted UTC/config and one-use token + email + HWID only. HTTPS, approved host, no redirects. |
+| `AndroidAppUpdateManager` | GET `/version.json` and GET `/api/version`; later GET of validated manifest `apkUrl` | Release metadata only. Responses must be byte-identical; manifest requires exactly five fields. Download is HTTPS host-allowlisted, bounded, SHA-256 checked, Application ID/version/build checked and signer continuity checked before Android installer handoff. |
+| Local Room repositories / ViewModels | No Worker/D1 route | POS catalog, products, stock, sales, expenses, QRIS reconciliation, cashier/shift, reports and analytics remain on local Room/SQLite and device storage. |
+
+Android license activation reads and validates the signed `.btplic` locally: canonical payload/signature, HWID binding, plan/modules and expiry are checked by the verifier/LicenseManager before persistence. Current and archived license snapshots are kept in app-local persistence; clock rollback protection is maintained through the encrypted local clock store. The online `requireAccess` path is not a POS transaction upload; feature authorization after entitlement/time checks is local.
+
+The Android HTTP clients use HTTPS only, approved company host, disabled redirects and bounded response bodies. Manifest source contains one INTERNET permission and explicitly disables cleartext traffic. This is a source contract, not proof of provider availability or a live customer activation.
+
+Primary Android tests: `LicenseActivationApiEnvelopeTest` (instrumentation, standard JSON envelope and status mapping), `LicenseServiceStatusTest`, `LicenseManagerTest`, `Ed25519LicenseSignatureVerifierTest`, `WorkerEd25519VectorTest`, `AndroidKeystoreEncryptedClockStoreTest`, `VersionManifestValidatorTest`, and `UpdateIntegrityTest`.
+
+### 17.6 Current Worker route inventory — exactly 36 manifest entries
+
+The current `WORKER_ROUTE_MANIFEST` in `worker/src/index.ts` has 36 unique method/path pairs. `GET /version.json` is an alias of `GET /api/version`, not another manifest entry.
+
+| Domain | Current entries |
+|---|---|
+| Public config / health / release | `GET /api/config`; `GET /api/health`; `GET /api/version` |
+| Paid order / payment / receipt | `POST /api/order`; `POST /api/midtrans-webhook`; `POST /api/order/status` |
+| Trial / license status / delivery | `POST /api/license/trial-request`; `GET /api/license/verify`; `POST /api/license/verify/confirm`; `POST /api/license/verification/resend`; `POST /api/license/check`; `POST /api/license/resend` |
+| Admin owner setup / session / recovery | `POST /api/admin/enroll/start`; `POST /api/admin/enroll/confirm`; `POST /api/admin/login`; `POST /api/admin/recovery/request`; `POST /api/admin/recovery/start`; `POST /api/admin/recovery/confirm`; `POST /api/admin/logout` |
+| Admin licenses / operations / monitoring | `GET /api/admin/licenses`; `POST /api/admin/resend`; `POST /api/admin/hwid-reset`; `POST /api/admin/clock-recovery`; `GET /api/admin/audit`; `GET /api/admin/monitoring`; `GET /api/admin/config`; `PUT /api/admin/config` |
+| Clock recovery | `POST /api/license/clock-recovery/redeem` |
+| Admin policy control plane | `GET /api/admin/policies`; `GET /api/admin/policies/history`; `POST /api/admin/policies/validate`; `POST /api/admin/policies/preview`; `POST /api/admin/policies/apply`; `POST /api/admin/policies/schedule`; `POST /api/admin/policies/schedule/cancel`; `GET /api/admin/policies/feature-flags` |
+
+**Operational availability is narrower than route registration:** the 36 manifest entries prove method/path registration and the route tests, not that every code path has its required live schema. Policy APIs fail closed with `POLICY_SCHEMA_UNAVAILABLE` until staged migration 0006 is separately activated. Owner recovery handler code is present, but its `admin_recovery_tokens` table is only in staged migration 0007; do not present source presence as remote database activation or successful owner recovery.
+
+### 17.7 D1 active versus staged schema and separated data domains
+
+| Version | Location / effect | Operational interpretation |
+|---|---|---|
+| 0001–0005 | Active migration directory; commercial/licensing schema and Child 04 order payload/refund columns. | Exact previously recorded Production migration run `51346723470` remains **PASS for its scope only**: 12 application tables, config/finalizer and zero FK violations. Preserve; do not rerun. |
+| Legacy HWID claims finalizer | Guarded, idempotent/resumable script after 0005; hashes retained in audit history before removing legacy `hwid_claims`. | Does not create a new application table. |
+| 0006 | `worker/staged-migrations/0006_immutable_policy_revisions.sql`; adds `policy_revisions`, `policy_revision_events`, `policy_active_revisions`. | Staged only; 15-table policy schema is not active D1 state. Policy runtime fails closed until separately approved. |
+| 0007 | `worker/staged-migrations/0007_admin_account_recovery.sql`; adds `admin_recovery_tokens`. | Staged only; account-recovery API code is not evidence that D1 token persistence is available. |
+
+The active 12-table commercial schema is `customers`, `orders`, `licenses`, `verification_tokens`, `reminders_log`, `audit_log`, `licence_config`, `admin_auth`, `webhook_events`, `admin_sessions`, `email_outbox` and `clock_recovery_tokens`.
+
+Six state domains remain distinct and must not be collapsed into a shared enum: Android `LicenseState`; UI `ActivationFlowState`; `DeviceCondition`; Worker `OrderPaymentState`; `PolicyRevisionState`; and direct-release `DistributionReleaseState`. In particular, pending email verification is not an active trial, paid order is not delivered email, source route is not enabled schema, and valid release metadata is not evidence of an available downloadable artifact.
+
+### 17.8 Source → state → tests and non-actions
+
+| Requirement | Main caller / source | State owner | Regression evidence |
+|---|---|---|---|
+| Price and order correctness | Website `beli.astro`; Worker `index.ts`, `payments.ts` | Worker D1 `orders`, `customers`, immutable snapshots and idempotency hash | `child-4-payments.test.mjs`; `index.test.mjs` |
+| Provider settlement/reversal | Worker webhook route; `midtrans-events.ts`, `payments.ts` | D1 `webhook_events`, `orders`, `licenses`, `audit_log` | `child-4-webhook-queue.test.mjs`; payment/outbox tests |
+| Trial and verification | Website purchase form; Worker trial handlers | `verification_tokens`, `licenses`, `email_outbox`, audit | `trial-snapshot.test.mjs`; outbox tests |
+| Admin security | Admin console; `admin.ts` | `admin_auth`, `admin_sessions`, `audit_log` (recovery-token schema separately staged) | `child-3-admin.test.mjs`; `admin-console-contract.test.mjs`; website admin UI tests |
+| Local license activation | Android `ActivationViewModel`, `LicenseManager` | Local encrypted license persistence and encrypted clock store | LicenseManager, verifier, HWID and activation envelope tests |
+| Direct-update integrity | Android `AndroidAppUpdateManager`; Website manifest check | Public release manifest + verified app-local download | `VersionManifestValidatorTest`; `UpdateIntegrityTest`; website sales-page tests |
+| Offline POS | Android Room repositories / use cases | Device-local Room/SQLite | Existing Android domain/repository/Room tests; no licensing Worker API accepts POS rows |
+
+No social-platform account was created or contacted; no social post/DM was sent. No D1 migration, TEST/Production query/write, Admin enrollment/login/recovery, real email, Midtrans checkout/webhook, Worker deploy/promotion, policy activation, APK hosting, or customer licensing operation occurred during this documentation reconciliation.
+
+### 17.9 Preserved acceptance history and current decision
+
+Child 07's historical 34-scenario record is preserved unchanged: source classification **24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN** and acceptance status **0 PASS / 0 FAIL / 34 BLOCKED** in the existing ledger. This source refresh does not convert blocked acceptance into PASS and does not change the overall Production NO-GO disposition. Historical owner-confirmed archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging E2E remain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`; no operation is repeated.
+
+**Prompt 02 result:** `PASS — SOURCE MAP UPDATED` for the exact current main source identities and contracts recorded above. This does not imply Worker runtime, Admin session, settlement, email, customer activation, policy/recovery schema, downloadable release artifact or end-to-end customer acceptance is live/verified. Those remain separate evidence classes and gates.
