@@ -1,6 +1,6 @@
 {
   "schema": "berkah-pos-child07-acceptance/v3",
-  "reviewed_at_utc": "2026-12-26",
+  "reviewed_at_utc": "2026-12-31",
   "target_repositories": [
     "berkah-pos/btp",
     "berkah-pos/Berkahtigaputeri"
@@ -21,24 +21,25 @@
       "FAIL": 0,
       "BLOCKED": 34
     },
-    "note": "Code status is a source/automated-test assessment, not a coverage percentage. All 34 acceptance outcomes remain BLOCKED. The 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN classifications are retained from the prior full matrix review and are not recalculated by this targeted current-main reconciliation. This refresh updates source/CI links for scenarios 2, 22, 24 and 34, reconciles owner-confirmed completion evidence for scenario 20 and the Ed25519 V2 prerequisite for scenario 26, and confirms the route inventory remains exactly 33. No scenario acceptance status was changed."
+    "note": "Code status is a source/automated-test assessment, not a coverage percentage. All 34 acceptance outcomes remain BLOCKED. The 24 PASS / 9 PARTIAL / 0 FAIL / 1 NOT_RUN classifications are retained from the prior full matrix review and are not recalculated by this targeted current-main reconciliation. This refresh updates current source/CI pointers for scenarios 2, 22, 24 and 34, reconciles owner-confirmed completion evidence for scenario 20 and the Ed25519 V2 prerequisite for scenario 26, and confirms the current Worker route inventory is exactly 36 unique method/path entries. No scenario acceptance status was changed."
   },
   "evidence_snapshot": {
     "android": {
       "repository": "berkah-pos/btp",
-      "main_sha": "a6601a22194a9cfde8e51c1ce2a602664e48a8c6",
-      "workflow_run": 51875107201,
-      "result": "SUCCESS — Android quality/unit/lint/release-bundle checks and clean strict dependency verification passed on code-equivalent source SHA 678c67fcb13763e3a88190f368ae1b1802bb1f97. Current main a6601a22194a9cfde8e51c1ce2a602664e48a8c6 differs from that tested SHA only in docs/AGENT_PROMPT_RELEASES.md. The signed direct-APK release candidate job was SKIPPED, not PASS. CI is not physical-device or signed APK acceptance.",
-      "url": "https://github.com/berkah-pos/btp/actions/runs/51701682544",
-      "scope": "Current main. Unit tests, lint, release-bundle checks and clean strict dependency verification passed. Signed direct-APK release candidate job was SKIPPED, not PASS.",
-      "ci_source_sha": "678c67fcb13763e3a88190f368ae1b1802bb1f97",
+      "main_sha": "44f2d1d38c81624ae37dfc0fc62974ba2366a5b5",
+      "workflow_run": 52883744605,
+      "result": "POST-MERGE CI IN PROGRESS on current Android main 44f2d1d38c81624ae37dfc0fc62974ba2366a5b5. The merged PR #222 exact head 8c4c1b12f240b55d73971ae649c77093b9a2dc3d passed Android CI #1392 (unit/lint/release-bundle and clean strict dependency verification) and Room v1–v8 instrumentation #965; stable required gate passed on that exact PR head. Post-merge Android CI #1412 is still IN_PROGRESS and is not claimed as PASS.",
+      "url": "https://github.com/berkah-pos/btp/actions/runs/52883744605",
+      "scope": "Current Android main 44f2... is running post-merge Android CI #1412. The source changes were tested on exact pre-merge PR #222 head 8c4c1b... by Android CI #1392 and Room instrumentation #965; stable required gate passed. This is source/CI evidence only.",
+      "ci_source_sha": "8c4c1b12f240b55d73971ae649c77093b9a2dc3d",
       "qa_preview_run": 51701815006,
       "qa_preview_result": "HISTORICAL SUCCESS on Android SHA d2a84b4dbf2f7a03c7ba5f3004c500add8844318: Android 10/API 29 emulator clean install and first launch only. This is not a run on current Android main a6601a2, not D1–D5 physical-device evidence, and not a Production-signed APK.",
       "ci_exact_head": false,
-      "ci_run_url": "https://github.com/berkah-pos/btp/actions/runs/51875107201",
+      "ci_run_url": "https://github.com/berkah-pos/btp/actions/runs/52883744605",
       "ci_job_ids": [
-        160381140784,
-        160383311298
+        163711729103,
+        163715437751,
+        163711796289
       ],
       "signed_release_job": {
         "id": 160386401867,
@@ -56,17 +57,17 @@
     },
     "worker": {
       "repository": "berkah-pos/Berkahtigaputeri",
-      "main_sha": "dc0c3cf375ecbd673b9464044a27d70fa3dd3a61",
-      "latest_main_ci": 51880236377,
-      "latest_main_ci_result": "SUCCESS on exact Website/Worker main SHA dc0c3cf375ecbd673b9464044a27d70fa3dd3a61; 49/49 static-site tests and 235/235 Worker tests passed, zero failures. This is source/CI evidence, not live staging/Production acceptance.",
-      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/51880236377",
-      "code_snapshot_sha": "dc0c3cf375ecbd673b9464044a27d70fa3dd3a61",
-      "route_manifest_count": 33,
-      "route_inventory_test": "PASS — worker/tests/index.test.mjs asserts exactly 33 unique method/path entries and excludes GET /version.json alias; test included in 235/235 Worker tests in run 51880236377.",
-      "route_inventory_test_blob": "6bd6b90b36ae9c330a283fbed1a4990472c273ba",
-      "code_snapshot_note": "Current-main reconciliation 26 December 2026. Website/Worker main is dc0c3cf375ecbd673b9464044a27d70fa3dd3a61. Website CI 51880236377 on the exact main SHA passed 49 site tests and 235 Worker tests. PR #232 Admin monitoring classifier and tests are merged and included. Worker route manifest remains exactly 33 unique method/path entries; GET /version.json is an alias. CI and Workers Build are not proof of active Worker promotion, source mapping or traffic.",
-      "latest_main_ci_scope": "Website CI 51857604202 on exact main SHA b35b15e90f8e09234668434171e4f7b6d0b93cc2 passed security-policy validation, Node/npm verification, locked install, dependency audit (0 vulnerabilities), Astro build and check:site (site validation, acceptance tests and Worker tests). This does not prove remote TEST/Production acceptance or active Worker promotion.",
-      "latest_ci_job_id": 160397634412,
+      "main_sha": "10e17201de9b7b3fb93ad76afadcc8e6c2219b7d",
+      "latest_main_ci": 52884293285,
+      "latest_main_ci_result": "SUCCESS on exact Website/Worker main SHA 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d. Website CI #960 passed 52/52 site acceptance tests and 241/241 Worker tests, zero failures. The only changes after code snapshot 846161dc were documentation-only merges PR #263 (dependency map) and #264 (readiness ledger).",
+      "latest_main_ci_url": "https://github.com/berkah-pos/Berkahtigaputeri/actions/runs/52884293285",
+      "code_snapshot_sha": "10e17201de9b7b3fb93ad76afadcc8e6c2219b7d",
+      "route_manifest_count": 36,
+      "route_inventory_test": "PASS — worker/tests/index.test.mjs asserts manifest length 36, 36 unique method/path entries and excludes GET /version.json alias; included in 241/241 Worker tests in current-main CI #960.",
+      "route_inventory_test_blob": "5560a853ec38ad225f697a4f627599929448b840",
+      "code_snapshot_note": "Current Website/Worker main 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d. Website CI #960 passed 52/52 site acceptance tests and 241/241 Worker tests. The Worker code in main is source-equivalent to 846161dc after the two documentation-only merges #263 and #264. The current route inventory is exactly 36 unique method/path entries; GET /version.json is an alias. CI and Workers Build do not prove active Worker promotion, source mapping or traffic.",
+      "latest_main_ci_scope": "Website CI #960 on exact current main: 52/52 site acceptance tests and 241/241 Worker tests; npm audit/build/route and Worker tests included. No live Production inference.",
+      "latest_ci_job_id": 163720401831,
       "admin_monitoring_pr": 232,
       "admin_monitoring_merged_sha": "b07485caa2f121222646b558ddddd5944593f704",
       "admin_monitoring_source_blob": "7174c738ad9984827268f0cb23373dd25524bd0e",
@@ -148,7 +149,7 @@
     {
       "id": "worker-main-ci",
       "status": "PASS",
-      "evidence": "Current exact-main Website CI run 51880236377 SUCCESS on dc0c3cf375ecbd673b9464044a27d70fa3dd3a61: 49/49 site tests and 235/235 Worker tests; historical runs remain historical. This is source/build evidence only."
+      "evidence": "Current exact-main Website CI #960 SUCCESS on 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d: 52/52 site acceptance tests and 241/241 Worker tests. The Worker manifest test asserts exactly 36 unique routes; no live runtime inference."
     },
     {
       "id": "website-ci-439",
@@ -204,6 +205,11 @@
       "id": "website-main-ci-2026-12-26",
       "status": "PASS",
       "evidence": "Website CI run 51880236377 SUCCESS on exact main dc0c3cf375ecbd673b9464044a27d70fa3dd3a61: 49/49 site tests and 235/235 Worker tests. No live runtime inference."
+    },
+    {
+      "id": "android-post-merge-main-2026-12-31",
+      "status": "IN_PROGRESS",
+      "evidence": "Current BTP main 44f2d1d38c81624ae37dfc0fc62974ba2366a5b5 post-merge Android CI #1412 is still in progress. The contributing PR #222 exact head passed Android CI #1392, Room instrumentation #965, and its stable required gate. Do not convert post-merge status to PASS until #1412 completes."
     }
   ],
   "environments": [
@@ -445,11 +451,12 @@
       "evidence": [
         "Android CI #1177 uploaded only an unsigned AAB candidate; Signed release AAB job was SKIPPED on push.",
         "Current Android main HEAD 43c5abe; CI source SHA 490e017. No signed artifact, signer evidence or five-device installation evidence.",
-        "Current Android main is a6601a22194a9cfde8e51c1ce2a602664e48a8c6. Android CI #51875107201 passed source-equivalent SHA 678c67fcb13763e3a88190f368ae1b1802bb1f97; only later change is docs/AGENT_PROMPT_RELEASES.md. The signed direct-APK release job 160386401867 was SKIPPED, not PASS. Historical QA Preview #51701815006 ran on d2a84b4 and covered Android 10/API 29 emulator clean install and first launch only; it is not a Production-signed APK or D1–D5 device evidence."
+        "Current Android main is a6601a22194a9cfde8e51c1ce2a602664e48a8c6. Android CI #51875107201 passed source-equivalent SHA 678c67fcb13763e3a88190f368ae1b1802bb1f97; only later change is docs/AGENT_PROMPT_RELEASES.md. The signed direct-APK release job 160386401867 was SKIPPED, not PASS. Historical QA Preview #51701815006 ran on d2a84b4 and covered Android 10/API 29 emulator clean install and first launch only; it is not a Production-signed APK or D1–D5 device evidence.",
+        "Current Android main is 44f2d1d38c81624ae37dfc0fc62974ba2366a5b5 after PR #222. Its exact PR head 8c4c1b12f240b55d73971ae649c77093b9a2dc3d passed Android CI #1392 and Room instrumentation #965; post-merge Android CI #1412 is IN_PROGRESS. Scenario 2 remains NOT_RUN because this source/CI evidence does not satisfy its distinct signed-manifest acceptance requirement."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "No Production Signed APK artifact, signer fingerprint verification, live manifest fetch, or five-device installation evidence.",
+      "notes": "Current Android source baseline is main 44f2d1d38c81624ae37dfc0fc62974ba2366a5b5. PR #222's exact head passed Android CI #1392 and Room v1–v8 instrumentation #965; post-merge main run #1412 is IN_PROGRESS. This does not change scenario 2's code_status NOT_RUN or acceptance_status BLOCKED: no qualifying signed-manifest evidence is supplied by the generic quality CI.",
       "evidence_dimensions": {
         "source_implementation": "NOT_RUN",
         "unit_ci": "NOT_RUN",
@@ -1034,11 +1041,12 @@
       "code_status": "PASS",
       "evidence": [
         "Child 05 latest CI #50722641631 and PR validation #50722641768 pass; tests cover D1 pricing config, fallback estimate, HWID blocking and checkout retry.",
-        "Current Website/Worker main dc0c3cf includes src/pages/harga.astro (blob db8334e465693603a2347ed0f7822830640d666e), src/scripts/sales-pages.js (blob 2982300e45d513c73e0376a1724159cb7df55037), and scripts/tests/sales-pages.test.mjs (blob d8166cf90d0a8ee94431429369ddb3baa0e6c780). Current Website CI #51880236377 passed 49 site tests and 235 Worker tests. The tests cover validated config, estimate fallback, HWID order blocking, and version endpoint parity helpers. This is source/test evidence only; no live Production GET, order, or endpoint parity probe was performed."
+        "Current Website/Worker main dc0c3cf includes src/pages/harga.astro (blob db8334e465693603a2347ed0f7822830640d666e), src/scripts/sales-pages.js (blob 2982300e45d513c73e0376a1724159cb7df55037), and scripts/tests/sales-pages.test.mjs (blob d8166cf90d0a8ee94431429369ddb3baa0e6c780). Current Website CI #51880236377 passed 49 site tests and 235 Worker tests. The tests cover validated config, estimate fallback, HWID order blocking, and version endpoint parity helpers. This is source/test evidence only; no live Production GET, order, or endpoint parity probe was performed.",
+        "Current Website/Worker main 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d has Website CI #960 SUCCESS: 52/52 site acceptance tests and 241/241 Worker tests. The sales-page implementation and test paths remain present; current code snapshot includes docs-only PR #263/#264 after 846161dc."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Source/test remains PASS on current main and Website CI #51880236377. The prior PR #85 / CI references are historical, not the current evidence pointer. Owner-confirmed deployed staging E2E is preserved as OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); row-specific original deployment/request/report links remain to be reconciled, not rerun. Production version endpoint and signed direct-APK gates remain separate; acceptance stays BLOCKED.",
+      "notes": "Source/test remains PASS on current Website/Worker main 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d. Website CI #960 passed 52 site acceptance and 241 Worker tests. Owner-confirmed deployed staging E2E remains OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); row-specific original deployment/request/report links remain to be reconciled, not rerun. Acceptance remains BLOCKED.",
       "evidence_dimensions": {
         "source_implementation": "PASS",
         "unit_ci": "PASS",
@@ -1094,11 +1102,12 @@
       "evidence": [
         "Child 06 tests cover first-enrolment closure, password+TOTP, 5/15-minute lockout, CSRF logout, sensitive config TOTP, audit and alert.",
         "Current Worker Admin monitoring read-path correction is merged in PR #148; current Website CI #597 passed the synthetic D1 regression tests. This is not live owner TOTP/session acceptance.",
-        "Merged Website PR #232 (merge commit b07485caa2f121222646b558ddddd5944593f704) adds src/scripts/admin-monitoring.js (blob 7174c738ad9984827268f0cb23373dd25524bd0e) and scripts/tests/admin-monitoring.test.mjs (blob 8e904bb4607aa6217f2f90c3ace870eeba86acf7), with admin-console regression tests updated (blob ea784024f6325342e6468fc4fc4ed18c1058d3ba). Current Website CI #51880236377 passed 235/235 Worker and 49/49 site tests. The classifier treats missing/malformed/old records conservatively and does not infer live delivery/health/backup from audit or historic rows. This remains source/CI evidence, not live owner TOTP/session or provider acceptance."
+        "Merged Website PR #232 (merge commit b07485caa2f121222646b558ddddd5944593f704) adds src/scripts/admin-monitoring.js (blob 7174c738ad9984827268f0cb23373dd25524bd0e) and scripts/tests/admin-monitoring.test.mjs (blob 8e904bb4607aa6217f2f90c3ace870eeba86acf7), with admin-console regression tests updated (blob ea784024f6325342e6468fc4fc4ed18c1058d3ba). Current Website CI #51880236377 passed 235/235 Worker and 49/49 site tests. The classifier treats missing/malformed/old records conservatively and does not infer live delivery/health/backup from audit or historic rows. This remains source/CI evidence, not live owner TOTP/session or provider acceptance.",
+        "Website/Worker main is 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d. Website CI #960 passed 52/52 site acceptance and 241/241 Worker tests; PR #264 is documentation-only, after prior exact Worker source snapshot 846161dc."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Source/contract/test remains PASS on current main. PR #232's conservative Admin monitoring correction is merged and covered by Website CI #51880236377. Owner-confirmed deployed staging E2E remains OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY; link the original row evidence without rerunning staging. Actual owner TOTP enrollment, protected live session, and Production alert/provider delivery remain distinct owner-controlled acceptance evidence. Scenario acceptance remains BLOCKED.",
+      "notes": "Source/contract/test remains PASS. Current Website/Worker main 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d has Website CI #960 SUCCESS (52 site acceptance / 241 Worker tests). Owner-confirmed deployed staging E2E is still reconciliation-only. Live owner TOTP/session and alert/provider acceptance remain separate owner-controlled evidence; scenario acceptance remains BLOCKED.",
       "evidence_dimensions": {
         "source_implementation": "PASS",
         "unit_ci": "PASS",
@@ -1378,23 +1387,23 @@
     },
     {
       "id": 34,
-      "requirement": "Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 33 routes",
+      "requirement": "Order idempotency, settlement-based renewal, outbox retry/no duplicate, exactly 36 routes",
       "applicability": "Staging Worker/Midtrans/email",
       "repository_component": "Worker / website",
       "steps": [
         "Exercise synthetic order idempotency, settlement renewal, outbox timeout/retry and Worker route inventory."
       ],
       "data_or_test_vector": "Synthetic order IDs, idempotency keys, settlement and outbox retry events.",
-      "expected_result": "Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 33 unique method/path routes. GET /version.json remains an alias, not an extra route.",
+      "expected_result": "Idempotent order and settlement renewal work; retries do not duplicate issuance/delivery; exactly 36 unique method/path routes. GET /version.json remains an alias, not an extra route.",
       "code_status": "PASS",
       "evidence": [
-        "Current Worker main worker/src/index.ts WORKER_ROUTE_MANIFEST contains exactly 33 method/path entries. worker/tests/index.test.mjs lines 70–85 asserts manifest length 33, uniqueness, all eight policy endpoints and excludes the /version.json alias.",
-        "The route-inventory test is included in Website CI run 51844407016 SUCCESS. Worker Child 04 tests cover order idempotency, settlement snapshots, outbox UNKNOWN/retry and deduplication.",
-        "Current Website/Worker main dc0c3cf and Worker route manifest source worker/src/index.ts (blob 407e5b936367d86a66e8f098869650068a17090a) plus worker/tests/index.test.mjs (blob 6bd6b90b36ae9c330a283fbed1a4990472c273ba) remain at exactly 33 unique method/path entries; `/version.json` is an alias and not route 34. The route test is included in current Website CI #51880236377, with 235/235 Worker tests passing."
+        "Current Website/Worker main 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d contains worker/src/index.ts WORKER_ROUTE_MANIFEST with exactly 36 unique method/path entries. worker/tests/index.test.mjs blob 5560a853ec38ad225f697a4f627599929448b840 asserts length 36, uniqueness, and exclusion of /version.json alias.",
+        "Website CI #960 (run 52884293285) SUCCESS on exact main 10e17201de9b7b3fb93ad76afadcc8e6c2219b7d: 52/52 site acceptance tests and 241/241 Worker tests, zero failures. Route-inventory test is included in the Worker suite.",
+        "Worker tests cover order idempotency, settlement snapshots, outbox UNKNOWN/retry and deduplication. These remain source/test evidence only, not new staging transactions, provider sends or Production verification."
       ],
       "acceptance_status": "BLOCKED",
       "acceptance_evidence": [],
-      "notes": "Code/source remains PASS and route count 33 is confirmed on current main. Owner-confirmed deployed staging E2E remains OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY (Issue #134 comment 8029521563); reconcile original row-level staging source/deployment/test IDs only. Do not redeploy, resend provider events or rerun staging. Acceptance remains BLOCKED until the applicable row evidence is linked and the independent Production/device prerequisites are resolved.",
+      "notes": "Code/source and route-inventory test remain PASS at exactly 36 manifest entries. Historical Sections 14–15 and the pre-merge matrix snapshot's 33-route count remain dated records; Sections 16–17 and current main supersede them. Owner-confirmed deployed staging E2E remains OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY per Issue #134 comment 8029521563; reconcile its original source/deployment/test IDs only, do not rerun. Acceptance remains BLOCKED pending row-level evidence reconciliation; no acceptance status is changed.",
       "evidence_dimensions": {
         "source_implementation": "PASS",
         "unit_ci": "PASS",
