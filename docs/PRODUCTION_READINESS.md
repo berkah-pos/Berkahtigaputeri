@@ -5644,3 +5644,62 @@ No ruleset setting has been changed by this documentation correction. Prompt 22 
 - No Production D1, Worker version, traffic, payment, email, secrets, signing, APK/AAB publication, backup/restore or physical-device operation was performed as part of the canaries.
 - Website remains outside BTP Auto-Repair / remote-AI scope.
 - Prompt 22 write-capable Auto-Repair activation remains disabled until both main rulesets enforce the source-bound aggregate and independent API readback confirms it.
+
+
+---
+
+## 160. PROMPT 01 — current-source readiness reconciliation and Section 159 ruleset correction — 31 December 2026
+
+**Gate:** `PROMPT01_READINESS_EVIDENCE_RECONCILIATION`  
+**Disposition:** `CURRENT_BASELINES_REFRESHED / BOTH_REQUIRED_CI_RULESETS_ACTIVE_AND_SOURCE_BOUND / AUTO_REPAIR_CANARY_REPAIR_IN_PROGRESS / PRODUCTION_BLOCKED`.  
+**Recorded:** 31 December 2026, 08:35 WIB (01:35 UTC).
+
+This is an append-only reconciliation of current source identities and evidence. It does not repeat a completed operational test or change Production state.
+
+### 160.1 Current canonical source baselines
+
+| Repository | Current main SHA | Evidence |
+|---|---|---|
+| `berkah-pos/Berkahtigaputeri` | `0c614cd17f5c6e9fb8b8898d36c87836609aa225` | Latest main commit is Website PR #260, which records the stable required-CI aggregate canary evidence. |
+| `berkah-pos/btp` | `fa606993297780f3f3488639c115e49995c2f928` | Latest main commit is BTP PR #223, which adds resumable transient Auto-Repair provider pauses. |
+
+Website CI run #951 (`52229685980`) on the exact Website main commit is **SUCCESS**. This is Website CI evidence only; it is not proof of a new Worker production deployment or traffic change.
+
+### 160.2 Correction to Section 159.4 — required rulesets are active
+
+Section 159.4's statement that the required status rule was not yet enabled is superseded by the direct API readback recorded in [Issue #134 comment #8239912365](https://github.com/berkah-pos/Berkahtigaputeri/issues/134#issuecomment-8239912365), and independently re-read for this checkpoint:
+
+| Repository | Active ruleset | Target | Required status context | Expected source |
+|---|---:|---|---|---:|
+| `berkah-pos/btp` | #30666344 | `~DEFAULT_BRANCH` | `BERKAH POS Required CI Gate` | GitHub Actions integration 15368 |
+| `berkah-pos/Berkahtigaputeri` | #30667929 | `~DEFAULT_BRANCH` | `BERKAH POS Required CI Gate` | GitHub Actions integration 15368 |
+
+Both rulesets are Active. Each includes deletion, non-fast-forward, pull-request and required-status-check rules; approval count is zero and required reviewer lists are empty; bypass actors are empty and `current_user_can_bypass=never`. The required status is source-bound to integration 15368, not configured as “any source”.
+
+Direct readback endpoints:
+- [BTP ruleset #30666344](https://api.github.com/repos/berkah-pos/btp/rulesets/30666344)
+- [Website ruleset #30667929](https://api.github.com/repos/berkah-pos/Berkahtigaputeri/rulesets/30667929)
+
+**Interpretation note:** the separate legacy `GET /branches/main/protection` representation reports `protection.enabled=false`; that endpoint is not the authoritative repository-ruleset readback. Do not interpret its legacy field as evidence that the two active rulesets are disabled. No branch-protection or ruleset setting was changed by this checkpoint.
+
+### 160.3 Current BTP PR and workflow evidence
+
+| Work item | Exact current identity | Latest observed result |
+|---|---|---|
+| Auto-Repair same-session continuation, PR #221 | merged at `57574d94cf7406eb185d1c8c189a904717c6c602` | Post-merge Android CI #1366 (`52876247101`) **SUCCESS**; unit/lint/release-bundle and clean strict dependency verification succeeded. Conditional Room schema-baseline and signed-candidate jobs were **SKIPPED**. |
+| Provider retry continuation, PR #223 | merged at `fa606993297780f3f3488639c115e49995c2f928` | Worker tests: **120 passed**. Android CI #1367 **SUCCESS**, including clean strict dependency verification. Post-merge main Android CI #1371 (`52878856758`) was **IN_PROGRESS** at the last read. |
+| Prompt 04 validation visibility, PR #222 | open/unmerged; head `94d8c6fa3438254308d3a3b66b0b7c17efbf3714` | Android CI #1370 (`52878839756`) and POS/Room instrumentation #961 (`52878839695`) were **IN_PROGRESS** on that exact head; Required CI Gate Signal #85 **SUCCESS**. No terminal pass is claimed. |
+| Synthetic Auto-Repair canary, PR #209 | open/unmerged; isolated branch `auto-repair-canary/real-cycle-01` | Android CI #1372 (`52879012041`) failed on deliberately broken head `e99dac8c0c72ed659ad47480e20c900acbe51848`. Activation preflight #99 (`52879520828`) and coordinator workflow-run ingress #161 (`52879520837`) succeeded. Coordinator repair session #162 (`52879535472`) was **IN_PROGRESS**; the PR head then advanced to `96985211fd7ac0250f2d19ebc445a29168bb5ac0`. The repaired head and explicit follow-up CI result were not yet terminally verified at this checkpoint. Keep PR #209 unmerged. |
+| Required-CI aggregate path canary, PR #194 | open/unmerged; head `fde19c7ef9be6d406eeadeb37b42b1b3036fc7c5` | Retained as a deliberate unmerged canary from 28 December. Do not describe its historical pending aggregate as a current failure or as PASS without a fresh exact-head terminal result. |
+
+All run links and the full repair-session narrative remain in Issue #134. The stable required status is an enforced ruleset check; a standalone signal workflow success is not itself a substitute for the aggregate commit status.
+
+### 160.4 Preserved readiness and no-repeat controls
+
+- Production D1 migration run `51346723470` remains **PASS for its exact recorded scope**. Do not rerun it.
+- The four previously owner-confirmed completion states remain `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY`: encrypted archive/authorized TEST restore, Time Travel/RPO/RTO, Ed25519 v2, and deployed staging end-to-end acceptance. Preserve their original evidence; do not repeat those operations.
+- Prompt 11's official Indonesia policy research is recorded in Issue #134 comments #8240691996 and #8240717217. The prior owner decision is `OWNER_APPROVED_FULL_DISTRIBUTION` for an Android Developer Console Organization route; account/package onboarding and operation-specific authorization remain separate, not evidenced by this research.
+- Prompt 12 Production Admin acceptance and Prompt 20's single Trial activation remain owner-controlled checkpoints. Source/CI evidence does not substitute for owner login, protected read/write, alerts, one-time trial submission or confirmation.
+- No Production D1/Worker/configuration/payment/email/licence operation was performed. No Worker promotion, traffic change, account creation, package registration, payment or identity submission was performed.
+
+**Next action:** complete the in-progress exact-head PR #222 checks and the active PR #209 same-session repair/explicit-dispatch cycle; then continue the earliest non-complete prompt without repeating preserved PASS evidence.
