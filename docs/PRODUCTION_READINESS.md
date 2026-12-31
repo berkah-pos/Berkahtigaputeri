@@ -5703,3 +5703,87 @@ All run links and the full repair-session narrative remain in Issue #134. The st
 - No Production D1/Worker/configuration/payment/email/licence operation was performed. No Worker promotion, traffic change, account creation, package registration, payment or identity submission was performed.
 
 **Next action:** complete the in-progress exact-head PR #222 checks and the active PR #209 same-session repair/explicit-dispatch cycle; then continue the earliest non-complete prompt without repeating preserved PASS evidence.
+
+## 161. Evidence reconciliation — 31 December 2026, 08:50 WIB
+
+This append-only section supersedes only the earlier in-progress status rows in Section 160.3. It does not alter historical PASS evidence or owner-confirmed completion states.
+
+### 161.1 Current canonical repository identities
+
+| Repository | Current `main` SHA | Evidence |
+|---|---|---|
+| `berkah-pos/btp` | `23ea0fef11ddf64f715e65e87b24b572d837822b` | PR #233 merged; current Auto-Repair test-file immutability guard is on main. |
+| `berkah-pos/Berkahtigaputeri` | `846161dc230ac110b32a02a9ebc523e87fccbbfb` | Website PR #262 merged; Section 160 ruleset reconciliation is on main. |
+
+### 161.2 Prompt 22 — fresh BTP Auto-Repair evidence
+
+| Work item | Exact evidence | Result / proof class | Next action |
+|---|---|---|---|
+| Existing-test immutability | PR #233 merged at BTP main `23ea0fef11ddf64f715e65e87b24b572d837822b`; exact PR head `d99eb6039fd84df8f69b9ae3fe9432e737193461`; Worker Tests #76 and Required CI Gate Signal #106 succeeded. | Source merged + Worker CI PASS. | Preserve; no repeat. |
+| Context batching | PR #234 open; exact head `35718754cba61ebc0f51c16bf56f9ac5b3e36bff`; Worker Tests #77 and Required CI Gate Signal #107 succeeded; Android CI #1386 remains in progress. It covers full source/log/diff batching and retains the configured 49,152-byte per-request budget. | Source/Worker CI PASS; Android CI PENDING; not merged. | Complete Android CI and exact aggregate gate. |
+| Same-session live repair | PR #209 open/unmerged; branch `auto-repair-canary/real-cycle-01`; recovered implementation/test head `92af2b5ce955e6027a7f167ff3c3374123567d99`; Android CI #1375 succeeded. | Current canary baseline CI PASS; does not count as an AI repair cycle. |
+| Unsafe AI proposal | Coordinator #162 dispatched Android CI #1374 at `96985211fd7ac0250f2d19ebc445a29168bb5ac0`; the AI patch changed the test expectation rather than implementation. The immutable-test guard was absent at that time. | Rejected / NOT ACCEPTANCE. The green result on that intermediate SHA is not a repair PASS. | Run two new different-class cycles only after PR #234 is merged and updated staging Worker is deployed. |
+| Staging Worker update | Existing deploy workflow `.github/workflows/android-ci-auto-repair-worker-deploy.yml` is `workflow_dispatch` only; connected GitHub tools do not expose a dispatch action. | No updated Worker deployment has been performed. Existing staging version evidence remains historical and does not include PR #234 source. | Owner dispatches the staging workflow with `confirm_staging_deploy=true`, `worker_phase=active`, `confirm_probe_passed=true` after PR #234 merge. |
+| Security / branch rules | BTP ruleset #30666344 and Website ruleset #30667929 remain Active, source-bound to `BERKAH POS Required CI Gate`, zero approvals, no bypass actors, current-user bypass `never`. | Direct API owner-config evidence preserved in Issue #134. | No change required. |
+
+### 161.3 Prompt 04 — Android local-first quality
+
+PR #222 remains open/unmerged. Its current exact head is `8c4c1b12f240b55d73971ae649c77093b9a2dc3d`. The prior head `91442d987ed79f4d775796a6d7d1e8a015fb30a3` failed Android CI #1385 because its instrumentation test called the suspend Room DAO method outside a coroutine. A follow-up commit removed the direct suspend DAO call and waits on the Room-backed `viewModel.expenses` flow.
+
+At the current head, Android CI #1392 and POS/Room instrumentation #965 are **IN_PROGRESS**; Required CI Gate Signal #114 succeeded but remains pending on the child workflows. No PASS is claimed until both child workflows and the exact aggregate status complete successfully.
+
+### 161.4 Preserved prompt and release boundaries
+
+- Prompt 11 policy research remains current as recorded in Issue #134 comments #8240691996 and #8240717217. The owner-approved choice is Android Developer Console Organization / Full Distribution; this does not authorize account creation, fee payment, identity submission or package registration.
+- Prompt 01's four `OWNER_CONFIRMED_COMPLETE_EVIDENCE_RECONCILIATION_ONLY` workstreams and Production D1 migration run `51346723470` remain preserved. No repeat operation was performed.
+- Production Worker/D1, payment, email, licence policy, Trial activation, customer data, package registration and account onboarding were not changed.
+- No Android runtime network permission, cloud POS sync, remote Android AI, telemetry or Firebase change was made.
+
+**Next owner action:** after PR #234 is merged on its exact green head, run the existing staging-only Worker deploy workflow with the stated inputs. No Production workflow or traffic action is implied.
+
+
+## 162. Continuation checkpoint — 31 December 2026, 09:04 WIB
+
+This is an append-only update to Section 161. It supersedes only the in-progress source/run identifiers below. Historical PASS and owner-confirmed evidence remains unchanged.
+
+### 162.1 Current repository source identities
+
+| Repository | Current `main` SHA | Evidence |
+|---|---|---|
+| `berkah-pos/btp` | `23ea0fef11ddf64f715e65e87b24b572d837822b` | PR #233 merged; existing test-file immutability guard is active in source. |
+| `berkah-pos/Berkahtigaputeri` | `846161dc230ac110b32a02a9ebc523e87fccbbfb` | PR #262 merged; latest readiness-ledger append remains in PR #264. |
+
+### 162.2 Prompt 02 — current-main dependency map
+
+- PR #263 remains OPEN / UNMERGED. Its latest head is `35a1b7e08abaf3b1c7f1e97c26666cda5dcf1ea8`.
+- Section 17's Website and Android main source pins were corrected to the current main SHAs above; the Worker and Android source file pins remain unchanged because the intervening main commits were documentation/Auto-Repair-only changes.
+- The new head has not yet produced a fresh Website CI / stable required-gate result. Do not treat the earlier CI #954 / PR validation #759 as exact-head evidence for the new commit.
+- PR #263 remains a documentation-only source-map proposal; no Production or runtime operation.
+
+### 162.3 Prompt 22 — context completeness
+
+- BTP PR #234 remains OPEN / UNMERGED, based on BTP main `23ea0fef11ddf64f715e65e87b24b572d837822b`, current head `27dda36c2ff4525524be03b2172ca754b85b8540`.
+- Auto-Repair Worker Tests #101 / run `52882780592`: SUCCESS. Required CI Gate Signal #133 / run `52882780623`: SUCCESS.
+- Android CI #1411 / run `52882780649`: IN_PROGRESS at the latest readback. Exact-head stable required status remains pending.
+- The PR description now records its actual current base/head and test evidence. No staging Worker deployment or Production operation has occurred.
+
+### 162.4 Prompt 04 — local-first regression
+
+- BTP PR #222 remains OPEN / UNMERGED at exact head `8c4c1b12f240b55d73971ae649c77093b9a2dc3d`.
+- Android CI #1392 / run `52881680773`: unit/lint/release-bundle SUCCESS; clean strict dependency verification IN_PROGRESS.
+- POS/Room instrumentation #965 / run `52881680817`: IN_PROGRESS.
+- Exact-head stable required status remains pending. No PASS or merge is claimed.
+
+### 162.5 Prompt 22 canary integrity
+
+- Synthetic PR #209 remains OPEN / UNMERGED and scoped to `auto-repair-canary/real-cycle-01`.
+- The unsafe intermediate patch `96985211fd7ac0250f2d19ebc445a29168bb5ac0` changed an existing test expectation and is explicitly rejected as a repair. Its green CI run is not acceptance evidence.
+- Recovery commit `92af2b5ce955e6027a7f167ff3c3374123567d99` restored both implementation and test to `ready`; Android CI #1375 passed.
+- PR #233 supplies the merged test-file immutability guard. The stale duplicate PR #228 was closed; no source change was made by that closure.
+- Two fresh post-PR #221 accepted repair cycles remain pending until PR #234 is green/merged and the staging Worker is updated through the owner-dispatched staging workflow. The connected GitHub actions in this session do not expose that dispatch operation.
+
+### 162.6 Boundaries and next checkpoint
+
+No Production Worker/D1, payment, email, licensing, Trial, customer data, package registration, release publication, or Android runtime configuration was changed. Existing owner-confirmed archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging E2E records remain preserved and were not rerun.
+
+**Next:** finish exact-head Android CI #1411 for PR #234 and Android CI #1392 plus Room #965 for PR #222; then reconcile their stable required statuses. Re-run Website CI and stable required status for PR #263's new head before treating Prompt 02 as exact-head PASS.
