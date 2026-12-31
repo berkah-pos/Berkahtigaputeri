@@ -1113,13 +1113,13 @@ This section is additive. Sections 1–16 remain historical snapshots and are no
 
 | Component | Current `main` identity | Re-opened source / contract |
 |---|---|---|
-| Website + Licensing Worker | `0c614cd17f5c6e9fb8b8898d36c87836609aa225` | `src/layouts/BaseLayout.astro` `fc336d8b9dee0502c131ec8ac87f05fdc4358783`; `src/pages/harga.astro` `db8334e465693603a2347ed0f7822830640d666e`; `src/pages/beli.astro` `547fb66f9ba0a2252b6822df0c10849c0f5caeba`; `src/pages/dukungan.astro` `0892332b348e2c5e7c73f5315ec4954adce2e5ae`; Worker router `worker/src/index.ts` `cfbb4fa6909b1a6cfdfa113ca05b2abe48801752`. |
+| Website + Licensing Worker | `846161dc230ac110b32a02a9ebc523e87fccbbfb` | `src/layouts/BaseLayout.astro` `fc336d8b9dee0502c131ec8ac87f05fdc4358783`; `src/pages/harga.astro` `db8334e465693603a2347ed0f7822830640d666e`; `src/pages/beli.astro` `547fb66f9ba0a2252b6822df0c10849c0f5caeba`; `src/pages/dukungan.astro` `0892332b348e2c5e7c73f5315ec4954adce2e5ae`; Worker router `worker/src/index.ts` `cfbb4fa6909b1a6cfdfa113ca05b2abe48801752`. |
 | Worker commercial / configuration / security | Same Website `main` | `worker/src/config.ts` `4e6e3492ad264ce20ed7d1158c6efb5b44d4ecc8`; `worker/src/payments.ts` `2982999c0d7a83d7213dc45490c6c304178c6cac`; `worker/src/midtrans-events.ts` `af3e40134e09ec28bb81c1dce85bbb5563adaa65`; `worker/src/admin.ts` `bd90c43a72883e4de26d081f432852df2766cafb`. |
-| Android app | `479f1b8d939e7e7b7ec1deccda43a0a60eee2c61` | `LicenseActivationApi.kt` `447f1bda7cd96177097a4b4de89a82ee674553e5`; `LicenseClockApi.kt` `bb92e362f482570a9ea90a9ad939046dddb6e8c3`; `ActivationViewModel.kt` `f5fa1c95ce75a76c44542597cd150f5317e28acb`; `LicenseManager.kt` `4e88bfe88a7e058d6b7c3fc6b9f8edd70618c09d`; `AndroidAppUpdateManager.kt` `755074a15c0116e32fef26d715d017029c8f693c`. |
+| Android app | `23ea0fef11ddf64f715e65e87b24b572d837822b` | `LicenseActivationApi.kt` `447f1bda7cd96177097a4b4de89a82ee674553e5`; `LicenseClockApi.kt` `bb92e362f482570a9ea90a9ad939046dddb6e8c3`; `ActivationViewModel.kt` `f5fa1c95ce75a76c44542597cd150f5317e28acb`; `LicenseManager.kt` `4e88bfe88a7e058d6b7c3fc6b9f8edd70618c09d`; `AndroidAppUpdateManager.kt` `755074a15c0116e32fef26d715d017029c8f693c`. |
 | Android network boundary | Same Android `main` | `app/src/main/AndroidManifest.xml` `3b08af426ce7b8b99bdc0ddcec099045ffea2d55`: one INTERNET permission, cleartext traffic disabled. |
 | Existing product map | Website `main` | This document; existing route and diagram sections are retained. |
 
-The BTP `main` SHA above includes the post-merge Auto-Repair test-integrity correction (PR #226); this does not mean the synthetic canary is complete. The Android source pins above were also confirmed against that current main identity.
+The BTP `main` SHA above includes the post-merge Auto-Repair test-file immutability guard (PR #233); this does not mean the synthetic canary is complete. The Android source pins above were also confirmed against that current main identity.
 
 ### 17.2 Social-commerce discovery is an external/manual handoff
 
