@@ -5740,3 +5740,50 @@ At the current head, Android CI #1392 and POS/Room instrumentation #965 are **IN
 - No Android runtime network permission, cloud POS sync, remote Android AI, telemetry or Firebase change was made.
 
 **Next owner action:** after PR #234 is merged on its exact green head, run the existing staging-only Worker deploy workflow with the stated inputs. No Production workflow or traffic action is implied.
+
+
+## 162. Continuation checkpoint — 31 December 2026, 09:04 WIB
+
+This is an append-only update to Section 161. It supersedes only the in-progress source/run identifiers below. Historical PASS and owner-confirmed evidence remains unchanged.
+
+### 162.1 Current repository source identities
+
+| Repository | Current `main` SHA | Evidence |
+|---|---|---|
+| `berkah-pos/btp` | `23ea0fef11ddf64f715e65e87b24b572d837822b` | PR #233 merged; existing test-file immutability guard is active in source. |
+| `berkah-pos/Berkahtigaputeri` | `846161dc230ac110b32a02a9ebc523e87fccbbfb` | PR #262 merged; latest readiness-ledger append remains in PR #264. |
+
+### 162.2 Prompt 02 — current-main dependency map
+
+- PR #263 remains OPEN / UNMERGED. Its latest head is `35a1b7e08abaf3b1c7f1e97c26666cda5dcf1ea8`.
+- Section 17's Website and Android main source pins were corrected to the current main SHAs above; the Worker and Android source file pins remain unchanged because the intervening main commits were documentation/Auto-Repair-only changes.
+- The new head has not yet produced a fresh Website CI / stable required-gate result. Do not treat the earlier CI #954 / PR validation #759 as exact-head evidence for the new commit.
+- PR #263 remains a documentation-only source-map proposal; no Production or runtime operation.
+
+### 162.3 Prompt 22 — context completeness
+
+- BTP PR #234 remains OPEN / UNMERGED, based on BTP main `23ea0fef11ddf64f715e65e87b24b572d837822b`, current head `27dda36c2ff4525524be03b2172ca754b85b8540`.
+- Auto-Repair Worker Tests #101 / run `52882780592`: SUCCESS. Required CI Gate Signal #133 / run `52882780623`: SUCCESS.
+- Android CI #1411 / run `52882780649`: IN_PROGRESS at the latest readback. Exact-head stable required status remains pending.
+- The PR description now records its actual current base/head and test evidence. No staging Worker deployment or Production operation has occurred.
+
+### 162.4 Prompt 04 — local-first regression
+
+- BTP PR #222 remains OPEN / UNMERGED at exact head `8c4c1b12f240b55d73971ae649c77093b9a2dc3d`.
+- Android CI #1392 / run `52881680773`: unit/lint/release-bundle SUCCESS; clean strict dependency verification IN_PROGRESS.
+- POS/Room instrumentation #965 / run `52881680817`: IN_PROGRESS.
+- Exact-head stable required status remains pending. No PASS or merge is claimed.
+
+### 162.5 Prompt 22 canary integrity
+
+- Synthetic PR #209 remains OPEN / UNMERGED and scoped to `auto-repair-canary/real-cycle-01`.
+- The unsafe intermediate patch `96985211fd7ac0250f2d19ebc445a29168bb5ac0` changed an existing test expectation and is explicitly rejected as a repair. Its green CI run is not acceptance evidence.
+- Recovery commit `92af2b5ce955e6027a7f167ff3c3374123567d99` restored both implementation and test to `ready`; Android CI #1375 passed.
+- PR #233 supplies the merged test-file immutability guard. The stale duplicate PR #228 was closed; no source change was made by that closure.
+- Two fresh post-PR #221 accepted repair cycles remain pending until PR #234 is green/merged and the staging Worker is updated through the owner-dispatched staging workflow. The connected GitHub actions in this session do not expose that dispatch operation.
+
+### 162.6 Boundaries and next checkpoint
+
+No Production Worker/D1, payment, email, licensing, Trial, customer data, package registration, release publication, or Android runtime configuration was changed. Existing owner-confirmed archive/restore, Time Travel/RPO/RTO, Ed25519 V2 and staging E2E records remain preserved and were not rerun.
+
+**Next:** finish exact-head Android CI #1411 for PR #234 and Android CI #1392 plus Room #965 for PR #222; then reconcile their stable required statuses. Re-run Website CI and stable required status for PR #263's new head before treating Prompt 02 as exact-head PASS.
